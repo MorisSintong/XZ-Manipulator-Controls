@@ -1,0 +1,19 @@
+﻿Path,Status,Penjelasan,Konsekuensi_Audit,Acuan
+legacy/,ARSIP_LEGACY,"STM32F446RE Nucleo-64 KiCad, datasheets, old driver demos, firmware binaries",Tidak boleh dikutip sebagai konfigurasi hardware aktif,legacy/README.md:L1-12
+VisionSystem/SERVO/SERVO.ino,ARSIP_LEGACY_DI_LUAR_FOLDER,"old ASCII K,S,R; blocking delay and NVS writes",Bukan runtime aktif STM32H723,VisionSystem/README.md:L60-68
+VisionSystem/04_Source_Code/diagnostik_uart.py,TOOL_LEGACY,ESP32 ASCII bridge utility,Tidak membuktikan reply binary 0x81-0x83,VisionSystem/README.md:L40-63
+VisionSystem/04_Source_Code/firmware_esp32/firmware_esp32.ino,BENCH_OPSIONAL,ESP32 bridge 18B parser / ASCII ACK,Tidak memenuhi readiness binary STM32,VisionSystem/README.md:L60-68
+VisionSystem/04_Source_Code/test_uart_esp32.py,BENCH_OPSIONAL,"binary 18B by default, ASCII legacy optional",Pastikan mode terpilih; jangan samakan ASCII test dengan STM32 binary current,VisionSystem/README.md:L40-63
+MotorControls/MotionFirmware/Apps/z_bounce_emulation/,PROFIL_NON_DEFAULT,single-axis Z bounce demonstration,"Firmware alternatif selectable, bukan current default",MotorControls/MotionFirmware/CMakeLists.txt:L14-19
+MotorControls/MotionFirmware/Apps/stallguard_cli/,PROFIL_NON_DEFAULT,interactive StallGuard CLI bench,"Berguna untuk pembuktian driver/homing, tetapi bukan MotionFirmware default",MotorControls/MotionFirmware/CMakeLists.txt:L14-19
+MotorControls/MotionFirmware/Apps/motion_characterization/,PROFIL_NON_DEFAULT,metrology bench characterization,Tidak digunakan saat default running motion_diagnostics,MotorControls/MotionFirmware/CMakeLists.txt:L14-19
+MotorControls/MotionFirmware/Apps/as5600_tuner/,PROFIL_NON_DEFAULT,standalone tuner,Bukan current default,MotorControls/MotionFirmware/CMakeLists.txt:L14-19
+MotorControls/Emulation/mock_firmware_server.py,MOCK_PROTO_LAMA,ASCII ACK and z_bounce_emulation simulator,11/11 mock pass bukan pass current binary diagnostic replies,MotorControls/Emulation/README.md:L1-30
+MotorControls/tests/emulation/,TES_MOCK_LAMA,mock tests include PING and ACK text,Jangan tampilkan sebagai pengujian host↔current motion_diagnostics yang lulus,MotorControls/Emulation/README.md:L1-30
+docs/testing/records/stage1_stallguard_bringup_20261114/,BUKTI_HISTORIS,historic bringup data stage1,"Riwayat, bukan aktuasi default saat ini",docs/testing/README.md:L1-110
+docs/testing/records/stage2_three_motor_bringup_20261119/,BUKTI_HISTORIS,historic bench three motor,Tidak membuktikan current firmware sorting complete,docs/testing/README.md:L1-110
+docs/testing/Perencanaan_Test_Realcase_XZ_Manipulator_Lengkap.xlsx,RENCANA_BUKAN_HASIL,spreadsheet preplanned testing,Kriteria dan rencana bukan trial aktual,docs/testing/test_methodology.md:L90-106
+MotorControls/Drivers/TMC2240-Driver/,DRIVER_AKTIF,"current reusable TMC driver lib, not automatically legacy",Jangan menolak seluruh driver hanya karena ada copy under legacy,MotorControls/README.md:L28-48
+MotorControls/MotionFirmware/Apps/motion_diagnostics/,FW_DEFAULT_AKTIF,current C app for H723 diagnostic executor,Host C tests 21/21; real hardware not tested here,MotorControls/MotionFirmware/CMakeLists.txt:L14-31
+VisionSystem/04_Source_Code/4_detect_realtime.py,VISION_RUNTIME_AKTIF,live YOLO and tracker→UART binary,Requires best.pt and pyserial; no live hardware verified,VisionSystem/README.md:L69-150
+packages/motion_diagnostics/,LIB_PY_AKTIF,"binary decoders, long-form CSV, correlation and tests",648/648 unit tests in local audit; no hardware measured,packages/motion_diagnostics/README.md:L1-160
