@@ -24,7 +24,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
 # Force UTF-8 output on Windows
 if sys.stdout.encoding != 'utf-8':
@@ -42,6 +42,12 @@ from utils.angle_calculator import (
     evaluasi_qc_dan_servo,
     hitung_sudut_kontur,
     normalisasi_sudut_360,
+)
+from utils.camera_source import (
+    HikrobotMVSCameraSource,
+    OpenCVCameraSource,
+    create_camera_source,
+    list_hikrobot_devices,
 )
 from utils.conveyor_tracker import ConveyorTracker
 from utils.uart_protocol import (
@@ -659,6 +665,441 @@ class TestIntegration(unittest.TestCase):
 
 
 # =============================================================================
+# TEST 7: Camera Source (OpenCV & Hikrobot MVS SDK)
+# =============================================================================
+class TestCameraSource(unittest.TestCase):
+    """
+    Verify unified camera capture for OpenCV and Hikrobot MVS SDK (MV-CE050-30UC).
+    """
+
+    def _install_mock_mvs_modules(
+        self,
+        frames_to_emit: list[tuple[int, np.ndarray]],
+        *,
+        device_count: int = 2,
+        fail_width_set: bool = False,
+        optimal_pkt_size: int = 8164,
+    ):
+        import ctypes
+        import types
+
+        px_bgr8 = 0x02180015
+        px_rgb8 = 0x02180014
+        px_bayer_gr8 = 0x01080008
+        px_bayer_rg8 = 0x01080009
+        px_bayer_gb8 = 0x0108000A
+        px_bayer_bg8 = 0x0108000B
+        px_mono8 = 0x01080001
+        px_custom = 0x01100001
+        mv_usb_device = 0x00000004
+        mv_gige_device = 0x00000001
+
+        pixel_mod: Any = types.ModuleType("PixelType_header")
+        pixel_mod.PixelType_Gvsp_BGR8_Packed = px_bgr8
+        pixel_mod.PixelType_Gvsp_RGB8_Packed = px_rgb8
+        pixel_mod.PixelType_Gvsp_BayerGR8 = px_bayer_gr8
+        pixel_mod.PixelType_Gvsp_BayerRG8 = px_bayer_rg8
+        pixel_mod.PixelType_Gvsp_BayerGB8 = px_bayer_gb8
+        pixel_mod.PixelType_Gvsp_BayerBG8 = px_bayer_bg8
+        pixel_mod.PixelType_Gvsp_Mono8 = px_mono8
+
+        const_mod: Any = types.ModuleType("CameraParams_const")
+        const_mod.MV_USB_DEVICE = mv_usb_device
+        const_mod.MV_GIGE_DEVICE = mv_gige_device
+        const_mod.MV_TRIGGER_MODE_OFF = 0
+        const_mod.MV_ACCESS_Exclusive = 1
+
+        class _Usb3Info(ctypes.Structure):
+            _fields_ = [
+                ("chModelName", ctypes.c_ubyte * 64),
+                ("chSerialNumber", ctypes.c_ubyte * 64),
+                ("chUserDefinedName", ctypes.c_ubyte * 64),
+            ]
+
+        class _GigEInfo(ctypes.Structure):
+            _fields_ = [
+                ("chModelName", ctypes.c_ubyte * 64),
+                ("chSerialNumber", ctypes.c_ubyte * 64),
+                ("chUserDefinedName", ctypes.c_ubyte * 64),
+            ]
+
+        class _SpecialInfo(ctypes.Union):
+            _fields_ = [("stGigEInfo", _GigEInfo), ("stUsb3VInfo", _Usb3Info)]
+
+        class MV_CC_DEVICE_INFO(ctypes.Structure):
+            _fields_ = [("nTLayerType", ctypes.c_uint32), ("SpecialInfo", _SpecialInfo)]
+
+        class MV_CC_DEVICE_INFO_LIST(ctypes.Structure):
+            _fields_ = [
+                ("nDeviceNum", ctypes.c_uint32),
+                ("pDeviceInfo", ctypes.POINTER(MV_CC_DEVICE_INFO) * 8),
+            ]
+
+        class MV_FRAME_OUT_INFO_EX(ctypes.Structure):
+            _fields_ = [
+                ("nWidth", ctypes.c_uint16),
+                ("nHeight", ctypes.c_uint16),
+                ("enPixelType", ctypes.c_uint32),
+                ("nFrameLen", ctypes.c_uint32),
+            ]
+
+        class MV_FRAME_OUT(ctypes.Structure):
+            _fields_ = [
+                ("pBufAddr", ctypes.POINTER(ctypes.c_ubyte)),
+                ("stFrameInfo", MV_FRAME_OUT_INFO_EX),
+            ]
+
+        class MV_CC_PIXEL_CONVERT_PARAM(ctypes.Structure):
+            _fields_ = [
+                ("nWidth", ctypes.c_uint16),
+                ("nHeight", ctypes.c_uint16),
+                ("enSrcPixelType", ctypes.c_uint32),
+                ("pSrcData", ctypes.POINTER(ctypes.c_ubyte)),
+                ("nSrcDataLen", ctypes.c_uint32),
+                ("enDstPixelType", ctypes.c_uint32),
+                ("pDstBuffer", ctypes.POINTER(ctypes.c_ubyte)),
+                ("nDstBufferSize", ctypes.c_uint32),
+            ]
+
+        header_mod: Any = types.ModuleType("CameraParams_header")
+        header_mod.MV_CC_DEVICE_INFO = MV_CC_DEVICE_INFO
+        header_mod.MV_CC_DEVICE_INFO_LIST = MV_CC_DEVICE_INFO_LIST
+        header_mod.MV_FRAME_OUT_INFO_EX = MV_FRAME_OUT_INFO_EX
+        header_mod.MV_FRAME_OUT = MV_FRAME_OUT
+        header_mod.MV_CC_PIXEL_CONVERT_PARAM = MV_CC_PIXEL_CONVERT_PARAM
+
+        def _fill_dev(model_str: str, serial_str: str, transport: int):
+            dev = MV_CC_DEVICE_INFO()
+            dev.nTLayerType = transport
+            target = (
+                dev.SpecialInfo.stGigEInfo
+                if transport == mv_gige_device
+                else dev.SpecialInfo.stUsb3VInfo
+            )
+            for i, b in enumerate(model_str.encode("ascii")):
+                target.chModelName[i] = b
+            for i, b in enumerate(serial_str.encode("ascii")):
+                target.chSerialNumber[i] = b
+            return dev
+
+        dev0 = _fill_dev("MV-CE050-30UC", "DA0000001", mv_usb_device)
+        dev1 = _fill_dev("MV-CE050-30GM", "DA0000002", mv_gige_device)
+
+        lifecycle: dict[str, Any] = {
+            "init_count": 0,
+            "finalize_count": 0,
+            "opened_serial": None,
+            "free_count": 0,
+            "stopped": False,
+            "closed": False,
+            "destroyed": False,
+            "pixel_formats_tried": [],
+            "int_params": {},
+            "converted_via_sdk": 0,
+        }
+
+        class FakeMvCamera:
+            @staticmethod
+            def MV_CC_Initialize():
+                lifecycle["init_count"] += 1
+                return 0
+
+            @staticmethod
+            def MV_CC_Finalize():
+                lifecycle["finalize_count"] += 1
+                return 0
+
+            @staticmethod
+            def MV_CC_EnumDevices(tlayer, dev_list):
+                dev_list.nDeviceNum = device_count
+                if device_count >= 1:
+                    dev_list.pDeviceInfo[0] = ctypes.pointer(dev0)
+                if device_count >= 2:
+                    dev_list.pDeviceInfo[1] = ctypes.pointer(dev1)
+                return 0
+
+            def __init__(self):
+                self._idx = 0
+                self._active_buf = None
+
+            def MV_CC_CreateHandle(self, st_dev):
+                if st_dev.nTLayerType == mv_gige_device:
+                    raw_s = bytes(st_dev.SpecialInfo.stGigEInfo.chSerialNumber)
+                else:
+                    raw_s = bytes(st_dev.SpecialInfo.stUsb3VInfo.chSerialNumber)
+                lifecycle["opened_serial"] = raw_s.split(b"\x00", 1)[0].decode("ascii")
+                return 0
+
+            def MV_CC_OpenDevice(self, access, switchover):
+                return 0
+
+            def MV_CC_GetOptimalPacketSize(self):
+                return optimal_pkt_size
+
+            def MV_CC_SetEnumValue(self, key, val):
+                return 0
+
+            def MV_CC_SetEnumValueByString(self, key, val):
+                lifecycle["pixel_formats_tried"].append((key, val))
+                return 0
+
+            def MV_CC_SetIntValue(self, key, val):
+                lifecycle["int_params"][key] = val
+                if fail_width_set and key == "Width":
+                    return 0x80000004
+                return 0
+
+            def MV_CC_SetBoolValue(self, key, val):
+                return 0
+
+            def MV_CC_SetFloatValue(self, key, val):
+                return 0
+
+            def MV_CC_StartGrabbing(self):
+                return 0
+
+            def MV_CC_GetImageBuffer(self, st_out, timeout_ms):
+                if self._idx >= len(frames_to_emit):
+                    return 0x80000007
+                pix_type, arr = frames_to_emit[self._idx]
+                self._idx += 1
+                flat = np.ascontiguousarray(arr, dtype=np.uint8).ravel()
+                buf = (ctypes.c_ubyte * flat.size).from_buffer_copy(flat)
+                self._active_buf = buf
+                st_out.pBufAddr = ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte))
+                st_out.stFrameInfo.nWidth = arr.shape[1]
+                st_out.stFrameInfo.nHeight = arr.shape[0]
+                st_out.stFrameInfo.enPixelType = pix_type
+                st_out.stFrameInfo.nFrameLen = flat.size
+                return 0
+
+            def MV_CC_ConvertPixelType(self, param):
+                lifecycle["converted_via_sdk"] += 1
+                size = int(param.nWidth) * int(param.nHeight) * 3
+                dst = ctypes.cast(param.pDstBuffer, ctypes.POINTER(ctypes.c_ubyte * size))
+                for i in range(0, size, 3):
+                    dst.contents[i] = 10
+                    dst.contents[i + 1] = 20
+                    dst.contents[i + 2] = 30
+                return 0
+
+            def MV_CC_FreeImageBuffer(self, st_out):
+                lifecycle["free_count"] += 1
+                self._active_buf = None
+                return 0
+
+            def MV_CC_StopGrabbing(self):
+                lifecycle["stopped"] = True
+                return 0
+
+            def MV_CC_CloseDevice(self):
+                lifecycle["closed"] = True
+                return 0
+
+            def MV_CC_DestroyHandle(self):
+                lifecycle["destroyed"] = True
+                return 0
+
+        cam_mod: Any = types.ModuleType("MvCameraControl_class")
+        cam_mod.MvCamera = FakeMvCamera
+
+        mod_names = [
+            "MvCameraControl_class",
+            "CameraParams_const",
+            "CameraParams_header",
+            "PixelType_header",
+        ]
+        saved = {name: sys.modules.get(name) for name in mod_names}
+        sys.modules["MvCameraControl_class"] = cam_mod
+        sys.modules["CameraParams_const"] = const_mod
+        sys.modules["CameraParams_header"] = header_mod
+        sys.modules["PixelType_header"] = pixel_mod
+
+        def _restore():
+            for name, orig in saved.items():
+                if orig is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = orig
+
+        self.addCleanup(_restore)
+        return lifecycle, pixel_mod, px_custom
+
+    def test_opencv_camera_source_video_file(self):
+        """OpenCVCameraSource can open and read BGR frames from a video source."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            vid_path = Path(tmpdir) / "sample.avi"
+            fourcc = cv2.VideoWriter_fourcc(*"MJPG")  # ty: ignore[missing-attribute]
+            writer = cv2.VideoWriter(str(vid_path), fourcc, 10.0, (64, 48))
+            frame_in = np.full((48, 64, 3), 120, dtype=np.uint8)
+            writer.write(frame_in)
+            writer.release()
+
+            cam = create_camera_source(backend="opencv", source=str(vid_path))
+            self.assertIsInstance(cam, OpenCVCameraSource)
+            self.assertTrue(cam.is_opened())
+            ok, frame_out = cam.read()
+            self.assertTrue(ok)
+            assert frame_out is not None
+            self.assertEqual(frame_out.shape, (48, 64, 3))
+            cam.release()
+            self.assertFalse(cam.is_opened())
+
+    def test_invalid_camera_backend_raises(self):
+        """Unsupported backend name must raise ValueError."""
+        with self.assertRaises(ValueError):
+            create_camera_source(backend="invalid_backend")
+
+    def test_hikrobot_sdk_mock_bgr_rgb_mono_fallback_and_auto(self):
+        """HikrobotMVSCameraSource decodes BGR8/RGB8/Mono8/SDK-fallback and manages SDK lifecycle."""
+        bgr_expected = np.zeros((16, 20, 3), dtype=np.uint8)
+        bgr_expected[:, :, 0] = 255  # Blue in BGR
+
+        rgb_src = np.zeros((16, 20, 3), dtype=np.uint8)
+        rgb_src[:, :, 2] = 200  # Blue channel in RGB -> index 0 after RGB2BGR
+
+        mono8 = np.full((16, 20), 90, dtype=np.uint8)
+        custom_raw = np.full((16, 20), 55, dtype=np.uint8)
+
+        frames = [
+            (0x02180015, bgr_expected),
+            (0x02180014, rgb_src),
+            (0x01080001, mono8),
+            (0x01100001, custom_raw),
+        ]
+        lifecycle, _, _ = self._install_mock_mvs_modules(frames)
+
+        devices = list_hikrobot_devices()
+        self.assertEqual(len(devices), 2)
+        self.assertEqual(devices[0].model_name, "MV-CE050-30UC")
+        self.assertEqual(lifecycle["init_count"], 1)
+        self.assertEqual(lifecycle["finalize_count"], 1)
+
+        cam = create_camera_source(
+            backend="auto", source="0", width=1280, height=720, fps=30.0
+        )
+        self.assertIsInstance(cam, HikrobotMVSCameraSource)
+        self.assertTrue(cam.is_opened())
+        self.assertIn("MV-CE050-30UC", cam.device_label)
+        # 1 from standalone list_hikrobot_devices + 1 from auto probe + 1 from HikrobotMVSCameraSource
+        self.assertEqual(lifecycle["init_count"], 3)
+        self.assertEqual(lifecycle["finalize_count"], 2)
+
+        ok1, f1 = cam.read()
+        self.assertTrue(ok1)
+        assert f1 is not None
+        self.assertTrue(np.array_equal(f1, bgr_expected))
+
+        ok2, f2 = cam.read()
+        self.assertTrue(ok2)
+        assert f2 is not None
+        self.assertEqual(f2[0, 0, 0], 200)
+        self.assertEqual(f2[0, 0, 2], 0)
+
+        ok3, f3 = cam.read()
+        self.assertTrue(ok3)
+        assert f3 is not None
+        self.assertEqual(f3.shape, (16, 20, 3))
+        self.assertEqual(f3[0, 0, 0], 90)
+
+        ok4, f4 = cam.read()
+        self.assertTrue(ok4)
+        assert f4 is not None
+        self.assertEqual(lifecycle["converted_via_sdk"], 1)
+        self.assertEqual(tuple(f4[0, 0]), (10, 20, 30))
+
+        ok5, f5 = cam.read()
+        self.assertFalse(ok5)
+        self.assertIsNone(f5)
+
+        self.assertEqual(lifecycle["free_count"], 4)
+        cam.release()
+        self.assertTrue(lifecycle["stopped"])
+        self.assertTrue(lifecycle["closed"])
+        self.assertTrue(lifecycle["destroyed"])
+        self.assertEqual(lifecycle["finalize_count"], 3)
+
+    def test_bayer_color_channels_not_swapped(self):
+        """All 4 PFNC 8-bit Bayer formats must map Red to BGR [0, 0, 255] and Blue to [255, 0, 0]."""
+        bayer_tiles = {
+            0x01080009: (  # BayerRG8: [[R, G], [G, B]]
+                np.array([[255, 0], [0, 0]], dtype=np.uint8),
+                np.array([[0, 0], [0, 255]], dtype=np.uint8),
+            ),
+            0x01080008: (  # BayerGR8: [[G, R], [B, G]]
+                np.array([[0, 255], [0, 0]], dtype=np.uint8),
+                np.array([[0, 0], [255, 0]], dtype=np.uint8),
+            ),
+            0x0108000A: (  # BayerGB8: [[G, B], [R, G]]
+                np.array([[0, 0], [255, 0]], dtype=np.uint8),
+                np.array([[0, 255], [0, 0]], dtype=np.uint8),
+            ),
+            0x0108000B: (  # BayerBG8: [[B, G], [G, R]]
+                np.array([[0, 0], [0, 255]], dtype=np.uint8),
+                np.array([[255, 0], [0, 0]], dtype=np.uint8),
+            ),
+        }
+
+        frames: list[tuple[int, np.ndarray]] = []
+        for pix_type, (red_tile, blue_tile) in bayer_tiles.items():
+            frames.append((pix_type, np.tile(red_tile, (8, 10))))
+            frames.append((pix_type, np.tile(blue_tile, (8, 10))))
+
+        self._install_mock_mvs_modules(frames)
+        cam = create_camera_source(backend="sdk")
+        try:
+            for pix_type in bayer_tiles:
+                ok_red, img_red = cam.read()
+                self.assertTrue(ok_red)
+                assert img_red is not None
+                b_r, g_r, r_r = (int(v) for v in img_red[8, 10])
+                self.assertGreaterEqual(
+                    r_r, 250, f"Red pixel failed for 0x{pix_type:08X}: BGR={img_red[8, 10]}"
+                )
+                self.assertLessEqual(b_r, 5, f"Red leaked to Blue for 0x{pix_type:08X}")
+                self.assertLessEqual(g_r, 5, f"Red leaked to Green for 0x{pix_type:08X}")
+
+                ok_blue, img_blue = cam.read()
+                self.assertTrue(ok_blue)
+                assert img_blue is not None
+                b_b, g_b, r_b = (int(v) for v in img_blue[8, 10])
+                self.assertGreaterEqual(
+                    b_b, 250, f"Blue pixel failed for 0x{pix_type:08X}: BGR={img_blue[8, 10]}"
+                )
+                self.assertLessEqual(r_b, 5, f"Blue leaked to Red for 0x{pix_type:08X}")
+                self.assertLessEqual(g_b, 5, f"Blue leaked to Green for 0x{pix_type:08X}")
+        finally:
+            cam.release()
+
+    def test_hikrobot_sdk_serial_gige_packet_and_set_warning(self):
+        """Selecting GigE serial configures GevSCPSPacketSize and warns on failed MV_CC_Set* calls."""
+        lifecycle, _, _ = self._install_mock_mvs_modules([], fail_width_set=True)
+        with self.assertLogs("utils.camera_source", level="WARNING") as logs:
+            cam = create_camera_source(
+                backend="sdk", serial_number="DA0000002", width=1280
+            )
+        try:
+            self.assertEqual(lifecycle["opened_serial"], "DA0000002")
+            self.assertEqual(lifecycle["int_params"].get("GevSCPSPacketSize"), 8164)
+            self.assertTrue(any("Width" in msg for msg in logs.output))
+        finally:
+            cam.release()
+
+        with self.assertRaises(RuntimeError):
+            create_camera_source(backend="sdk", serial_number="NON_EXISTENT")
+
+    def test_auto_mode_with_serial_rejects_missing_device(self):
+        """Explicit serial_number in auto mode must raise instead of falling back to OpenCV."""
+        lifecycle, _, _ = self._install_mock_mvs_modules([], device_count=0)
+        with self.assertRaises(RuntimeError):
+            create_camera_source(backend="auto", serial_number="DA0000002")
+        self.assertEqual(lifecycle["init_count"], 1)
+        self.assertEqual(lifecycle["finalize_count"], 1)
+
+
+# =============================================================================
 # MAIN — Run all tests
 # =============================================================================
 if __name__ == "__main__":
@@ -678,6 +1119,7 @@ if __name__ == "__main__":
     suite.addTests(loader.loadTestsFromTestCase(TestLauncherPortability))
     suite.addTests(loader.loadTestsFromTestCase(TestSourceCodeQuality))
     suite.addTests(loader.loadTestsFromTestCase(TestIntegration))
+    suite.addTests(loader.loadTestsFromTestCase(TestCameraSource))
 
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)

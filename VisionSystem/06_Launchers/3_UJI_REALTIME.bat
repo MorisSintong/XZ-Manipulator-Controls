@@ -6,6 +6,19 @@ echo  DETEKSI REAL-TIME KAMERA + UART STM32 (MOTION DIAGNOSTICS)
 echo  Tugas Akhir Machine Vision - Husein Alhamid (4212301035)
 echo ================================================================
 echo.
+echo.
+echo   Pilih sumber kamera:
+echo   [1] Auto (Hikrobot MVS SDK jika terpasang, fallback OpenCV)
+echo   [2] Kamera OpenCV (Webcam / USB UVC / RTSP / Video)
+echo   [3] Kamera SDK Hikrobot (MV-CE050-30UC / MVS)
+echo.
+set CAM_CHOICE=1
+set /p CAM_CHOICE="  Pilihan (1/2/3, default 1): "
+
+set CAM_BACKEND=auto
+if "%CAM_CHOICE%"=="2" set CAM_BACKEND=opencv
+if "%CAM_CHOICE%"=="3" set CAM_BACKEND=sdk
+
 set PYTHONIOENCODING=utf-8
 
 :: Auto-detect Python: prefer project .venv, then active venv/conda/system
@@ -22,6 +35,6 @@ if exist ".venv\Scripts\python.exe" (
     )
 )
 
-%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --source 0 --uart-port AUTO
+%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 --uart-port AUTO
 echo.
 pause
