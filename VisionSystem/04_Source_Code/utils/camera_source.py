@@ -31,6 +31,21 @@ _INITIALIZED_SDKS: set[Any] = set()
 _atexit_registered = False
 _MV_E_NODATA = 0x80000007
 
+_GRAB_STRATEGIES: dict[str, tuple[str, int]] = {
+    "one_by_one": ("MV_GrabStrategy_OneByOne", 0),
+    "latest": ("MV_GrabStrategy_LatestImagesOnly", 1),
+    "latest_only": ("MV_GrabStrategy_LatestImagesOnly", 1),
+    "latest_images": ("MV_GrabStrategy_LatestImages", 2),
+    "upcoming": ("MV_GrabStrategy_UpcomingImage", 3),
+}
+
+_WB_AUTO_MODES: dict[str, tuple[str, int]] = {
+    "off": ("Off", 0),
+    "continuous": ("Continuous", 1),
+    "once": ("Once", 2),
+}
+
+
 @dataclass(frozen=True)
 class HikrobotDeviceInfo:
     """Metadata perangkat kamera Hikrobot yang terdeteksi oleh MVS SDK."""
@@ -40,6 +55,20 @@ class HikrobotDeviceInfo:
     model_name: str
     serial_number: str
     user_defined_name: str = ""
+
+
+@dataclass(frozen=True)
+class FrameMetadata:
+    """Metadata hardware frame dari MVS SDK untuk sinkronisasi konveyor & deteksi drop."""
+
+    frame_num: int
+    dev_timestamp: int
+    host_timestamp_ms: int
+    lost_packets: int
+    width: int
+    height: int
+    pixel_type: int
+    dropped_frames: int = 0
 
 
 def _decode_c_char_array(raw_bytes: Any) -> str:
@@ -282,12 +311,20 @@ class BaseCameraSource:
 
     backend_name: str = "base"
     device_label: str = "Camera"
+    last_frame_metadata: FrameMetadata | None = None
 
     def is_opened(self) -> bool:
         raise NotImplementedError
 
     def read(self) -> tuple[bool, np.ndarray | None]:
         raise NotImplementedError
+
+    def read_with_metadata(
+        self,
+    ) -> tuple[bool, np.ndarray | None, FrameMetadata | None]:
+        """Baca frame BGR beserta metadata hardware terakhir (None untuk OpenCV)."""
+        ok, frame = self.read()
+        return ok, frame, (self.last_frame_metadata if ok else None)
 
     def release(self) -> None:
         raise NotImplementedError
@@ -366,13 +403,39 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         serial_number: str | None = None,
         width: int | None = None,
         height: int | None = None,
+        offset_x: int | None = None,
+        offset_y: int | None = None,
         fps: float | None = None,
         exposure_us: float | None = None,
         gain_db: float | None = None,
         pixel_format: str | None = None,
+        grab_strategy: str | None = "latest",
+        balance_white_auto: str | None = None,
+        user_set: str | None = None,
         timeout_ms: int = 1000,
         sdk_path: str | None = None,
     ):
+        if offset_x is not None and offset_x < 0:
+            raise ValueError(f"offset_x harus >= 0, diterima: {offset_x}")
+        if offset_y is not None and offset_y < 0:
+            raise ValueError(f"offset_y harus >= 0, diterima: {offset_y}")
+        if (
+            grab_strategy is not None
+            and grab_strategy.strip().lower() not in _GRAB_STRATEGIES
+        ):
+            raise ValueError(
+                f"grab_strategy tidak dikenal: {grab_strategy!r}. "
+                f"Pilihan: {sorted(_GRAB_STRATEGIES)}"
+            )
+        if (
+            balance_white_auto is not None
+            and balance_white_auto.strip().lower() not in _WB_AUTO_MODES
+        ):
+            raise ValueError(
+                f"balance_white_auto tidak dikenal: {balance_white_auto!r}. "
+                "Pilihan: 'Off', 'Once', 'Continuous'."
+            )
+
         self.timeout_ms = timeout_ms
         self._mvs = _load_mvs_modules(sdk_path)
         self._cam: Any = None
@@ -380,6 +443,8 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         self._grabbing = False
         self._convert_buf: Any = None
         self._convert_buf_size = 0
+        self._last_frame_num: int | None = None
+        self.last_frame_metadata: FrameMetadata | None = None
         self.device_info: HikrobotDeviceInfo | None = None
 
         self._bayer_to_bgr = self._build_bayer_map()
@@ -390,10 +455,15 @@ class HikrobotMVSCameraSource(BaseCameraSource):
                 serial_number=serial_number,
                 width=width,
                 height=height,
+                offset_x=offset_x,
+                offset_y=offset_y,
                 fps=fps,
                 exposure_us=exposure_us,
                 gain_db=gain_db,
                 pixel_format=pixel_format,
+                grab_strategy=grab_strategy,
+                balance_white_auto=balance_white_auto,
+                user_set=user_set,
             )
         except Exception:
             self.release()
@@ -431,10 +501,15 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         serial_number: str | None,
         width: int | None,
         height: int | None,
+        offset_x: int | None,
+        offset_y: int | None,
         fps: float | None,
         exposure_us: float | None,
         gain_db: float | None,
         pixel_format: str | None,
+        grab_strategy: str | None,
+        balance_white_auto: str | None,
+        user_set: str | None,
     ) -> None:
         MvCamera = self._mvs["MvCamera"]
         const_mod = self._mvs["const"]
@@ -518,6 +593,25 @@ class HikrobotMVSCameraSource(BaseCameraSource):
                     pkt_size & 0xFFFFFFFF,
                 )
 
+        # Muat profil kalibrasi UserSet dari flash kamera sebelum override parameter eksplisit
+        if user_set:
+            if self._try_set_enum_by_string("UserSetSelector", user_set):
+                if hasattr(cam, "MV_CC_SetCommandValue"):
+                    self._check_set(
+                        cam.MV_CC_SetCommandValue("UserSetLoad"),
+                        "UserSetLoad",
+                        user_set,
+                    )
+                else:
+                    logger.warning(
+                        "MV_CC_SetCommandValue tidak tersedia; UserSetLoad=%r dilewati.",
+                        user_set,
+                    )
+            else:
+                logger.warning(
+                    "Gagal mengatur parameter MVS UserSetSelector=%r.", user_set
+                )
+
         # Pastikan mode free-run (Trigger Off)
         trig_off = getattr(const_mod, "MV_TRIGGER_MODE_OFF", 0)
         self._check_set(
@@ -545,16 +639,31 @@ class HikrobotMVSCameraSource(BaseCameraSource):
                 if self._try_set_enum_by_string("PixelFormat", fmt):
                     break
 
-        # Sesuai panduan GenICam/MVS, reset OffsetX/OffsetY ke 0 sebelum mengubah Width/Height
-        if width is not None:
+        # Sesuai panduan GenICam/MVS, reset OffsetX/OffsetY ke 0 sebelum mengubah Width/Height,
+        # lalu terapkan OffsetX/OffsetY target setelah dimensi ROI baru disetel.
+        if width is not None or offset_x is not None:
             self._check_set(cam.MV_CC_SetIntValue("OffsetX", 0), "OffsetX", 0)
+        if height is not None or offset_y is not None:
+            self._check_set(cam.MV_CC_SetIntValue("OffsetY", 0), "OffsetY", 0)
+        if width is not None:
             self._check_set(
                 cam.MV_CC_SetIntValue("Width", int(width)), "Width", int(width)
             )
         if height is not None:
-            self._check_set(cam.MV_CC_SetIntValue("OffsetY", 0), "OffsetY", 0)
             self._check_set(
                 cam.MV_CC_SetIntValue("Height", int(height)), "Height", int(height)
+            )
+        if offset_x is not None and offset_x > 0:
+            self._check_set(
+                cam.MV_CC_SetIntValue("OffsetX", int(offset_x)),
+                "OffsetX",
+                int(offset_x),
+            )
+        if offset_y is not None and offset_y > 0:
+            self._check_set(
+                cam.MV_CC_SetIntValue("OffsetY", int(offset_y)),
+                "OffsetY",
+                int(offset_y),
             )
 
         if fps is not None:
@@ -585,6 +694,27 @@ class HikrobotMVSCameraSource(BaseCameraSource):
                 cam.MV_CC_SetFloatValue("Gain", float(gain_db)),
                 "Gain",
                 float(gain_db),
+            )
+
+        if balance_white_auto is not None:
+            wb_str, wb_int = _WB_AUTO_MODES[balance_white_auto.strip().lower()]
+            if not self._try_set_enum_by_string("BalanceWhiteAuto", wb_str):
+                self._check_set(
+                    cam.MV_CC_SetEnumValue("BalanceWhiteAuto", wb_int),
+                    "BalanceWhiteAuto",
+                    wb_str,
+                )
+
+        # Atur strategi buffer SDK (Windows-only pada MVS SDK; LatestImagesOnly mencegah lag konveyor)
+        if grab_strategy is not None and hasattr(cam, "MV_CC_SetGrabStrategy"):
+            const_name, default_val = _GRAB_STRATEGIES[grab_strategy.strip().lower()]
+            strategy_val = getattr(
+                const_mod, const_name, getattr(header_mod, const_name, default_val)
+            )
+            self._check_set(
+                cam.MV_CC_SetGrabStrategy(strategy_val),
+                "GrabStrategy",
+                grab_strategy,
             )
 
         ret = cam.MV_CC_StartGrabbing()
@@ -641,7 +771,34 @@ class HikrobotMVSCameraSource(BaseCameraSource):
             bgr = self._decode_frame_to_bgr(
                 raw_1d, st_out.pBufAddr, n_len, w, h, pix_type
             )
-            return (bgr is not None), bgr
+            if bgr is None:
+                return False, None
+
+            frame_num = int(getattr(frame_info, "nFrameNum", 0))
+            ts_high = int(getattr(frame_info, "nDevTimeStampHigh", 0))
+            ts_low = int(getattr(frame_info, "nDevTimeStampLow", 0))
+            host_ts = int(getattr(frame_info, "nHostTimeStamp", 0))
+            lost_pkts = int(getattr(frame_info, "nLostPacket", 0))
+            dropped = 0
+            if (
+                self._last_frame_num is not None
+                and frame_num > self._last_frame_num + 1
+            ):
+                dropped = frame_num - self._last_frame_num - 1
+            if frame_num > 0 or self._last_frame_num is not None:
+                self._last_frame_num = frame_num
+
+            self.last_frame_metadata = FrameMetadata(
+                frame_num=frame_num,
+                dev_timestamp=(ts_high << 32) | (ts_low & 0xFFFFFFFF),
+                host_timestamp_ms=host_ts,
+                lost_packets=lost_pkts,
+                width=w,
+                height=h,
+                pixel_type=pix_type,
+                dropped_frames=dropped,
+            )
+            return True, bgr
         finally:
             self._cam.MV_CC_FreeImageBuffer(st_out)
 
@@ -817,10 +974,15 @@ def create_camera_source(
     serial_number: str | None = None,
     width: int | None = None,
     height: int | None = None,
+    offset_x: int | None = None,
+    offset_y: int | None = None,
     fps: float | None = None,
     exposure_us: float | None = None,
     gain_db: float | None = None,
     pixel_format: str | None = None,
+    grab_strategy: str | None = "latest",
+    balance_white_auto: str | None = None,
+    user_set: str | None = None,
     sdk_path: str | None = None,
 ) -> BaseCameraSource:
     """
@@ -839,10 +1001,15 @@ def create_camera_source(
             serial_number=serial_number,
             width=width,
             height=height,
+            offset_x=offset_x,
+            offset_y=offset_y,
             fps=fps,
             exposure_us=exposure_us,
             gain_db=gain_db,
             pixel_format=pixel_format,
+            grab_strategy=grab_strategy,
+            balance_white_auto=balance_white_auto,
+            user_set=user_set,
             sdk_path=sdk_path,
         )
 
@@ -859,10 +1026,15 @@ def create_camera_source(
                 serial_number=serial_number,
                 width=width,
                 height=height,
+                offset_x=offset_x,
+                offset_y=offset_y,
                 fps=fps,
                 exposure_us=exposure_us,
                 gain_db=gain_db,
                 pixel_format=pixel_format,
+                grab_strategy=grab_strategy,
+                balance_white_auto=balance_white_auto,
+                user_set=user_set,
                 sdk_path=sdk_path,
             )
 
@@ -883,10 +1055,15 @@ def create_camera_source(
                 serial_number=serial_number,
                 width=width,
                 height=height,
+                offset_x=offset_x,
+                offset_y=offset_y,
                 fps=fps,
                 exposure_us=exposure_us,
                 gain_db=gain_db,
                 pixel_format=pixel_format,
+                grab_strategy=grab_strategy,
+                balance_white_auto=balance_white_auto,
+                user_set=user_set,
                 sdk_path=sdk_path,
             )
 

@@ -8,6 +8,7 @@ from .angle_calculator import (
 )
 from .camera_source import (
     BaseCameraSource,
+    FrameMetadata,
     HikrobotDeviceInfo,
     HikrobotMVSCameraSource,
     OpenCVCameraSource,
@@ -28,6 +29,7 @@ from .uart_protocol import (
 __all__ = [
     "BaseCameraSource",
     "ConveyorTracker",
+    "FrameMetadata",
     "HikrobotDeviceInfo",
     "HikrobotMVSCameraSource",
     "KoneksiUART",

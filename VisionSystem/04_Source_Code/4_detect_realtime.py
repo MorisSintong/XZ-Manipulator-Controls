@@ -99,10 +99,15 @@ def detect_realtime(args):
             serial_number=args.camera_serial,
             width=args.width,
             height=args.height,
+            offset_x=args.offset_x,
+            offset_y=args.offset_y,
             fps=args.fps,
             exposure_us=args.exposure,
             gain_db=args.gain,
             pixel_format=args.pixel_format,
+            grab_strategy=args.grab_strategy,
+            balance_white_auto=args.wb_auto,
+            user_set=args.user_set,
             sdk_path=args.sdk_path,
         )
     except (RuntimeError, OSError, ImportError, ValueError) as exc:
@@ -120,11 +125,20 @@ def detect_realtime(args):
         print(f"  Active Camera : {cap.device_label}")
 
         if cap.backend_name == "opencv" and any(
-            v is not None for v in (args.exposure, args.gain, args.pixel_format)
+            v is not None
+            for v in (
+                args.exposure,
+                args.gain,
+                args.pixel_format,
+                args.offset_x,
+                args.offset_y,
+                args.wb_auto,
+                args.user_set,
+            )
         ):
             print(
-                "[WARN] Parameter --exposure/--gain/--pixel-format hanya berlaku untuk backend SDK "
-                "dan diabaikan pada OpenCV."
+                "[WARN] Parameter khusus SDK (--exposure/--gain/--pixel-format/--offset-x/"
+                "--offset-y/--wb-auto/--user-set) diabaikan pada OpenCV."
             )
 
         # Inisialisasi UART ke STM32
@@ -383,6 +397,18 @@ if __name__ == "__main__":
         "--height", type=int, default=None, help="Tinggi resolusi kamera (opsional)"
     )
     parser.add_argument(
+        "--offset-x",
+        type=int,
+        default=None,
+        help="OffsetX ROI hardware kamera SDK dalam piksel (opsional)",
+    )
+    parser.add_argument(
+        "--offset-y",
+        type=int,
+        default=None,
+        help="OffsetY ROI hardware kamera SDK dalam piksel (opsional)",
+    )
+    parser.add_argument(
         "--fps", type=float, default=None, help="Target FPS kamera (opsional)"
     )
     parser.add_argument(
@@ -402,6 +428,26 @@ if __name__ == "__main__":
         type=str,
         default=None,
         help="PixelFormat SDK, mis. BGR8Packed / BayerGR8 (opsional)",
+    )
+    parser.add_argument(
+        "--grab-strategy",
+        type=str,
+        default="latest",
+        choices=["latest", "one_by_one", "latest_images", "upcoming"],
+        help="Strategi antrian buffer MVS SDK (default: latest untuk lag minimum)",
+    )
+    parser.add_argument(
+        "--wb-auto",
+        type=str,
+        default=None,
+        choices=["Off", "Once", "Continuous"],
+        help="Mode BalanceWhiteAuto kamera SDK: Off / Once / Continuous (opsional)",
+    )
+    parser.add_argument(
+        "--user-set",
+        type=str,
+        default=None,
+        help="Muat profil UserSet tersimpan di flash kamera SDK, mis. UserSet1 (opsional)",
     )
     parser.add_argument(
         "--list-cameras",

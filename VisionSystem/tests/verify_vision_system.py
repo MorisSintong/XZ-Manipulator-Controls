@@ -681,6 +681,7 @@ class TestCameraSource(unittest.TestCase):
         fail_start_grabbing: bool = False,
         raise_stop_grabbing: bool = False,
         truncate_frame_len: int | None = None,
+        frame_metadata_seq: list[dict[str, int]] | None = None,
         optimal_pkt_size: int = 8164,
     ):
         import ctypes
@@ -745,9 +746,13 @@ class TestCameraSource(unittest.TestCase):
                 ("nWidth", ctypes.c_uint16),
                 ("nHeight", ctypes.c_uint16),
                 ("enPixelType", ctypes.c_uint32),
+                ("nFrameNum", ctypes.c_uint32),
+                ("nDevTimeStampHigh", ctypes.c_uint32),
+                ("nDevTimeStampLow", ctypes.c_uint32),
+                ("nHostTimeStamp", ctypes.c_int64),
                 ("nFrameLen", ctypes.c_uint32),
+                ("nLostPacket", ctypes.c_uint32),
             ]
-
         class MV_FRAME_OUT(ctypes.Structure):
             _fields_ = [
                 ("pBufAddr", ctypes.POINTER(ctypes.c_ubyte)),
@@ -799,10 +804,16 @@ class TestCameraSource(unittest.TestCase):
             "closed": False,
             "destroyed": False,
             "pixel_formats_tried": [],
+            "enum_str_calls": [],
+            "enum_int_calls": [],
+            "commands": [],
+            "config_ops": [],
+            "grab_strategy": None,
             "int_params": {},
             "int_param_order": [],
             "converted_via_sdk": 0,
         }
+
         class FakeMvCamera:
             @staticmethod
             def MV_CC_Initialize():
@@ -842,15 +853,31 @@ class TestCameraSource(unittest.TestCase):
                 return optimal_pkt_size
 
             def MV_CC_SetEnumValue(self, key, val):
+                lifecycle["enum_int_calls"].append((key, val))
+                lifecycle["config_ops"].append(("enum_int", key, val))
                 return 0
 
             def MV_CC_SetEnumValueByString(self, key, val):
-                lifecycle["pixel_formats_tried"].append((key, val))
+                if key == "PixelFormat":
+                    lifecycle["pixel_formats_tried"].append((key, val))
+                lifecycle["enum_str_calls"].append((key, val))
+                lifecycle["config_ops"].append(("enum_str", key, val))
+                return 0
+
+            def MV_CC_SetCommandValue(self, key):
+                lifecycle["commands"].append(key)
+                lifecycle["config_ops"].append(("cmd", key, None))
+                return 0
+
+            def MV_CC_SetGrabStrategy(self, strategy):
+                lifecycle["grab_strategy"] = strategy
+                lifecycle["config_ops"].append(("grab_strategy", strategy, None))
                 return 0
 
             def MV_CC_SetIntValue(self, key, val):
                 lifecycle["int_params"][key] = val
                 lifecycle["int_param_order"].append((key, val))
+                lifecycle["config_ops"].append(("int", key, val))
                 if fail_width_set and key == "Width":
                     return 0x80000102
                 return 0
@@ -859,9 +886,11 @@ class TestCameraSource(unittest.TestCase):
                 return 0
 
             def MV_CC_SetFloatValue(self, key, val):
+                lifecycle["config_ops"].append(("float", key, val))
                 return 0
 
             def MV_CC_StartGrabbing(self):
+                lifecycle["config_ops"].append(("cmd", "StartGrabbing", None))
                 if fail_start_grabbing:
                     return 0x80000008
                 return 0
@@ -869,7 +898,8 @@ class TestCameraSource(unittest.TestCase):
             def MV_CC_GetImageBuffer(self, st_out, timeout_ms):
                 if self._idx >= len(frames_to_emit):
                     return 0x80000007
-                pix_type, arr = frames_to_emit[self._idx]
+                cur_idx = self._idx
+                pix_type, arr = frames_to_emit[cur_idx]
                 self._idx += 1
                 flat = np.ascontiguousarray(arr, dtype=np.uint8).ravel()
                 buf = (ctypes.c_ubyte * flat.size).from_buffer_copy(flat)
@@ -881,7 +911,17 @@ class TestCameraSource(unittest.TestCase):
                 st_out.stFrameInfo.nFrameLen = (
                     truncate_frame_len if truncate_frame_len is not None else flat.size
                 )
+                if frame_metadata_seq and cur_idx < len(frame_metadata_seq):
+                    meta = frame_metadata_seq[cur_idx]
+                    st_out.stFrameInfo.nFrameNum = meta.get("frame_num", cur_idx + 1)
+                    st_out.stFrameInfo.nDevTimeStampHigh = meta.get("ts_high", 0)
+                    st_out.stFrameInfo.nDevTimeStampLow = meta.get("ts_low", 0)
+                    st_out.stFrameInfo.nHostTimeStamp = meta.get("host_ts", 0)
+                    st_out.stFrameInfo.nLostPacket = meta.get("lost_packets", 0)
+                else:
+                    st_out.stFrameInfo.nFrameNum = cur_idx + 1
                 return 0
+
             def MV_CC_ConvertPixelType(self, param):
                 lifecycle["converted_via_sdk"] += 1
                 size = int(param.nWidth) * int(param.nHeight) * 3
@@ -902,6 +942,7 @@ class TestCameraSource(unittest.TestCase):
                 if raise_stop_grabbing:
                     raise RuntimeError("stop grabbing failed")
                 return 0
+
             def MV_CC_CloseDevice(self):
                 lifecycle["closed"] = True
                 return 0
@@ -951,8 +992,9 @@ class TestCameraSource(unittest.TestCase):
             cam = create_camera_source(backend="opencv", source=str(vid_path))
             self.assertIsInstance(cam, OpenCVCameraSource)
             self.assertTrue(cam.is_opened())
-            ok, frame_out = cam.read()
+            ok, frame_out, meta = cam.read_with_metadata()
             self.assertTrue(ok)
+            self.assertIsNone(meta)
             assert frame_out is not None
             self.assertEqual(frame_out.shape, (48, 64, 3))
             cam.release()
@@ -1177,15 +1219,129 @@ class TestCameraSource(unittest.TestCase):
                 create_camera_source(backend="sdk", source=bad_source)
 
     def test_roi_resets_offset_before_width_height(self):
-        """Setting Width/Height must reset OffsetX/OffsetY to 0 first per GenICam/MVS rules."""
+        """Setting Width/Height/OffsetX/OffsetY must reset offsets to 0, apply size, then apply offsets."""
         lifecycle, _, _ = self._install_mock_mvs_modules([])
-        cam = create_camera_source(backend="sdk", width=1280, height=720)
+        cam = create_camera_source(
+            backend="sdk", width=1280, height=720, offset_x=320, offset_y=240
+        )
         try:
             order = lifecycle["int_param_order"]
             self.assertLess(order.index(("OffsetX", 0)), order.index(("Width", 1280)))
+            self.assertLess(order.index(("Width", 1280)), order.index(("OffsetX", 320)))
             self.assertLess(order.index(("OffsetY", 0)), order.index(("Height", 720)))
+            self.assertLess(order.index(("Height", 720)), order.index(("OffsetY", 240)))
         finally:
             cam.release()
+
+        with self.assertRaises(ValueError):
+            create_camera_source(backend="sdk", offset_x=-16)
+        with self.assertRaises(ValueError):
+            create_camera_source(backend="sdk", offset_y=-8)
+
+    def test_grab_strategy_latest_and_validation(self):
+        """Default grab_strategy configures LatestImagesOnly (1) before StartGrabbing and rejects invalid values."""
+        lifecycle, _, _ = self._install_mock_mvs_modules([])
+        cam = create_camera_source(backend="sdk")
+        try:
+            self.assertEqual(lifecycle["grab_strategy"], 1)
+            ops = lifecycle["config_ops"]
+            self.assertLess(
+                ops.index(("grab_strategy", 1, None)),
+                ops.index(("cmd", "StartGrabbing", None)),
+            )
+        finally:
+            cam.release()
+
+        lifecycle2, _, _ = self._install_mock_mvs_modules([])
+        cam2 = create_camera_source(backend="sdk", grab_strategy="one_by_one")
+        try:
+            self.assertEqual(lifecycle2["grab_strategy"], 0)
+        finally:
+            cam2.release()
+
+        with self.assertRaises(ValueError):
+            create_camera_source(backend="sdk", grab_strategy="invalid_mode")
+
+    def test_frame_metadata_timestamps_and_dropped_frame_detection(self):
+        """read_with_metadata exposes hardware timestamps, sequence numbers, and dropped-frame gaps."""
+        f1 = np.full((16, 20, 3), 50, dtype=np.uint8)
+        f2 = np.full((16, 20, 3), 100, dtype=np.uint8)
+        meta_seq = [
+            {
+                "frame_num": 10,
+                "ts_high": 0x00000002,
+                "ts_low": 0x00000010,
+                "host_ts": 1700000000100,
+                "lost_packets": 0,
+            },
+            {
+                "frame_num": 13,  # skipped frames 11 and 12 -> 2 dropped
+                "ts_high": 0x00000002,
+                "ts_low": 0x00000040,
+                "host_ts": 1700000000200,
+                "lost_packets": 1,
+            },
+        ]
+        self._install_mock_mvs_modules(
+            [(0x02180015, f1), (0x02180015, f2)], frame_metadata_seq=meta_seq
+        )
+        cam = create_camera_source(backend="sdk")
+        try:
+            ok1, img1, m1 = cam.read_with_metadata()
+            self.assertTrue(ok1)
+            self.assertIsNotNone(img1)
+            assert m1 is not None
+            self.assertEqual(m1.frame_num, 10)
+            self.assertEqual(m1.dev_timestamp, (2 << 32) | 0x10)
+            self.assertEqual(m1.host_timestamp_ms, 1700000000100)
+            self.assertEqual(m1.lost_packets, 0)
+            self.assertEqual(m1.dropped_frames, 0)
+            self.assertEqual(cam.last_frame_metadata, m1)
+
+            ok2, img2, m2 = cam.read_with_metadata()
+            self.assertTrue(ok2)
+            self.assertIsNotNone(img2)
+            assert m2 is not None
+            self.assertEqual(m2.frame_num, 13)
+            self.assertEqual(m2.dropped_frames, 2)
+            self.assertEqual(m2.lost_packets, 1)
+            self.assertEqual(m2.width, 20)
+            self.assertEqual(m2.height, 16)
+        finally:
+            cam.release()
+
+    def test_user_set_load_order_and_white_balance_lock(self):
+        """UserSetLoad executes before explicit overrides, and BalanceWhiteAuto locks WB mode."""
+        lifecycle, _, _ = self._install_mock_mvs_modules([])
+        cam = create_camera_source(
+            backend="sdk",
+            user_set="UserSet1",
+            exposure_us=500.0,
+            balance_white_auto="Off",
+        )
+        try:
+            ops = lifecycle["config_ops"]
+            self.assertIn(("enum_str", "UserSetSelector", "UserSet1"), ops)
+            self.assertIn(("cmd", "UserSetLoad", None), ops)
+            self.assertIn(("enum_str", "BalanceWhiteAuto", "Off"), ops)
+            self.assertLess(
+                ops.index(("enum_str", "UserSetSelector", "UserSet1")),
+                ops.index(("cmd", "UserSetLoad", None)),
+            )
+            self.assertLess(
+                ops.index(("cmd", "UserSetLoad", None)),
+                ops.index(("float", "ExposureTime", 500.0)),
+            )
+            self.assertLess(
+                ops.index(("cmd", "UserSetLoad", None)),
+                ops.index(("enum_str", "BalanceWhiteAuto", "Off")),
+            )
+        finally:
+            cam.release()
+
+        with self.assertRaises(ValueError):
+            create_camera_source(backend="sdk", balance_white_auto="InvalidWB")
+
 
 # =============================================================================
 # MAIN — Run all tests
