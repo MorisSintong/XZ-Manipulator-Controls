@@ -15,9 +15,9 @@ The automated quality control and sorting cell integrates three synchronized lay
    - Real-time detection of electrolytic capacitors moving along the conveyor belt.
    - Continuous orientation angle calculation ($[0^\circ, 360^\circ)$) via `cv2.minAreaRect` with PCA-moment fallback (`utils/angle_calculator.py`).
    - Polarity determination (two-point brightness comparison at 60% half-length along the major axis).
-   - Centroid-based conveyor tracking with a one-shot inspection-line trigger latch per track to prevent duplicate triggers.
-   - Default pixel-to-millimeter mapping uses configured per-axis scales and origin offsets. The mapper supports an optional homography, but the live launcher does not load a calibrated homography file.
-   - The $\pm 2.5^\circ$ orientation result is covered by synthetic tests; physical accuracy remains unqualified.
+   - Centroid-based conveyor tracking with a one-shot inspection-line trigger latch, circular-median angle smoothing (`--angle-window`), invalid `<5×5 px` ROI guard (`UKUR GAGAL`), born-below-line re-ID suppression, and capped `untrigger()` retry (`max_retries=5`) on transient UART rejection.
+   - Pixel-to-millimeter mapping supports per-axis scales (`--px-per-mm-x`/`--px-per-mm-y`) or a calibrated 3×3 homography (`--homography <file.json|.npy>`, generated via `calibrate_homography.py` or `tools/interactive_homography.py` / `9_KALIBRASI_HOMOGRAPHY.bat`).
+   - The $\pm 2.5^\circ$ orientation result is covered by synthetic ROI tests (errors $\le 0.17^\circ$ across $15^\circ\text{–}135^\circ$); physical accuracy on real conveyor crops remains unqualified.
    - Packet assembly with CRC16 and transmission via high-speed UART (or planned migration to the portable TinyUSB USB-C CDC module) to the motion controller.
 2. **Motion & Actuation Layer (BTT SKR Octopus Pro V1.1 / STM32H723ZET6):**
    - Physical socket mapping (see [`docs/hardware/wiring.md`](../hardware/wiring.md)): X-axis (`motor=1`, `TIM5`) on `MOTOR0`, Z-axis (`motor=0`, `TIM2`) on `MOTOR1`, and provisioned Rotation ($\theta$-axis, `motor=2`, initialized disabled) on `MOTOR2_1`.
@@ -68,9 +68,9 @@ flowchart TD
 - **Inputs:** Live frames from a perpendicular overhead camera; resolution and frame rate depend on the selected camera and host.
 - **Processing:**
   - Bounding box inference via trained YOLO weights.
-  - Default pixel-to-millimeter mapping uses configured per-axis scales and origin offsets. The mapper supports an optional homography, but the live launcher does not load a calibrated homography file.
-  - `cv2.minAreaRect` (with PCA-moment fallback) estimates orientation $\theta \in [0.0^\circ, 360.0^\circ)$. The $\pm 2.5^\circ$ result is covered by synthetic ROI tests; physical accuracy remains unqualified.
-  - Centroid tracking with a one-shot inspection-line trigger latch so each tracked capacitor triggers once as it crosses the inspection threshold line.
+  - Pixel-to-millimeter mapping via configured per-axis scales or calibrated 3×3 homography (`--homography`), plus standalone bench debug/capture tools in `04_Source_Code/tools/`.
+  - `cv2.minAreaRect` (with PCA-moment fallback) estimates orientation $\theta \in [0.0^\circ, 360.0^\circ)$, with `UKUR GAGAL` rejection for empty/`<5×5 px` ROIs. Synthetic ROI tests pass within $\le 0.17^\circ$; physical accuracy remains unqualified.
+  - Centroid tracking with a one-shot inspection-line trigger latch, circular-median angle smoothing (`--angle-window`), and capped `untrigger()` retries on transient UART admission failure.
 - **Outputs:** Framed binary telemetry packet dispatched to STM32.
 
 ### B. Motion Controller Firmware (`MotorControls/MotionFirmware/`)
@@ -80,6 +80,7 @@ flowchart TD
   - **`stallguard_cli`:** Interactive ASCII console (`USART2` + SEGGER RTT) for two-end StallGuard4 homing, travel calibration, and `soft`/`bounce` axis cycling.
   - **`z_bounce_emulation`:** Single-axis Z bounce responder (`Z` on `MOTOR1`) and hybrid binary/ASCII UART parser used by the emulation harness and protocol validation tests.
   - **`usb_cdc` (portable module + standalone test app):** Reusable TinyUSB `USB1_OTG_HS` CDC module (`PA11`/`PA12`, `HSI48+CRS`, `PA9` VBUS bypass, NVIC prio `5`) ready to drop into any of the profiles above via `add_usb_cdc_module()`.
+  - **`xz_firmware` (Stage 4 production profile):** Full 18-state X/Z/R pick-rotate-place sequencer with OMRON PLC hardware trigger handshake (`XZ_STATE_WAIT_PLC` on `PC5`, conveyor hold `XZ_PLC_READY` on `PA8`/`FAN0`), vacuum dwell/cutoff safety (`XZ_VACUUM_MAX_ON_MS`), 18-byte binary UART/USB-CDC parser, and probe-agnostic SEGGER RTT Channel 0 NDJSON telemetry (see [`Apps/xz_firmware/README.md`](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md)).
 - In `motion_diagnostics`, the firmware validates 18-byte binary frames, homes Z upward then X, and executes an absolute X move followed by configured Z down/dwell/up phases only when readiness and bounds allow.
 - AS5600 samples (`I2C1` / `I2C4`) and driver evidence (`SPI1`) are collected by the foreground executor; timer-compare ISRs (`TIM2` / `TIM5`) generate the step edges.
 - Conveyor Y, class, angle, and servo correction are echoed in diagnostic records; the current profile does not perform conveyor timing prediction, suction, bin selection, or servo control.
@@ -119,10 +120,10 @@ The sequence below describes the target workcell workflow; it is not fully imple
 
 | Stage | Scope & Hardware State | Objectives & Verification Milestones |
 | :--- | :--- | :--- |
-| **Stage 1 — Core Bring-Up** *(Current)* | Steppers + TMC2240 drivers ready; J-Link OB SWD (`J72`) + USB-C CDC (`PA11`/`PA12`) verified | Validate TMC2240 `SPI1` comms, motor current/polarity, StallGuard4 sensorless homing (`stallguard_cli`), and reliable USB-C Virtual COM (`XZ-MotionControls` via `Apps/usb_cdc/`). |
-| **Stage 2 — AS5600 Closed-Loop Diagnostics** | Dual AS5600 encoders installed on X (`I2C1`) and Z (`I2C4`) | Verify magnet health (`MD`/`ML`/`MH`, `AGC` margin), confirm `encoder_sign` and `enc_ratio`, eliminate continuity gaps (`>10 ms`), and capture 3-way move evidence (`motion_diagnostics` + `tools/diag`) to measure bidirectional repeatability (`AP`/`RP`). |
-| **Stage 3 — USB-C CDC Migration & High-Rate Telemetry** | Drop [`Apps/usb_cdc/`](../../MotorControls/MotionFirmware/Apps/usb_cdc/README.md) into active motion profiles (`add_usb_cdc_module()`) | Replace physical `USART2` dependency (`115200` baud) with `12 Mbps` Full-Speed USB-C CDC so `J68`-removed 24 V runs keep full bidirectional command/telemetry, plus optional `200–500 Hz` live waveform streaming. |
-| **Stage 4 — Full Vision-to-Motion Sorting** | Vacuum solenoid, $\theta$ axis, calibrated camera homography & OMRON PLC interlock | Implement closed-loop residual step trim/recovery, qualify physical `SAFE_Z`/`PICK_DEPTH` and end-effector timing, and execute full end-to-end capacitor pick-rotate-place trials. |
+| **Stage 1 — Core Bring-Up** *(Done)* | Steppers + TMC2240 drivers ready; J-Link OB SWD (`J72`) + USB-C CDC (`PA11`/`PA12`) verified | Validated TMC2240 `SPI1` comms, motor current/polarity, StallGuard4 sensorless homing (`stallguard_cli`), and USB-C Virtual COM (`XZ-MotionControls` via `Apps/usb_cdc/`). |
+| **Stage 2 — AS5600 Closed-Loop Diagnostics** *(Done)* | Dual AS5600 encoders installed on X (`I2C1`) and Z (`I2C4`) | Verified magnet health (`MD`/`ML`/`MH`, `AGC` margin), Flash Sector 3 LUT calibration (`CAL_FLASH`), and 500–992 Hz SEGGER RTT Ch 1 diagnostics (`docs/testing/records/`). |
+| **Stage 3 — USB-C CDC & High-Rate Telemetry** *(Done)* | Portable [`Apps/usb_cdc/`](../../MotorControls/MotionFirmware/Apps/usb_cdc/README.md) + SEGGER RTT Ch 0/1 | `12 Mbps` Full-Speed USB-C CDC + probe-agnostic RTT Ch 0 NDJSON telemetry (`xz_firmware`) and 500–992 Hz RTT Ch 1 binary capture (`stallguard_cli`). |
+| **Stage 4 — Full Vision-to-Motion Sorting** *(Firmware & Vision Ready; Hardware Qualification Pending)* | `Apps/xz_firmware/` + `VisionSystem/` homography/smoothing/debug toolkit + OMRON PLC interlock | Qualify physical Z/R direction, `bounds_confirmed=true`, `SAFE_Z`/`PICK_DEPTH`, vacuum/PLC wiring, and execute end-to-end capacitor pick-rotate-place trials. |
 
 ### B. Diagnostic Data Available Once AS5600 Encoders Are Wired
 

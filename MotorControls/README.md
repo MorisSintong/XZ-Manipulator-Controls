@@ -11,11 +11,12 @@ MotorControls/
 ├── Drivers/
 │   ├── AS5600/                      # MISRA C-oriented 12-bit magnetic rotary encoder driver
 │   ├── SEGGER_RTT/                  # SEGGER Real-Time Transfer telemetry library
-│   └── TMC2240-Driver/              # Trinamic TMC2240 SPI stepper driver package
+│   ├── TMC2240-Driver/              # Trinamic TMC2240 SPI stepper driver package
+│   └── tinyusb/                     # Portable TinyUSB stack for STM32H7 USB1_OTG_HS CDC
 ├── Emulation/                       # In-process Python MockFirmwareServer for offline UART protocol checks
 ├── MotionFirmware/                  # STM32CubeMX + CMake multi-profile H723 firmware suite
-│   ├── Apps/                        # motion_diagnostics, stallguard_cli & z_bounce_emulation
-│   └── tools/                       # Host Python bench CLI (diag/) & BTT bootloader binary (btt_bootloader/)
+│   ├── Apps/                        # xz_firmware, motion_diagnostics, stallguard_cli, z_bounce_emulation, usb_cdc, motion_characterization, as5600_tuner
+│   └── tools/                       # Host Python bench CLI (diag/) & BTT bootloader DFU guide PDF (btt_bootloader/)
 ├── matlab/                          # MATLAB/Simulink plant models, analysis scripts & thesis figures
 └── tests/
     └── emulation/                   # Automated STM32 UART protocol verification test suite

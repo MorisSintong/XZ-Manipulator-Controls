@@ -24,6 +24,8 @@ Direktori ini berisi matriks perencanaan, skenario uji, lembar data pengukuran, 
   Diagnostik menyeluruh 5-fase berbasis **SEGGER RTT Channel 1** (`75.477` sampel @ `500–992 Hz`, `0` drop) pasca-kalibrasi ulang `cal_lut x 6` (`X LUT 0.076° RMS`, bullseye `< ±0.02 mm`, koordinasi simultan 3-sumbu `X+Z+R` `TIM23`, serta repeatability 17-siklus) lengkap dengan 8 figur dan replay Rerun `.rrd`.
 - **[`records/rtt_bench_extended_20261208/README.md`](records/rtt_bench_extended_20261208/README.md)**:  
   Karakterisasi bangku pra-perakitan 5-fase (`149.416` sampel @ `500 Hz`, `0` drop): persistensi `CAL_FLASH` lintas cold-reset, peta 2D `SG4` arus × kecepatan (`400..1200 mA`), amplop kecepatan/akselerasi hingga `1800 deg/s` & `21.6 kdeg/s²` (resonansi Z `~540 deg/s`), sweep sumbu R `TIM23` (`TPWMTHRS = 120 deg/s`), thermal soak 3-menit, serta replay Rerun `.rrd` dengan **3D Workbench Digital Twin**, **3D SG4 Landscape**, dan **2D Rotor Cockpit HUD**.
+- **[`records/rtt_assembled_full_diagnostics_20261210/README.md`](records/rtt_assembled_full_diagnostics_20261210/README.md)**:  
+  Diagnostik penuh pasca-perakitan (2026-12-10) berbasis SEGGER RTT pada rangka mekanik terpasang.
 - **[`test_methodology.md`](test_methodology.md)**: Hierarki pengujian V-model (Level 1–4), kebijakan transport akuisisi data **SEGGER RTT vs. UART**, serta perintah verifikasi otomatis; prosedur verifikasi firmware dan rencana uji bangku juga dirangkum pada [bagian 7 desain motion diagnostics](../architecture/motion_diagnostics_design.md#7-verification-and-bench-plan).
 
 ---
@@ -71,9 +73,12 @@ ctest --test-dir MotorControls\MotionFirmware\Apps\stallguard_cli\tests\build-ho
 uv run --project packages\motion_diagnostics pytest packages\motion_diagnostics\tests
 uv run --project MotorControls\MotionFirmware\tools\diag pytest MotorControls\MotionFirmware\tools\diag\tests
 
-# 4. Verifikasi pipeline VisionSystem (PCA sudut kontinu, CRC16, debounce & transport biner)
+# 4. Verifikasi pipeline VisionSystem (35 uji di verify_vision_system.py: sudut kontinu, circular median, homography 3x3, UKUR GAGAL, untrigger, CRC16, launcher; 18 pytest: transport biner + tools headless)
 uv run --project VisionSystem python VisionSystem\tests\verify_vision_system.py
 uv run --project VisionSystem pytest VisionSystem\tests
+
+# 4b. Host CTest untuk firmware produksi Stage 4 (xz_firmware)
+just test-host-xz
 
 # 5. Verifikasi protokol UART STM32 & Emulasi Mock (11 test cases)
 uv run --project VisionSystem python MotorControls\tests\emulation\run_tests.py --mode mock
@@ -89,4 +94,4 @@ cmake --build MotorControls\Drivers\TMC2240-Driver\Tests\build-host
 ctest --test-dir MotorControls\Drivers\TMC2240-Driver\Tests\build-host --output-on-failure
 ```
 
-> **Next Steps (Full Mechanical Assembly & Unified `XZ-MotionFirmware`):** Telemetri **SEGGER RTT Channel 1 (500–992 Hz, 0 drop)**, karakterisasi bangku 3-sumbu pra-perakitan, *delay-compensated slip watchdog*, dan *end-of-move micro-trim* telah selesai di `stallguard_cli`. Langkah berikutnya adalah perakitan mekanik penuh, commissioning berbeban (homing StallGuard4, resonansi berbeban, verifikasi `diag` watchdog/trim), lalu membangun firmware produksi terpadu (`XZ-MotionFirmware`) yang menggabungkan modul gerak matang tersebut dengan parser UART 18-byte `VisionSystem` + kamera.
+> **Next Steps (Hardware Qualification on Assembled Cell):** Telemetri **SEGGER RTT Channel 1 (500–992 Hz, 0 drop)**, firmware produksi Stage 4 (`Apps/xz_firmware/` dengan sequencer 18-state, handshake PLC `PC5`/`PA8`, dan telemetri RTT Ch 0 NDJSON), serta pipeline `VisionSystem/` (homography 3×3, *circular-median smoothing*, penjaga ROI `UKUR GAGAL`, dan alat bantu debug `04_Source_Code/tools/`) sudah selesai dan lulus seluruh uji host offline. Langkah berikutnya adalah kualifikasi perangkat keras penuh (konfirmasi arah Z/R, `bounds_confirmed`, kalibrasi kamera lapangan, dan uji sortasi *end-to-end*).

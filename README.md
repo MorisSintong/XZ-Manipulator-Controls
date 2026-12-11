@@ -68,14 +68,14 @@ XZ-Manipulator-Controls/
 | **[`Hardware/BIGTREETECH-OCTOPUS-Pro/`](Hardware/BIGTREETECH-OCTOPUS-Pro/)** | Official BTT Octopus Pro V1.1 schematics, pinouts & hardware manual (git submodule) | [`docs/hardware/wiring.md`](docs/hardware/wiring.md) |
 | **[`legacy/`](legacy/README.md)** | Archived `NUCLEO-F446RE` schematics/PCB (`XZ-Controller`), datasheets, and F446 TMC2240 examples | [`legacy/README.md`](legacy/README.md) |
 | **[`MotorControls/`](MotorControls/)** | Embedded STM32 subsystem (multi-profile H723 firmware, drivers, emulation & host CLI) | [`MotorControls/README.md`](MotorControls/README.md) |
-| ├── **[`MotionFirmware/`](MotorControls/MotionFirmware/)** | STM32H723ZET6 CMake/Ninja suite (`motion_diagnostics`, `stallguard_cli`, `z_bounce_emulation`, `usb_cdc`, `motion_characterization`, `as5600_tuner`), flash/DFU scripts & BTT bootloader (`tools/btt_bootloader/`) | [`MotionFirmware/README.md`](MotorControls/MotionFirmware/README.md), [`Apps/usb_cdc/README.md`](MotorControls/MotionFirmware/Apps/usb_cdc/README.md) |
+| ├── **[`MotionFirmware/`](MotorControls/MotionFirmware/)** | STM32H723ZET6 CMake/Ninja suite (`xz_firmware`, `motion_diagnostics`, `stallguard_cli`, `z_bounce_emulation`, `usb_cdc`, `motion_characterization`, `as5600_tuner`), flash/DFU scripts & BTT bootloader guide (`tools/btt_bootloader/`) | [`MotionFirmware/README.md`](MotorControls/MotionFirmware/README.md), [`Apps/xz_firmware/README.md`](MotorControls/MotionFirmware/Apps/xz_firmware/README.md), [`Apps/usb_cdc/README.md`](MotorControls/MotionFirmware/Apps/usb_cdc/README.md) |
 | ├── **[`MotionFirmware/tools/diag/`](MotorControls/MotionFirmware/tools/diag/)** | Host Python bench CLI (`motion-diag`) for capture, sequences, heartbeats & reports | [`tools/diag/README.md`](MotorControls/MotionFirmware/tools/diag/README.md) |
 | ├── **[`Drivers/`](MotorControls/Drivers/)** | Modular, host-tested C drivers for TMC2240 (SPI), AS5600 (I2C), and TinyUSB (`USB_OTG_HS`) | [`AS5600/README.md`](MotorControls/Drivers/AS5600/README.md), [`TMC2240-Driver/README.md`](MotorControls/Drivers/TMC2240-Driver/README.md) |
 | ├── **[`matlab/`](MotorControls/matlab/)** | MATLAB/Simulink workspace for plant modeling, AS5600 noise analysis & thesis plots | [`matlab/README.md`](MotorControls/matlab/README.md) |
 | ├── **[`Emulation/`](MotorControls/Emulation/)** | Python `MockFirmwareServer` for offline STM32H723 `VisionUart` TCP protocol testing | [`Emulation/README.md`](MotorControls/Emulation/README.md) |
 | └── **[`tests/emulation/`](MotorControls/tests/emulation/)** | Automated STM32 UART protocol verification test suite | [`run_tests.py`](MotorControls/tests/emulation/run_tests.py) |
 | **[`packages/motion_diagnostics/`](packages/motion_diagnostics/)** | Shared Python wire decoder, CRC16, correlation registry, long-form CSV & metrology | [`packages/motion_diagnostics/README.md`](packages/motion_diagnostics/README.md), [`motion_diagnostics_design.md`](docs/architecture/motion_diagnostics_design.md) |
-| **[`VisionSystem/`](VisionSystem/)** | YOLO capacitor detection, PCA continuous angle calculation & conveyor tracking | [`VisionSystem/README.md`](VisionSystem/README.md) |
+| **[`VisionSystem/`](VisionSystem/)** | YOLO capacitor detection, continuous $[0^\circ, 360^\circ)$ orientation, circular-median smoothing, 3×3 homography calibration, conveyor tracking & bench debug tools (`04_Source_Code/tools/`) | [`VisionSystem/README.md`](VisionSystem/README.md) *(Indonesian)* |
 | **[`Program_Ladder/`](Program_Ladder/)** | OMRON PLC conveyor control ladder logic (CX-Programmer `.cxp`) | [`Program_Ladder/README.md`](Program_Ladder/README.md) |
 
 ---
@@ -129,10 +129,11 @@ uv run --project VisionSystem pytest VisionSystem\tests
 uv pip install --python VisionSystem\.venv\Scripts\python.exe ultralytics
 # Ensure trained YOLO weights exist at: VisionSystem\03_Models\best.pt
 
-# 4. Run real-time detection & 18-byte binary UART telemetry stream
-uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py --uart-port COM9
+# 4. Run real-time detection & 18-byte binary UART telemetry stream (optionally with calibrated homography)
+uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py --uart-port COM9 --homography VisionSystem\homography.json
 # Or run offline on a video file without hardware:
 uv run --project VisionSystem python VisionSystem\04_Source_Code\6_test_video.py --video path\to\video.mp4 --no-uart
+# Bench debug & data collection tools live in VisionSystem\04_Source_Code\tools\ (launchers 7_–9_ in 06_Launchers\)
 ```
 
 ---
