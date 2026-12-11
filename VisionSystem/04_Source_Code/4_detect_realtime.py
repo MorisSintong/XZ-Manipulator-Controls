@@ -109,41 +109,56 @@ def detect_realtime(args):
         print(f"[ERROR] Gagal inisialisasi kamera ({args.camera_backend}): {exc}")
         sys.exit(1)
 
-    if not cap.is_opened():
-        print(
-            f"[ERROR] Tidak dapat membuka sumber kamera ({args.camera_backend}): {args.source}"
-        )
-        cap.release()
-        sys.exit(1)
-    print(f"  Active Camera : {cap.device_label}")
-
-    # Inisialisasi UART ke STM32
-    uart = (
-        KoneksiUART(port=args.uart_port, baudrate=args.baudrate)
-        if not args.no_uart
-        else None
-    )
-
-    # Inisialisasi Pixel-to-Conveyor Mapper
-    coord_mapper = PixelToConveyorMapper(
-        pixels_per_mm_x=args.px_per_mm_x, pixels_per_mm_y=args.px_per_mm_y
-    )
-
-    # Inisialisasi Conveyor Tracker
-    tracker = ConveyorTracker(
-        max_disappeared=args.max_disappeared,
-        max_distance=args.max_distance,
-        inspection_line_y=args.inspection_line,
-    )
-
-    print("\n[✓] Kamera aktif! Tekan 'Q' untuk keluar, 'S' untuk screenshot.")
-    fps_history = []
-    is_live_camera = cap.backend_name == "sdk" or isinstance(
-        getattr(cap, "source", None), int
-    )
-    consecutive_timeouts = 0
-
+    uart = None
     try:
+        if not cap.is_opened():
+            print(
+                f"[ERROR] Tidak dapat membuka sumber kamera ({args.camera_backend}): "
+                f"{args.camera_serial or args.source}"
+            )
+            sys.exit(1)
+        print(f"  Active Camera : {cap.device_label}")
+
+        if cap.backend_name == "opencv" and any(
+            v is not None for v in (args.exposure, args.gain, args.pixel_format)
+        ):
+            print(
+                "[WARN] Parameter --exposure/--gain/--pixel-format hanya berlaku untuk backend SDK "
+                "dan diabaikan pada OpenCV."
+            )
+
+        # Inisialisasi UART ke STM32
+        uart = (
+            KoneksiUART(port=args.uart_port, baudrate=args.baudrate)
+            if not args.no_uart
+            else None
+        )
+
+        # Inisialisasi Pixel-to-Conveyor Mapper
+        coord_mapper = PixelToConveyorMapper(
+            pixels_per_mm_x=args.px_per_mm_x, pixels_per_mm_y=args.px_per_mm_y
+        )
+
+        # Inisialisasi Conveyor Tracker
+        tracker = ConveyorTracker(
+            max_disappeared=args.max_disappeared,
+            max_distance=args.max_distance,
+            inspection_line_y=args.inspection_line,
+        )
+
+        print("\n[✓] Kamera aktif! Tekan 'Q' untuk keluar, 'S' untuk screenshot.")
+        fps_history = []
+        cam_src = getattr(cap, "source", None)
+        is_live_camera = (
+            cap.backend_name == "sdk"
+            or isinstance(cam_src, int)
+            or (
+                isinstance(cam_src, str)
+                and cam_src.lower().startswith(("rtsp://", "http://", "https://"))
+            )
+        )
+        consecutive_timeouts = 0
+
         while True:
             t0 = time.perf_counter()
             ret, frame = cap.read()
@@ -155,14 +170,17 @@ def detect_realtime(args):
                         f"dari {cap.device_label}"
                     )
                     if consecutive_timeouts >= MAX_CONSECUTIVE_TIMEOUTS:
-                        print("[ERROR] Terlalu banyak frame timeout berturut-turut; menghentikan loop.")
+                        print(
+                            "[ERROR] Terlalu banyak frame timeout berturut-turut; menghentikan loop."
+                        )
                         break
+                    if cap.backend_name != "sdk":
+                        time.sleep(0.05)
                     if cv2.waitKey(1) & 0xFF == ord("q"):
                         break
                     continue
                 break
             consecutive_timeouts = 0
-
             frame_h, frame_w = frame.shape[:2]
             results = model.predict(frame, conf=args.conf, iou=args.iou, verbose=False)
             annotated_frame = frame.copy()

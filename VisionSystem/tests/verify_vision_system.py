@@ -678,10 +678,15 @@ class TestCameraSource(unittest.TestCase):
         *,
         device_count: int = 2,
         fail_width_set: bool = False,
+        fail_start_grabbing: bool = False,
+        raise_stop_grabbing: bool = False,
+        truncate_frame_len: int | None = None,
         optimal_pkt_size: int = 8164,
     ):
         import ctypes
         import types
+
+        from utils import camera_source as camera_source_mod
 
         px_bgr8 = 0x02180015
         px_rgb8 = 0x02180014
@@ -795,9 +800,9 @@ class TestCameraSource(unittest.TestCase):
             "destroyed": False,
             "pixel_formats_tried": [],
             "int_params": {},
+            "int_param_order": [],
             "converted_via_sdk": 0,
         }
-
         class FakeMvCamera:
             @staticmethod
             def MV_CC_Initialize():
@@ -845,8 +850,9 @@ class TestCameraSource(unittest.TestCase):
 
             def MV_CC_SetIntValue(self, key, val):
                 lifecycle["int_params"][key] = val
+                lifecycle["int_param_order"].append((key, val))
                 if fail_width_set and key == "Width":
-                    return 0x80000004
+                    return 0x80000102
                 return 0
 
             def MV_CC_SetBoolValue(self, key, val):
@@ -856,6 +862,8 @@ class TestCameraSource(unittest.TestCase):
                 return 0
 
             def MV_CC_StartGrabbing(self):
+                if fail_start_grabbing:
+                    return 0x80000008
                 return 0
 
             def MV_CC_GetImageBuffer(self, st_out, timeout_ms):
@@ -870,9 +878,10 @@ class TestCameraSource(unittest.TestCase):
                 st_out.stFrameInfo.nWidth = arr.shape[1]
                 st_out.stFrameInfo.nHeight = arr.shape[0]
                 st_out.stFrameInfo.enPixelType = pix_type
-                st_out.stFrameInfo.nFrameLen = flat.size
+                st_out.stFrameInfo.nFrameLen = (
+                    truncate_frame_len if truncate_frame_len is not None else flat.size
+                )
                 return 0
-
             def MV_CC_ConvertPixelType(self, param):
                 lifecycle["converted_via_sdk"] += 1
                 size = int(param.nWidth) * int(param.nHeight) * 3
@@ -890,8 +899,9 @@ class TestCameraSource(unittest.TestCase):
 
             def MV_CC_StopGrabbing(self):
                 lifecycle["stopped"] = True
+                if raise_stop_grabbing:
+                    raise RuntimeError("stop grabbing failed")
                 return 0
-
             def MV_CC_CloseDevice(self):
                 lifecycle["closed"] = True
                 return 0
@@ -916,6 +926,7 @@ class TestCameraSource(unittest.TestCase):
         sys.modules["PixelType_header"] = pixel_mod
 
         def _restore():
+            camera_source_mod._finalize_all_sdks()
             for name, orig in saved.items():
                 if orig is None:
                     sys.modules.pop(name, None)
@@ -971,56 +982,67 @@ class TestCameraSource(unittest.TestCase):
         ]
         lifecycle, _, _ = self._install_mock_mvs_modules(frames)
 
+        from utils import camera_source as camera_source_mod
+
         devices = list_hikrobot_devices()
         self.assertEqual(len(devices), 2)
         self.assertEqual(devices[0].model_name, "MV-CE050-30UC")
+        # MVS v4.3+ once-per-process contract: initialized once and stays initialized
         self.assertEqual(lifecycle["init_count"], 1)
-        self.assertEqual(lifecycle["finalize_count"], 1)
+        self.assertEqual(lifecycle["finalize_count"], 0)
 
         cam = create_camera_source(
             backend="auto", source="0", width=1280, height=720, fps=30.0
         )
-        self.assertIsInstance(cam, HikrobotMVSCameraSource)
-        self.assertTrue(cam.is_opened())
-        self.assertIn("MV-CE050-30UC", cam.device_label)
-        # 1 from standalone list_hikrobot_devices + 1 from auto probe + 1 from HikrobotMVSCameraSource
-        self.assertEqual(lifecycle["init_count"], 3)
-        self.assertEqual(lifecycle["finalize_count"], 2)
+        try:
+            self.assertIsInstance(cam, HikrobotMVSCameraSource)
+            self.assertTrue(cam.is_opened())
+            self.assertIn("MV-CE050-30UC", cam.device_label)
+            # Reuses the single process-wide SDK initialization (no Finalize/Initialize churn)
+            self.assertEqual(lifecycle["init_count"], 1)
+            self.assertEqual(lifecycle["finalize_count"], 0)
+            # Default PixelFormat prioritizes 8-bit Bayer (1 B/px) over 24-bit BGR8Packed
+            self.assertEqual(
+                lifecycle["pixel_formats_tried"][0], ("PixelFormat", "BayerGR8")
+            )
 
-        ok1, f1 = cam.read()
-        self.assertTrue(ok1)
-        assert f1 is not None
-        self.assertTrue(np.array_equal(f1, bgr_expected))
+            ok1, f1 = cam.read()
+            self.assertTrue(ok1)
+            assert f1 is not None
+            self.assertTrue(np.array_equal(f1, bgr_expected))
 
-        ok2, f2 = cam.read()
-        self.assertTrue(ok2)
-        assert f2 is not None
-        self.assertEqual(f2[0, 0, 0], 200)
-        self.assertEqual(f2[0, 0, 2], 0)
+            ok2, f2 = cam.read()
+            self.assertTrue(ok2)
+            assert f2 is not None
+            self.assertEqual(f2[0, 0, 0], 200)
+            self.assertEqual(f2[0, 0, 2], 0)
 
-        ok3, f3 = cam.read()
-        self.assertTrue(ok3)
-        assert f3 is not None
-        self.assertEqual(f3.shape, (16, 20, 3))
-        self.assertEqual(f3[0, 0, 0], 90)
+            ok3, f3 = cam.read()
+            self.assertTrue(ok3)
+            assert f3 is not None
+            self.assertEqual(f3.shape, (16, 20, 3))
+            self.assertEqual(f3[0, 0, 0], 90)
 
-        ok4, f4 = cam.read()
-        self.assertTrue(ok4)
-        assert f4 is not None
-        self.assertEqual(lifecycle["converted_via_sdk"], 1)
-        self.assertEqual(tuple(f4[0, 0]), (10, 20, 30))
+            ok4, f4 = cam.read()
+            self.assertTrue(ok4)
+            assert f4 is not None
+            self.assertEqual(lifecycle["converted_via_sdk"], 1)
+            self.assertEqual(tuple(f4[0, 0]), (10, 20, 30))
 
-        ok5, f5 = cam.read()
-        self.assertFalse(ok5)
-        self.assertIsNone(f5)
+            ok5, f5 = cam.read()
+            self.assertFalse(ok5)
+            self.assertIsNone(f5)
 
-        self.assertEqual(lifecycle["free_count"], 4)
-        cam.release()
+            self.assertEqual(lifecycle["free_count"], 4)
+        finally:
+            cam.release()
+
         self.assertTrue(lifecycle["stopped"])
         self.assertTrue(lifecycle["closed"])
         self.assertTrue(lifecycle["destroyed"])
-        self.assertEqual(lifecycle["finalize_count"], 3)
-
+        self.assertEqual(lifecycle["finalize_count"], 0)
+        camera_source_mod._finalize_all_sdks()
+        self.assertEqual(lifecycle["finalize_count"], 1)
     def test_bayer_color_channels_not_swapped(self):
         """All 4 PFNC 8-bit Bayer formats must map Red to BGR [0, 0, 255] and Blue to [255, 0, 0]."""
         bayer_tiles = {
@@ -1092,12 +1114,78 @@ class TestCameraSource(unittest.TestCase):
 
     def test_auto_mode_with_serial_rejects_missing_device(self):
         """Explicit serial_number in auto mode must raise instead of falling back to OpenCV."""
+        from utils import camera_source as camera_source_mod
+
         lifecycle, _, _ = self._install_mock_mvs_modules([], device_count=0)
         with self.assertRaises(RuntimeError):
             create_camera_source(backend="auto", serial_number="DA0000002")
         self.assertEqual(lifecycle["init_count"], 1)
+        camera_source_mod._finalize_all_sdks()
         self.assertEqual(lifecycle["finalize_count"], 1)
 
+    def test_partial_init_failure_and_resilient_release(self):
+        """Failed StartGrabbing or failing StopGrabbing must still close and destroy handle."""
+        lifecycle, _, _ = self._install_mock_mvs_modules(
+            [], fail_start_grabbing=True
+        )
+        with self.assertRaises(RuntimeError):
+            create_camera_source(backend="sdk")
+        self.assertTrue(lifecycle["closed"])
+        self.assertTrue(lifecycle["destroyed"])
+
+        lifecycle2, _, _ = self._install_mock_mvs_modules(
+            [], raise_stop_grabbing=True
+        )
+        cam = create_camera_source(backend="sdk")
+        with self.assertLogs("utils.camera_source", level="WARNING"):
+            cam.release()
+        self.assertTrue(lifecycle2["stopped"])
+        self.assertTrue(lifecycle2["closed"])
+        self.assertTrue(lifecycle2["destroyed"])
+
+    def test_truncated_frame_rejected_without_sdk_convert(self):
+        """Truncated known-format frame must return (False, None) and not call MV_CC_ConvertPixelType."""
+        bgr = np.zeros((16, 20, 3), dtype=np.uint8)
+        lifecycle, _, _ = self._install_mock_mvs_modules(
+            [(0x02180015, bgr)], truncate_frame_len=10
+        )
+        cam = create_camera_source(backend="sdk")
+        try:
+            with self.assertLogs("utils.camera_source", level="WARNING"):
+                ok, frame = cam.read()
+            self.assertFalse(ok)
+            self.assertIsNone(frame)
+            self.assertEqual(lifecycle["converted_via_sdk"], 0)
+            self.assertEqual(lifecycle["free_count"], 1)
+        finally:
+            cam.release()
+
+    def test_auto_mode_falls_back_to_opencv_when_no_mvs_devices(self):
+        """Auto mode with numeric source falls back to OpenCVCameraSource when no MVS device exists."""
+        self._install_mock_mvs_modules([], device_count=0)
+        cam = create_camera_source(backend="auto", source="0")
+        try:
+            self.assertIsInstance(cam, OpenCVCameraSource)
+        finally:
+            cam.release()
+
+    def test_invalid_sdk_source_raises_value_error(self):
+        """Non-numeric, negative, or boolean source in SDK mode must raise ValueError."""
+        self._install_mock_mvs_modules([])
+        for bad_source in ("video.mp4", "-1", True):
+            with self.assertRaises(ValueError):
+                create_camera_source(backend="sdk", source=bad_source)
+
+    def test_roi_resets_offset_before_width_height(self):
+        """Setting Width/Height must reset OffsetX/OffsetY to 0 first per GenICam/MVS rules."""
+        lifecycle, _, _ = self._install_mock_mvs_modules([])
+        cam = create_camera_source(backend="sdk", width=1280, height=720)
+        try:
+            order = lifecycle["int_param_order"]
+            self.assertLess(order.index(("OffsetX", 0)), order.index(("Width", 1280)))
+            self.assertLess(order.index(("OffsetY", 0)), order.index(("Height", 720)))
+        finally:
+            cam.release()
 
 # =============================================================================
 # MAIN — Run all tests

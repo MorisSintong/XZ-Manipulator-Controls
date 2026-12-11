@@ -1,11 +1,11 @@
 @echo off
+setlocal
 cd /d "%~dp0\.."
 echo.
 echo ================================================================
 echo  DETEKSI REAL-TIME KAMERA + UART STM32 (MOTION DIAGNOSTICS)
 echo  Tugas Akhir Machine Vision - Husein Alhamid (4212301035)
 echo ================================================================
-echo.
 echo.
 echo   Pilih sumber kamera:
 echo   [1] Auto (Hikrobot MVS SDK jika terpasang, fallback OpenCV)

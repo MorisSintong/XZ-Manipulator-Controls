@@ -11,6 +11,7 @@ Mendukung:
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import importlib
 import logging
@@ -26,8 +27,9 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 _SDK_LOCK = threading.Lock()
-_SDK_REFCOUNTS: dict[Any, int] = {}
-
+_INITIALIZED_SDKS: set[Any] = set()
+_atexit_registered = False
+_MV_E_NODATA = 0x80000007
 
 @dataclass(frozen=True)
 class HikrobotDeviceInfo:
@@ -73,9 +75,10 @@ def resolve_mvs_import_dir(sdk_path: str | None = None) -> Path:
         p = Path(env_sdk)
         candidates.extend(
             [
+                p,
+                p / "MvImport",
                 p / "Development" / "Samples" / "Python" / "MvImport",
                 p / "Samples" / "64" / "Python" / "MvImport",
-                p / "MvImport",
             ]
         )
 
@@ -105,10 +108,50 @@ def resolve_mvs_import_dir(sdk_path: str | None = None) -> Path:
     )
 
 
+def _configure_mvs_runtime_env(
+    mv_import_dir: Path, sdk_path: str | None = None
+) -> None:
+    """Siapkan pencarian DLL/SO runtime MVS untuk instalasi custom --sdk-path."""
+    roots: list[Path] = []
+    if sdk_path:
+        roots.append(Path(sdk_path))
+    roots.extend([mv_import_dir, *mv_import_dir.parents[:4]])
+
+    if sys.platform.startswith("win"):
+        sub_dirs = (
+            Path("Runtime") / "Win64_x64",
+            Path("Runtime") / "Win32_i86",
+            Path("."),
+        )
+        current_path = os.environ.get("PATH", "")
+        path_entries = {p.lower() for p in current_path.split(os.pathsep) if p}
+        for root in roots:
+            for sub in sub_dirs:
+                cand = root / sub
+                if (cand / "MvCameraControl.dll").is_file():
+                    cand_str = str(cand)
+                    if cand_str.lower() not in path_entries:
+                        os.environ["PATH"] = (
+                            f"{cand_str}{os.pathsep}{current_path}"
+                            if current_path
+                            else cand_str
+                        )
+                    return
+    elif not os.environ.get("MVCAM_COMMON_RUNENV"):
+        for root in roots:
+            lib_dir = root / "lib"
+            if (lib_dir / "64" / "libMvCameraControl.so").is_file() or (
+                lib_dir / "aarch64" / "libMvCameraControl.so"
+            ).is_file():
+                os.environ["MVCAM_COMMON_RUNENV"] = str(lib_dir)
+                return
+
+
 def _load_mvs_modules(sdk_path: str | None = None) -> dict[str, Any]:
     """Muat modul MvImport dari MVS SDK (atau mock yang sudah terpasang)."""
     if "MvCameraControl_class" not in sys.modules:
         mv_import_dir = resolve_mvs_import_dir(sdk_path)
+        _configure_mvs_runtime_env(mv_import_dir, sdk_path=sdk_path)
         mv_str = str(mv_import_dir)
         if mv_str not in sys.path:
             sys.path.insert(0, mv_str)
@@ -165,34 +208,46 @@ def _extract_device_info(
     )
 
 
-def _acquire_sdk(mv_camera_cls: Any) -> None:
-    """Inisialisasi runtime MVS SDK v4.x sekali per kelas MvCamera aktif."""
+def _finalize_all_sdks() -> None:
+    """Finalisasi semua runtime MVS SDK v4.x sekali saat proses berakhir."""
     with _SDK_LOCK:
-        count = _SDK_REFCOUNTS.get(mv_camera_cls, 0)
-        if count == 0 and hasattr(mv_camera_cls, "MV_CC_Initialize"):
+        sdks = list(_INITIALIZED_SDKS)
+        _INITIALIZED_SDKS.clear()
+    for mv_camera_cls in sdks:
+        if hasattr(mv_camera_cls, "MV_CC_Finalize"):
+            try:
+                ret = mv_camera_cls.MV_CC_Finalize()
+            except (RuntimeError, OSError, ctypes.ArgumentError) as exc:
+                logger.warning("MV_CC_Finalize gagal dengan exception: %s", exc)
+                continue
+            if ret not in (0, None):
+                logger.warning(
+                    "MV_CC_Finalize mengembalikan kode non-zero: 0x%08X",
+                    ret & 0xFFFFFFFF,
+                )
+
+
+def _ensure_sdk_initialized(mv_camera_cls: Any) -> None:
+    """
+    Inisialisasi runtime MVS SDK v4.3+ sekali per proses.
+
+    Dokumentasi resmi MVS v4.3+ mensyaratkan MV_CC_Initialize() dan
+    MV_CC_Finalize() masing-masing dipanggil satu kali per proses.
+    """
+    global _atexit_registered
+    with _SDK_LOCK:
+        if mv_camera_cls in _INITIALIZED_SDKS:
+            return
+        if hasattr(mv_camera_cls, "MV_CC_Initialize"):
             ret = mv_camera_cls.MV_CC_Initialize()
             if ret not in (0, None):
                 raise RuntimeError(
                     f"MV_CC_Initialize gagal (kode: 0x{ret & 0xFFFFFFFF:08X})."
                 )
-        _SDK_REFCOUNTS[mv_camera_cls] = count + 1
-
-
-def _release_sdk(mv_camera_cls: Any) -> None:
-    """Finalisasi runtime MVS SDK v4.x saat pemakai terakhir melepaskan SDK."""
-    with _SDK_LOCK:
-        count = _SDK_REFCOUNTS.get(mv_camera_cls, 0)
-        if count <= 1:
-            _SDK_REFCOUNTS.pop(mv_camera_cls, None)
-            if count == 1 and hasattr(mv_camera_cls, "MV_CC_Finalize"):
-                ret = mv_camera_cls.MV_CC_Finalize()
-                if ret not in (0, None):
-                    logger.warning(
-                        "MV_CC_Finalize mengembalikan kode non-zero: 0x%08X",
-                        ret & 0xFFFFFFFF,
-                    )
-        else:
-            _SDK_REFCOUNTS[mv_camera_cls] = count - 1
+        _INITIALIZED_SDKS.add(mv_camera_cls)
+        if not _atexit_registered:
+            atexit.register(_finalize_all_sdks)
+            _atexit_registered = True
 
 
 def list_hikrobot_devices(sdk_path: str | None = None) -> list[HikrobotDeviceInfo]:
@@ -202,29 +257,25 @@ def list_hikrobot_devices(sdk_path: str | None = None) -> list[HikrobotDeviceInf
     const_mod = mvs["const"]
     header_mod = mvs["header"]
 
-    _acquire_sdk(MvCamera)
-    try:
-        device_list = header_mod.MV_CC_DEVICE_INFO_LIST()
-        tlayer = getattr(const_mod, "MV_GIGE_DEVICE", 0x00000001) | getattr(
-            const_mod, "MV_USB_DEVICE", 0x00000004
+    _ensure_sdk_initialized(MvCamera)
+    device_list = header_mod.MV_CC_DEVICE_INFO_LIST()
+    tlayer = getattr(const_mod, "MV_GIGE_DEVICE", 0x00000001) | getattr(
+        const_mod, "MV_USB_DEVICE", 0x00000004
+    )
+    ret = MvCamera.MV_CC_EnumDevices(tlayer, device_list)
+    if ret != 0:
+        raise RuntimeError(
+            f"Gagal enumerasi kamera Hikrobot MVS (kode: 0x{ret & 0xFFFFFFFF:08X})."
         )
-        ret = MvCamera.MV_CC_EnumDevices(tlayer, device_list)
-        if ret != 0:
-            raise RuntimeError(
-                f"Gagal enumerasi kamera Hikrobot MVS (kode: 0x{ret & 0xFFFFFFFF:08X})."
-            )
 
-        devices: list[HikrobotDeviceInfo] = []
-        for idx in range(device_list.nDeviceNum):
-            dev_ptr = ctypes.cast(
-                device_list.pDeviceInfo[idx],
-                ctypes.POINTER(header_mod.MV_CC_DEVICE_INFO),
-            )
-            devices.append(_extract_device_info(idx, dev_ptr.contents, const_mod))
-        return devices
-    finally:
-        _release_sdk(MvCamera)
-
+    devices: list[HikrobotDeviceInfo] = []
+    for idx in range(device_list.nDeviceNum):
+        dev_ptr = ctypes.cast(
+            device_list.pDeviceInfo[idx],
+            ctypes.POINTER(header_mod.MV_CC_DEVICE_INFO),
+        )
+        devices.append(_extract_device_info(idx, dev_ptr.contents, const_mod))
+    return devices
 
 class BaseCameraSource:
     """Antarmuka seragam pembacaan frame BGR untuk OpenCV dan kamera SDK."""
@@ -325,14 +376,14 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         self.timeout_ms = timeout_ms
         self._mvs = _load_mvs_modules(sdk_path)
         self._cam: Any = None
-        self._sdk_cls: Any = None
         self._opened = False
         self._grabbing = False
+        self._convert_buf: Any = None
+        self._convert_buf_size = 0
         self.device_info: HikrobotDeviceInfo | None = None
 
         self._bayer_to_bgr = self._build_bayer_map()
-        _acquire_sdk(self._mvs["MvCamera"])
-        self._sdk_cls = self._mvs["MvCamera"]
+        _ensure_sdk_initialized(self._mvs["MvCamera"])
         try:
             self._open_and_configure(
                 device_index=device_index,
@@ -395,7 +446,9 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         )
         ret = MvCamera.MV_CC_EnumDevices(tlayer, device_list)
         if ret != 0:
-            raise RuntimeError(f"EnumDevices gagal (kode: 0x{ret:08X}).")
+            raise RuntimeError(
+                f"EnumDevices gagal (kode: 0x{ret & 0xFFFFFFFF:08X})."
+            )
         if device_list.nDeviceNum == 0:
             raise RuntimeError("Tidak ada kamera Hikrobot MVS yang terdeteksi.")
 
@@ -436,7 +489,9 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         cam = MvCamera()
         ret = cam.MV_CC_CreateHandle(st_dev)
         if ret != 0:
-            raise RuntimeError(f"MV_CC_CreateHandle gagal (kode: 0x{ret:08X}).")
+            raise RuntimeError(
+                f"MV_CC_CreateHandle gagal (kode: 0x{ret & 0xFFFFFFFF:08X})."
+            )
         self._cam = cam
 
         ret = cam.MV_CC_OpenDevice(getattr(const_mod, "MV_ACCESS_Exclusive", 1), 0)
@@ -471,22 +526,33 @@ class HikrobotMVSCameraSource(BaseCameraSource):
             trig_off,
         )
 
-        # Pilih PixelFormat jika diminta atau usahakan BGR8Packed terlebih dahulu
+        # Pilih PixelFormat jika diminta; default prioritaskan Bayer 8-bit (1 B/px)
+        # agar tidak menyumbat bandwidth USB3/GigE pada sensor resolusi tinggi (mis. 5 MP)
         if pixel_format:
             if not self._try_set_enum_by_string("PixelFormat", pixel_format):
                 logger.warning(
                     "Gagal mengatur parameter MVS PixelFormat=%r.", pixel_format
                 )
         else:
-            for fmt in ("BGR8Packed", "RGB8Packed", "BayerGR8", "BayerRG8"):
+            for fmt in (
+                "BayerGR8",
+                "BayerRG8",
+                "BayerGB8",
+                "BayerBG8",
+                "BGR8Packed",
+                "RGB8Packed",
+            ):
                 if self._try_set_enum_by_string("PixelFormat", fmt):
                     break
 
+        # Sesuai panduan GenICam/MVS, reset OffsetX/OffsetY ke 0 sebelum mengubah Width/Height
         if width is not None:
+            self._check_set(cam.MV_CC_SetIntValue("OffsetX", 0), "OffsetX", 0)
             self._check_set(
                 cam.MV_CC_SetIntValue("Width", int(width)), "Width", int(width)
             )
         if height is not None:
+            self._check_set(cam.MV_CC_SetIntValue("OffsetY", 0), "OffsetY", 0)
             self._check_set(
                 cam.MV_CC_SetIntValue("Height", int(height)), "Height", int(height)
             )
@@ -546,8 +612,19 @@ class HikrobotMVSCameraSource(BaseCameraSource):
 
         ret = self._cam.MV_CC_GetImageBuffer(st_out, self.timeout_ms)
         if ret != 0 or not st_out.pBufAddr:
+            if ret != 0:
+                ret_u32 = ret & 0xFFFFFFFF
+                if ret_u32 != _MV_E_NODATA:
+                    logger.warning(
+                        "MV_CC_GetImageBuffer gagal (kode: 0x%08X).", ret_u32
+                    )
+                elif hasattr(self._cam, "MV_CC_IsDeviceConnected") and not (
+                    self._cam.MV_CC_IsDeviceConnected()
+                ):
+                    logger.warning(
+                        "Kamera %s terputus saat menunggu frame.", self.device_label
+                    )
             return False, None
-
         try:
             frame_info = st_out.stFrameInfo
             w = int(frame_info.nWidth)
@@ -582,19 +659,48 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         rgb8 = getattr(px, "PixelType_Gvsp_RGB8_Packed", None)
         mono8 = getattr(px, "PixelType_Gvsp_Mono8", None)
 
-        if bgr8 is not None and pix_type == bgr8 and n_len >= w * h * 3:
-            return raw_1d[: w * h * 3].reshape((h, w, 3)).copy()
+        if bgr8 is not None and pix_type == bgr8:
+            expected = w * h * 3
+            if n_len < expected:
+                logger.warning(
+                    "Frame BGR8 terpotong: %d < %d byte (%dx%d).", n_len, expected, w, h
+                )
+                return None
+            return raw_1d[:expected].reshape((h, w, 3)).copy()
 
-        if rgb8 is not None and pix_type == rgb8 and n_len >= w * h * 3:
-            rgb = raw_1d[: w * h * 3].reshape((h, w, 3))
+        if rgb8 is not None and pix_type == rgb8:
+            expected = w * h * 3
+            if n_len < expected:
+                logger.warning(
+                    "Frame RGB8 terpotong: %d < %d byte (%dx%d).", n_len, expected, w, h
+                )
+                return None
+            rgb = raw_1d[:expected].reshape((h, w, 3))
             return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 
-        if mono8 is not None and pix_type == mono8 and n_len >= w * h:
-            gray = raw_1d[: w * h].reshape((h, w))
+        if mono8 is not None and pix_type == mono8:
+            expected = w * h
+            if n_len < expected:
+                logger.warning(
+                    "Frame Mono8 terpotong: %d < %d byte (%dx%d).", n_len, expected, w, h
+                )
+                return None
+            gray = raw_1d[:expected].reshape((h, w))
             return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
 
-        if pix_type in self._bayer_to_bgr and n_len >= w * h:
-            bayer = raw_1d[: w * h].reshape((h, w))
+        if pix_type in self._bayer_to_bgr:
+            expected = w * h
+            if n_len < expected:
+                logger.warning(
+                    "Frame Bayer8 (0x%08X) terpotong: %d < %d byte (%dx%d).",
+                    pix_type & 0xFFFFFFFF,
+                    n_len,
+                    expected,
+                    w,
+                    h,
+                )
+                return None
+            bayer = raw_1d[:expected].reshape((h, w))
             return cv2.cvtColor(bayer, self._bayer_to_bgr[pix_type])
 
         # Fallback: konversi format lain (mis. Bayer 10/12-bit, YUV) via MVS SDK
@@ -606,16 +712,23 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         header_mod = self._mvs["header"]
         px = self._mvs["pixel"]
         bgr8 = getattr(px, "PixelType_Gvsp_BGR8_Packed", None)
-        param_cls = getattr(header_mod, "MV_CC_PIXEL_CONVERT_PARAM", None)
-        if (
-            bgr8 is None
-            or param_cls is None
-            or not hasattr(self._cam, "MV_CC_ConvertPixelType")
-        ):
+        if bgr8 is None:
+            return None
+
+        # Prioritaskan MV_CC_ConvertPixelTypeEx (MVS v4.x), fallback ke MV_CC_ConvertPixelType
+        param_cls = getattr(header_mod, "MV_CC_PIXEL_CONVERT_PARAM_EX", None)
+        convert_fn = getattr(self._cam, "MV_CC_ConvertPixelTypeEx", None)
+        if param_cls is None or convert_fn is None:
+            param_cls = getattr(header_mod, "MV_CC_PIXEL_CONVERT_PARAM", None)
+            convert_fn = getattr(self._cam, "MV_CC_ConvertPixelType", None)
+        if param_cls is None or convert_fn is None:
             return None
 
         dst_size = w * h * 3
-        dst_buf = (ctypes.c_ubyte * dst_size)()
+        if self._convert_buf is None or self._convert_buf_size != dst_size:
+            self._convert_buf = (ctypes.c_ubyte * dst_size)()
+            self._convert_buf_size = dst_size
+
         param = param_cls()
         ctypes.memset(ctypes.byref(param), 0, ctypes.sizeof(param))
         param.nWidth = w
@@ -624,36 +737,79 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         param.nSrcDataLen = n_len
         param.enSrcPixelType = pix_type
         param.enDstPixelType = bgr8
-        param.pDstBuffer = ctypes.cast(dst_buf, ctypes.POINTER(ctypes.c_ubyte))
+        param.pDstBuffer = ctypes.cast(
+            self._convert_buf, ctypes.POINTER(ctypes.c_ubyte)
+        )
         param.nDstBufferSize = dst_size
 
-        if self._cam.MV_CC_ConvertPixelType(param) != 0:
+        ret = convert_fn(param)
+        if ret != 0:
+            logger.warning(
+                "Konversi piksel MVS gagal (kode: 0x%08X).", ret & 0xFFFFFFFF
+            )
             return None
 
         return (
-            np.frombuffer(dst_buf, dtype=np.uint8, count=dst_size)
+            np.frombuffer(self._convert_buf, dtype=np.uint8, count=dst_size)
             .reshape((h, w, 3))
             .copy()
         )
 
     def release(self) -> None:
         cam = self._cam
-        sdk_cls = self._sdk_cls
         self._cam = None
-        self._sdk_cls = None
-        try:
-            if cam is not None:
-                if self._grabbing:
-                    cam.MV_CC_StopGrabbing()
-                    self._grabbing = False
-                if self._opened:
-                    cam.MV_CC_CloseDevice()
-                    self._opened = False
-                cam.MV_CC_DestroyHandle()
-        finally:
-            if sdk_cls is not None:
-                _release_sdk(sdk_cls)
+        self._convert_buf = None
+        self._convert_buf_size = 0
+        if cam is None:
+            return
 
+        if self._grabbing:
+            self._grabbing = False
+            try:
+                ret = cam.MV_CC_StopGrabbing()
+                if ret not in (0, None):
+                    logger.warning(
+                        "MV_CC_StopGrabbing gagal (kode: 0x%08X).", ret & 0xFFFFFFFF
+                    )
+            except (RuntimeError, OSError, ctypes.ArgumentError) as exc:
+                logger.warning("MV_CC_StopGrabbing gagal dengan exception: %s", exc)
+
+        if self._opened:
+            self._opened = False
+            try:
+                ret = cam.MV_CC_CloseDevice()
+                if ret not in (0, None):
+                    logger.warning(
+                        "MV_CC_CloseDevice gagal (kode: 0x%08X).", ret & 0xFFFFFFFF
+                    )
+            except (RuntimeError, OSError, ctypes.ArgumentError) as exc:
+                logger.warning("MV_CC_CloseDevice gagal dengan exception: %s", exc)
+
+        try:
+            ret = cam.MV_CC_DestroyHandle()
+            if ret not in (0, None):
+                logger.warning(
+                    "MV_CC_DestroyHandle gagal (kode: 0x%08X).", ret & 0xFFFFFFFF
+                )
+        except (RuntimeError, OSError, ctypes.ArgumentError) as exc:
+            logger.warning("MV_CC_DestroyHandle gagal dengan exception: %s", exc)
+
+
+def _parse_sdk_device_index(source: str | int) -> int:
+    """Validasi index device MVS agar sumber tidak valid tidak diam-diam jadi 0."""
+    if isinstance(source, bool):
+        raise ValueError(f"Index kamera SDK tidak valid: {source!r}")
+    if isinstance(source, int):
+        if source < 0:
+            raise ValueError(f"Index kamera SDK harus >= 0, diterima: {source}")
+        return source
+    src_str = str(source).strip()
+    if not src_str.isdigit():
+        raise ValueError(
+            f"Source '{source}' bukan index device MVS yang valid. "
+            "Gunakan index numerik (mis. '0', '1') atau backend 'opencv'."
+        )
+    return int(src_str)
 
 def create_camera_source(
     backend: str = "opencv",
@@ -677,7 +833,7 @@ def create_camera_source(
     """
     mode = backend.strip().lower()
     if mode in ("sdk", "mvs", "hikrobot"):
-        idx = int(source) if isinstance(source, int) or str(source).isdigit() else 0
+        idx = 0 if serial_number else _parse_sdk_device_index(source)
         return HikrobotMVSCameraSource(
             device_index=idx,
             serial_number=serial_number,
