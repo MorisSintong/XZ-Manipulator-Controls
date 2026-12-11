@@ -188,6 +188,44 @@ class TestContinuousAngle(unittest.TestCase):
                 f"Orthogonal {expected_angle}°: measured {measured}°, error {error:.2f}°"
             )
 
+    def test_normalization_boundary_and_inplace_annotation(self):
+        """359.999 wraps to 0.0 (never 360.0), and gambar_anotasi(inplace=True) avoids frame copy."""
+        from utils.angle_calculator import gambar_anotasi
+
+        self.assertEqual(normalisasi_sudut_360(359.999), 0.0)
+        self.assertEqual(normalisasi_sudut_360(-0.001), 0.0)
+
+        img = np.zeros((100, 120, 3), dtype=np.uint8)
+        out_copy = gambar_anotasi(
+            img, (10, 10, 50, 50), "Elco_Benar", 0.9, 0.0, 0.0, 0.0, "BENAR", "PASS"
+        )
+        self.assertIsNot(out_copy, img)
+
+        out_inplace = gambar_anotasi(
+            img,
+            (10, 10, 50, 50),
+            "Elco_Benar",
+            0.9,
+            0.0,
+            0.0,
+            0.0,
+            "BENAR",
+            "PASS",
+            inplace=True,
+        )
+        self.assertIs(out_inplace, img)
+
+    def test_empty_or_tiny_roi_returns_ukur_gagal(self):
+        """Empty or <5px ROI must return UKUR GAGAL (angle=None), never a fake 0.0° PASS."""
+        for bad_roi in (None, np.zeros((0, 0, 3), dtype=np.uint8), np.zeros((3, 3, 3), dtype=np.uint8)):
+            sudut, _, _, _, arah, status_qc, _, uart_msg = evaluasi_qc_dan_servo(
+                1, "Elco_Benar", bad_roi
+            )
+            self.assertIsNone(sudut)
+            self.assertEqual(arah, "INVALID")
+            self.assertEqual(status_qc, "UKUR GAGAL")
+            self.assertEqual(uart_msg, "")
+
     def test_angle_output_range(self):
         """Verify all outputs are in [0, 360)."""
         for angle in [0, 30, 45, 90, 120, 180, 225, 270, 315, 350]:
@@ -310,6 +348,78 @@ class TestUARTProtocol(unittest.TestCase):
         self.assertAlmostEqual(x_mm, 50.0)
         self.assertAlmostEqual(y_mm, 100.0)
 
+    def test_homography_calibration_perspective_and_file_roundtrip(self):
+        """Verify 3x3 homography calibration, perspective mapping, JSON/NPY round-trip, and validation."""
+        import tempfile
+
+        h_true = np.array(
+            [
+                [0.21, -0.015, -12.0],
+                [0.01, 0.195, 5.0],
+                [0.00008, -0.00004, 1.0],
+            ],
+            dtype=np.float64,
+        )
+        px_pts = [
+            (100.0, 100.0),
+            (540.0, 110.0),
+            (560.0, 400.0),
+            (90.0, 390.0),
+            (320.0, 250.0),
+        ]
+
+        def _apply(h_mat, x, y):
+            v = h_mat @ np.array([x, y, 1.0], dtype=np.float64)
+            return (float(v[0] / v[2]), float(v[1] / v[2]))
+
+        mm_pts = [_apply(h_true, x, y) for x, y in px_pts]
+        mapper = PixelToConveyorMapper.from_point_correspondences(px_pts, mm_pts)
+        assert mapper.homography_rms_error_mm is not None
+        self.assertLess(mapper.homography_rms_error_mm, 1e-3)
+
+        test_px = (410.0, 290.0)
+        exp_x, exp_y = _apply(h_true, *test_px)
+        got_x, got_y = mapper.pixel_to_mm(*test_px)
+        self.assertAlmostEqual(got_x, exp_x, places=3)
+        self.assertAlmostEqual(got_y, exp_y, places=3)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            json_path = Path(tmpdir) / "homography.json"
+            npy_path = Path(tmpdir) / "homography.npy"
+            mapper.save_homography(
+                json_path, pixel_points=px_pts, world_mm_points=mm_pts
+            )
+            loaded_json = PixelToConveyorMapper.from_homography_file(json_path)
+            jx, jy = loaded_json.pixel_to_mm(*test_px)
+            self.assertAlmostEqual(jx, exp_x, places=3)
+            self.assertAlmostEqual(jy, exp_y, places=3)
+
+            assert mapper.homography is not None
+            np.save(npy_path, mapper.homography)
+            loaded_npy = PixelToConveyorMapper.from_homography_file(npy_path)
+            nx, ny = loaded_npy.pixel_to_mm(*test_px)
+            self.assertAlmostEqual(nx, exp_x, places=3)
+            self.assertAlmostEqual(ny, exp_y, places=3)
+
+        with self.assertRaises(ValueError):
+            PixelToConveyorMapper.from_point_correspondences(px_pts[:3], mm_pts[:3])
+        with self.assertRaises(ValueError):
+            PixelToConveyorMapper.from_point_correspondences(
+                [(0.0, 0.0), (10.0, 0.0), (20.0, 0.0), (30.0, 0.0)],
+                mm_pts[:4],
+            )
+        with self.assertRaises(ValueError):
+            mapper.set_homography(np.eye(2))
+        # Overwriting homography must clear stale RMS, and non-positive scale must fail
+        mapper.set_homography(np.eye(3))
+        self.assertIsNone(mapper.homography_rms_error_mm)
+        with self.assertRaises(ValueError):
+            PixelToConveyorMapper(pixels_per_mm_x=0.0)
+        with self.assertRaises(ValueError):
+            PixelToConveyorMapper(pixels_per_mm_y=-2.0)
+        with self.assertRaises(ValueError):
+            PixelToConveyorMapper(pixels_per_mm_x=float("nan"))
+
     def test_crc16_deterministic(self):
         """CRC16 must be deterministic for the same input."""
         data = b'\xAA\x55\x01\x00\x00\x01\xE8\x03\xD0\x07\x00\x00\x00\x00'
@@ -319,6 +429,8 @@ class TestUARTProtocol(unittest.TestCase):
         self.assertIsInstance(crc1, int)
         self.assertGreaterEqual(crc1, 0)
         self.assertLessEqual(crc1, 0xFFFF)
+        # Standard CRC-16/CCITT-FALSE check value for b"123456789"
+        self.assertEqual(crc16_ccitt(b"123456789"), 0x29B1)
 
 
 # =============================================================================
@@ -419,6 +531,139 @@ class TestTrackerDebounce(unittest.TestCase):
         self.assertEqual(
             total_triggers, 2,
             f"Expected 2 triggers (one per object), got {total_triggers}"
+        )
+
+    def test_circular_median_angle_smoothing_wraparound_and_outlier(self):
+        """ConveyorTracker circular-median smoothing handles 359°/1° wrap-around and rejects 180° flips."""
+        from utils.angle_calculator import circular_median_deg
+
+        self.assertAlmostEqual(circular_median_deg([359.0, 1.0]), 0.0, places=2)
+        self.assertAlmostEqual(
+            circular_median_deg([358.0, 359.0, 1.0, 2.0, 180.0]), 0.0, places=2
+        )
+        self.assertAlmostEqual(
+            circular_median_deg([44.5, 45.0, 45.2, 44.8, 225.0]), 44.8, places=2
+        )
+        with self.assertRaises(ValueError):
+            circular_median_deg([])
+        with self.assertRaises(ValueError):
+            ConveyorTracker(angle_window=0)
+
+        tracker = ConveyorTracker(
+            max_disappeared=15,
+            max_distance=80.0,
+            inspection_line_y=0.5,
+            angle_window=5,
+        )
+        frame_angles = [358.0, 359.0, 1.0, 180.0, 2.0]
+        ys = [180, 195, 210, 225, 245]
+        triggered_all = []
+        for y, ang in zip(ys, frame_angles, strict=True):
+            det = {
+                "bbox": (290, y - 20, 350, y + 20),
+                "class_id": 1,
+                "class_name": "Elco_Benar",
+                "conf": 0.95,
+                "roi": np.zeros((40, 60, 3), dtype=np.uint8),
+                "angle": ang,
+                "correction": (360.0 - ang) % 360.0,
+                "sudut_ref": 0.0,
+                "deviasi": 0.0,
+                "arah": "DIAM",
+            }
+            triggered_all.extend(tracker.update([det], 480))
+
+        self.assertEqual(len(triggered_all), 1)
+        trig = triggered_all[0]
+        self.assertAlmostEqual(trig["angle"], 0.0, places=2)
+        self.assertAlmostEqual(trig["angle_raw"], 2.0, places=2)
+        self.assertEqual(trig["angle_samples"], 5)
+        self.assertAlmostEqual(trig["correction"], 0.0, places=2)
+        self.assertEqual(trig["arah"], "DIAM")
+
+        tracker_non = ConveyorTracker(inspection_line_y=0.5, angle_window=3)
+        non_triggered = []
+        for y, ang in [(210, 89.0), (225, 91.0), (245, 90.0)]:
+            non_triggered.extend(
+                tracker_non.update(
+                    [
+                        {
+                            "bbox": (100, y - 10, 140, y + 10),
+                            "class_id": 0,
+                            "class_name": "Non_Elco",
+                            "conf": 0.9,
+                            "angle": ang,
+                            "correction": 0.0,
+                        }
+                    ],
+                    480,
+                )
+            )
+        self.assertEqual(len(non_triggered), 1)
+        self.assertAlmostEqual(non_triggered[0]["angle"], 90.0, places=2)
+        self.assertAlmostEqual(non_triggered[0]["correction"], 0.0, places=2)
+
+        # Wide 2-sample tie (>45 deg apart) must return most recent instead of phantom midpoint
+        self.assertAlmostEqual(circular_median_deg([20.0, 190.0]), 190.0, places=2)
+
+    def test_track_born_below_line_ignored_and_untrigger_rearms(self):
+        """Track born below inspection line must not fire; untrigger() re-arms a triggered track."""
+        tracker = ConveyorTracker(inspection_line_y=0.5, angle_window=3)
+        # Born already below y=240 -> must NOT trigger
+        for y in (260, 275, 290):
+            trigs = tracker.update(
+                [{"bbox": (100, y - 10, 140, y + 10), "class_id": 1, "angle": 0.0, "correction": 0.0}],
+                480,
+            )
+            self.assertEqual(len(trigs), 0)
+
+        # Track born above line, crosses -> triggers once; untrigger() lets it fire again
+        tracker2 = ConveyorTracker(inspection_line_y=0.5, angle_window=3)
+        self.assertEqual(
+            len(tracker2.update([{"bbox": (200, 200, 240, 220), "class_id": 1, "angle": 0.0, "correction": 0.0}], 480)),
+            0,
+        )
+        first = tracker2.update(
+            [{"bbox": (200, 240, 240, 260), "class_id": 1, "angle": 0.0, "correction": 0.0}],
+            480,
+        )
+        self.assertEqual(len(first), 1)
+        tid = first[0]["track_id"]
+        self.assertTrue(tracker2.untrigger(tid))
+        second = tracker2.update(
+            [{"bbox": (200, 250, 240, 270), "class_id": 1, "angle": 0.0, "correction": 0.0}],
+            480,
+        )
+        self.assertEqual(len(second), 1)
+        self.assertEqual(second[0]["track_id"], tid)
+        # Retry cap: untrigger stops re-arming once max_retries is reached
+        self.assertTrue(tracker2.untrigger(tid, max_retries=2))
+        third = tracker2.update(
+            [{"bbox": (200, 260, 240, 280), "class_id": 1, "angle": 0.0, "correction": 0.0}],
+            480,
+        )
+        self.assertEqual(len(third), 1)
+        self.assertFalse(tracker2.untrigger(tid, max_retries=2))
+
+        # Capacitor track with failed (None) angle samples must NOT trigger until a valid angle arrives
+        tracker3 = ConveyorTracker(inspection_line_y=0.5, angle_window=3)
+        for y in (200, 250, 270):
+            trigs = tracker3.update(
+                [{"bbox": (50, y - 10, 90, y + 10), "class_id": 1, "angle": None, "correction": 0.0}],
+                480,
+            )
+            self.assertEqual(len(trigs), 0)
+        # Next frame yields a valid angle while still below the line -> now fires once
+        recovered = tracker3.update(
+            [{"bbox": (50, 280, 90, 300), "class_id": 1, "angle": 42.0, "correction": 318.0}],
+            480,
+        )
+        self.assertEqual(len(recovered), 1)
+        self.assertAlmostEqual(recovered[0]["angle"], 42.0, places=2)
+        # Subsequent frame must not re-fire
+        self.assertEqual(
+            len(tracker3.update([{"bbox": (50, 295, 90, 315), "class_id": 1, "angle": 42.0, "correction": 318.0}], 480)),
+            0,
         )
 
     def test_no_detections_no_triggers(self):

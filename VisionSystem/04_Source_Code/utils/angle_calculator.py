@@ -5,6 +5,7 @@ Husein Alhamid (4212301035)
 """
 
 import math
+from collections.abc import Sequence
 
 import cv2
 import numpy as np
@@ -14,6 +15,9 @@ COLOR_BENAR   = (34, 197, 94)    # Hijau (Sesuai Referensi / Target)
 COLOR_SALAH   = (38, 38, 239)    # Merah (Polaritas Terbalik / Reorientasi)
 COLOR_NONELCO = (0, 165, 255)    # Oranye (Bukan Elco / Reject)
 
+# Kernel morfologi 3x3 dipakai ulang di hot-path hitung_sudut_kontur
+_MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+
 
 def normalisasi_sudut_360(sudut: float) -> float:
     """
@@ -21,7 +25,53 @@ def normalisasi_sudut_360(sudut: float) -> float:
     ke dalam rentang standar [0.0°, 360.0°).
     Contoh: -270° -> 90.0°, -90° -> 270.0°, 450° -> 90.0°
     """
-    return round((float(sudut) % 360.0 + 360.0) % 360.0, 2)
+    return round(float(sudut), 2) % 360.0
+
+
+def circular_median_deg(angles_deg: Sequence[float]) -> float:
+    """
+    Hitung median sirkular pada [0°, 360°) yang tahan terhadap wrap-around (359°/1°)
+    serta outlier flip polaritas 180° pada satu frame.
+
+    Meminimalkan jumlah jarak busur terpendek Σ min(|a - b|, 360 - |a - b|);
+    jika terdapat dua kandidat seri (jumlah sampel genap), ambil rata-rata sirkularnya.
+    """
+    if not angles_deg:
+        raise ValueError("angles_deg tidak boleh kosong.")
+
+    norm = [normalisasi_sudut_360(a) for a in angles_deg]
+    if len(norm) == 1:
+        return norm[0]
+
+    best_dist = float("inf")
+    candidates: list[float] = []
+    for cand in norm:
+        total = 0.0
+        for other in norm:
+            diff = abs(cand - other)
+            total += min(diff, 360.0 - diff)
+        if total < best_dist - 1e-9:
+            best_dist = total
+            candidates = [cand]
+        elif abs(total - best_dist) <= 1e-9:
+            candidates.append(cand)
+
+    if len(candidates) == 1:
+        return candidates[0]
+
+    max_arc = 0.0
+    for i, a in enumerate(candidates):
+        for b in candidates[i + 1:]:
+            diff = abs(a - b)
+            max_arc = max(max_arc, min(diff, 360.0 - diff))
+    if max_arc > 45.0:
+        return candidates[-1]
+
+    sin_sum = sum(math.sin(math.radians(a)) for a in candidates)
+    cos_sum = sum(math.cos(math.radians(a)) for a in candidates)
+    if math.hypot(sin_sum, cos_sum) < 1e-9:
+        return candidates[0]
+    return normalisasi_sudut_360(math.degrees(math.atan2(sin_sum, cos_sum)))
 
 
 def hitung_koreksi_terpendek(sudut_aktual: float, target_ref: float = 0.0) -> tuple:
@@ -89,8 +139,7 @@ def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
     for thresh_type in [cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU,
                         cv2.THRESH_BINARY + cv2.THRESH_OTSU]:
         _, thresh = cv2.threshold(blurred, 0, 255, thresh_type)
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
-        thresh = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel, iterations=2)
+        thresh = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, _MORPH_KERNEL, iterations=2)
 
         contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL,
                                        cv2.CHAIN_APPROX_SIMPLE)
@@ -224,12 +273,19 @@ def evaluasi_qc_dan_servo(class_id: int, class_name: str, roi_bgr: np.ndarray | 
 
     if sudut_manual is not None:
         sudut_deteksi = sudut_manual
+    elif roi_bgr is not None and roi_bgr.size > 0 and roi_bgr.shape[0] >= 5 and roi_bgr.shape[1] >= 5:
+        sudut_deteksi = hitung_sudut_kontur(roi_bgr)
     else:
-        if roi_bgr is not None and roi_bgr.size > 0:
-            sudut_deteksi = hitung_sudut_kontur(roi_bgr)
-        else:
-            sudut_deteksi = 0.0
-
+        return (
+            None,
+            sudut_ref,
+            0.0,
+            0.0,
+            "INVALID",
+            "UKUR GAGAL",
+            "ABAIKAN (ROI TIDAK VALID)",
+            "",
+        )
     sudut_act, dev, kor_servo, arah_servo = hitung_koreksi_terpendek(sudut_deteksi, sudut_ref)
 
     if abs(dev) < 15.0:
@@ -249,18 +305,20 @@ def gambar_anotasi(
     box: tuple,
     class_name: str,
     conf: float,
-    sudut_aktual: float,
+    sudut_aktual: float | None,
     deviasi: float,
     koreksi_servo: float,
     status_qc: str,
     aksi: str,
-    sudut_ref: float = 0.0
+    sudut_ref: float = 0.0,
+    *,
+    inplace: bool = False,
 ) -> np.ndarray:
     """
     Menggambar bounding box, panah referensi (selalu ke bawah 0°),
     panah polaritas aktual, serta overlay informasi Quality Control.
     """
-    img = image.copy()
+    img = image if inplace else image.copy()
     x1, y1, x2, y2 = map(int, box)
     cx = (x1 + x2) // 2
     cy = (y1 + y2) // 2
@@ -296,25 +354,26 @@ def gambar_anotasi(
         cv2.putText(img, "Ref: 0 (Bawah)", (end_ref[0] + 4, end_ref[1] + 4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.38, color_ref, 1, cv2.LINE_AA)
 
-    # 2. Panah Polaritas Aktual Objek
-    rad_act = math.radians(normalisasi_sudut_360(sudut_aktual))
-    dx_act = math.sin(rad_act)
-    dy_act = math.cos(rad_act)
-    end_pt = (int(cx + dx_act * panjang_vektor), int(cy + dy_act * panjang_vektor))
-
-    # Titik pusat pivot objek
+    # 2. Panah Polaritas Aktual Objek (skip jika pengukuran gagal)
     cv2.circle(img, (cx, cy), 4, (255, 255, 255), -1, lineType=cv2.LINE_AA)
     cv2.circle(img, (cx, cy), 2, (0, 0, 0), -1, lineType=cv2.LINE_AA)
-    # Garis panah polaritas aktual
-    cv2.arrowedLine(img, (cx, cy), end_pt, warna, 3, tipLength=0.35, line_type=cv2.LINE_AA)
+    if sudut_aktual is not None:
+        rad_act = math.radians(normalisasi_sudut_360(sudut_aktual))
+        dx_act = math.sin(rad_act)
+        dy_act = math.cos(rad_act)
+        end_pt = (int(cx + dx_act * panjang_vektor), int(cy + dy_act * panjang_vektor))
+        cv2.arrowedLine(img, (cx, cy), end_pt, warna, 3, tipLength=0.35, line_type=cv2.LINE_AA)
+        sudut_line = f"Sudut/R : {sudut_aktual:.1f} deg | Kor CW: {koreksi_servo:.1f} deg"
+    else:
+        sudut_line = "Sudut/R : N/A | Kor CW: N/A"
 
     # Overlay Info
     teks_list = [
         f"{class_name} ({conf*100:.1f}%)",
         f"Status  : {status_qc}",
         f"Ref     : {sudut_ref:.1f} deg (Bawah)",
-        f"Sudut/R : {sudut_aktual:.1f} deg | Kor CW: {koreksi_servo:.1f} deg",
-        f"Aksi    : {aksi}"
+        sudut_line,
+        f"Aksi    : {aksi}",
     ]
 
     font = cv2.FONT_HERSHEY_SIMPLEX

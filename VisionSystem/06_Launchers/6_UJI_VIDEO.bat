@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 title Pengujian Video QC Kapasitor + STM32 UART - Husein Alhamid TA
 
@@ -28,32 +29,31 @@ set /p MODE="  Pilihan (1/2/3): "
 cd /d "%~dp0\.."
 
 :: Auto-detect Python: prefer project .venv, then active venv/conda/system
-if exist ".venv\Scripts\python.exe" (
-    set "PYTHON_CMD=.venv\Scripts\python.exe"
-) else (
+set "PYTHON_CMD="
+if exist ".venv\Scripts\python.exe" set "PYTHON_CMD=.venv\Scripts\python.exe"
+if not defined PYTHON_CMD (
     where python >nul 2>&1
-    if %errorlevel% equ 0 (
-        set PYTHON_CMD=python
-    ) else (
-        echo [ERROR] Python tidak ditemukan. Pastikan Python 3.10+ terinstall dan ada di PATH.
-        pause
-        exit /b 1
-    )
+    if not errorlevel 1 set "PYTHON_CMD=python"
+)
+if not defined PYTHON_CMD (
+    echo [ERROR] Python tidak ditemukan. Pastikan Python 3.10+ terinstall dan ada di PATH.
+    pause
+    exit /b 1
 )
 
-if "%MODE%"=="1" (
+if "!MODE!"=="1" (
     echo.
     echo   [INFO] Menjalankan dengan UART AUTO...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "%VIDEO_PATH%" --uart-port AUTO --save-video
-) else if "%MODE%"=="2" (
+    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" --uart-port AUTO --save-video
+) else if "!MODE!"=="2" (
     set /p COM_PORT="  Masukkan port COM STM32 (contoh: COM9): "
     echo.
-    echo   [INFO] Menjalankan dengan UART port %COM_PORT%...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "%VIDEO_PATH%" --uart-port %COM_PORT% --save-video
+    echo   [INFO] Menjalankan dengan UART port !COM_PORT!...
+    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" --uart-port !COM_PORT! --save-video
 ) else (
     echo.
-    echo   [INFO] Menjalankan mode OFFLINE (tanpa UART)...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "%VIDEO_PATH%" --no-uart --save-video
+    echo   [INFO] Menjalankan mode OFFLINE ^(tanpa UART^)...
+    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" --no-uart --save-video
 )
 
 echo.

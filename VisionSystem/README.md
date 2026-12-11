@@ -1,167 +1,254 @@
-# VisionSystem Subsystem
+# Subsistem VisionSystem
 
-Machine vision inspection, continuous capacitor orientation tracking, and real-time UART telemetry pipeline for the XZ Manipulator Quality Control cell.
-
-The host pipeline uses a cooperative STM32 diagnostic firmware profile; it does not depend on a FreeRTOS task scheduler. Pixel coordinates are mapped with configured per-axis scale factors (`--px-per-mm-x`/`--px-per-mm-y`; origin offsets default to `0` and are not exposed on the live CLI). The mapper supports an optional homography, but the live launcher does not load a calibrated homography file.
+Pipeline *machine vision* untuk inspeksi kualitas (*Quality Control*) kapasitor elektrolit secara *real-time*, estimasi sudut orientasi polaritas kontinu $[0^\circ, 360^\circ)$, pelacakan objek konveyor (*one-shot debounce* dengan *circular-median angle smoothing*), kalibrasi homography piksel-ke-milimeter, dan pengiriman telemetri UART biner ber-CRC16 ke pengendali gerak **STM32H723ZET6** (`BIGTREETECH SKR Octopus Pro V1.1`).
 
 ---
 
-## 1. Overview & Pipeline Architecture
+## 1. Ringkasan & Arsitektur Pipeline
 
-The **VisionSystem** handles overhead automated optical inspection (AOI) of electrolytic capacitors traveling on an industrial conveyor:
-1. **Object Detection:** Detects capacitors using Ultralytics YOLO models.
-2. **Orientation & Polarity Estimation:** Calculates continuous physical orientation across $[0^\circ, 360^\circ)$ using `cv2.minAreaRect` (with PCA-moment fallback when no contour passes filters) and two-point brightness polarity sampling along the major axis.
-3. **Spatial Tracking:** Centroid-based conveyor tracking with a one-shot trigger latch per track when its centroid crosses the inspection line.
-4. **Coordinate Transformation:** Pixel-to-millimeter mapping from camera coordinates $(u, v)$ to conveyor coordinates $(X, Y)$ using configured per-axis scales (origin offsets default to `0`); an optional homography is available through the mapper API.
-5. **Framed Telemetry Dispatch:** Packages target data into 18-byte binary frames with CRC16-CCITT and transmits to the **STM32H723ZET6** (`BIGTREETECH SKR Octopus Pro V1.1`) motion controller over `USART2` (`PD5`/`PD6` on `J26`, per `BIGTREETECH Octopus Pro V1.1-sch.pdf`, Sheet 5).
+**VisionSystem** menjalankan inspeksi optik otomatis (*Automated Optical Inspection*) dari kamera *overhead* di atas ban berjalan (*conveyor*):
 
-```text
- +---------------------+       +---------------------+       +---------------------+
- |  Overhead Camera    |  ->   |  YOLO Detection &   |  ->   |  minAreaRect/PCA    |
- |  (USB Video Stream) |       |  Bounding Box ROI   |       |  Angle & Polarity   |
- +---------------------+       +---------------------+       +---------------------+
-                                                                        |
- +---------------------+       +---------------------+                 v
- | STM32H723ZET6 (SKR) |  <-   |  Framed UART Packet |  <-   |  Spatial Conveyor   |
- | (Cooperative Diag.) |       |  (18B + CRC16)      |       |  Tracker (One-Shot) |
- +---------------------+       +---------------------+       +---------------------+
+1. **Deteksi Objek (YOLO):** Mendeteksi kapasitor elektrolit (`Elco_Benar`, `Elco_Salah`) dan objek asing (`Non_Elco`) menggunakan model Ultralytics YOLO (`03_Models/best.pt`).
+2. **Estimasi Sudut & Polaritas Kontinu (`angle_calculator.py`):** Menghitung sudut fisik kontinu pada rentang $[0^\circ, 360^\circ)$ menggunakan thresholding Otsu dual-polaritas + `cv2.minAreaRect` (dengan *fallback* momen citra PCA jika kontur gagal filter) serta sampling kecerahan dua titik di sepanjang sumbu utama untuk membedakan sisi kaki (*lead pins*) vs. bodi kapasitor.
+3. **Pelacakan Spasial & Smoothing Sudut (`conveyor_tracker.py`):** Pelacakan berbasis *centroid* dengan **latch pemicu satu kali (*one-shot*)** saat kapasitor melintasi garis inspeksi (`--inspection-line`) agar tidak membanjiri UART di setiap frame. Saat pemicu aktif, sudut akhir dihitung dengan **median sirkular (`circular_median_deg`)** dari riwayat `--angle-window` frame terakhir untuk mencegah *wrap-around* ($359^\circ/1^\circ$) dan menolak *outlier* flip polaritas $180^\circ$ pada satu frame.
+4. **Transformasi Koordinat Piksel $\to$ Milimeter (`uart_protocol.py`):** Memetakan koordinat piksel $(u, v)$ ke koordinat konveyor $(X, Y)$ dalam mm, baik secara **linear** (`--px-per-mm-x`, `--px-per-mm-y`) maupun menggunakan **matriks homography $3\times 3$** (`--homography`) yang dikalibrasi melalui `calibrate_homography.py`.
+5. **Pengiriman Telemetri Biner (`uart_handler.py`, `diag_receiver.py`):** Membungkus target ke dalam frame biner **18 byte** dengan checksum **CRC16-CCITT** dan mengirimkannya ke **STM32H723ZET6** melalui USB-C CDC atau `USART2` (`PD5`/`PD6` pada konektor `J26`).
+
+```mermaid
+flowchart LR
+    A[Kamera Overhead] --> B[Deteksi YOLO<br/>ROI Bounding Box]
+    B --> C[angle_calculator.py<br/>minAreaRect/PCA + Polaritas]
+    C --> D[ConveyorTracker<br/>One-Shot + Circular Median]
+    D --> E[PixelToConveyorMapper<br/>Linear / Homography 3x3]
+    E --> F[UART Biner 18B + CRC16<br/>STM32H723ZET6 SKR]
 ```
 
 ---
 
-## 2. Directory Structure
+## 2. Struktur Direktori
 
 ```text
 VisionSystem/
-├── README.md                      # This subsystem guide
-├── REMEDIATION_PLAN_AI.md         # Historical remediation spec & regression guardrails (complete)
-├── pyproject.toml                 # Project manifest & editable motion-diagnostics dependency
-├── TEST_OFFLINE.bat               # Top-level offline test convenience script
-├── 01_Dokumen_TA/                 # Official thesis proposal & specifications (TA_2026_extracted.txt)
-├── 04_Source_Code/                # Core Python source code
-│   ├── 1_train.py                 # YOLO model training
-│   ├── 2_evaluate.py              # Precision, recall, and mAP evaluation
-│   ├── 3_test_offline.py          # Offline batch validation on test images
-│   ├── 4_detect_realtime.py       # Live camera detection, tracking, and binary UART streaming
-│   ├── 5_test_single_image.py     # Single image test with annotated overlay & optional 18B binary UART send (`--send-uart`)
-│   ├── 6_test_video.py            # Video stream simulation test with 18B binary UART (`--no-uart` for offline)
-│   ├── 7_test_frame_read.py       # Video-file per-frame readability (misread) test with seek-retry
-│   ├── diagnostik_uart.py         # Legacy ESP32 ASCII bridge probe (not loopback, not binary)
-│   ├── test_uart_esp32.py         # UART test utility (18B binary by default; `--esp32-ascii` for legacy ESP32 bridge)
-│   ├── firmware_esp32/            # Remediated non-blocking ESP32 serial bridge sketch (RAM log buffer, ASCII ACKs only)
-│   └── utils/                     # Core vision & transport modules
-│       ├── angle_calculator.py    # Continuous minAreaRect/PCA orientation [0°, 360°) & polarity estimation
-│       ├── conveyor_tracker.py    # Centroid tracker with one-shot inspection-line trigger latch
-│       ├── uart_protocol.py       # 18-byte frame encoder/decoder, CRC16 & pixel-to-mm mapper
-│       ├── vision_command.py      # Runtime angle quantization, wrapping & servo sign conversion
-│       ├── uart_handler.py        # Bounded non-blocking serial owner (KoneksiUART)
-│       └── diag_receiver.py       # Background STM32 binary reply decoder & CSV/raw logger
-├── 06_Launchers/                  # Double-clickable portable Windows batch launchers
-├── SERVO/                         # Legacy standalone ESP32 servo sketch (see caution below)
-└── tests/                         # Automated offline verification suites
-    ├── verify_vision_system.py    # Continuous angle, 18B framing, CRC16, debounce & launcher checks
-    └── test_diag_transport.py     # Binary transport, correlation, fault bitmask & worker tests
+├── README.md                      # Panduan subsistem ini (Bahasa Indonesia)
+├── REMEDIATION_PLAN_AI.md         # Baseline remediasi & aturan regresi (selesai)
+├── pyproject.toml                 # Manifes dependensi Python & paket lokal motion-diagnostics
+├── TEST_OFFLINE.bat               # Pintasan cepat pengujian offline
+├── 01_Dokumen_TA/                 # Dokumen proposal & spesifikasi Tugas Akhir
+├── 04_Source_Code/                # Kode sumber utama Python
+│   ├── 1_train.py                 # Pelatihan model YOLO
+│   ├── 2_evaluate.py              # Evaluasi Precision, Recall, dan mAP
+│   ├── 3_test_offline.py          # Validasi batch offline pada gambar uji
+│   ├── 4_detect_realtime.py       # Deteksi real-time, tracking, homography, & streaming UART biner
+│   ├── 5_test_single_image.py     # Uji satu gambar + anotasi & opsi kirim UART 18B (--send-uart)
+│   ├── 6_test_video.py            # Simulasi stream dari file video (--no-uart untuk mode offline)
+│   ├── 7_test_frame_read.py       # Uji keterbacaan frame video (deteksi misread + seek-retry)
+│   ├── calibrate_homography.py    # CLI kalibrasi matriks homography 3x3 (px -> mm) ke JSON
+│   ├── diagnostik_uart.py         # Probe legacy ASCII ESP32 (bukan protokol biner STM32)
+│   ├── test_uart_esp32.py         # Utilitas uji UART (18B biner default; --esp32-ascii untuk legacy)
+│   ├── firmware_esp32/            # Sketch jembatan serial ESP32 non-blocking (ACK ASCII saja)
+│   └── utils/                     # Modul inti visi & transportasi
+│       ├── __init__.py            # Ekspor publik paket utils
+│       ├── angle_calculator.py    # Sudut kontinu [0°, 360°), circular_median_deg, koreksi & anotasi
+│       ├── conveyor_tracker.py    # Tracker centroid one-shot + circular-median angle smoothing
+│       ├── uart_protocol.py       # Encoder/decoder frame 18B, CRC16, & PixelToConveyorMapper
+│       ├── vision_command.py      # Kuantisasi sudut (0.1°), wrapping, & konversi tanda servo
+│       ├── uart_handler.py        # Pemilik port serial non-blocking berantrian (KoneksiUART)
+│       └── diag_receiver.py       # Decoder balasan biner STM32 & pencatat log CSV/raw
+│   └── tools/                     # Alat bantu pengumpulan data & debugging bench
+│       ├── capture_dataset.py     # Rekam frame/video dataset + log kecerahan & ketajaman (metadata.csv)
+│       ├── debug_angle_roi.py     # Visualisasi step-by-step sudut & polaritas ROI (montase 2x3 + CSV)
+│       └── interactive_homography.py # Kalibrasi homography 3x3 klik titik + verifikasi grid mm
+├── 06_Launchers/                  # Launcher .bat Windows portabel (tanpa path hardcoded)
+│   ├── 1_UJI_OFFLINE.bat          # Jalankan 3_test_offline.py
+│   ├── 2_UJI_SINGLE_IMAGE.bat     # Jalankan 5_test_single_image.py
+│   ├── 3_UJI_REALTIME.bat         # Jalankan 4_detect_realtime.py
+│   ├── 4_EVALUASI_MODEL.bat       # Jalankan 2_evaluate.py
+│   ├── 5_TEST_UART_ESP32.bat      # Jalankan test_uart_esp32.py
+│   ├── 6_UJI_VIDEO.bat            # Jalankan 6_test_video.py
+│   ├── 7_KUMPUL_DATASET.bat       # Jalankan tools/capture_dataset.py (pengumpul dataset)
+│   ├── 8_DEBUG_SUDUT_ROI.bat      # Jalankan tools/debug_angle_roi.py (debugger sudut ROI)
+│   └── 9_KALIBRASI_HOMOGRAPHY.bat # Jalankan tools/interactive_homography.py (kalibrasi klik titik)
+├── SERVO/                         # Sketch servo ESP32 legacy (lihat peringatan di bawah)
+└── tests/                         # Pengujian otomatis offline (tanpa kamera/MCU)
+    ├── verify_vision_system.py    # Uji sudut kontinu, circular median, homography, CRC16, tracker, launcher
+    ├── test_diag_transport.py     # Uji transport biner, korelasi, bitmask fault & thread worker
+    └── test_debug_tools.py        # Uji otomatis headless untuk alat bantu di 04_Source_Code/tools/
 ```
 
 > [!CAUTION]
-> `VisionSystem/SERVO/SERVO.ino` is a legacy standalone bench sketch that still uses the old ASCII `K<id>,S<angle>,R<corr>` format, blocking `delay()` calls, and NVS `Preferences` flash writes on every packet. `04_Source_Code/firmware_esp32/firmware_esp32.ino` removes NVS writes and `delay()` and parses 18-byte binary frames, but replies in **ASCII only** (`ACK:...`), so it is for standalone ESP32 bench testing only and will **not** satisfy `4_detect_realtime.py`'s binary `STATUS`/`HOME_RESULT` readiness gate.
+> - `VisionSystem/SERVO/SERVO.ino` adalah sketch *bench* lama yang masih memakai format ASCII `K<id>,S<angle>,R<corr>`, pemanggilan `delay()` yang memblokir, dan penulisan flash NVS di setiap paket.
+> - `04_Source_Code/firmware_esp32/firmware_esp32.ino` sudah menghapus `delay()` serta penulisan NVS dan menerima frame biner 18 byte, tetapi hanya membalas dalam format **ASCII** (`ACK:...`), sehingga hanya untuk uji mandiri ESP32 dan **tidak** memenuhi gerbang kesiapan biner (`STATUS`/`HOME_RESULT`) pada `4_detect_realtime.py`.
 
 ---
 
-## 3. Environment Setup (using `uv`)
+## 3. Instalasi Lingkungan (`uv`)
 
-`VisionSystem/pyproject.toml` supports **Python 3.10+** (examples below use Python 3.12). Binary motion diagnostics uses the workspace's shared [`packages/motion_diagnostics`](../packages/motion_diagnostics/README.md) package installed via `uv` (with a `sys.path` fallback in `utils/diag_receiver.py` if run outside the synced venv).
+`VisionSystem/pyproject.toml` mendukung **Python 3.10+** (contoh di bawah memakai Python 3.12) dan secara otomatis memasang paket bersama [`packages/motion_diagnostics`](../packages/motion_diagnostics/README.md) dalam mode *editable*.
 
-Run from the **repository root**:
+Jalankan dari **root repositori**:
 
 ```powershell
-# 1. Create VisionSystem\.venv and install declared transport, OpenCV, NumPy & test dependencies
+# 1. Buat VisionSystem\.venv dan pasang dependensi utama (numpy, opencv-python, pyserial, motion-diagnostics, pytest, ruff)
 uv sync --project VisionSystem --python 3.12
 
-# 2. Install Ultralytics into the same environment for YOLO camera/model inference
-#    (Note: `ultralytics` is not declared in pyproject.toml; re-run this step after any plain `uv sync`, or use `uv sync --inexact`)
+# 2. Pasang Ultralytics untuk inferensi YOLO (kamera/gambar/video)
+#    Catatan: `ultralytics` tidak dideklarasikan di pyproject.toml; jalankan ulang langkah ini setelah `uv sync` biasa
 uv pip install --python VisionSystem\.venv\Scripts\python.exe ultralytics
 
-# 3. Verify offline suites
+# 3. Verifikasi seluruh pengujian otomatis offline
 uv run --project VisionSystem python VisionSystem\tests\verify_vision_system.py
 uv run --project VisionSystem pytest VisionSystem\tests
 ```
 
----
-
-## 4. Runtime Transport, Readiness & Angle Contract
-
-### A. Serial Port Ownership & Non-Blocking Worker Queues
-- **Single Serial Owner:** Pass an explicit STM32 VCOM/UART port such as `--uart-port COM9` (`AUTO` succeeds only when exactly one serial port is present). Do **not** run the [`motion-diag`](../MotorControls/MotionFirmware/tools/diag/README.md) bench CLI and live vision simultaneously on the same port.
-- **Byte-Preserving Admission:** `KoneksiUART.kirim` accepts `bytes` only (text strings raise `TypeError`); frame length and CRC16 are validated in `DiagnosticReceiver.submit` (malformed frames are counted as `admission_failures`), and `kirim` reports bounded TX queue admission—**not** confirmed physical motion execution.
-- **Decoupled Threads:** Background RX, TX, and CSV worker threads (`DiagnosticReceiver`) own all serial I/O and disk writes; detection never calls `readline`, waits for ASCII ACKs, or blocks on motion completion.
-- **Session & Fault Handling:** Queue overflow or sustained serial/disk I/O failure inhibits new picks without crashing inference. Uncertain pick commands are **never** automatically retried. Reconnecting opens a new host session and requires readiness confirmation again.
-- **Telemetry Artifacts:** By default, sessions write `results\vision_diag_<UUID>.csv` (relative to the current working directory), a `.health.json` sidecar (`diagnostic_health` exposes `ready`, `fault`, `queue_overflows`, `send_failures`, `admission_failures`, `decoder_errors`, `record_gaps`, and correlator counts), and a raw `.bin` capture. `4_detect_realtime.py` does not expose `--csv-path` or `--config` flags, so live CLI rows are logged in CSV as unqualified (excluded from nominal acceptance metrics unless invoked programmatically with a qualified `config`).
-
-### B. Readiness & Fault Bitmask Policy (`v1`)
-- **Gate Before Picks:** An identity-matched homed/`READY` status is required before pick commands are admitted. Only `STATUS` (`0x83`) and `HOME_RESULT` (`0x82`) update readiness; per-command rejections are logged and counted without stalling subsequent objects while awaiting a heartbeat.
-- **Fault Mask (`0x0003E7E2`):** Readiness requires both axes homed and zero active fault bits under `0x0003E7E2` (which includes active `TX_BACKPRESSURE`, bit 13).
-  - `RX_OVERFLOW` (bit 12) is a per-record event bit and does not latch readiness off.
-  - `MSCNT_UNQUALIFIED` (bit 11) is informational and is recorded independently without excluding healthy AS5600 encoder metrics.
-- **Control Timeouts:** Unanswered control commands expire cleanly, and heartbeat object IDs rotate while polling for readiness.
-
-### C. Orientation Quantization & Servo Correction
-- **Angle Wrapping (`0…3599`):** Runtime command construction quantizes orientation to $0.1^\circ$ and wraps into `0…3599` (so $359.95^\circ$ quantizes to `0`, i.e., $0.0^\circ$).
-- **Signed Shortest-Turn Correction (`−180.0°…+180.0°`):** Converts the vision pipeline's clockwise $0^\circ\text{–}360^\circ$ correction into signed $[-180^\circ, +180^\circ]$:
-  - Values $> 180^\circ$ map to the negative equivalent (e.g., $270^\circ \to -90^\circ$).
-  - The exact half-turn tie is **`+180°`** (including input $-180^\circ$).
-- **Input Validation:** The deployed 18-byte wire format and CRC16-CCITT (over bytes `0…13`) are unchanged. Unsupported class IDs and malformed or out-of-range packets are logged and counted as admission failures rather than raising exceptions into the camera loop.
+> **Prasyarat File Lokal (diabaikan oleh git):**
+> - Bobot model YOLO terlatih: `VisionSystem/03_Models/best.pt`
+> - Dataset gambar uji (untuk `2_evaluate.py` & `3_test_offline.py`): `VisionSystem/02_Dataset/`
 
 ---
 
-## 5. Running the Vision Pipeline
+## 4. Kalibrasi Homography ($3 \times 3$, Piksel $\to$ mm)
 
-### Live Real-Time Detection & Sorting Stream
+Pemetaan linear (`--px-per-mm-x` / `--px-per-mm-y`) mengasumsikan kamera tegak lurus sempurna terhadap ban berjalan. Jika terdapat kemiringan kamera atau distorsi perspektif, gunakan kalibrasi **homography $3\times 3$**:
+
+1. Letakkan minimal **4 titik penanda** (tidak kolinear; disarankan 5+ titik untuk estimasi RANSAC) dengan koordinat fisik $(X, Y)$ mm yang diketahui pada bidang konveyor.
+2. Ambil *screenshot* dari `4_detect_realtime.py` (tekan tombol `S`) lalu catat koordinat piksel $(u, v)$ masing-masing titik.
+3. Hitung dan simpan matriks kalibrasi ke JSON:
+
 ```powershell
-# Launch real-time detection with explicit STM32 UART port
+# Menggunakan argumen CLI langsung (--px dan --mm dipisah ';')
+uv run --project VisionSystem python VisionSystem\04_Source_Code\calibrate_homography.py `
+  --px "100,100;540,110;560,400;90,390" `
+  --mm "0,0;100,0;100,60;0,60" `
+  --output VisionSystem\homography.json
+
+# Atau dari file JSON berisi {"pixel_points": [...], "world_mm_points": [...]}
+uv run --project VisionSystem python VisionSystem\04_Source_Code\calibrate_homography.py `
+  --points-json VisionSystem\titik_kalibrasi.json `
+  --output VisionSystem\homography.json
+```
+
+Skrip akan mencetak galat *reprojection* **RMS (mm)** serta galat per titik. Muat file tersebut saat menjalankan deteksi *real-time* dengan flag `--homography`.
+
+---
+
+## 5. Menjalankan Pipeline Vision
+
+### A. Deteksi Real-Time & Pengiriman UART ke STM32
+
+```powershell
+# Jalankan deteksi real-time dengan port UART STM32 eksplisit
 uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py --uart-port COM9
 
-# Dry-run vision & tracking overlay without UART hardware
+# Mode uji kamera + tracking tanpa perangkat keras UART
 uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py --no-uart
 
-# Optional calibration & tracker flags
+# Dengan kalibrasi homography 3x3 & jendela circular-median 5 frame
 uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py `
-  --uart-port COM9 --source 0 --inspection-line 0.5 --px-per-mm-x 5.0 --px-per-mm-y 5.0
+  --uart-port COM9 --source 0 --inspection-line 0.5 --angle-window 5 --homography VisionSystem\homography.json
 
-# Or use the portable Windows batch launcher:
+# Atau gunakan launcher Windows portabel:
 .\VisionSystem\06_Launchers\3_UJI_REALTIME.bat
 ```
 
-### Offline Testing & Model Evaluation
-> **Prerequisites:** Trained weights (`03_Models/best.pt`) and the test image dataset (`02_Dataset/.../test/images`) are git-ignored and must be placed locally before running live inference or offline dataset scripts (`3_test_offline.py` writes an empty CSV and exits 0 if the default dataset directory is absent).
+#### Parameter CLI Utama `4_detect_realtime.py`
+
+| Flag | Default | Keterangan |
+| :--- | :--- | :--- |
+| `--source` | `0` | Indeks kamera (`0`, `1`, dst.), URL RTSP, atau path file video |
+| `--weights` | `03_Models/best.pt` | Path bobot model YOLO (`.pt`) |
+| `--conf` / `--iou` | `0.40` / `0.45` | Ambang *confidence* deteksi & *NMS IoU* |
+| `--uart-port` / `--baudrate` | `AUTO` / `115200` | Port serial STM32 (`AUTO` hanya berhasil jika tepat 1 port aktif) |
+| `--no-uart` | `False` | Nonaktifkan komunikasi serial (mode *dry-run* visual) |
+| `--inspection-line` | `0.5` | Posisi garis pemicu inspeksi vertikal (`0.0` = atas, `1.0` = bawah) |
+| `--max-disappeared` | `15` | Batas frame hilang sebelum *track* dihapus |
+| `--max-distance` | `80.0` | Jarak maksimum pencocokan *centroid* antar frame (piksel) |
+| `--angle-window` | `5` | Jumlah frame terakhir untuk *circular-median smoothing* sudut saat pemicu |
+| `--px-per-mm-x` / `--px-per-mm-y` | `5.0` / `5.0` | Skala linear piksel per mm (dipakai jika `--homography` tidak disetel) |
+| `--homography` | `None` | Path file kalibrasi homography $3\times 3$ (`.json` atau `.npy`) |
+
+**Kontrol Keyboard saat Jendela Aktif:** `Q` untuk keluar, `S` untuk menyimpan *screenshot* ke `05_Hasil_Pengujian/`.
+
+### B. Pengujian Offline, Video, & Evaluasi Model
 
 ```powershell
-# Offline batch validation on static test images
+# Validasi batch pada gambar uji statis
 uv run --project VisionSystem python VisionSystem\04_Source_Code\3_test_offline.py
 
-# Precision, recall, and mAP evaluation
+# Evaluasi metrik Precision, Recall, dan mAP
 uv run --project VisionSystem python VisionSystem\04_Source_Code\2_evaluate.py
+
+# Simulasi pada file video tanpa perangkat UART
+uv run --project VisionSystem python VisionSystem\04_Source_Code\6_test_video.py --video jalur\ke\video.mp4 --no-uart
+
+# Uji satu gambar tunggal
+uv run --project VisionSystem python VisionSystem\04_Source_Code\5_test_single_image.py --image jalur\ke\gambar.jpg
 ```
+
+
+### C. Alat Bantu Pengumpulan Data & Debugging Bench (`04_Source_Code/tools/`)
+
+Tersedia 3 skrip khusus (beserta *launcher* `.bat` di `06_Launchers/`) untuk mempercepat pengambilan dataset, diagnosis sudut/pencahayaan, dan kalibrasi homography:
+
+| Alat / Launcher | Fungsi Utama | Contoh Perintah CLI |
+| :--- | :--- | :--- |
+| `tools/capture_dataset.py`<br>(`7_KUMPUL_DATASET.bat`) | Rekam foto/video dataset dari kamera konveyor (`SPACE`/`S` simpan, `A` *auto-capture*, `R` rekam MP4, `G` grid & garis inspeksi) + tulis `metadata.csv` berisi `mean_brightness` & `sharpness_laplacian_var` untuk menyaring foto buram/gelap | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\capture_dataset.py --source 0 --interval 1.0` |
+| `tools/debug_angle_roi.py`<br>(`8_DEBUG_SUDUT_ROI.bat`) | Diagnosa *step-by-step* `angle_calculator.py` pada 1 gambar atau 1 folder ROI: simpan montase 2×3 (ROI + `minAreaRect` + titik sampel polaritas `b1`/`b2`, *grayscale blur*, Otsu `BINARY`/`BINARY_INV`, kontur terpilih, panel metrik) + `angle_debug_summary.csv` | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\debug_angle_roi.py --input VisionSystem\02_Dataset\test\images --no-gui` |
+| `tools/interactive_homography.py`<br>(`9_KALIBRASI_HOMOGRAPHY.bat`) | Kalibrasi homography 3×3 interaktif dengan **klik titik** langsung di frame kamera (`SPACE` bekukan frame, klik 4+ titik kalibrasi, `Z` undo, `C` pratinjau grid mm & error per titik, `S` simpan `homography.json` + gambar verifikasi `*_check.png`) | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\interactive_homography.py --source 0 --mm "0,0;100,0;100,60;0,60" --output VisionSystem\homography.json` |
 
 ---
 
-## 6. Verification & Automated Testing
+## 6. Kontrak Transportasi UART, Kesiapan (*Readiness*), & Sudut
 
-Run both offline test suites without physical camera or MCU hardware connected:
+### A. Kepemilikan Port Serial & Antrian Non-Blocking
+- **Pemilik Serial Tunggal:** Gunakan port eksplisit seperti `--uart-port COM9`. Jangan menjalankan CLI diagnostik [`motion-diag`](../MotorControls/MotionFirmware/tools/diag/README.md) dan `4_detect_realtime.py` secara bersamaan pada port yang sama.
+- **Validasi Frame & Antrian Terbatas:** `KoneksiUART.kirim` hanya menerima `bytes` (string teks memicu `TypeError`). Panjang frame (18 byte) dan CRC16 divalidasi di `DiagnosticReceiver.submit` sebelum masuk antrian TX. Nilai balik `kirim` menyatakan frame berhasil masuk antrian TX, **bukan** konfirmasi gerakan fisik telah selesai.
+- **Thread Terpisah:** Thread latar belakang RX, TX, dan penulis CSV (`DiagnosticReceiver`) menangani seluruh I/O serial dan disk agar loop inferensi YOLO tidak pernah terblokir.
+- **Penanganan Fault & Log Telemetri:** Overflow antrian atau kegagalan I/O serial/disk menahan perintah *pick* baru tanpa menjatuhkan proses kamera; perintah *pick* yang tidak pasti **tidak pernah** diulang otomatis. Secara default, sesi menulis `results\vision_diag_<UUID>.csv`, file pendamping `.health.json`, dan tangkapan biner `.bin`.
+
+### B. Kebijakan Kesiapan & Bitmask Fault (`v1`)
+- **Gerbang Kesiapan:** Perintah *pick* baru diizinkan setelah STM32 melaporkan status `READY` dengan kedua sumbu sudah *homed* melalui paket `STATUS` (`0x83`) atau `HOME_RESULT` (`0x82`).
+- **Bitmask Fault (`0x0003E7E2`):** Seluruh bit fault pada mask `0x0003E7E2` (termasuk `TX_BACKPRESSURE`, bit 13) harus bernilai `0` agar status dianggap siap.
+  - `RX_OVERFLOW` (bit 12) adalah bit kejadian per rekaman dan tidak mengunci status kesiapan menjadi mati.
+  - `MSCNT_UNQUALIFIED` (bit 11) bersifat informasional dan tidak mendiskualifikasi metrik encoder AS5600 yang sehat.
+
+### C. Konvensi Sudut, Smoothing, & Kuantisasi Koreksi
+- **Konvensi Sudut Sistem:** $0^\circ$ = kaki di bawah (polaritas referensi/benar), $90^\circ$ = kaki di kanan, $180^\circ$ = kaki di atas (terbalik), $270^\circ$ = kaki di kiri.
+- **Circular-Median Smoothing:** Diterapkan pada riwayat sudut *track* (`--angle-window`) saat kapasitor melintasi garis inspeksi; tampilan *overlay* per-frame tetap menampilkan sudut mentah frame tersebut. Jika kunci `sudut_ref` tidak ada pada *dict* deteksi, referensi default adalah `0.0°`.
+- **Kuantisasi & Koreksi Terpendek:** Sudut dikuantisasi ke resolusi $0.1^\circ$ dalam rentang `0…3599` (sehingga $359.95^\circ \to 0.0^\circ$). Koreksi putaran searah jarum jam $0^\circ\text{–}360^\circ$ dikonversi ke rentang bertanda $[-180^\circ, +180^\circ]$ untuk pengiriman perintah (mis. $270^\circ \to -90^\circ$, dengan titik seri setengah putaran tetap `+180°`).
+- **Penjaga ROI Tidak Valid & Retry Terbatas:** ROI kosong atau `< 5×5 px` mengembalikan `status_qc = "UKUR GAGAL"` (`angle = None`) dan tidak pernah dikirim sebagai `0.0°` PASS; *tracker* tetap siaga menunggu sampel sudut valid pertama. Jika `kirim_deteksi()` ditolak sementara (STM32 belum `READY` atau antrian penuh), `ConveyorTracker.untrigger()` mengaktifkan ulang *track* hingga maksimal 5 kali percobaan (`max_retries = 5`). *Track* yang baru lahir di bawah garis inspeksi diabaikan untuk mencegah duplikasi *pick* akibat *re-ID*.
+
+---
+
+## 7. Verifikasi & Pengujian Otomatis
+
+Kedua rangkaian pengujian berikut berjalan sepenuhnya **offline** (tanpa kamera maupun papan STM32):
 
 ```powershell
-# 1. Thesis remediation suite (synthetic ROI continuous angle accuracy, 18B CRC16 framing, tracker trigger, launcher portability)
+# 1. Suite verifikasi utama (sudut kontinu, circular median, homography 3x3, framing 18B CRC16, tracker debounce, portabilitas launcher)
 uv run --project VisionSystem python VisionSystem\tests\verify_vision_system.py
 
-# 2. Binary diagnostics transport, correlation, readiness bitmask & worker thread tests
+# 2. Suite pytest transport diagnostik biner (korelasi, bitmask fault, thread worker)
 uv run --project VisionSystem pytest VisionSystem\tests
 ```
 
 ---
 
-## 7. Protocol & Diagnostics References
+## 8. Pemecahan Masalah Singkat (*Troubleshooting*)
 
-- **Host ➔ STM32 18-byte command protocol & CRC16:** [`docs/architecture/communication_protocol.md`](../docs/architecture/communication_protocol.md)
-- **STM32 ➔ Host binary diagnostic records & metrology contract:** [`docs/architecture/motion_diagnostics_design.md`](../docs/architecture/motion_diagnostics_design.md)
-- **Shared Python diagnostic codec & metrology:** [`packages/motion_diagnostics/README.md`](../packages/motion_diagnostics/README.md)
-- **Host bench CLI (`motion-diag`):** [`MotorControls/MotionFirmware/tools/diag/README.md`](../MotorControls/MotionFirmware/tools/diag/README.md)
+| Gejala | Penyebab Umum | Solusi |
+| :--- | :--- | :--- |
+| `ModuleNotFoundError: No module named 'ultralytics'` | `ultralytics` belum terpasang di `VisionSystem\.venv` | Jalankan `uv pip install --python VisionSystem\.venv\Scripts\python.exe ultralytics` |
+| `Tidak dapat membuka sumber kamera` | Indeks `--source` salah atau kamera dipakai aplikasi lain | Coba `--source 1` / tutup aplikasi kamera lain |
+| Port `AUTO` gagal memilih COM | Terdeteksi lebih dari 1 port serial aktif (atau 0 port) | Tentukan port secara eksplisit, mis. `--uart-port COM9` |
+| Sudut sesekali terbalik $180^\circ$ | Pantulan spekular pada bodi aluminium kapasitor | Gunakan pencahayaan ring-LED difus & naikkan `--angle-window` (mis. `5` atau `7`) |
+| Koordinat $(X, Y)$ meleset di tepi frame | Kamera agak miring / kesalahan perspektif | Kalibrasi homography 4+ titik dengan `calibrate_homography.py` lalu jalankan dengan `--homography` |
+
+---
+
+## 9. Referensi Protokol & Subsistem Terkait
+
+- **Protokol Perintah Host $\to$ STM32 (18 Byte + CRC16):** [`docs/architecture/communication_protocol.md`](../docs/architecture/communication_protocol.md)
+- **Desain Rekaman Diagnostik Biner STM32 $\to$ Host:** [`docs/architecture/motion_diagnostics_design.md`](../docs/architecture/motion_diagnostics_design.md)
+- **Paket Codec & Metrologi Python Bersama:** [`packages/motion_diagnostics/README.md`](../packages/motion_diagnostics/README.md)
+- **CLI Diagnostik Bench (`motion-diag`):** [`MotorControls/MotionFirmware/tools/diag/README.md`](../MotorControls/MotionFirmware/tools/diag/README.md)
+- **Catatan Remediasi Historis VisionSystem:** [`VisionSystem/REMEDIATION_PLAN_AI.md`](REMEDIATION_PLAN_AI.md)

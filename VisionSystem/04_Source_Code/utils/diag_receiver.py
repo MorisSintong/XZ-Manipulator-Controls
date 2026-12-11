@@ -48,6 +48,7 @@ class DiagnosticReceiver:
         self.logs = queue.Queue(capacity)
         self.raw_chunks = queue.Queue(max(128, capacity))
         self.stop = threading.Event()
+        self._state_lock = threading.Lock()
         self.fault = None
         self.ready = False
         self._heartbeat_at = 0.0
@@ -75,13 +76,23 @@ class DiagnosticReceiver:
         return self.submit(control_packet(2, obj_id), force_control=True)
 
     def reject_admission(self, reason):
-        self.admission_failures += 1
+        self._count("admission_failures")
         logging.getLogger(__name__).warning("UART admission rejected: %s", reason)
         return False
 
     def _fail(self, reason):
-        self.fault = str(reason)
-        self.ready = False
+        with self._state_lock:
+            if self.fault is None:
+                self.fault = str(reason)
+            self.ready = False
+
+    def _count(self, name):
+        with self._state_lock:
+            setattr(self, name, getattr(self, name) + 1)
+
+    def _set_ready(self, value):
+        with self._state_lock:
+            self.ready = bool(value) and self.fault is None and not self.stop.is_set()
 
     def submit(self, frame: bytes, force_control=False, **metadata):
         try:
@@ -105,8 +116,8 @@ class DiagnosticReceiver:
             return True
         except queue.Full:
             self.correlator.mark_sent(sent.host_send_seq, False)
-            self.overflows += 1
-            self.admission_failures += 1
+            self._count("overflows")
+            self._count("admission_failures")
             self._fail("TX queue overflow")
         except ValueError as exc:
             self.reject_admission(exc)
@@ -133,7 +144,7 @@ class DiagnosticReceiver:
                     self._fail("session reset during write; execution uncertain")
             except Exception as exc:  # noqa: BLE001 - worker boundary must publish every failure
                 self.correlator.mark_sent(seq, False)
-                self.sent_failures += 1
+                self._count("sent_failures")
                 self._fail(exc)
             finally:
                 self.tx.task_done()
@@ -163,19 +174,63 @@ class DiagnosticReceiver:
                 try:
                     self.raw_chunks.put_nowait(data)
                 except queue.Full:
-                    self.overflows += 1
+                    self._count("overflows")
                     self._fail("raw logging queue overflow")
                 for record in self.decoder.feed(data):
                     try:
                         self.logs.put_nowait(record)
                     except queue.Full:
-                        self.overflows += 1
+                        self._count("overflows")
                         self._fail(
                             "log queue overflow: accepted evidence may be missing"
                         )
         except Exception as exc:  # noqa: BLE001 - worker boundary must publish every failure
             if not self.stop.is_set():
                 self._fail(exc)
+
+    def _drain_raw(self, raw):
+        while True:
+            try:
+                raw.write(self.raw_chunks.get_nowait())
+                self.raw_chunks.task_done()
+            except queue.Empty:
+                break
+        raw.flush()
+
+    def _process_record(self, writer, record):
+        # RX can precede write() returning. Resolve send state off inference.
+        deadline = time.monotonic() + 0.5
+        pending = False
+        while not self.stop.is_set():
+            with self.correlator.lock:
+                pending = any(
+                    s.command.obj_id == record.header.obj_id and s.state == "pending"
+                    for s in self.correlator.sent.values()
+                )
+            if not pending or time.monotonic() >= deadline:
+                break
+            time.sleep(0.001)
+        context = self.correlator.match(record)
+        if pending:
+            self._fail("reply arrived but serial write state unresolved")
+        if context["match_status"] == "unmatched" and self.correlator.counts["reset"]:
+            self._set_ready(False)
+        if isinstance(record, Status):
+            healthy = host_ready(record.status.homed_mask, record.header.status_bits)
+            if not healthy:
+                self._set_ready(False)
+            elif context["match_status"] == "matched":
+                self._set_ready(True)
+        elif isinstance(record, HomeResult):
+            healthy = command_succeeded(record.header.status_bits) and all(
+                axis.result == 1 for axis in record.axes
+            )
+            if not healthy:
+                self._set_ready(False)
+            elif context["match_status"] in ("matched", "unsolicited"):
+                self._set_ready(True)
+        writer.write(record_rows(record, context, self.config))
+        self.logs.task_done()
 
     def _logger(self):
         try:
@@ -190,56 +245,20 @@ class DiagnosticReceiver:
                     or not self.raw_chunks.empty()
                     or any(t.is_alive() for t in self.threads[:2])
                 ):
-                    while True:
-                        try:
-                            raw.write(self.raw_chunks.get_nowait())
-                            self.raw_chunks.task_done()
-                        except queue.Empty:
-                            break
-                    raw.flush()
+                    self._drain_raw(raw)
                     try:
                         record = self.logs.get(timeout=0.05)
                     except queue.Empty:
                         continue
-                    # RX can precede write() returning. Resolve send state off inference.
-                    deadline = time.monotonic() + 0.5
-                    pending = False
-                    while not self.stop.is_set():
-                        with self.correlator.lock:
-                            pending = any(
-                                s.command.obj_id == record.header.obj_id
-                                and s.state == "pending"
-                                for s in self.correlator.sent.values()
-                            )
-                        if not pending or time.monotonic() >= deadline:
-                            break
-                        time.sleep(0.001)
-                    context = self.correlator.match(record)
-                    if pending:
-                        self._fail("reply arrived but serial write state unresolved")
-                    if (
-                        context["match_status"] == "unmatched"
-                        and self.correlator.counts["reset"]
-                    ):
-                        self.ready = False
-                    if isinstance(record, Status):
-                        healthy = host_ready(
-                            record.status.homed_mask, record.header.status_bits
-                        )
-                        if not healthy:
-                            self.ready = False
-                        elif context["match_status"] == "matched":
-                            self.ready = not self.fault
-                    elif isinstance(record, HomeResult):
-                        healthy = command_succeeded(record.header.status_bits) and all(
-                            axis.result == 1 for axis in record.axes
-                        )
-                        if not healthy:
-                            self.ready = False
-                        elif context["match_status"] in ("matched", "unsolicited"):
-                            self.ready = not self.fault
-                    writer.write(record_rows(record, context, self.config))
-                    self.logs.task_done()
+                    self._process_record(writer, record)
+                # Reader and writer have exited: flush anything queued after the last check.
+                while True:
+                    try:
+                        record = self.logs.get_nowait()
+                    except queue.Empty:
+                        break
+                    self._process_record(writer, record)
+                self._drain_raw(raw)
         except Exception as exc:  # noqa: BLE001 - worker boundary must publish every failure
             self._fail(exc)
 

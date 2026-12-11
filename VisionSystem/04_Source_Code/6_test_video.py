@@ -53,9 +53,9 @@ VIDEO_EXTENSIONS = {'.mp4', '.avi', '.mov', '.mkv', '.wmv', '.flv', '.webm'}
 
 def format_waktu(detik: float) -> str:
     """Format detik ke MM:SS.mmm"""
-    m = int(detik // 60)
-    s = detik % 60
-    return f"{m:02d}:{s:06.3f}"
+    total_ms = round(max(detik, 0.0) * 1000)
+    m, ms = divmod(total_ms, 60_000)
+    return f"{m:02d}:{ms / 1000:06.3f}"
 
 
 def run_video_test(args):
@@ -67,6 +67,10 @@ def run_video_test(args):
     if video_path.suffix.lower() not in VIDEO_EXTENSIONS:
         print(f"[ERROR] Format file tidak didukung: {video_path.suffix}")
         print(f"        Format yang didukung: {', '.join(sorted(VIDEO_EXTENSIONS))}")
+        sys.exit(1)
+
+    if args.speed <= 0:
+        print(f"[ERROR] --speed harus > 0 (diberikan: {args.speed})")
         sys.exit(1)
 
     # ─── Validasi model ───
@@ -97,87 +101,91 @@ def run_video_test(args):
         print(f"[ERROR] Tidak dapat membuka file video: {video_path}")
         sys.exit(1)
 
-    # Ambil properti video
-    video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    video_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    video_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    durasi_video = total_frames / video_fps if video_fps > 0 else 0
-
-    print(f"\n  Resolusi Video   : {video_width} x {video_height}")
-    print(f"  FPS Video        : {video_fps:.1f}")
-    print(f"  Total Frame      : {total_frames}")
-    print(f"  Durasi Video     : {format_waktu(durasi_video)}")
-    print("=" * 75)
-
-    # ─── Setup output ───
-    out_dir = Path(args.output)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    csv_file = out_dir / f"rekap_video_{video_path.stem}.csv"
-    screenshot_dir = out_dir / "screenshots"
-    screenshot_dir.mkdir(parents=True, exist_ok=True)
-
-    # Video writer (opsional)
     video_writer = None
-    if args.save_video:
-        out_video_path = out_dir / f"result_{video_path.stem}.mp4"
-        fourcc = cv2.VideoWriter.fourcc(*'mp4v')
-        video_writer = cv2.VideoWriter(
-            str(out_video_path), fourcc, video_fps,
-            (video_width, video_height)
-        )
-        print(f"  Output Video     : {out_video_path}")
-
-    # ─── Inisialisasi Tracker & Coordinate Mapper ───
-    coord_mapper = PixelToConveyorMapper(
-        pixels_per_mm_x=args.px_per_mm_x,
-        pixels_per_mm_y=args.px_per_mm_y
-    )
-    tracker = ConveyorTracker(
-        max_disappeared=args.max_disappeared,
-        max_distance=args.max_distance,
-        inspection_line_y=args.inspection_line
-    ) if not args.no_tracker else None
-
-    # ─── Inisialisasi UART ke ESP32 ───
     uart = None
-    if not args.no_uart:
-        uart = KoneksiUART(port=args.uart_port, baudrate=args.baudrate)
-        if uart.is_connected:
-            print(f"\n[✓] ESP32 terhubung pada {uart.port} @ {args.baudrate} bps")
-            print("    Data koreksi akan dikirim ke ESP32.")
-            print("    Output ESP32 akan muncul di Serial Monitor Arduino IDE.")
-        else:
-            print("\n[!] ESP32 tidak terhubung. Berjalan dalam mode SIMULASI.")
-            print("    Data UART akan ditampilkan di terminal ini saja.")
-    else:
-        print("\n[i] Mode OFFLINE (tanpa UART). Hanya inferensi dan visualisasi.")
-
-    # ─── CSV header ───
-    csv_headers = [
-        "No", "Frame", "Timestamp_Video", "Waktu_Inferensi_ms", "ID_Objek",
-        "Kelas_Prediksi", "Confidence", "BBox_xyxy",
-        "Sudut_Aktual_deg", "Sudut_Ref_deg", "Deviasi_deg",
-        "Koreksi_Servo_deg", "Arah_Servo", "Status_QC",
-        "Aksi_Sistem", "Perintah_UART", "ESP32_ACK"
-    ]
-    hasil_rekap = []
-    total_deteksi = 0
-    frame_count = 0
-    paused = False
-
-    # Hitung delay antar-frame untuk kontrol playback
-    delay_base_ms = int(1000.0 / video_fps) if video_fps > 0 else 33
-
-    print(f"\n[✓] Memulai pengujian video... (Total: {total_frames} frame)")
-    print("    Kontrol: [SPASI] Pause/Resume | [Q] Keluar | [S] Screenshot")
-    print("    " + "-" * 71)
-    print(f"    {'Frame':<8} | {'Waktu':<12} | {'Kelas':<22} | {'Conf':<6} | {'Status QC':<25} | {'UART':<20}")
-    print("    " + "-" * 71)
-
-    t_start_global = time.time()
-
     try:
+        # Ambil properti video
+        video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        video_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        video_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        durasi_video = total_frames / video_fps if video_fps > 0 else 0
+
+        print(f"\n  Resolusi Video   : {video_width} x {video_height}")
+        print(f"  FPS Video        : {video_fps:.1f}")
+        print(f"  Total Frame      : {total_frames}")
+        print(f"  Durasi Video     : {format_waktu(durasi_video)}")
+        print("=" * 75)
+
+        # ─── Setup output ───
+        out_dir = Path(args.output)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        csv_file = out_dir / f"rekap_video_{video_path.stem}.csv"
+        screenshot_dir = out_dir / "screenshots"
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+
+        # Video writer (opsional)
+        if args.save_video:
+            out_video_path = out_dir / f"result_{video_path.stem}.mp4"
+            fourcc = cv2.VideoWriter.fourcc(*'mp4v')
+            video_writer = cv2.VideoWriter(
+                str(out_video_path), fourcc, video_fps,
+                (video_width, video_height)
+            )
+            print(f"  Output Video     : {out_video_path}")
+
+        # ─── Inisialisasi Tracker & Coordinate Mapper ───
+        coord_mapper = PixelToConveyorMapper(
+            pixels_per_mm_x=args.px_per_mm_x,
+            pixels_per_mm_y=args.px_per_mm_y
+        )
+        if args.homography:
+            coord_mapper.load_homography(args.homography)
+            print(f"[✓] Homography aktif: {args.homography}")
+        tracker = ConveyorTracker(
+            max_disappeared=args.max_disappeared,
+            max_distance=args.max_distance,
+            inspection_line_y=args.inspection_line,
+            angle_window=args.angle_window
+        ) if not args.no_tracker else None
+
+        # ─── Inisialisasi UART ke ESP32 ───
+        if not args.no_uart:
+            uart = KoneksiUART(port=args.uart_port, baudrate=args.baudrate)
+            if uart.is_connected:
+                print(f"\n[✓] ESP32 terhubung pada {uart.port} @ {args.baudrate} bps")
+                print("    Data koreksi akan dikirim ke ESP32.")
+                print("    Output ESP32 akan muncul di Serial Monitor Arduino IDE.")
+            else:
+                print("\n[!] ESP32 tidak terhubung. Berjalan dalam mode SIMULASI.")
+                print("    Data UART akan ditampilkan di terminal ini saja.")
+        else:
+            print("\n[i] Mode OFFLINE (tanpa UART). Hanya inferensi dan visualisasi.")
+
+        # ─── CSV header ───
+        csv_headers = [
+            "No", "Frame", "Timestamp_Video", "Waktu_Inferensi_ms", "ID_Objek",
+            "Kelas_Prediksi", "Confidence", "BBox_xyxy",
+            "Sudut_Aktual_deg", "Sudut_Ref_deg", "Deviasi_deg",
+            "Koreksi_Servo_deg", "Arah_Servo", "Status_QC",
+            "Aksi_Sistem", "Perintah_UART", "ESP32_ACK"
+        ]
+        hasil_rekap = []
+        total_deteksi = 0
+        frame_count = 0
+        paused = False
+
+        # Hitung delay antar-frame untuk kontrol playback
+        delay_base_ms = int(1000.0 / video_fps) if video_fps > 0 else 33
+
+        print(f"\n[✓] Memulai pengujian video... (Total: {total_frames} frame)")
+        print("    Kontrol: [SPASI] Pause/Resume | [Q] Keluar | [S] Screenshot")
+        print("    " + "-" * 71)
+        print(f"    {'Frame':<8} | {'Waktu':<12} | {'Kelas':<22} | {'Conf':<6} | {'Status QC':<25} | {'UART':<20}")
+        print("    " + "-" * 71)
+
+        t_start_global = time.time()
+
         while True:
             # ─── Handle pause ───
             if paused:
@@ -197,6 +205,7 @@ def run_video_test(args):
                 break
 
             frame_count += 1
+            frame_h, frame_w = frame.shape[:2]
             timestamp_video = frame_count / video_fps if video_fps > 0 else 0.0
 
             # ─── Inferensi YOLO ───
@@ -224,7 +233,6 @@ def run_video_test(args):
                         'class_id': cls_id,
                         'class_name': cls_name,
                         'conf': conf_val,
-                        'roi': roi,
                         'angle': sudut_act,
                         'correction': kor_servo,
                         'sudut_ref': s_ref,
@@ -236,14 +244,15 @@ def run_video_test(args):
                     })
 
                     # Gambar anotasi pada frame
-                    annotated_frame = gambar_anotasi(
+                    gambar_anotasi(
                         annotated_frame, xyxy, cls_name, conf_val,
-                        sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref
+                        sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
+                        inplace=True
                     )
 
             if tracker:
                 # Spatial tracking & single-event debouncing at inspection line
-                triggered = tracker.update(frame_detections, video_height)
+                triggered = tracker.update(frame_detections, frame_h)
                 for obj in triggered:
                     total_deteksi += 1
                     cx, cy = obj['centroid']
@@ -251,10 +260,11 @@ def run_video_test(args):
                     esp32_ack = ""
 
                     if uart:
+                        wire_id = obj['track_id'] % 65536
                         if args.legacy_uart:
                             print("    [UART] --legacy-uart ASCII tidak didukung oleh KoneksiUART biner; mengirim paket biner 18-byte.")
                         berhasil = uart.kirim_deteksi(
-                            obj_id=obj['track_id'],
+                            obj_id=wire_id,
                             class_id=obj['class_id'],
                             x_mm=x_mm,
                             y_mm=y_mm,
@@ -264,12 +274,14 @@ def run_video_test(args):
                         )
 
                         if berhasil:
-                            dbg = format_ascii_debug(obj['track_id'], obj['class_id'], x_mm, y_mm, obj['angle'], obj['correction'])
+                            dbg = format_ascii_debug(wire_id, obj['class_id'], x_mm, y_mm, obj['angle'], obj['correction'])
                             print(f"    [UART -> STM32] Frame {frame_count:>5} Track #{obj['track_id']}: {dbg.strip()}")
                             esp32_ack = "QUEUED"
                         else:
-                            esp32_ack = "NOT_READY_OR_REJECTED"
-
+                            if tracker.untrigger(obj['track_id']):
+                                esp32_ack = "NOT_READY_RETRY"
+                            else:
+                                esp32_ack = "NOT_READY_DROPPED"
                     hasil_rekap.append([
                         total_deteksi, frame_count,
                         format_waktu(timestamp_video),
@@ -285,8 +297,8 @@ def run_video_test(args):
                           f"{obj['class_name']:<22} | {obj['conf']*100:>5.1f}% | {obj['status_qc']:<25} | Track #{obj['track_id']}")
 
                 # Draw inspection line on frame
-                insp_y = int(args.inspection_line * video_height)
-                cv2.line(annotated_frame, (0, insp_y), (video_width, insp_y), (0, 255, 255), 1, cv2.LINE_AA)
+                insp_y = int(args.inspection_line * frame_h)
+                cv2.line(annotated_frame, (0, insp_y), (frame_w, insp_y), (0, 255, 255), 1, cv2.LINE_AA)
                 cv2.putText(annotated_frame, "INSPECTION LINE", (10, insp_y - 8),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1, cv2.LINE_AA)
             else:
@@ -294,7 +306,7 @@ def run_video_test(args):
                 for det in frame_detections:
                     total_deteksi += 1
                     esp32_ack = ""
-                    if uart:
+                    if uart and det['angle'] is not None:
                         x1, y1, x2, y2 = det['bbox']
                         cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
                         x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
@@ -320,7 +332,7 @@ def run_video_test(args):
                         f"{t_inf_ms:.1f}", 1,
                         det['class_name'], f"{det['conf']:.3f}",
                         f"[{det['bbox'][0]},{det['bbox'][1]},{det['bbox'][2]},{det['bbox'][3]}]",
-                        f"{det['angle']:.1f}", f"{det['sudut_ref']:.1f}", f"{det['deviasi']:+.1f}",
+                        f"{det['angle']:.1f}" if det['angle'] is not None else "N/A", f"{det['sudut_ref']:.1f}", f"{det['deviasi']:+.1f}",
                         f"{det['correction']:+.1f}", det['arah'], det['status_qc'], det['aksi'],
                         det['uart_msg'].strip(), esp32_ack
                     ])
@@ -451,6 +463,10 @@ if __name__ == "__main__":
                         help='Pixels per mm on X axis')
     parser.add_argument('--px-per-mm-y', type=float, default=5.0,
                         help='Pixels per mm on Y axis')
+    parser.add_argument('--angle-window', type=int, default=5,
+                        help='Jumlah frame circular-median smoothing sudut (default: 5)')
+    parser.add_argument('--homography', type=str, default=None,
+                        help='Path file kalibrasi homography 3x3 (.json atau .npy) untuk pemetaan px -> mm')
     parser.add_argument('--legacy-uart', action='store_true',
                         help='Gunakan format legacy ASCII UART (K<id>,S<sudut>,R<koreksi>)')
 

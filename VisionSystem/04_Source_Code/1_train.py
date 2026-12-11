@@ -49,8 +49,6 @@ def train(args):
         optimizer="AdamW",              # Optimizer stabil
         lr0=0.001,
         weight_decay=0.0005,            # L2 Regularization
-        label_smoothing=0.1,            # Mencegah overconfidence
-        dropout=0.1,
         mosaic=1.0,                     # Augmentasi mosaik
         mixup=0.1,
         close_mosaic=10,

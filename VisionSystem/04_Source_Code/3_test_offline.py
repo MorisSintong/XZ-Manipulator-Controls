@@ -57,6 +57,10 @@ def run_test(args):
             image_files.extend(list(source_path.glob(ext)))
         image_files = sorted(image_files)
 
+    if not image_files:
+        print(f"[ERROR] Tidak ada gambar yang dapat diuji pada sumber: {source_path}")
+        sys.exit(1)
+
     out_dir = Path(args.output)
     out_img_dir = out_dir / "annotated_images"
     out_img_dir.mkdir(parents=True, exist_ok=True)
@@ -69,6 +73,7 @@ def run_test(args):
     ]
     hasil_rekap = []
     total_deteksi = 0
+    csv_row = 0
     t_start = time.time()
 
     print(f"  Total gambar yang diuji: {len(image_files)} file\n")
@@ -91,6 +96,7 @@ def run_test(args):
             for idx_b, box in enumerate(r.boxes):
                 found = True
                 total_deteksi += 1
+                csv_row += 1
                 cls_id = int(box.cls[0].item())
                 cls_name = class_names.get(cls_id, str(cls_id))
                 conf_val = float(box.conf[0].item())
@@ -102,23 +108,25 @@ def run_test(args):
                 )
 
                 hasil_rekap.append([
-                    total_deteksi, img_p.name, f"{t_inf_ms:.1f}", idx_b + 1,
+                    csv_row, img_p.name, f"{t_inf_ms:.1f}", idx_b + 1,
                     cls_name, f"{conf_val:.3f}", f"[{xyxy[0]},{xyxy[1]},{xyxy[2]},{xyxy[3]}]",
                     f"{sudut_act:.1f}", f"{s_ref:.1f}", f"{dev:+.1f}",
                     f"{kor_servo:+.1f}", arah, st_qc, aksi, uart_msg.strip()
                 ])
 
-                annotated_img = gambar_anotasi(
+                gambar_anotasi(
                     annotated_img, xyxy, cls_name, conf_val,
-                    sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref
+                    sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
+                    inplace=True
                 )
 
                 file_short = img_p.name[:30] + ".." if len(img_p.name) > 32 else img_p.name
                 print(f"  {img_idx:<4} | {file_short:<32} | {cls_name:<22} | {conf_val*100:>5.1f}% | {st_qc:<25} | {aksi:<20}")
 
         if not found:
+            csv_row += 1
             hasil_rekap.append([
-                total_deteksi + 1, img_p.name, f"{t_inf_ms:.1f}", 0,
+                csv_row, img_p.name, f"{t_inf_ms:.1f}", 0,
                 "Tidak Terdeteksi", "0.000", "[]", "0.0", "0.0",
                 "0.0", "0.0", "-", "NO_DETECTION", "ABAIKAN", "-"
             ])

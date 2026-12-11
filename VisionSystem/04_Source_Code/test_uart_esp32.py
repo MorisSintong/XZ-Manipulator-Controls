@@ -32,22 +32,26 @@ def main():
     print("=" * 65)
 
     detected = cari_port_esp32()
+    target_port = args.port if args.port.upper() != "AUTO" else detected
     print(f"  Deteksi Otomatis Port : {detected if detected else '(Tidak terdeteksi port aktif)'}")
-    print(f"  Port yang Digunakan   : {args.port if args.port != 'AUTO' else (detected or 'COM3')}")
+    print(f"  Port yang Digunakan   : {target_port or '(tidak ada)'}")
     print(f"  Baudrate              : {args.baudrate} bps")
     print("=" * 65)
+    if not target_port:
+        print("\n[!] Tidak ada port tunggal yang dapat dipilih otomatis (0 atau >1 port).")
+        print("    Gunakan --port COMx secara eksplisit.")
+        sys.exit(1)
 
     koreksi = args.angle
     cls_id = 1 if abs(koreksi) < 1.0 else 2
     sudut_act = abs(koreksi) % 360.0
 
     if args.esp32_ascii:
-        target_port = args.port if args.port != "AUTO" else (detected or "COM3")
         try:
             ser = serial.Serial(port=target_port, baudrate=args.baudrate, timeout=0.5)
         except serial.SerialException as exc:
             print(f"\n[!] Gagal membuka port ESP32 {target_port}: {exc}")
-            return
+            sys.exit(1)
         try:
             time.sleep(1.5)
             print("\n[1] Mengirim sinyal uji 'PING' ke ESP32 (legacy ASCII)...")
@@ -76,42 +80,44 @@ def main():
             ser.close()
         return
 
-    uart = KoneksiUART(port=args.port, baudrate=args.baudrate)
+    uart = KoneksiUART(port=target_port, baudrate=args.baudrate)
+    try:
+        if not uart.is_connected:
+            print("\n[!] PERINGATAN: Perangkat UART belum terhubung ke komputer.")
+            print("    1. Pastikan kabel USB sudah dicolokkan ke port USB PC.")
+            print("    2. Periksa driver USB-UART / Virtual COM di Device Manager.")
+            print("    3. Gunakan --port COMx jika lebih dari satu port aktif.\n")
+            sys.exit(1)
 
-    if not uart.is_connected:
-        print("\n[!] PERINGATAN: Perangkat UART belum terhubung ke komputer.")
-        print("    1. Pastikan kabel USB sudah dicolokkan ke port USB PC.")
-        print("    2. Periksa driver USB-UART / Virtual COM di Device Manager.")
-        print("    3. Gunakan --port COMx jika lebih dari satu port aktif.\n")
-        return
+        print("\n[1] Mengirim heartbeat biner 18-byte (0x02)...")
+        hb_ok = uart.kirim(encode_heartbeat_packet(seq=1), force=True)
+        print(f"    Heartbeat queued: {hb_ok}")
+        time.sleep(0.5)
 
-    print("\n[1] Mengirim heartbeat biner 18-byte (0x02)...")
-    hb_ok = uart.kirim(encode_heartbeat_packet(seq=1), force=True)
-    print(f"    Heartbeat queued: {hb_ok}")
-    time.sleep(0.5)
+        dbg = format_ascii_debug(1, cls_id, 0.0, 0.0, sudut_act, koreksi)
+        print(f"\n[2] Mengirim paket deteksi biner 18-byte (0x01): {dbg.strip()}")
+        det_ok = uart.kirim_deteksi(
+            obj_id=1,
+            class_id=cls_id,
+            x_mm=0.0,
+            y_mm=0.0,
+            angle_deg=sudut_act,
+            servo_correction_deg=koreksi,
+            force=True,
+        )
+        time.sleep(0.5)
+        health = uart.diagnostic_health
+        print(f"    Detection queued: {det_ok}")
+        print(f"    Transport health: ready={health.get('ready')} fault={health.get('fault')} "
+              f"admission_failures={health.get('admission_failures')} decoder_errors={health.get('decoder_errors')}")
+        if det_ok:
+            print("\n[OK] Paket biner 18-byte diterima antrean TX.")
+        else:
+            print("\n[i] Paket tidak masuk antrean TX (STM32 belum READY atau terjadi admission failure).")
+            sys.exit(1)
+    finally:
+        uart.tutup()
 
-    dbg = format_ascii_debug(1, cls_id, 0.0, 0.0, sudut_act, koreksi)
-    print(f"\n[2] Mengirim paket deteksi biner 18-byte (0x01): {dbg.strip()}")
-    det_ok = uart.kirim_deteksi(
-        obj_id=1,
-        class_id=cls_id,
-        x_mm=0.0,
-        y_mm=0.0,
-        angle_deg=sudut_act,
-        servo_correction_deg=koreksi,
-        force=True,
-    )
-    time.sleep(0.5)
-    health = uart.diagnostic_health
-    print(f"    Detection queued: {det_ok}")
-    print(f"    Transport health: ready={health.get('ready')} fault={health.get('fault')} "
-          f"admission_failures={health.get('admission_failures')} decoder_errors={health.get('decoder_errors')}")
-    if det_ok:
-        print("\n[OK] Paket biner 18-byte diterima antrean TX.")
-    else:
-        print("\n[i] Paket tidak masuk antrean TX (STM32 belum READY atau terjadi admission failure).")
-
-    uart.tutup()
 
 if __name__ == "__main__":
     main()

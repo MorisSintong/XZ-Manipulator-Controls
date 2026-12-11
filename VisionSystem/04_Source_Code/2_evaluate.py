@@ -41,8 +41,7 @@ def evaluate(args):
     metrics = model.val(
         data=str(DATA_YAML),
         split=args.split,
-        imgsz=640,
-        conf=0.25,
+        imgsz=args.imgsz,
         iou=0.6,
         plots=True,
         project=str(OUTPUT_DIR),
@@ -54,7 +53,7 @@ def evaluate(args):
     map50_95 = metrics.box.map
     prec = metrics.box.mp
     rec = metrics.box.mr
-    f1 = 2 * prec * rec / (prec + rec + 1e-9)
+    f1 = float(metrics.box.f1.mean())
 
     print("\n" + "=" * 70)
     print("  HASIL EVALUASI UNTUK NASKAH TUGAS AKHIR")
@@ -73,14 +72,14 @@ def evaluate(args):
     print("  " + "-" * 68)
 
     per_class_lines = []
-    for cls_idx, cls_name in class_names.items():
-        if cls_idx < len(metrics.box.p):
-            p_c = metrics.box.p[cls_idx]
-            r_c = metrics.box.r[cls_idx]
-            map50_c = metrics.box.ap50[cls_idx]
-            map_c = metrics.box.ap[cls_idx]
-            print(f"  {cls_name:<25} | {p_c:<10.4f} | {r_c:<10.4f} | {map50_c:<10.4f} | {map_c:<10.4f}")
-            per_class_lines.append(f"{cls_name:<25} | P: {p_c:.4f} | R: {r_c:.4f} | mAP50: {map50_c:.4f} | mAP50-95: {map_c:.4f}")
+    for pos, c in enumerate(metrics.box.ap_class_index):
+        cls_name = class_names[int(c)]
+        p_c = metrics.box.p[pos]
+        r_c = metrics.box.r[pos]
+        map50_c = metrics.box.ap50[pos]
+        map_c = metrics.box.ap[pos]
+        print(f"  {cls_name:<25} | {p_c:<10.4f} | {r_c:<10.4f} | {map50_c:<10.4f} | {map_c:<10.4f}")
+        per_class_lines.append(f"{cls_name:<25} | P: {p_c:.4f} | R: {r_c:.4f} | mAP50: {map50_c:.4f} | mAP50-95: {map_c:.4f}")
 
     # Simpan laporan teks
     laporan_path = OUTPUT_DIR / "laporan_metrik_evaluasi.txt"
@@ -105,6 +104,7 @@ def evaluate(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluasi Model YOLO26")
     parser.add_argument('--weights', type=str, default=str(DEFAULT_MODEL), help='Path model .pt')
+    parser.add_argument('--imgsz', type=int, default=640, help='Ukuran gambar inferensi (default: 640)')
     parser.add_argument('--split', type=str, default='test', choices=['val', 'test'], help='Dataset split')
     args = parser.parse_args()
     evaluate(args)

@@ -1,4 +1,5 @@
 @echo off
+setlocal
 :: ============================================================================
 :: LAUNCHER PENGUJIAN DETEKSI & SUDUT OFFLINE (NON-REALTIME)
 :: Tugas Akhir: Quality Control Kapasitor Berdasarkan Polaritas
@@ -17,11 +18,14 @@ echo.
 
 set PYTHONIOENCODING=utf-8
 
-:: Auto-detect Python: prefer active venv/conda, fallback to system
-where python >nul 2>&1
-if %errorlevel% equ 0 (
-    set PYTHON_CMD=python
-) else (
+:: Auto-detect Python: prefer project .venv, then active venv/conda/system
+set "PYTHON_CMD="
+if exist ".venv\Scripts\python.exe" set "PYTHON_CMD=.venv\Scripts\python.exe"
+if not defined PYTHON_CMD (
+    where python >nul 2>&1
+    if not errorlevel 1 set "PYTHON_CMD=python"
+)
+if not defined PYTHON_CMD (
     echo [ERROR] Python tidak ditemukan. Pastikan Python 3.10+ terinstall dan ada di PATH.
     pause
     exit /b 1

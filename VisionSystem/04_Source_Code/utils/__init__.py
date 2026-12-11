@@ -1,5 +1,6 @@
 # utils package for TA Machine Vision - Husein Alhamid
 from .angle_calculator import (
+    circular_median_deg,
     evaluasi_qc_dan_servo,
     gambar_anotasi,
     hitung_koreksi_terpendek,
@@ -21,6 +22,7 @@ __all__ = [
     "ConveyorTracker",
     "KoneksiUART",
     "PixelToConveyorMapper",
+    "circular_median_deg",
     "crc16_ccitt",
     "decode_detection_packet",
     "encode_detection_packet",

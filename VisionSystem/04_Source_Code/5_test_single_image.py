@@ -9,6 +9,7 @@
 import argparse
 import io
 import sys
+import time
 from pathlib import Path
 
 if sys.stdout.encoding != 'utf-8':
@@ -22,6 +23,7 @@ sys.path.append(str(ROOT_DIR / "04_Source_Code"))
 
 from utils.angle_calculator import evaluasi_qc_dan_servo, gambar_anotasi
 from utils.uart_handler import KoneksiUART
+from utils.uart_protocol import PixelToConveyorMapper
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
 DEFAULT_SAMPLE_DIR = ROOT_DIR / "05_Hasil_Pengujian" / "sample_images"
@@ -61,47 +63,69 @@ def test_single(args):
     img_bgr = cv2.imread(str(image_path))
     if img_bgr is None:
         raise FileNotFoundError(f"Gagal membaca gambar: {image_path}")
-    results = model.predict(img_bgr, conf=args.conf, iou=0.45, verbose=False)
+    results = model.predict(img_bgr, conf=args.conf, iou=args.iou, verbose=False)
 
     annotated_img = img_bgr.copy()
     boxes = results[0].boxes
     print(f"\n[HASIL] Ditemukan {len(boxes)} objek:\n")
 
-    for idx, box in enumerate(boxes, 1):
-        cls_id = int(box.cls[0].item())
-        cls_name = class_names.get(cls_id, str(cls_id))
-        conf_val = float(box.conf[0].item())
-        xyxy = box.xyxy[0].cpu().numpy().astype(int)
+    coord_mapper = PixelToConveyorMapper()
+    if args.homography:
+        coord_mapper.load_homography(args.homography)
+        print(f"[✓] Homography aktif: {args.homography}")
 
-        roi = img_bgr[xyxy[1]:xyxy[3], xyxy[0]:xyxy[2]]
-        sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
-            cls_id, cls_name, roi, sudut_manual=args.angle
-        )
-
-        print(f"  [{idx}] Kelas       : {cls_name} ({conf_val*100:.1f}%)")
-        print(f"      Sudut Aktual: {sudut_act:.1f}° (Input: {args.angle if args.angle is not None else sudut_act}°)")
-        print(f"      Status QC   : {st_qc}")
-        print(f"      Deviasi     : {dev:+.1f}°")
-        print(f"      Koreksi     : {kor_servo:+.1f}° ({arah})")
-        print(f"      Aksi Sistem : {aksi}")
-        print(f"      Data UART   : {uart_msg.strip()}")
-        print("-" * 65)
-
-        annotated_img = gambar_anotasi(
-            annotated_img, xyxy, cls_name, conf_val,
-            sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref
-        )
-
+    uart = None
+    try:
         if args.send_uart:
             uart = KoneksiUART(port=args.uart_port, baudrate=args.baudrate)
             if uart.is_connected:
+                deadline = time.monotonic() + 3.0
+                while not uart.is_ready and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                if not uart.is_ready:
+                    print("\n[UART] STM32 belum READY setelah 3.0 detik; paket tetap dicoba dikirim.")
+            else:
+                print(f"\n[UART] Gagal terhubung ke {uart.port_requested}. Cek kabel USB atau port COM.")
+
+        for idx, box in enumerate(boxes, 1):
+            cls_id = int(box.cls[0].item())
+            cls_name = class_names.get(cls_id, str(cls_id))
+            conf_val = float(box.conf[0].item())
+            xyxy = box.xyxy[0].cpu().numpy().astype(int)
+
+            roi = img_bgr[xyxy[1]:xyxy[3], xyxy[0]:xyxy[2]]
+            sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
+                cls_id, cls_name, roi, sudut_manual=args.angle
+            )
+
+            print(f"  [{idx}] Kelas       : {cls_name} ({conf_val*100:.1f}%)")
+            print(f"      Sudut Aktual: {sudut_act:.1f}° (Input: {args.angle if args.angle is not None else sudut_act}°)")
+            print(f"      Status QC   : {st_qc}")
+            print(f"      Deviasi     : {dev:+.1f}°")
+            print(f"      Koreksi     : {kor_servo:+.1f}° ({arah})")
+            print(f"      Aksi Sistem : {aksi}")
+            print(f"      Data UART   : {uart_msg.strip()}")
+            print("-" * 65)
+
+            gambar_anotasi(
+                annotated_img, xyxy, cls_name, conf_val,
+                sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
+                inplace=True
+            )
+
+            if uart and uart.is_connected:
                 cx = (xyxy[0] + xyxy[2]) / 2.0
                 cy = (xyxy[1] + xyxy[3]) / 2.0
+                try:
+                    x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
+                except ValueError as exc:
+                    print(f"\n[UART] Objek {idx} dilewati, pemetaan gagal: {exc}")
+                    continue
                 admitted = uart.kirim_deteksi(
                     obj_id=idx,
                     class_id=cls_id,
-                    x_mm=cx / 5.0,
-                    y_mm=cy / 5.0,
+                    x_mm=x_mm,
+                    y_mm=y_mm,
                     angle_deg=sudut_act,
                     servo_correction_deg=kor_servo,
                     force=True,
@@ -111,14 +135,16 @@ def test_single(args):
                 else:
                     health = uart.diagnostic_health
                     print(f"\n[UART -> STM32] Paket ditolak antrean (ready={health.get('ready')}, admission_failures={health.get('admission_failures')})")
-                uart.tutup()
-            else:
-                print(f"\n[UART] Gagal terhubung ke {uart.port_requested}. Cek kabel USB atau port COM.")
+    finally:
+        if uart:
+            uart.tutup()
 
     out_p = Path(args.output)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(out_p), annotated_img)
-    print(f"\n[✓] Gambar hasil anotasi disimpan di: {out_p}")
+    if cv2.imwrite(str(out_p), annotated_img):
+        print(f"\n[✓] Gambar hasil anotasi disimpan di: {out_p}")
+    else:
+        print(f"\n[ERROR] Gagal menyimpan gambar hasil: {out_p}")
 
     if not args.no_show:
         cv2.imshow("Hasil Deteksi Tunggal (Tekan sembarang tombol untuk keluar)", annotated_img)
@@ -130,6 +156,8 @@ if __name__ == "__main__":
     parser.add_argument('--image', type=str, default=str(DEFAULT_IMAGE), help='Path gambar')
     parser.add_argument('--weights', type=str, default=str(DEFAULT_MODEL), help='Path model .pt')
     parser.add_argument('--conf', type=float, default=0.35, help='Confidence threshold')
+    parser.add_argument('--iou', type=float, default=0.45, help='NMS IoU threshold (default: 0.45)')
+    parser.add_argument('--homography', type=str, default=None, help='Path file kalibrasi homography 3x3 (.json atau .npy) untuk pemetaan px -> mm')
     parser.add_argument('--angle', type=float, default=None, help='Simulasi sudut manual (misal: -270, 90, 180)')
     parser.add_argument('--output', type=str, default=str(OUTPUT_IMAGE), help='Path simpan output')
     parser.add_argument('--no-show', action='store_true', help='Jangan tampilkan popup')

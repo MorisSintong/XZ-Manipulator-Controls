@@ -56,9 +56,9 @@ class TC:
 
 def format_waktu(detik: float) -> str:
     """Format detik ke MM:SS.mmm"""
-    m = int(detik // 60)
-    s = detik % 60
-    return f"{m:02d}:{s:06.3f}"
+    total_ms = round(max(detik, 0.0) * 1000)
+    m, ms = divmod(total_ms, 60_000)
+    return f"{m:02d}:{ms / 1000:06.3f}"
 
 
 def validasi_frame(frame: np.ndarray, strict: bool = False) -> tuple:
@@ -83,15 +83,19 @@ def validasi_frame(frame: np.ndarray, strict: bool = False) -> tuple:
 
     if strict:
         # Cek apakah frame pure hitam (kemungkinan corrupt)
-        if np.mean(frame) < 1.0:
+        mean_c, std_c = cv2.meanStdDev(frame)
+        mean_c = mean_c.ravel()
+        std_c = std_c.ravel()
+        mean_val = float(mean_c.mean())
+        if mean_val < 1.0:
             return False, "Frame hitam total (kemungkinan corrupt)"
 
         # Cek apakah frame pure putih
-        if np.mean(frame) > 254.0:
+        if mean_val > 254.0:
             return False, "Frame putih total (kemungkinan corrupt)"
 
-        # Cek apakah frame memiliki variasi pixel
-        std_val = np.std(frame.astype(np.float32))
+        # Cek apakah frame memiliki variasi pixel (std global lintas kanal)
+        std_val = float(np.sqrt((std_c**2).mean() + mean_c.var()))
         if std_val < 0.5:
             return False, f"Frame tanpa variasi pixel (std={std_val:.3f}, kemungkinan corrupt)"
 
@@ -172,39 +176,144 @@ def test_single_video(video_path: Path, output_dir: Path, strict: bool = False,
     print(f"  Max Retry      : {max_retries}x per frame")
     print(f"{'=' * 78}")
 
-    frame_idx = 0
-    frames_success = 0
-    frames_failed = 0
-    frames_recovered = 0
-    failed_list = []
-    recovered_list = []
-    per_frame_log = []
+    try:
+        frame_idx = 0
+        frames_success = 0
+        frames_failed = 0
+        frames_recovered = 0
+        failed_list = []
+        recovered_list = []
+        per_frame_log = []
 
-    t_start = time.time()
+        t_start = time.time()
 
-    # Progress bar config
-    progress_interval = max(1, total_frames // 50)  # Update progress setiap ~2%
+        # Progress bar config
+        progress_interval = max(1, total_frames // 50)  # Update progress setiap ~2%
 
-    print("\n  Progres pembacaan frame:")
-    print(f"  {'Frame':<10} | {'Status':<12} | {'Timestamp':<12} | {'Waktu Baca (ms)':<16} | {'Keterangan'}")
-    print(f"  {'-' * 78}")
+        print("\n  Progres pembacaan frame:")
+        print(f"  {'Frame':<10} | {'Status':<12} | {'Timestamp':<12} | {'Waktu Baca (ms)':<16} | {'Keterangan'}")
+        print(f"  {'-' * 78}")
 
-    while True:
-        t_frame_start = time.perf_counter()
-        ret, frame = cap.read()
-        t_frame_ms = (time.perf_counter() - t_frame_start) * 1000.0
+        while True:
+            t_frame_start = time.perf_counter()
+            ret, frame = cap.read()
+            t_frame_ms = (time.perf_counter() - t_frame_start) * 1000.0
 
-        # Cek apakah video sudah habis
-        if not ret and frame is None:
-            # Verifikasi apakah ini benar-benar akhir video atau frame gagal
-            if frame_idx < total_frames:
-                # Frame gagal dibaca, coba retry
+            # Cek apakah video sudah habis
+            if not ret and frame is None:
+                # Verifikasi apakah ini benar-benar akhir video atau frame gagal
+                if total_frames > 0 and frame_idx < total_frames:
+                    # Frame gagal dibaca, coba retry
+                    retry_success, retry_frame, attempts = retry_read_frame(cap, frame_idx, max_retries)
+
+                    if retry_success:
+                        # Frame berhasil dibaca setelah retry
+                        is_valid, reason = validasi_frame(retry_frame, strict)
+                        if is_valid:
+                            frames_recovered += 1
+                            frames_success += 1
+                            recovered_list.append({
+                                "frame": frame_idx + 1,
+                                "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                                "retry_attempts": attempts,
+                            })
+                            log_entry = {
+                                "frame": frame_idx + 1,
+                                "status": "RECOVERED",
+                                "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                                "read_time_ms": round(t_frame_ms, 3),
+                                "detail": f"Berhasil setelah {attempts}x retry"
+                            }
+                            per_frame_log.append(log_entry)
+
+                            if verbose or frame_idx % progress_interval == 0:
+                                print(f"  {frame_idx + 1:<10} | {TC.WARN}RECOVERED{TC.RESET}   | "
+                                      f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
+                                      f"{t_frame_ms:<16.3f} | Retry {attempts}x berhasil")
+
+                            # Set posisi ke frame berikutnya
+                            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
+                            frame_idx += 1
+                            continue
+                        else:
+                            # Retry sukses baca tapi frame invalid
+                            frames_failed += 1
+                            failed_list.append({
+                                "frame": frame_idx + 1,
+                                "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                                "reason": f"Retry {attempts}x: frame dibaca tapi {reason}",
+                            })
+                            log_entry = {
+                                "frame": frame_idx + 1,
+                                "status": "FAILED",
+                                "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                                "read_time_ms": round(t_frame_ms, 3),
+                                "detail": f"Retry {attempts}x: {reason}"
+                            }
+                            per_frame_log.append(log_entry)
+
+                            print(f"  {frame_idx + 1:<10} | {TC.FAIL}FAILED{TC.RESET}      | "
+                                  f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
+                                  f"{t_frame_ms:<16.3f} | {reason}")
+
+                            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
+                            frame_idx += 1
+                            continue
+                    else:
+                        # Retry juga gagal
+                        frames_failed += 1
+                        failed_list.append({
+                            "frame": frame_idx + 1,
+                            "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                            "reason": f"Gagal baca setelah {max_retries}x retry",
+                        })
+                        log_entry = {
+                            "frame": frame_idx + 1,
+                            "status": "FAILED",
+                            "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                            "read_time_ms": round(t_frame_ms, 3),
+                            "detail": f"Gagal total setelah {max_retries}x retry"
+                        }
+                        per_frame_log.append(log_entry)
+
+                        print(f"  {frame_idx + 1:<10} | {TC.FAIL}FAILED{TC.RESET}      | "
+                              f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
+                              f"{t_frame_ms:<16.3f} | Gagal {max_retries}x retry")
+
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
+                        frame_idx += 1
+                        continue
+                else:
+                    # Sudah melewati total_frames, video selesai
+                    break
+
+            # Frame berhasil dibaca, validasi
+            is_valid, reason = validasi_frame(frame, strict)
+
+            if is_valid:
+                frames_success += 1
+                log_entry = {
+                    "frame": frame_idx + 1,
+                    "status": "OK",
+                    "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
+                    "read_time_ms": round(t_frame_ms, 3),
+                    "detail": "OK"
+                }
+                per_frame_log.append(log_entry)
+
+                # Print progress: setiap frame (verbose) atau setiap interval
+                if verbose and frame_idx % progress_interval == 0:
+                    print(f"  {frame_idx + 1:<10} | {TC.OK}OK{TC.RESET}          | "
+                          f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
+                          f"{t_frame_ms:<16.3f} | Dimensi: {frame.shape[1]}x{frame.shape[0]}")
+            else:
+                # Frame dibaca (ret=True) tapi konten invalid
+                # Coba retry
                 retry_success, retry_frame, attempts = retry_read_frame(cap, frame_idx, max_retries)
 
                 if retry_success:
-                    # Frame berhasil dibaca setelah retry
-                    is_valid, reason = validasi_frame(retry_frame, strict)
-                    if is_valid:
+                    is_valid2, _reason2 = validasi_frame(retry_frame, strict)
+                    if is_valid2:
                         frames_recovered += 1
                         frames_success += 1
                         recovered_list.append({
@@ -217,33 +326,28 @@ def test_single_video(video_path: Path, output_dir: Path, strict: bool = False,
                             "status": "RECOVERED",
                             "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
                             "read_time_ms": round(t_frame_ms, 3),
-                            "detail": f"Berhasil setelah {attempts}x retry"
+                            "detail": f"Awalnya: {reason}, lalu berhasil retry {attempts}x"
                         }
                         per_frame_log.append(log_entry)
 
-                        if verbose or frame_idx % progress_interval == 0:
-                            print(f"  {frame_idx + 1:<10} | {TC.WARN}RECOVERED{TC.RESET}   | "
-                                  f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
-                                  f"{t_frame_ms:<16.3f} | Retry {attempts}x berhasil")
+                        print(f"  {frame_idx + 1:<10} | {TC.WARN}RECOVERED{TC.RESET}   | "
+                              f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
+                              f"{t_frame_ms:<16.3f} | {reason} -> Retry {attempts}x OK")
 
-                        # Set posisi ke frame berikutnya
                         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
-                        frame_idx += 1
-                        continue
                     else:
-                        # Retry sukses baca tapi frame invalid
                         frames_failed += 1
                         failed_list.append({
                             "frame": frame_idx + 1,
                             "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                            "reason": f"Retry {attempts}x: frame dibaca tapi {reason}",
+                            "reason": reason,
                         })
                         log_entry = {
                             "frame": frame_idx + 1,
                             "status": "FAILED",
                             "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
                             "read_time_ms": round(t_frame_ms, 3),
-                            "detail": f"Retry {attempts}x: {reason}"
+                            "detail": reason
                         }
                         per_frame_log.append(log_entry)
 
@@ -252,84 +356,6 @@ def test_single_video(video_path: Path, output_dir: Path, strict: bool = False,
                               f"{t_frame_ms:<16.3f} | {reason}")
 
                         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
-                        frame_idx += 1
-                        continue
-                else:
-                    # Retry juga gagal
-                    frames_failed += 1
-                    failed_list.append({
-                        "frame": frame_idx + 1,
-                        "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                        "reason": f"Gagal baca setelah {max_retries}x retry",
-                    })
-                    log_entry = {
-                        "frame": frame_idx + 1,
-                        "status": "FAILED",
-                        "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                        "read_time_ms": round(t_frame_ms, 3),
-                        "detail": f"Gagal total setelah {max_retries}x retry"
-                    }
-                    per_frame_log.append(log_entry)
-
-                    print(f"  {frame_idx + 1:<10} | {TC.FAIL}FAILED{TC.RESET}      | "
-                          f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
-                          f"{t_frame_ms:<16.3f} | Gagal {max_retries}x retry")
-
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
-                    frame_idx += 1
-                    continue
-            else:
-                # Sudah melewati total_frames, video selesai
-                break
-
-        # Frame berhasil dibaca, validasi
-        is_valid, reason = validasi_frame(frame, strict)
-
-        if is_valid:
-            frames_success += 1
-            log_entry = {
-                "frame": frame_idx + 1,
-                "status": "OK",
-                "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                "read_time_ms": round(t_frame_ms, 3),
-                "detail": "OK"
-            }
-            per_frame_log.append(log_entry)
-
-            # Print progress: setiap frame (verbose) atau setiap interval
-            if verbose and frame_idx % progress_interval == 0:
-                print(f"  {frame_idx + 1:<10} | {TC.OK}OK{TC.RESET}          | "
-                      f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
-                      f"{t_frame_ms:<16.3f} | Dimensi: {frame.shape[1]}x{frame.shape[0]}")
-        else:
-            # Frame dibaca (ret=True) tapi konten invalid
-            # Coba retry
-            retry_success, retry_frame, attempts = retry_read_frame(cap, frame_idx, max_retries)
-
-            if retry_success:
-                is_valid2, _reason2 = validasi_frame(retry_frame, strict)
-                if is_valid2:
-                    frames_recovered += 1
-                    frames_success += 1
-                    recovered_list.append({
-                        "frame": frame_idx + 1,
-                        "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                        "retry_attempts": attempts,
-                    })
-                    log_entry = {
-                        "frame": frame_idx + 1,
-                        "status": "RECOVERED",
-                        "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                        "read_time_ms": round(t_frame_ms, 3),
-                        "detail": f"Awalnya: {reason}, lalu berhasil retry {attempts}x"
-                    }
-                    per_frame_log.append(log_entry)
-
-                    print(f"  {frame_idx + 1:<10} | {TC.WARN}RECOVERED{TC.RESET}   | "
-                          f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
-                          f"{t_frame_ms:<16.3f} | {reason} -> Retry {attempts}x OK")
-
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
                 else:
                     frames_failed += 1
                     failed_list.append({
@@ -351,36 +377,28 @@ def test_single_video(video_path: Path, output_dir: Path, strict: bool = False,
                           f"{t_frame_ms:<16.3f} | {reason}")
 
                     cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
-            else:
-                frames_failed += 1
-                failed_list.append({
-                    "frame": frame_idx + 1,
-                    "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                    "reason": reason,
-                })
-                log_entry = {
-                    "frame": frame_idx + 1,
-                    "status": "FAILED",
-                    "timestamp": format_waktu((frame_idx) / video_fps if video_fps > 0 else 0),
-                    "read_time_ms": round(t_frame_ms, 3),
-                    "detail": reason
-                }
-                per_frame_log.append(log_entry)
 
-                print(f"  {frame_idx + 1:<10} | {TC.FAIL}FAILED{TC.RESET}      | "
-                      f"{format_waktu((frame_idx) / video_fps if video_fps > 0 else 0):<12} | "
-                      f"{t_frame_ms:<16.3f} | {reason}")
+            frame_idx += 1
 
-                cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx + 1)
+            # Safety: jangan melebihi total_frames
+            if total_frames > 0 and frame_idx >= total_frames:
+                break
 
-        frame_idx += 1
-
-        # Safety: jangan melebihi total_frames
-        if frame_idx >= total_frames:
-            break
-
-    cap.release()
+    finally:
+        cap.release()
     t_total = time.time() - t_start
+
+    # Jumlah frame tidak diketahui (CAP_PROP_FRAME_COUNT <= 0): gunakan hasil baca sampai EOF
+    if total_frames <= 0:
+        total_frames = frame_idx
+        result["total_frames_expected"] = total_frames
+    if frame_idx == 0:
+        frames_failed += 1
+        failed_list.append({
+            "frame": 1,
+            "timestamp": format_waktu(0.0),
+            "reason": "Tidak ada frame yang berhasil dibaca",
+        })
 
     # ─── Hitung hasil ───
     result["total_frames_read"] = frame_idx

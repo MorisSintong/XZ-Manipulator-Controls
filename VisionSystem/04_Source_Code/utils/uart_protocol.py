@@ -1,9 +1,33 @@
+import json
+import math
 import struct
+from collections.abc import Sequence
+from pathlib import Path
+
+import numpy as np
+
+
+def _build_crc16_ccitt_lut(poly: int = 0x1021) -> tuple[int, ...]:
+    table = []
+    for i in range(256):
+        crc = i << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ poly) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+        table.append(crc)
+    return tuple(table)
+
+
+_CRC16_CCITT_LUT = _build_crc16_ccitt_lut()
 
 
 def crc16_ccitt(data: bytes, poly: int = 0x1021, init: int = 0xFFFF) -> int:
     """Calculate CRC16-CCITT."""
     crc = init
+    if poly == 0x1021:
+        lut = _CRC16_CCITT_LUT
+        for byte in data:
+            crc = ((crc << 8) & 0xFFFF) ^ lut[((crc >> 8) ^ byte) & 0xFF]
+        return crc
     for byte in data:
         crc ^= (byte << 8)
         for _ in range(8):
@@ -15,29 +39,180 @@ def crc16_ccitt(data: bytes, poly: int = 0x1021, init: int = 0xFFFF) -> int:
     return crc
 
 class PixelToConveyorMapper:
-    """Handles camera-to-conveyor coordinate transformation."""
-    
-    def __init__(self, pixels_per_mm_x: float = 5.0, pixels_per_mm_y: float = 5.0, origin_offset_x_mm: float = 0.0, origin_offset_y_mm: float = 0.0):
+    """Handles camera-to-conveyor coordinate transformation (linear or 3x3 homography)."""
+
+    def __init__(
+        self,
+        pixels_per_mm_x: float = 5.0,
+        pixels_per_mm_y: float = 5.0,
+        origin_offset_x_mm: float = 0.0,
+        origin_offset_y_mm: float = 0.0,
+        homography_matrix: np.ndarray | Sequence[Sequence[float]] | None = None,
+    ):
+        if not (math.isfinite(pixels_per_mm_x) and pixels_per_mm_x > 0):
+            raise ValueError(f"pixels_per_mm_x harus finite dan > 0, diterima {pixels_per_mm_x}.")
+        if not (math.isfinite(pixels_per_mm_y) and pixels_per_mm_y > 0):
+            raise ValueError(f"pixels_per_mm_y harus finite dan > 0, diterima {pixels_per_mm_y}.")
         self.pixels_per_mm_x = pixels_per_mm_x
         self.pixels_per_mm_y = pixels_per_mm_y
         self.origin_offset_x_mm = origin_offset_x_mm
         self.origin_offset_y_mm = origin_offset_y_mm
-        self.homography = None
+        self.homography: np.ndarray | None = None
+        self._h: tuple[float, ...] | None = None
+        self.homography_rms_error_mm: float | None = None
+        if homography_matrix is not None:
+            self.set_homography(homography_matrix)
 
-    def set_homography(self, homography_matrix):
-        """Set an optional homography matrix for advanced calibration."""
-        self.homography = homography_matrix
+    def set_homography(
+        self, homography_matrix: np.ndarray | Sequence[Sequence[float]] | None
+    ) -> None:
+        """Set and validate an optional 3x3 homography matrix for perspective calibration."""
+        self.homography_rms_error_mm = None
+        if homography_matrix is None:
+            self.homography = None
+            self._h = None
+            return
+        arr = np.asarray(homography_matrix, dtype=np.float64)
+        if arr.shape != (3, 3) or not np.all(np.isfinite(arr)):
+            raise ValueError(
+                f"Matriks homography harus berukuran (3, 3) dan finite, diterima shape={arr.shape}."
+            )
+        self.homography = arr
+        self._h = tuple(arr.ravel().tolist())
+
+    def calibrate_homography(
+        self,
+        pixel_points: Sequence[Sequence[float]],
+        world_mm_points: Sequence[Sequence[float]],
+        *,
+        ransac_reproj_threshold: float = 3.0,
+    ) -> tuple[np.ndarray, float]:
+        """
+        Hitung dan aktifkan matriks homography 3x3 dari >=4 pasangan titik (px -> mm).
+
+        Returns:
+            (homography_3x3, rms_error_mm)
+        """
+        src = np.asarray(pixel_points, dtype=np.float64)
+        dst = np.asarray(world_mm_points, dtype=np.float64)
+        if src.ndim != 2 or src.shape[1] != 2 or dst.ndim != 2 or dst.shape[1] != 2:
+            raise ValueError("pixel_points dan world_mm_points harus berbentuk (N, 2).")
+        if len(src) != len(dst) or len(src) < 4:
+            raise ValueError(
+                f"Kalibrasi homography membutuhkan minimal 4 pasangan titik yang sama panjang "
+                f"(diterima {len(src)} dan {len(dst)})."
+            )
+        if not (np.all(np.isfinite(src)) and np.all(np.isfinite(dst))):
+            raise ValueError("Titik kalibrasi tidak boleh mengandung NaN/Inf.")
+
+        src_centered = src - src.mean(axis=0)
+        dst_centered = dst - dst.mean(axis=0)
+        if (
+            np.linalg.matrix_rank(src_centered) < 2
+            or np.linalg.matrix_rank(dst_centered) < 2
+        ):
+            raise ValueError("Titik kalibrasi kolinear/degenerat; tidak dapat membentuk homography.")
+
+        import cv2
+
+        method = cv2.RANSAC if len(src) >= 5 else 0
+        h_mat, _ = cv2.findHomography(
+            src, dst, method=method, ransacReprojThreshold=ransac_reproj_threshold
+        )
+        if h_mat is None or h_mat.shape != (3, 3) or not np.all(np.isfinite(h_mat)):
+            raise ValueError("cv2.findHomography gagal menghitung matriks 3x3 yang valid.")
+
+        self.set_homography(h_mat)
+        errors_sq: list[float] = []
+        for (px, py), (wx, wy) in zip(src, dst, strict=True):
+            mx, my = self.pixel_to_mm(float(px), float(py))
+            errors_sq.append((mx - float(wx)) ** 2 + (my - float(wy)) ** 2)
+        rms_mm = float(np.sqrt(np.mean(errors_sq)))
+        self.homography_rms_error_mm = rms_mm
+        return h_mat, rms_mm
+
+    def save_homography(
+        self,
+        path: str | Path,
+        *,
+        pixel_points: Sequence[Sequence[float]] | None = None,
+        world_mm_points: Sequence[Sequence[float]] | None = None,
+    ) -> Path:
+        """Simpan matriks homography aktif ke file JSON."""
+        if self.homography is None:
+            raise ValueError("Belum ada matriks homography aktif untuk disimpan.")
+        out_path = Path(path)
+        payload: dict[str, object] = {
+            "homography": self.homography.tolist(),
+            "rms_error_mm": self.homography_rms_error_mm,
+        }
+        if pixel_points is not None:
+            payload["pixel_points"] = [list(map(float, p)) for p in pixel_points]
+        if world_mm_points is not None:
+            payload["world_mm_points"] = [list(map(float, p)) for p in world_mm_points]
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return out_path
+
+    def load_homography(self, path: str | Path) -> np.ndarray:
+        """Muat matriks homography 3x3 dari file .json atau .npy."""
+        in_path = Path(path)
+        if not in_path.exists():
+            raise FileNotFoundError(f"File kalibrasi homography tidak ditemukan: {in_path}")
+        if in_path.suffix.lower() == ".npy":
+            h_mat = np.load(in_path)
+            self.set_homography(h_mat)
+            self.homography_rms_error_mm = None
+        else:
+            data = json.loads(in_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and "homography" in data:
+                self.set_homography(data["homography"])
+                rms = data.get("rms_error_mm")
+                self.homography_rms_error_mm = float(rms) if rms is not None else None
+            else:
+                self.set_homography(data)
+                self.homography_rms_error_mm = None
+        assert self.homography is not None
+        return self.homography
+
+    @classmethod
+    def from_point_correspondences(
+        cls,
+        pixel_points: Sequence[Sequence[float]],
+        world_mm_points: Sequence[Sequence[float]],
+        *,
+        ransac_reproj_threshold: float = 3.0,
+    ) -> "PixelToConveyorMapper":
+        """Bangun PixelToConveyorMapper terkalibrasi langsung dari pasangan titik (px -> mm)."""
+        mapper = cls()
+        mapper.calibrate_homography(
+            pixel_points,
+            world_mm_points,
+            ransac_reproj_threshold=ransac_reproj_threshold,
+        )
+        return mapper
+
+    @classmethod
+    def from_homography_file(cls, path: str | Path) -> "PixelToConveyorMapper":
+        """Bangun PixelToConveyorMapper dengan memuat file kalibrasi .json/.npy."""
+        mapper = cls()
+        mapper.load_homography(path)
+        return mapper
 
     def pixel_to_mm(self, px_x: float, px_y: float) -> tuple[float, float]:
         """Convert pixel coordinates to conveyor mm coordinates."""
-        if self.homography is not None:
-            # Assumes homography is a 3x3 numpy array
-            import numpy as np
-            pt = np.array([px_x, px_y, 1.0])
-            mapped_pt = np.dot(self.homography, pt)
-            mapped_pt = mapped_pt / mapped_pt[2]
-            return float(mapped_pt[0]), float(mapped_pt[1])
-            
+        h = self._h
+        if h is not None:
+            x = float(px_x)
+            y = float(px_y)
+            w = h[6] * x + h[7] * y + h[8]
+            if abs(w) < 1e-12:
+                raise ValueError("Proyeksi homography degenerat (w == 0).")
+            return (
+                (h[0] * x + h[1] * y + h[2]) / w,
+                (h[3] * x + h[4] * y + h[5]) / w,
+            )
+
         x_mm = (px_x / self.pixels_per_mm_x) + self.origin_offset_x_mm
         y_mm = (px_y / self.pixels_per_mm_y) + self.origin_offset_y_mm
         return x_mm, y_mm

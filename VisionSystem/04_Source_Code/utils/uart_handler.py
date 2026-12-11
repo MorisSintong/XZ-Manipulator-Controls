@@ -50,6 +50,7 @@ class KoneksiUART:
             self.ser.port = target
             self.ser.baudrate = self.baudrate
             self.ser.timeout = 0.05
+            self.ser.inter_byte_timeout = 0.005
             self.ser.write_timeout = 0.2
             self.ser.dtr = False
             self.ser.rts = False
@@ -109,6 +110,11 @@ class KoneksiUART:
             if self.receiver
             else {"ready": False, "fault": "disconnected"}
         )
+
+    @property
+    def is_ready(self) -> bool:
+        health = self.diagnostic_health
+        return bool(health.get("ready") and not health.get("fault"))
 
     def tutup(self):
         if self.receiver:
