@@ -17,9 +17,9 @@ error indicators. Always inspect the returned status before using data.
 The current physical controller is the BIGTREETECH SKR Octopus Pro V1.1
 (STM32H723ZET6). `driver/inc/tmc2240_hal.h` and `driver/src/tmc2240_hal.c` support
 both `stm32h7xx_hal.h` (actively compiled by `MotorControls/MotionFirmware`) and
-`stm32f4xx_hal.h`, whereas the example applications and prebuilt firmware images
-bundled inside `TMC2240-Driver` remain specific to the legacy STM32F446RE /
-NUCLEO-F446RE. Portable UART framing is tested, but the supplied STM32 UART
+`stm32f4xx_hal.h`, whereas the legacy STM32F446RE / NUCLEO-F446RE example
+applications and prebuilt firmware images are archived under
+`legacy/TMC2240-Driver/`. Portable UART framing is tested, but the supplied STM32 UART
 transport remains unsupported. No hardware, electrical, thermal, mechanical, or
 real-time qualification is implied.
 
@@ -109,7 +109,7 @@ explicit motor disable for that purpose.
 | `set_chopper`, `set_tpowerdown` | Checked field/range rules; nonzero TOFF uses the activation gate |
 | `diag_configure` | Explicit routing and output configuration |
 
-The names in this table have the `tmc2240_` prefix. Review the full declarations
+In `tmc2240_hal.h` / `tmc2240.h`, all helpers in this table carry the `tmc2240_` prefix (omitted in the table for brevity, e.g., `tmc2240_hal_setCurrent`). Review the full declarations
 and constraints in `tmc2240_hal.h` and `driver\README.md`. Mutating prepared
 settings requires reconfiguration before activation.
 

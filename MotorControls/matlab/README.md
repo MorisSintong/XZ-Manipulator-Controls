@@ -6,11 +6,11 @@ Dedicated MATLAB/Simulink workspace for `XZ-Manipulator-Controls` motion-control
 
 ```text
 MotorControls/matlab/
-├── models/       # Simulink plant, trajectory, and closed-loop models (.slx)
-├── scripts/      # Plain .m entry scripts (runnable via `matlab -batch "..."`)
-├── functions/    # Reusable .m helper functions (parsers, kinematics, metrics)
-├── diagrams/     # Exported control-loop and system block diagrams (.svg/.pdf/.png)
-└── figures/      # Publication/thesis plots generated from bench records (.png/.svg/.pdf)
+├── models/       # Planned Simulink plant, trajectory, and closed-loop models (.slx; currently .gitkeep placeholder)
+├── scripts/      # Plain .m entry scripts (currently analyze_as5600_noise.m; runnable via `matlab -batch "..."`)
+├── functions/    # Planned reusable .m helper functions (currently .gitkeep placeholder)
+├── diagrams/     # Planned exported control-loop and system block diagrams (currently .gitkeep placeholder)
+└── figures/      # Planned publication/thesis plots generated from bench records (currently .gitkeep placeholder)
 ```
 
 ## Conventions & AI-Agent Workflow
@@ -23,8 +23,8 @@ MotorControls/matlab/
    ```
 4. **Build Artifacts Ignored:** Simulink caches and scratch files (`slprj/`, `*.slxc`, `*.asv`, `*.autosave`, `*.mex*`, `*.mat`) are git-ignored at the repository root. Commit only source `.m`/`.slx` files and curated exported diagrams/figures.
 
-## Scope
+## Planned Scope & Current Scripts
 
-- **Plant & Closed-Loop Modeling (`models/`):** X-axis (GT2 belt, 80 µsteps/mm), Z-axis (T8x8 lead screw, 400 µsteps/mm), and $\theta$-axis (direct NEMA 17, 3200 µsteps/rev) models with AS5600 12-bit quantization/INL, 2 ms polling delay, and supervisory step-loss recovery + endpoint trim loops.
-- **Characterization Analysis (`scripts/`, `functions/`):** Load `motion-characterize` outputs (`summary.json`, `trials.csv`, `events.jsonl`) for speed/accel envelope plotting, FFT resonance checks on `residual_usteps`, and settle-time verification.
-- **Thesis Graphics (`diagrams/`, `figures/`):** Deterministic regeneration of publication-grade plots and Simulink block diagrams.
+- **Active (`scripts/`):** `analyze_as5600_noise.m` — AS5600 encoder noise/FFT/PSD analysis from bench captures in `docs/testing/records/`.
+- **Planned — Plant & Closed-Loop Modeling (`models/`):** X-axis (GT2 belt, 80 µsteps/mm), Z-axis (T8x8 lead screw, 400 µsteps/mm), and $\theta$-axis (direct NEMA 17, 3200 µsteps/rev) Simulink models with AS5600 12-bit quantization/INL, 2 ms polling delay, and supervisory step-loss recovery + endpoint trim loops.
+- **Planned — Characterization Analysis & Thesis Graphics (`scripts/`, `functions/`, `diagrams/`, `figures/`):** Load `motion-characterize` outputs (`summary.json`, `trials.csv`, `events.jsonl`) for speed/accel envelope plotting, FFT resonance checks on `residual_usteps`, settle-time verification, and publication-grade figures.

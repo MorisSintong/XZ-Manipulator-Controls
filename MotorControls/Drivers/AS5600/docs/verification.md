@@ -23,6 +23,8 @@ they are not disabled by `NDEBUG`.
 Thread contention counts/timings can vary with host scheduling; the
 ownership and completion invariants are asserted independently.
 
+> **Scope note:** The static-analysis and coverage tables below cover the original three core/port translation units (`src/as5600.c`, `as5600_stm32_hal.c`, `as5600_cmsis_rtos2.c`); newer LUT/observer/Flash-store modules (`as5600_lut.c`, `as5600_lut_store.c`, `as5600_observer.c`, `as5600_stm32_flash.c`) are covered by their own CTest suites in `CMakeLists.txt`.
+
 ### Production source coverage
 
 Clang source-based coverage from fresh host test profiles:

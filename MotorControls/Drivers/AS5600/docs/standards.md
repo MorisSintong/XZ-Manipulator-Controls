@@ -24,6 +24,8 @@ The assessed production files are:
 - `ports\stm32_hal\as5600_stm32_hal.h` and `.c`
 - `ports\cmsis_rtos2\as5600_cmsis_rtos2.h` and `.c`
 
+> **Note:** Later extension modules (`as5600_lut.{h,c}`, `as5600_lut_store.{h,c}`, `as5600_observer.{h,c}`, and `ports/stm32_hal/as5600_stm32_flash.{h,c}`) are host-tested in `CMakeLists.txt` but sit outside this original 3-TU MISRA-oriented static-analysis scope.
+
 Examples, test fixtures, host C++ code, build scripts and upstream vendor
 sources are not included in the production MISRA-rule claim. Examples are
 compiled against real target headers, but an application's integration must

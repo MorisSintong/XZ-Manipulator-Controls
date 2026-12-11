@@ -3,7 +3,7 @@
 This guide contains **legacy NUCLEO-F446RE example wiring only**. It does not describe the current controller or board pinout.
 
 > [!IMPORTANT]
-> The current physical controller is the BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6). Use the [current SKR wiring guide](../../../../docs/hardware/wiring.md) and the active H723 firmware in [MotorControls/MotionFirmware](../../../MotionFirmware/README.md). The bundled F446 firmware and pin assignments below must not be used on the SKR.
+> The current physical controller is the BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6). Use the [current SKR wiring guide](../../../../docs/hardware/wiring.md) and the active H723 firmware in [MotorControls/MotionFirmware](../../../MotionFirmware/README.md). The archived F446 firmware (`legacy/TMC2240-Driver/`) and pin assignments below must not be used on the SKR.
 
 ## 1. Single Motor Pinout (Demo Setup)
 

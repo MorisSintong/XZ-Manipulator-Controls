@@ -4,7 +4,7 @@ Canonical reusable implementation for the TMC2240, referenced to Analog Devices 
 
 The register core is portable, and `tmc2240_hal.h` / `tmc2240_hal.c` support both **STM32H7xx** (`stm32h7xx_hal.h`, used by `MotorControls/MotionFirmware` on the BIGTREETECH SKR Octopus Pro V1.1 / STM32H723ZET6) and **STM32F4xx** (`stm32f4xx_hal.h`, used by the legacy STM32F446RE examples).
 
-**Current physical controller:** BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6); see the [current board wiring](../../../../docs/hardware/wiring.md) and [MotorControls/MotionFirmware](../../../MotionFirmware/README.md). The bundled `examples/` and prebuilt `firmware/` images in `TMC2240-Driver` remain legacy F446-only and must not be flashed to the SKR.
+**Current physical controller:** BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6); see the [current board wiring](../../../../docs/hardware/wiring.md) and [MotorControls/MotionFirmware](../../../MotionFirmware/README.md). Legacy F446 `examples/` and prebuilt `firmware/` images are archived under `legacy/TMC2240-Driver/` and must not be flashed to the SKR.
 
 Host simulation does **not** establish electrical, motor, timing, thermal, or mechanical readiness. No hardware qualification or formal MISRA claim is made.
 
