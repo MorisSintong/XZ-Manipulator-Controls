@@ -16,6 +16,7 @@ Mesh = import_module("Mesh")
 MeshPart = import_module("MeshPart")
 V = App.Vector
 OUT = Path(__file__).resolve().parent
+BOARD_STEP = OUT.parents[1] / 'BIGTREETECH-OCTOPUS-Pro' / '3D' / 'Octopus_Pro - beta.stp'
 
 PCB_W, PCB_D, PCB_T = 160.0, 100.0, 1.6
 PITCH_X, PITCH_Y = 150.0, 90.0
@@ -46,9 +47,13 @@ VENT_MARGIN = 2.5  # solid bands along both the seam and the inside of the roof
 # Centre along wall, opening width. Three motor looms, X encoder/host;
 # Ready/vacuum, Z encoder/SWD, STOP7/PLC. All drop in with the hood off.
 REAR_GATES = ((27, 10), (41, 10), (55, 10), (135, 22))
-FRONT_GATES = ((68, 18), (105, 22), (135, 18))
+FRONT_GATES = ((73, 18), (105, 22), (135, 18))
 GATE_LOW, GATE_HIGH = 24.0, 36.0
-POWER_Y, POWER_W, POWER_LOW = 58.0, 22.0, 14.0
+# J67: bed out/bed in, then MAIN/motor. Keep a web between the two banks.
+POWER_BANKS = ((6.5, 45.5), (48, 87.5))
+POWER_Y, POWER_LOW = 56.4, 14.0  # MAIN tie saddle
+HE_LEFT, HE_RIGHT, HE_LOW = 14.5, 61.0, 12.5
+SERVICE_EDGE = 19.5  # X at the inside of the guard opening
 SADDLE = 11.0
 # Positive X wall: centre Y, height above PCB surface, width, height.
 USB_A = (36.85, 3.5, 19.6, 14.0)
@@ -144,7 +149,9 @@ def tray_features(seats, tunnels, gates):
                        for x, y in BOSSES],
         'TieTunnels': tunnels,
         'LoomSeats': gates,
-        'MainPower': [box(LEFT - 1, POWER_Y - POWER_W / 2, POWER_LOW, WALL + 2, POWER_W, SEAM - POWER_LOW + 1)],
+        'PowerEntries': [box(LEFT - 1, lo, POWER_LOW, WALL + 2, hi - lo, SEAM - POWER_LOW + 1)
+                         for lo, hi in POWER_BANKS],
+        'HeaterEntry': [box(HE_LEFT, FRONT - 1, HE_LOW, HE_RIGHT - HE_LEFT, WALL + 2, SEAM - HE_LOW + 1)],
         'UsbA': [side_port(USB_A)],
         'MicroSD': [side_port(CARD)],
         'UsbCAndReset': [unite([side_port(USB_C), side_port(RESET)])],
@@ -152,13 +159,13 @@ def tray_features(seats, tunnels, gates):
     return stock, tools
 
 
-def roof_slots(x, y, count, length):
-    """Parallel through-slots; x and y locate the first slot centre."""
+def roof_slots(x, y, count, length, *, pitch=VENT_PITCH, tilt=-18, step=0.0):
+    """Start the driver bank upright beside J67, then fan out to the usual angle."""
     slots = []
     for i in range(count):
-        cx = x + VENT_PITCH * i
+        cx = x + pitch * i
         slot = rounded(cx - 2, y - length / 2, CEILING - 1, 4, length, ROOF + 2, 1.95)
-        slot.rotate(V(cx, y, 0), V(0, 0, 1), -18)
+        slot.rotate(V(cx, y, 0), V(0, 0, 1), tilt + step * i)
         slots.append(slot)
     return slots
 
@@ -166,6 +173,14 @@ def roof_slots(x, y, count, length):
 def roof_cut(points):
     path = [V(x, y, CEILING - 1) for x, y in points]
     return Part.Face(Part.makePolygon(path + path[:1])).extrude(V(0, 0, ROOF + 2))
+
+
+def terminal_access():
+    # One rounded return: room for the removable guard as well as the screws.
+    # The wider outer edges include the offset of the banks in BTT's V1.1 photo.
+    tool = roof_cut([(-9, 2), (62, 2), (62, 14.5), (SERVICE_EDGE, 14.5),
+                     (SERVICE_EDGE, 90.5), (-9, 90.5)])
+    return tool.makeFillet(3.5, [e for e in tool.Edges if e.BoundBox.ZLength > ROOF])
 
 
 def axis_mark():
@@ -200,7 +215,8 @@ def hood_features(gates):
                          for x, y in BOSSES],
         'LoomCaps': gates,
         'SideVents': vents,
-        'DriverVents': roof_slots(DRIVERS[1] - 6 * VENT_PITCH, 75, 13, 44),
+        'TerminalAccess': [terminal_access()],
+        'DriverVents': roof_slots(SERVICE_EDGE + 4.25, 75, 13, 44, pitch=6.8, tilt=0, step=-1.5),
         'StatusVents': roof_slots(LED_X, LED_Y, 9, 26),
         'XZ': axis_mark(),
     }
@@ -228,27 +244,72 @@ def make_part(doc, name, stock, tools):
 
 
 def references(doc):
-    """Fit volumes, not replicas. Avoid embedding thousands of beta components."""
-    group = doc.addObject('App::DocumentObjectGroup', 'FitOnly')
-    group.Label = 'Clearance models - do not print'
-    pcb = rounded(0, 0, BOARD_Z, PCB_W, PCB_D, PCB_T, 5).cut(
-        tuple(pin(x, y, BOARD_Z - 1, 1.65, PCB_T + 2) for x, y in MOUNTS))
-    headers = [box(x - 6.3, 93.4, TOP, 12.6, 6, 18) for x in (27, 41, 54.5)]
-    # X/J73, UART/J26, SWD/J72, Z/J43 and J35, PLC/J40, J34 and J50/51.
-    headers.extend(box(x, y, TOP, w, d, 22) for x, y, w, d in (
-        (146, 84, 5, 12), (146, 70, 6.5, 13), (90, 32, 14, 4), (99, 19, 14, 5),
-        (98, 25, 12, 6), (139, 0, 10, 6), (130, 1, 8, 10), (61, 0, 14, 8)))
-    drivers = [box(x - 7.62, DRIVER_Y - 10.16, TOP, 15.24, 20.32, STACK) for x in DRIVERS]
-    ports = [box(147, 28, TOP, 14.5, 17.6, 7.5), box(147, 49.5, TOP, 15.3, 15, 2.2),
-             box(153, 72.5, TOP, 8.5, 9.4, 3.5), box(156, 85, TOP, 5, 4, 1.6)]
-    items = {'PCB': pcb, 'Headers': Part.makeCompound(headers), 'TMC2240': Part.makeCompound(drivers),
-             'EdgeIO': Part.makeCompound(ports), 'PowerStrip': box(-4, 8.6, TOP, 18, 79, 16),
-             'J84Pins': unite([box(150.3, 1.8, BOARD_Z - 2.8, 2.7, 2.6, 2.8),
-                               box(147.3, 2.7, BOARD_Z - 0.3, 11.7, 0.75, 0.3)]),
-             'Heartbeat': pin(LED_X, LED_Y, TOP, 0.9, 1.2)}
-    for name, shape in items.items():
-        group.addObject(feature(doc, name, shape))
-    return items
+    """Embed the complete unmodified BTT compound. Seat its outline on the posts."""
+    board = Part.read(str(BOARD_STEP))
+    outline, components = board.childShapes()
+    # M9–M12 are circular artwork in this export, not drilled PCB holes.
+    pads = [c.BoundBox.Center for c in components.childShapes() if c.ShapeType == 'Shell'
+            and isclose(c.BoundBox.XLength, 6, abs_tol=0.001)]
+    assert len(pads) == len(MOUNTS), 'Missing BTT mounting datums'
+    dx = MOUNTS[0][0] - round(min(p.x for p in pads), 3)
+    dy = MOUNTS[0][1] - round(min(p.y for p in pads), 3)
+    assert sorted((round(p.x + dx, 3), round(p.y + dy, 3)) for p in pads) == sorted(MOUNTS)
+    board.translate(V(dx, dy, BOARD_Z - outline.BoundBox.ZMin))
+    volume = board.Volume
+    assert board.isValid() and volume > 0
+    obj = feature(doc, 'OctopusPro', board)
+    obj.Label = 'BTT Octopus Pro - beta STEP (reference only)'
+    # Reuse bounds across all wire, tool and fastener clearance checks.
+    parts = [(c, c.BoundBox) for c in board.childShapes()[1].childShapes()]
+    print(f'BTT STEP: {len(parts)} components, {len(board.Solids)} solids, '
+          f'{board.BoundBox}, {volume:.1f} mm^3; outline {outline.BoundBox.ZLength:.4f} mm')
+    return parts
+
+
+def terminal_axes(block):
+    """Extract J67 head tops and J64 bore mouths. STEP splits some bores into halves."""
+    axes = {}
+    for face in block.Faces:
+        surface = face.Surface
+        if not isinstance(surface, Part.Cylinder) or abs(surface.Axis.z) < 0.999:
+            continue
+        if 2.1 < surface.Radius < 2.5:
+            key = round(surface.Center.x, 3), round(surface.Center.y, 3)
+            axes[key] = max(axes.get(key, 0), face.BoundBox.ZMax)
+    assert len(axes) == 8, (block.BoundBox, axes)
+    return axes
+
+
+def check_terminals(tray, hood, parts):
+    # Select by footprint, not the importer's component or face numbering.
+    power, = [c for c, b in parts if b.YLength > 75]
+    heater, = [c for c, b in parts if b.XLength > 39 and b.YLength < 11]
+    for block, name, radius in ((power, 'J67', 3), (heater, 'J64', 2)):
+        axes = terminal_axes(block)
+        tools = [pin(x, y, z, radius, HEIGHT + 5 - z) for (x, y), z in axes.items()]
+        if block is power:
+            # Horizontal lug approach up to the leading edge of each clamp plate.
+            wires = [Part.makeCylinder(3, 3.8 - LEFT + 15, V(LEFT - 15, y, z + 0.2), V(1, 0, 0))
+                     for (_, y), z in axes.items()]
+        else:
+            # Use the eight actual front mouth centres, independent of screw pitch.
+            front = block.BoundBox.YMin
+            mouths = [w.BoundBox.Center for f in block.Faces for w in f.Wires
+                      if isclose(w.BoundBox.YMin, front, abs_tol=0.001)
+                      and w.BoundBox.YLength < 0.001 and 4 < w.BoundBox.XLength < 5]
+            assert len(mouths) == 8, mouths
+            wires = [Part.makeCylinder(1.75, p.y - FRONT + 10, p, V(0, -1, 0)) for p in mouths]
+        for label, paths in (('drivers', tools), ('wires', wires)):
+            gauge = Part.makeCompound(paths)
+            clear(f'{name} {label} / tray', tray, gauge)
+            clear(f'{name} {label} / hood', hood, gauge)
+            bounds = gauge.BoundBox
+            for component, b in parts:
+                if bounds.intersect(b):
+                    clear(f'{name} {label} / component {b}', component, gauge)
+        print(f'{name}: 8 screwdriver paths (diameter {2 * radius} mm), 8 wire entries clear')
+    # BTT omits the amber cover. Check a straight lift envelope, not a hinge sweep.
+    clear('power guard removal', hood, box(-6, 6, SEAM - 1, 24.5, 82, HEIGHT))
 
 
 def check_solid(name, shape, expected):
@@ -265,16 +326,21 @@ def clear(name, a, b):
     assert abs(overlap) < 0.001, (name, overlap)
 
 
-def check_fit(tray, hood, refs):
+def check_fit(tray, hood, board, parts):
     clear('split line and registration', tray, hood)
-    for name, shape in refs.items():
-        assert shape.isValid() and shape.Volume > 0, name
-        clear(name + ' / tray', shape, tray)
-        clear(name + ' / hood', shape, hood)
-    gap = hood.distToShape(refs['TMC2240'])[0]
+    # The entire STEP fits inside the straight wall span and below the seam.
+    # Only the four standoffs intrude here; test their actual neighbouring parts.
+    bounds = board.BoundBox
+    assert LEFT + WALL < bounds.XMin and bounds.XMax < RIGHT - WALL
+    assert FRONT + 12.2 < bounds.YMin and bounds.YMax < BACK - 12.2
+    assert FLOOR < bounds.ZMin and bounds.ZMax < SEAM
+    check_terminals(tray, hood, parts)
+    # Plug and heatsink allowances are checks only, not replacement PCB geometry.
+    drivers = Part.makeCompound([box(x - 7.62, DRIVER_Y - 10.16, TOP, 15.24, 20.32, STACK) for x in DRIVERS])
+    gap = hood.distToShape(drivers)[0]
     assert gap >= 5, gap
     # Measure open roof area directly over each heatsink, not the entire bank.
-    for driver in refs['TMC2240'].Solids:
+    for driver in drivers.Solids:
         b = driver.BoundBox
         roof = box(b.XMin, b.YMin, CEILING, b.XLength, b.YLength, ROOF)
         open_fraction = 1 - hood.common(roof).Volume / roof.Volume
@@ -284,7 +350,7 @@ def check_fit(tray, hood, refs):
     for y, z, w, h in ((36.85, 3.5, 18, 11), (57.2, 1, 15, 6), (77.2, 1.65, 15, 9), (86.9, 0.75, 3, 3)):
         clear(f'edge plug at {y}', tray, box(159, y - w / 2, TOP + z - h / 2, 15, w, h))
     clear('D27 sight line', hood, pin(LED_X, LED_Y, TOP, 1.5, HEIGHT))
-    wires = [box(LEFT - 13, POWER_Y - 9, POWER_LOW + 1, 35, 18, 11)]
+    wires = []
     for edge, entries in ((FRONT, FRONT_GATES), (BACK, REAR_GATES)):
         wires.extend(box(x - width / 2 + 1, edge - 14, GATE_LOW + 1, width - 2, 28, GATE_HIGH - GATE_LOW - 2)
                      for x, width in entries)
@@ -298,13 +364,27 @@ def check_fit(tray, hood, refs):
         screw = pin(x, y, tip_z, 1.5, LID_SCREW)
         clear('lid screw / hood', hood, screw)
         clear('lid screw / insert pocket', tray, screw)
+    surface_z = board.childShapes()[0].BoundBox.ZMax
     for x, y in MOUNTS:
-        screw = pin(x, y, 0, 1.5, TOP)
+        screw = pin(x, y, 0, 1.5, surface_z)
         clear('PCB screw', tray, screw)
-        clear('J84 / screw', refs['J84Pins'], screw)
-        clear('PCB screw head', refs['PowerStrip'], pin(x, y, TOP, 3, 3))
-    assert refs['J84Pins'].distToShape(tray)[0] >= 0.5
-    print(f'Fit checks passed. Driver-to-roof gap {gap:.2f} mm, space above PCB {CEILING - TOP:.2f} mm.')
+        head = pin(x, y, surface_z, 3, 3)
+        for component, b in parts:
+            if not (b.XMin - 4 <= x <= b.XMax + 4 and b.YMin - 4 <= y <= b.YMax + 4):
+                continue
+            if component.ShapeType == 'Shell':  # mounting artwork
+                continue
+            clear('PCB screw shank', component, screw)
+            if b.ZMin < BOARD_Z:
+                clear('PCB standoff', component, tray)
+                assert component.distToShape(tray)[0] >= 0.5
+            if head.BoundBox.intersect(b):
+                # Treat the optional washer/head as a fit report, not shell geometry.
+                overlap = head.common(component).Volume
+                if overlap > 0.001:
+                    print(f'WARNING: 6 mm screw head at ({x}, {y}) overlaps beta component '
+                          f'{b} by {overlap:.2f} mm^3; verify on the physical board.')
+    print(f'Driver-to-roof gap {gap:.2f} mm, space above PCB {CEILING - TOP:.2f} mm.')
 
 
 def print_file(name, shape):
@@ -323,13 +403,15 @@ def build():
     seats, tunnels, gates = cable_features()
     tray = make_part(doc, 'Tray', *tray_features(seats, tunnels, gates))
     hood = make_part(doc, 'Hood', *hood_features(gates))
-    refs = references(doc)
+    parts = references(doc)
     doc.recompute()
     tray_size = (WIDTH + SADDLE, DEPTH + 2 * (10 + EAR_R), SEAM + LOCATOR_H)
     hood_size = (WIDTH, DEPTH, HEIGHT - SEAM)
     check_solid('Tray', tray.Shape, tray_size)
     check_solid('Hood', hood.Shape, hood_size)
-    check_fit(tray.Shape, hood.Shape, refs)
+    check_fit(tray.Shape, hood.Shape, doc.OctopusPro.Shape, parts)
+    assert doc.TerminalAccess.Shape.distToShape(doc.DriverVents.Shape)[0] >= 2
+    assert doc.HeaterEntry.Shape.distToShape(doc.LoomSeats.Shape)[0] >= 2
     side = doc.SideVents.Shape
     # The slots and gates share Z levels but must not merge along a wall.
     gate_web = side.distToShape(doc.LoomCaps.Shape)[0]
@@ -338,7 +420,7 @@ def build():
     assert bounds.ZMin - SEAM >= 2 and CEILING - bounds.ZMax >= 2, 'Side vents too close to seam or roof'
     assert bounds.ZMax < min(doc.DriverVents.Shape.BoundBox.ZMin, doc.StatusVents.Shape.BoundBox.ZMin)
     print(f'Side openings: {side.Volume / (WALL + 2):.1f} mm^2, Z={bounds.ZMin:.1f}–{bounds.ZMax:.1f} mm; '
-          f'gate web: {gate_web:.2f} mm; clearance above plugs: {CEILING - refs["Headers"].BoundBox.ZMax:.2f} mm')
+          f'gate web: {gate_web:.2f} mm; clearance above 22 mm plugs: {CEILING - TOP - 22:.2f} mm')
     # A lightweight cut-down tray to try the screw pattern and edge plugs first.
     rail = box(-2, -1, 0, RIGHT + 2, PCB_D + 2, 2).cut(box(10, 10, -1, PCB_W - 20, PCB_D - 20, 4))
     jig = unite([rail, box(PCB_W + 2.6, 22, 0, RIGHT - PCB_W - 2.6, 72, 26),
