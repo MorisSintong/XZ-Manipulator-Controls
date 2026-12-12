@@ -26,6 +26,8 @@ Direktori ini berisi matriks perencanaan, skenario uji, lembar data pengukuran, 
   Karakterisasi bangku pra-perakitan 5-fase (`149.416` sampel @ `500 Hz`, `0` drop): persistensi `CAL_FLASH` lintas cold-reset, peta 2D `SG4` arus × kecepatan (`400..1200 mA`), amplop kecepatan/akselerasi hingga `1800 deg/s` & `21.6 kdeg/s²` (resonansi Z `~540 deg/s`), sweep sumbu R `TIM23` (`TPWMTHRS = 120 deg/s`), thermal soak 3-menit, serta replay Rerun `.rrd` dengan **3D Workbench Digital Twin**, **3D SG4 Landscape**, dan **2D Rotor Cockpit HUD**.
 - **[`records/rtt_assembled_full_diagnostics_20261210/README.md`](records/rtt_assembled_full_diagnostics_20261210/README.md)**:  
   Diagnostik penuh pasca-perakitan (2026-12-10) berbasis SEGGER RTT pada rangka mekanik terpasang.
+- **[`records/vision_camera_orientation_20261212/README.md`](records/vision_camera_orientation_20261212/README.md)**:  
+  Kualifikasi perangkat keras live `VisionSystem` pada kamera industri **Hikrobot `MV-CE050-30UC`** (`MVS SDK`, `BayerGR8`, sweep 8 orientasi $0^\circ\text{–}315^\circ$, `400` frame live, `0` *lost packets*, `400/400` CRC16, `0` *polarity flip*, repeatabilitas `1σ = 0.28°–0.56°`, lengkap dengan 8 figur grafik & *visual evidence* UI `4_detect_realtime.py` + `debug_angle_roi.py`, `summary.json`, CSV 41 kolom, dan temuan empiris misklasifikasi diagonal YOLO `best.pt`).
 - **[`test_methodology.md`](test_methodology.md)**: Hierarki pengujian V-model (Level 1–4), kebijakan transport akuisisi data **SEGGER RTT vs. UART**, serta perintah verifikasi otomatis; prosedur verifikasi firmware dan rencana uji bangku juga dirangkum pada [bagian 7 desain motion diagnostics](../architecture/motion_diagnostics_design.md#7-verification-and-bench-plan).
 
 ---
@@ -73,7 +75,7 @@ ctest --test-dir MotorControls\MotionFirmware\Apps\stallguard_cli\tests\build-ho
 uv run --project packages\motion_diagnostics pytest packages\motion_diagnostics\tests
 uv run --project MotorControls\MotionFirmware\tools\diag pytest MotorControls\MotionFirmware\tools\diag\tests
 
-# 4. Verifikasi pipeline VisionSystem (35 uji di verify_vision_system.py: sudut kontinu, circular median, homography 3x3, UKUR GAGAL, untrigger, CRC16, launcher; 18 pytest: transport biner + tools headless)
+# 4. Verifikasi pipeline VisionSystem (51 uji di verify_vision_system.py: sudut kontinu & dark-on-dark, circular median, homography 3x3, UKUR GAGAL, untrigger, CRC16, 15 uji MVS SDK, launcher; 19 pytest: transport biner + tools headless)
 uv run --project VisionSystem python VisionSystem\tests\verify_vision_system.py
 uv run --project VisionSystem pytest VisionSystem\tests
 

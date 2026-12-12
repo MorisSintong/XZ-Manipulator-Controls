@@ -1,0 +1,901 @@
+{
+  "campaign": "vision_camera_orientation_20261212",
+  "date": "2026-12-12",
+  "git_commit": "5e7980d",
+  "hardware": {
+    "camera_model": "Hikrobot MV-CE050-30UC",
+    "camera_serial": "00DA4619026",
+    "transport": "USB3 Vision (MVS SDK BayerGR8)",
+    "roi": "1600x1400 (OffsetX=640, OffsetY=150)",
+    "exposure_us": 25000.0,
+    "gain_db": 8.0,
+    "wb_auto": "Off",
+    "grab_strategy": "LatestImagesOnly",
+    "yolo_weights": "VisionSystem/03_Models/best.pt"
+  },
+  "totals": {
+    "poses_tested": 8,
+    "total_frames": 400,
+    "total_detected": 400,
+    "detection_rate_pct": 100.0,
+    "total_lost_packets": 0,
+    "total_crc16_ok": 400,
+    "bg_diff_taper_mass_frames": 400,
+    "min_mass_ratio_all_400_frames": 1.529,
+    "pure_angle_mae_vs_manual_target_deg": 4.039,
+    "pure_angle_max_err_vs_manual_target_deg": 10.72,
+    "pure_angle_polarity_flips": 0,
+    "ortho_repeatability_1sigma_mean_deg": 0.3877,
+    "ortho_repeatability_1sigma_max_deg": 0.5568,
+    "yolo_ortho_elco_frames": 199,
+    "yolo_diagonal_misclassified_bukan_elco_frames": 200
+  },
+  "poses": [
+    {
+      "pose_id": "P01_000deg",
+      "pose_label": "0 deg (Kaki Bawah)",
+      "target_angle_deg": 0.0,
+      "timestamp_iso": "2026-12-12T17:36:53",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.487,
+      "effective_fps": 14.34,
+      "dropped_frames": 33,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 84.0,
+        "p99": 84.0,
+        "max": 84.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.037,
+        "yolo_mean": 25.442,
+        "angle_mean": 3.258,
+        "total_mean": 68.199,
+        "total_p99": 78.102
+      },
+      "angle_deg": {
+        "circular_median": 359.38,
+        "repeatability_1sigma": 0.2774,
+        "p2p": 1.15,
+        "max_jitter_from_med": 0.61,
+        "polarity_flips": 0,
+        "bias_vs_target": -0.62,
+        "rmse_vs_target": 0.694
+      },
+      "centroid_px": {
+        "cx_mean": 807.83,
+        "cy_mean": 857.73,
+        "cx_1sigma": 0.296,
+        "cy_1sigma": 0.367
+      },
+      "yolo": {
+        "class_counts": {
+          "Elco_Benar": 50
+        },
+        "status_qc_counts": {
+          "BENAR (SESUAI REFERENSI)": 50
+        },
+        "conf_mean_pct": 81.63,
+        "conf_min_pct": 80.72
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 118.45,
+        "b_body_mean": 63.29,
+        "contrast_mean": 55.16,
+        "mass_ratio_mean": 4.786,
+        "mass_ratio_min": 3.977
+      },
+      "artifacts": {
+        "csv": "poses/P01_000deg.csv",
+        "raw_png": "snapshots/P01_000deg_raw.png",
+        "annotated_png": "snapshots/P01_000deg_annotated.png",
+        "roi_debug_png": "snapshots/P01_000deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P01_000deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 359.67,
+        "error_vs_target_deg": -0.33,
+        "within_2p5_deg": true,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 118.83,
+        "b_body": 63.74,
+        "mass_ratio": 4.656,
+        "roi_wh": [
+          148,
+          580
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 50,
+        "bukan_elco_frames": 0,
+        "circular_median_deg": 359.38,
+        "bias_vs_target_deg": -0.62,
+        "repeatability_1sigma_deg": 0.2774,
+        "p2p_deg": 1.15,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": 0.39,
+        "cmed5_rejected_glitch": true
+      }
+    },
+    {
+      "pose_id": "P02_045deg",
+      "pose_label": "45 deg (Kaki Bawah-Kanan)",
+      "target_angle_deg": 45.0,
+      "timestamp_iso": "2026-12-12T17:29:56",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.557,
+      "effective_fps": 14.05,
+      "dropped_frames": 34,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 84.0,
+        "p99": 105.84,
+        "max": 126.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.036,
+        "yolo_mean": 26.082,
+        "angle_mean": 3.578,
+        "total_mean": 69.587,
+        "total_p99": 106.225
+      },
+      "angle_deg": {
+        "circular_median": 0.0,
+        "repeatability_1sigma": 0.0,
+        "p2p": 0.0,
+        "max_jitter_from_med": 0.0,
+        "polarity_flips": 0,
+        "bias_vs_target": -45.0,
+        "rmse_vs_target": 45.0
+      },
+      "centroid_px": {
+        "cx_mean": 841.75,
+        "cy_mean": 719.04,
+        "cx_1sigma": 0.339,
+        "cy_1sigma": 5.297
+      },
+      "yolo": {
+        "class_counts": {
+          "Bukan_Elco": 50
+        },
+        "status_qc_counts": {
+          "BUKAN ELCO (REJECT)": 50
+        },
+        "conf_mean_pct": 91.09,
+        "conf_min_pct": 89.95
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 104.53,
+        "b_body_mean": 53.95,
+        "contrast_mean": 50.58,
+        "mass_ratio_mean": 7.564,
+        "mass_ratio_min": 7.312
+      },
+      "artifacts": {
+        "csv": "poses/P02_045deg.csv",
+        "raw_png": "snapshots/P02_045deg_raw.png",
+        "annotated_png": "snapshots/P02_045deg_annotated.png",
+        "roi_debug_png": "snapshots/P02_045deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P02_045deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 38.86,
+        "error_vs_target_deg": -6.14,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 103.59,
+        "b_body": 54.01,
+        "mass_ratio": 7.446,
+        "roi_wh": [
+          465,
+          536
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 0,
+        "bukan_elco_frames": 50,
+        "circular_median_deg": null,
+        "bias_vs_target_deg": null,
+        "repeatability_1sigma_deg": null,
+        "p2p_deg": null,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": null,
+        "cmed5_rejected_glitch": null
+      }
+    },
+    {
+      "pose_id": "P03_090deg",
+      "pose_label": "90 deg (Kaki Kanan)",
+      "target_angle_deg": 90.0,
+      "timestamp_iso": "2026-12-12T17:33:33",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.527,
+      "effective_fps": 14.18,
+      "dropped_frames": 33,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 84.0,
+        "p99": 84.0,
+        "max": 84.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.079,
+        "yolo_mean": 25.861,
+        "angle_mean": 3.75,
+        "total_mean": 68.951,
+        "total_p99": 78.005
+      },
+      "angle_deg": {
+        "circular_median": 88.29,
+        "repeatability_1sigma": 0.4302,
+        "p2p": 1.66,
+        "max_jitter_from_med": 1.29,
+        "polarity_flips": 0,
+        "bias_vs_target": -1.71,
+        "rmse_vs_target": 1.885
+      },
+      "centroid_px": {
+        "cx_mean": 682.37,
+        "cy_mean": 691.76,
+        "cx_1sigma": 0.316,
+        "cy_1sigma": 0.368
+      },
+      "yolo": {
+        "class_counts": {
+          "Elco_Salah": 50
+        },
+        "status_qc_counts": {
+          "SALAH (PERLU REORIENTASI)": 50
+        },
+        "conf_mean_pct": 92.57,
+        "conf_min_pct": 92.44
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 45.28,
+        "b_body_mean": 55.34,
+        "contrast_mean": 10.06,
+        "mass_ratio_mean": 1.633,
+        "mass_ratio_min": 1.529
+      },
+      "artifacts": {
+        "csv": "poses/P03_090deg.csv",
+        "raw_png": "snapshots/P03_090deg_raw.png",
+        "annotated_png": "snapshots/P03_090deg_annotated.png",
+        "roi_debug_png": "snapshots/P03_090deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P03_090deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 87.25,
+        "error_vs_target_deg": -2.75,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 45.52,
+        "b_body": 56.87,
+        "mass_ratio": 1.574,
+        "roi_wh": [
+          304,
+          130
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 50,
+        "bukan_elco_frames": 0,
+        "circular_median_deg": 88.29,
+        "bias_vs_target_deg": -1.71,
+        "repeatability_1sigma_deg": 0.4302,
+        "p2p_deg": 1.66,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": 0.35,
+        "cmed5_rejected_glitch": true
+      }
+    },
+    {
+      "pose_id": "P04_135deg",
+      "pose_label": "135 deg (Kaki Atas-Kanan)",
+      "target_angle_deg": 135.0,
+      "timestamp_iso": "2026-12-12T17:33:52",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.401,
+      "effective_fps": 14.7,
+      "dropped_frames": 31,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 84.0,
+        "p99": 84.0,
+        "max": 84.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.123,
+        "yolo_mean": 24.885,
+        "angle_mean": 2.532,
+        "total_mean": 66.467,
+        "total_p99": 75.096
+      },
+      "angle_deg": {
+        "circular_median": 0.0,
+        "repeatability_1sigma": 0.0,
+        "p2p": 0.0,
+        "max_jitter_from_med": 0.0,
+        "polarity_flips": 0,
+        "bias_vs_target": -135.0,
+        "rmse_vs_target": 135.0
+      },
+      "centroid_px": {
+        "cx_mean": 797.82,
+        "cy_mean": 636.16,
+        "cx_1sigma": 0.401,
+        "cy_1sigma": 1.21
+      },
+      "yolo": {
+        "class_counts": {
+          "Bukan_Elco": 50
+        },
+        "status_qc_counts": {
+          "BUKAN ELCO (REJECT)": 50
+        },
+        "conf_mean_pct": 87.06,
+        "conf_min_pct": 85.33
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 100.55,
+        "b_body_mean": 52.17,
+        "contrast_mean": 48.37,
+        "mass_ratio_mean": 12.72,
+        "mass_ratio_min": 11.964
+      },
+      "artifacts": {
+        "csv": "poses/P04_135deg.csv",
+        "raw_png": "snapshots/P04_135deg_raw.png",
+        "annotated_png": "snapshots/P04_135deg_annotated.png",
+        "roi_debug_png": "snapshots/P04_135deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P04_135deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 124.28,
+        "error_vs_target_deg": -10.72,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 102.7,
+        "b_body": 52.26,
+        "mass_ratio": 12.848,
+        "roi_wh": [
+          515,
+          432
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 0,
+        "bukan_elco_frames": 50,
+        "circular_median_deg": null,
+        "bias_vs_target_deg": null,
+        "repeatability_1sigma_deg": null,
+        "p2p_deg": null,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": null,
+        "cmed5_rejected_glitch": null
+      }
+    },
+    {
+      "pose_id": "P05_180deg",
+      "pose_label": "180 deg (Kaki Atas)",
+      "target_angle_deg": 180.0,
+      "timestamp_iso": "2026-12-12T17:34:07",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.467,
+      "effective_fps": 14.42,
+      "dropped_frames": 32,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 83.0,
+        "p99": 84.0,
+        "max": 84.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.088,
+        "yolo_mean": 24.974,
+        "angle_mean": 3.353,
+        "total_mean": 67.771,
+        "total_p99": 75.961
+      },
+      "angle_deg": {
+        "circular_median": 182.52,
+        "repeatability_1sigma": 25.1121,
+        "p2p": 178.33,
+        "max_jitter_from_med": 177.48,
+        "polarity_flips": 1,
+        "bias_vs_target": 2.52,
+        "rmse_vs_target": 25.572
+      },
+      "centroid_px": {
+        "cx_mean": 725.5,
+        "cy_mean": 624.35,
+        "cx_1sigma": 1.663,
+        "cy_1sigma": 23.593
+      },
+      "yolo": {
+        "class_counts": {
+          "Elco_Salah": 49,
+          "Bukan_Elco": 1
+        },
+        "status_qc_counts": {
+          "SALAH (PERLU REORIENTASI)": 49,
+          "BUKAN ELCO (REJECT)": 1
+        },
+        "conf_mean_pct": 68.37,
+        "conf_min_pct": 59.03
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 108.79,
+        "b_body_mean": 68.48,
+        "contrast_mean": 40.31,
+        "mass_ratio_mean": 5.683,
+        "mass_ratio_min": 1.877
+      },
+      "artifacts": {
+        "csv": "poses/P05_180deg.csv",
+        "raw_png": "snapshots/P05_180deg_raw.png",
+        "annotated_png": "snapshots/P05_180deg_annotated.png",
+        "roi_debug_png": "snapshots/P05_180deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P05_180deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 182.57,
+        "error_vs_target_deg": 2.57,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 107.87,
+        "b_body": 67.63,
+        "mass_ratio": 5.902,
+        "roi_wh": [
+          150,
+          540
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 49,
+        "bukan_elco_frames": 1,
+        "circular_median_deg": 182.51,
+        "bias_vs_target_deg": 2.51,
+        "repeatability_1sigma_deg": 0.2863,
+        "p2p_deg": 1.55,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": 0.45,
+        "cmed5_rejected_glitch": true
+      }
+    },
+    {
+      "pose_id": "P06_225deg",
+      "pose_label": "225 deg (Kaki Atas-Kiri)",
+      "target_angle_deg": 225.0,
+      "timestamp_iso": "2026-12-12T17:34:25",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.434,
+      "effective_fps": 14.56,
+      "dropped_frames": 31,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 84.0,
+        "p99": 84.0,
+        "max": 84.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.13,
+        "yolo_mean": 25.029,
+        "angle_mean": 2.304,
+        "total_mean": 67.117,
+        "total_p99": 77.062
+      },
+      "angle_deg": {
+        "circular_median": 0.0,
+        "repeatability_1sigma": 0.0,
+        "p2p": 0.0,
+        "max_jitter_from_med": 0.0,
+        "polarity_flips": 0,
+        "bias_vs_target": 135.0,
+        "rmse_vs_target": 135.0
+      },
+      "centroid_px": {
+        "cx_mean": 612.66,
+        "cy_mean": 483.94,
+        "cx_1sigma": 1.745,
+        "cy_1sigma": 43.71
+      },
+      "yolo": {
+        "class_counts": {
+          "Bukan_Elco": 50
+        },
+        "status_qc_counts": {
+          "BUKAN ELCO (REJECT)": 50
+        },
+        "conf_mean_pct": 86.56,
+        "conf_min_pct": 85.29
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 91.71,
+        "b_body_mean": 51.62,
+        "contrast_mean": 40.09,
+        "mass_ratio_mean": 5.634,
+        "mass_ratio_min": 4.872
+      },
+      "artifacts": {
+        "csv": "poses/P06_225deg.csv",
+        "raw_png": "snapshots/P06_225deg_raw.png",
+        "annotated_png": "snapshots/P06_225deg_annotated.png",
+        "roi_debug_png": "snapshots/P06_225deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P06_225deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 227.7,
+        "error_vs_target_deg": 2.7,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 91.68,
+        "b_body": 51.5,
+        "mass_ratio": 5.609,
+        "roi_wh": [
+          536,
+          813
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 0,
+        "bukan_elco_frames": 50,
+        "circular_median_deg": null,
+        "bias_vs_target_deg": null,
+        "repeatability_1sigma_deg": null,
+        "p2p_deg": null,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": null,
+        "cmed5_rejected_glitch": null
+      }
+    },
+    {
+      "pose_id": "P07_270deg",
+      "pose_label": "270 deg (Kaki Kiri)",
+      "target_angle_deg": 270.0,
+      "timestamp_iso": "2026-12-12T17:36:09",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.477,
+      "effective_fps": 14.38,
+      "dropped_frames": 32,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 84.0,
+        "p99": 84.0,
+        "max": 84.0
+      },
+      "latency_ms": {
+        "capture_mean": 2.961,
+        "yolo_mean": 25.587,
+        "angle_mean": 3.245,
+        "total_mean": 68.003,
+        "total_p99": 77.109
+      },
+      "angle_deg": {
+        "circular_median": 267.3,
+        "repeatability_1sigma": 0.5568,
+        "p2p": 2.36,
+        "max_jitter_from_med": 1.19,
+        "polarity_flips": 0,
+        "bias_vs_target": -2.7,
+        "rmse_vs_target": 2.883
+      },
+      "centroid_px": {
+        "cx_mean": 574.59,
+        "cy_mean": 684.75,
+        "cx_1sigma": 9.28,
+        "cy_1sigma": 0.368
+      },
+      "yolo": {
+        "class_counts": {
+          "Elco_Salah": 50
+        },
+        "status_qc_counts": {
+          "SALAH (PERLU REORIENTASI)": 50
+        },
+        "conf_mean_pct": 74.48,
+        "conf_min_pct": 69.94
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 122.28,
+        "b_body_mean": 57.63,
+        "contrast_mean": 64.66,
+        "mass_ratio_mean": 6.077,
+        "mass_ratio_min": 4.178
+      },
+      "artifacts": {
+        "csv": "poses/P07_270deg.csv",
+        "raw_png": "snapshots/P07_270deg_raw.png",
+        "annotated_png": "snapshots/P07_270deg_annotated.png",
+        "roi_debug_png": "snapshots/P07_270deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P07_270deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 267.36,
+        "error_vs_target_deg": -2.64,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 124.72,
+        "b_body": 57.69,
+        "mass_ratio": 6.311,
+        "roi_wh": [
+          421,
+          137
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 50,
+        "bukan_elco_frames": 0,
+        "circular_median_deg": 267.3,
+        "bias_vs_target_deg": -2.7,
+        "repeatability_1sigma_deg": 0.5568,
+        "p2p_deg": 2.36,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": 0.74,
+        "cmed5_rejected_glitch": true
+      }
+    },
+    {
+      "pose_id": "P08_315deg",
+      "pose_label": "315 deg (Kaki Bawah-Kiri)",
+      "target_angle_deg": 315.0,
+      "timestamp_iso": "2026-12-12T17:36:27",
+      "git_commit": "5e7980d",
+      "camera_config": {
+        "model": "MV-CE050-30UC",
+        "serial": "00DA4619026",
+        "width": 1600,
+        "height": 1400,
+        "offset_x": 640,
+        "offset_y": 150,
+        "exposure_us": 25000.0,
+        "gain_db": 8.0,
+        "balance_white_auto": "Off",
+        "grab_strategy": "latest",
+        "sdk_fps": 31.0
+      },
+      "samples_requested": 50,
+      "samples_captured": 50,
+      "detected_frames": 50,
+      "detection_rate_pct": 100.0,
+      "duration_s": 3.729,
+      "effective_fps": 13.41,
+      "dropped_frames": 38,
+      "lost_packets": 0,
+      "crc16_ok": 50,
+      "dt_ms": {
+        "median": 83.0,
+        "p95": 83.6,
+        "p99": 105.32,
+        "max": 125.0
+      },
+      "latency_ms": {
+        "capture_mean": 3.37,
+        "yolo_mean": 27.357,
+        "angle_mean": 2.747,
+        "total_mean": 72.912,
+        "total_p99": 86.317
+      },
+      "angle_deg": {
+        "circular_median": 0.0,
+        "repeatability_1sigma": 0.0,
+        "p2p": 0.0,
+        "max_jitter_from_med": 0.0,
+        "polarity_flips": 0,
+        "bias_vs_target": 45.0,
+        "rmse_vs_target": 45.0
+      },
+      "centroid_px": {
+        "cx_mean": 503.1,
+        "cy_mean": 786.03,
+        "cx_1sigma": 0.958,
+        "cy_1sigma": 32.695
+      },
+      "yolo": {
+        "class_counts": {
+          "Bukan_Elco": 50
+        },
+        "status_qc_counts": {
+          "BUKAN ELCO (REJECT)": 50
+        },
+        "conf_mean_pct": 90.98,
+        "conf_min_pct": 89.33
+      },
+      "segmentation": {
+        "method_counts": {
+          "BG_DIFF+taper_mass": 50
+        },
+        "b_lead_mean": 121.57,
+        "b_body_mean": 52.68,
+        "contrast_mean": 68.9,
+        "mass_ratio_mean": 7.386,
+        "mass_ratio_min": 5.888
+      },
+      "artifacts": {
+        "csv": "poses/P08_315deg.csv",
+        "raw_png": "snapshots/P08_315deg_raw.png",
+        "annotated_png": "snapshots/P08_315deg_annotated.png",
+        "roi_debug_png": "snapshots/P08_315deg_roi_debug.png",
+        "ui_realtime_png": "snapshots/P08_315deg_ui_realtime.png"
+      },
+      "pure_angle_calculator": {
+        "angle_deg": 319.46,
+        "error_vs_target_deg": 4.46,
+        "within_2p5_deg": false,
+        "method": "BG_DIFF+taper_mass",
+        "b_lead": 122.69,
+        "b_body": 52.73,
+        "mass_ratio": 7.65,
+        "roi_wh": [
+          482,
+          511
+        ]
+      },
+      "elco_only_stats": {
+        "elco_frames": 0,
+        "bukan_elco_frames": 50,
+        "circular_median_deg": null,
+        "bias_vs_target_deg": null,
+        "repeatability_1sigma_deg": null,
+        "p2p_deg": null,
+        "polarity_flips": 0,
+        "cmed5_max_dev_deg": null,
+        "cmed5_rejected_glitch": null
+      }
+    }
+  ]
+}
