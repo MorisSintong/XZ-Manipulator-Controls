@@ -6,6 +6,7 @@ Husein Alhamid (4212301035)
 
 import math
 from collections.abc import Sequence
+from typing import Any
 
 import cv2
 import numpy as np
@@ -15,8 +16,10 @@ COLOR_BENAR   = (34, 197, 94)    # Hijau (Sesuai Referensi / Target)
 COLOR_SALAH   = (38, 38, 239)    # Merah (Polaritas Terbalik / Reorientasi)
 COLOR_NONELCO = (0, 165, 255)    # Oranye (Bukan Elco / Reject)
 
-# Kernel morfologi 3x3 dipakai ulang di hot-path hitung_sudut_kontur
+# Kernel morfologi dipakai ulang di hot-path analisis_sudut_kontur
 _MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+_CLOSE_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+_MAX_WORK_DIM = 200
 
 
 def normalisasi_sudut_360(sudut: float) -> float:
@@ -106,6 +109,371 @@ def hitung_koreksi_terpendek(sudut_aktual: float, target_ref: float = 0.0) -> tu
     return round(sudut_norm, 2), round(deviasi, 2), round(koreksi, 2), arah
 
 
+def _fit_robust_border_diff(img: np.ndarray) -> tuple[np.ndarray, float]:
+    """
+    Estimasi latar melalui bidang iluminasi linear 2-pass (MAD-trimmed) pada batas 1-px ROI.
+    Tahan terhadap gradien pencahayaan serta objek yang menyentuh tepi ROI.
+    Mengembalikan (max_channel_absdiff_uint8, border_residual_sigma).
+    """
+    h, w = img.shape[:2]
+    is_color = img.ndim == 3 and img.shape[2] >= 3
+    img_c = img[:, :, :3] if is_color else img[:, :, None]
+
+    xs_top = np.linspace(-1.0, 1.0, w, dtype=np.float32)
+    ys_side = np.linspace(-1.0, 1.0, h, dtype=np.float32)
+
+    bx = np.concatenate(
+        (xs_top, xs_top, np.full(h, -1.0, np.float32), np.full(h, 1.0, np.float32))
+    )
+    by = np.concatenate(
+        (np.full(w, -1.0, np.float32), np.full(w, 1.0, np.float32), ys_side, ys_side)
+    )
+    bv = np.concatenate(
+        (img_c[0, :, :], img_c[-1, :, :], img_c[:, 0, :], img_c[:, -1, :]),
+        axis=0,
+    ).astype(np.float32)
+
+    med = np.median(bv, axis=0)
+    init_res = np.max(np.abs(bv - med), axis=1)
+    init_mad = float(np.median(init_res))
+    inliers = init_res <= max(3.5 * 1.4826 * init_mad, 15.0)
+    if int(np.count_nonzero(inliers)) < 6:
+        inliers = np.ones(bv.shape[0], dtype=bool)
+
+    n_in = int(np.count_nonzero(inliers))
+    a_mat = np.column_stack((bx[inliers], by[inliers], np.ones(n_in, dtype=np.float32)))
+    reg = 1e-4 * np.eye(3, dtype=np.float32)
+    try:
+        coef = np.linalg.solve(a_mat.T @ a_mat + reg, a_mat.T @ bv[inliers])
+    except np.linalg.LinAlgError:
+        coef = np.zeros((3, bv.shape[1]), dtype=np.float32)
+        coef[2, :] = med
+
+    pred_b = bx[:, None] * coef[0:1, :] + by[:, None] * coef[1:2, :] + coef[2:3, :]
+    res_b = np.max(np.abs(bv - pred_b), axis=1)
+    mad_b = float(np.median(res_b))
+    inliers2 = res_b <= max(3.0 * 1.4826 * mad_b, 8.0)
+    n_in2 = int(np.count_nonzero(inliers2))
+    if n_in2 >= 6:
+        a_mat2 = np.column_stack(
+            (bx[inliers2], by[inliers2], np.ones(n_in2, dtype=np.float32))
+        )
+        try:
+            coef = np.linalg.solve(a_mat2.T @ a_mat2 + reg, a_mat2.T @ bv[inliers2])
+            pred_b = bx[:, None] * coef[0:1, :] + by[:, None] * coef[1:2, :] + coef[2:3, :]
+            res_b = np.max(np.abs(bv - pred_b), axis=1)
+            mad_b = float(np.median(res_b))
+        except np.linalg.LinAlgError:
+            pass
+
+    sigma = 1.4826 * mad_b
+    max_slope = float(np.max(np.abs(coef[:2, :])))
+
+    if max_slope < 2.0:
+        bg_val = tuple(float(np.clip(round(float(v)), 0, 255)) for v in coef[2, :])
+        if is_color:
+            diff_c = cv2.absdiff(img[:, :, :3], bg_val)
+            b_ch, g_ch, r_ch = cv2.split(diff_c)
+            diff_u8 = cv2.max(cv2.max(b_ch, g_ch), r_ch)
+        else:
+            diff_u8 = cv2.absdiff(img, bg_val[0])
+        return diff_u8, sigma
+
+    if is_color:
+        diff_u8 = np.zeros((h, w), dtype=np.uint8)
+        for ch in range(3):
+            gx = xs_top * coef[0, ch] + coef[2, ch]
+            gy = ys_side * coef[1, ch]
+            plane_ch = np.clip(gx[None, :] + gy[:, None], 0.0, 255.0).astype(np.uint8)
+            cv2.max(diff_u8, cv2.absdiff(img[:, :, ch], plane_ch), dst=diff_u8)
+        return diff_u8, sigma
+
+    gx = xs_top * coef[0, 0] + coef[2, 0]
+    gy = ys_side * coef[1, 0]
+    plane_g = np.clip(gx[None, :] + gy[:, None], 0.0, 255.0).astype(np.uint8)
+    return cv2.absdiff(img, plane_g), sigma
+
+
+def _filter_small_components(mask: np.ndarray, min_area: int) -> np.ndarray:
+    """Buang noise titik kecil sambil mempertahankan kawat kaki logam yang tipis."""
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    if num_labels <= 1:
+        return mask
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    max_area = int(areas.max())
+    eff_min = max(min_area, min(40, int(max_area * 0.005)))
+    keep = np.zeros(num_labels, dtype=np.uint8)
+    keep[1:] = (areas >= eff_min).astype(np.uint8) * 255
+    if not np.any(keep):
+        keep[1 + int(np.argmax(areas))] = 255
+    return keep[labels]
+
+
+def _border_touch_fraction(mask: np.ndarray) -> float:
+    border = np.concatenate((mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]))
+    return float(np.count_nonzero(border)) / max(border.size, 1)
+
+
+def _otsu_fallback(
+    blurred: np.ndarray, roi_area: int
+) -> tuple[np.ndarray | None, str, dict[str, np.ndarray]]:
+    masks: dict[str, np.ndarray] = {}
+    best_mask: np.ndarray | None = None
+    best_name = ""
+    best_aspect = 0.0
+    is_flat = int(blurred.max()) - int(blurred.min()) < 3
+    for name, ttype in (
+        ("BINARY_INV", cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU),
+        ("BINARY", cv2.THRESH_BINARY + cv2.THRESH_OTSU),
+    ):
+        _, thresh = cv2.threshold(blurred, 0, 255, ttype)
+        thresh = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, _MORPH_KERNEL, iterations=2)
+        masks[name] = thresh
+        if is_flat:
+            continue
+        fg_frac = float(cv2.countNonZero(thresh)) / roi_area
+        if fg_frac > 0.90 or fg_frac < 0.02:
+            continue
+        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not contours:
+            continue
+        cnt = max(contours, key=cv2.contourArea)
+        area = cv2.contourArea(cnt)
+        if area > 0.90 * roi_area or area < 0.02 * roi_area:
+            continue
+        rect = cv2.minAreaRect(cnt)
+        (_, _), (rw, rh), _ = rect
+        if min(rw, rh) < 1.0:
+            continue
+        aspect = max(rw, rh) / (min(rw, rh) + 1e-6)
+        if aspect > best_aspect:
+            best_aspect = aspect
+            best_mask = thresh
+            best_name = name
+    return best_mask, best_name, masks
+
+
+def analisis_sudut_kontur(
+    roi_bgr: np.ndarray, *, collect_debug: bool = False
+) -> dict[str, Any]:
+    """
+    Hitung sudut orientasi polaritas kontinu [0.0°, 360.0°) beserta metadata diagnostik.
+
+    Strategi:
+    1. Segmentasi dua-sisi terhadap bidang latar tepi ROI (BG_DIFF) agar bodi kapasitor
+       gelap di atas konveyor gelap maupun kaki/pantulan terang sama-sama tersegmentasi,
+       dengan fallback Otsu untuk crop sangat ketat.
+    2. Hitung sumbu mayor kontinu [0°, 180°) via momen biner PCA (`cv2.moments`).
+    3. Tentukan polaritas (ujung kaki vs bodi) secara hibrida:
+       - Jika rasio massa dua ujung >= 1.45 (kapasitor dengan kaki tipis & bodi lebar),
+         ujung bermassa lebih kecil adalah sisi kaki (tahan pantulan bodi).
+       - Jika kedua ujung simetris (< 1.45, mis. ROI sintetis/kaki terpotong), sisi
+         foreground yang lebih terang adalah sisi kaki.
+    """
+    if roi_bgr is None or roi_bgr.size == 0 or roi_bgr.shape[0] < 5 or roi_bgr.shape[1] < 5:
+        return {"angle_deg": 0.0, "method": "invalid", "mask_name": "NONE"}
+
+    h_orig, w_orig = roi_bgr.shape[:2]
+    max_dim = max(h_orig, w_orig)
+    if max_dim > _MAX_WORK_DIM:
+        scale = _MAX_WORK_DIM / max_dim
+        work_bgr = cv2.resize(
+            roi_bgr,
+            (max(5, round(w_orig * scale)), max(5, round(h_orig * scale))),
+            interpolation=cv2.INTER_LINEAR,
+        )
+    else:
+        scale = 1.0
+        work_bgr = roi_bgr
+
+    is_color = work_bgr.ndim == 3 and work_bgr.shape[2] >= 3
+    src = work_bgr[:, :, :3] if is_color else work_bgr
+    gray = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY) if is_color else src
+    blur_src = cv2.GaussianBlur(src, (5, 5), 0)
+    blurred = cv2.cvtColor(blur_src, cv2.COLOR_BGR2GRAY) if is_color else blur_src
+
+    h_w, w_w = gray.shape[:2]
+    roi_area = h_w * w_w
+    min_comp_area = max(10, int(roi_area * 0.001))
+
+    diff_u8, sigma = _fit_robust_border_diff(blur_src)
+    thr = round(float(np.clip(3.5 * sigma, 10.0, 26.0)))
+    _, bg_mask = cv2.threshold(diff_u8, thr, 255, cv2.THRESH_BINARY)
+    bg_mask = cv2.morphologyEx(bg_mask, cv2.MORPH_CLOSE, _CLOSE_KERNEL, iterations=2)
+    bg_mask = _filter_small_components(bg_mask, min_comp_area)
+
+    bg_fg = float(cv2.countNonZero(bg_mask)) / roi_area
+    bg_border_frac = _border_touch_fraction(bg_mask)
+
+    mask: np.ndarray | None = None
+    mask_name = "NONE"
+    debug_masks: dict[str, np.ndarray] = {"BG_DIFF": bg_mask} if collect_debug else {}
+
+    if 0.015 <= bg_fg <= 0.85 and bg_border_frac < 0.55:
+        mask = bg_mask
+        mask_name = "BG_DIFF"
+        if collect_debug:
+            _, _, otsu_masks = _otsu_fallback(blurred, roi_area)
+            debug_masks.update(otsu_masks)
+    else:
+        otsu_mask, otsu_name, otsu_masks = _otsu_fallback(blurred, roi_area)
+        if collect_debug:
+            debug_masks.update(otsu_masks)
+        if otsu_mask is not None:
+            mask = otsu_mask
+            mask_name = otsu_name
+        elif 0.005 <= bg_fg <= 0.92:
+            mask = bg_mask
+            mask_name = "BG_DIFF"
+
+    if mask is None or cv2.countNonZero(mask) < 5:
+        m = cv2.moments(diff_u8)
+        if m["m00"] <= 1e-6:
+            return {
+                "angle_deg": 0.0,
+                "method": "flat_fallback",
+                "mask_name": "NONE",
+                "masks": debug_masks,
+            }
+        cx = m["m10"] / m["m00"]
+        cy = m["m01"] / m["m00"]
+        theta = 0.5 * math.atan2(2.0 * m["mu11"], m["mu20"] - m["mu02"])
+        ux, uy = math.cos(theta), math.sin(theta)
+        p85 = float(np.percentile(diff_u8, 85))
+        ys, xs = np.where(diff_u8 > max(p85, 1.0))
+        if xs.size < 4:
+            sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, uy)))
+            return {
+                "angle_deg": sudut_norm,
+                "method": "weight_pca_only",
+                "mask_name": "NONE",
+                "masks": debug_masks,
+            }
+        mask_name = "WEIGHT_PCA"
+    else:
+        m = cv2.moments(mask, binaryImage=True)
+        if m["m00"] <= 0:
+            return {
+                "angle_deg": 0.0,
+                "method": "empty_mask",
+                "mask_name": mask_name,
+                "masks": debug_masks,
+            }
+        cx = m["m10"] / m["m00"]
+        cy = m["m01"] / m["m00"]
+        theta = 0.5 * math.atan2(2.0 * m["mu11"], m["mu20"] - m["mu02"])
+        ux, uy = math.cos(theta), math.sin(theta)
+        ys, xs = np.where(mask > 0)
+
+    s = (xs.astype(np.float32) - cx) * ux + (ys.astype(np.float32) - cy) * uy
+    s_min = float(s.min())
+    s_max = float(s.max())
+    span = s_max - s_min
+    if span < 1.0:
+        return {
+            "angle_deg": 0.0,
+            "method": "degenerate_span",
+            "mask_name": mask_name,
+            "masks": debug_masks,
+        }
+
+    s_mid = 0.5 * (s_min + s_max)
+    margin = 0.15 * span
+    pos_sel = s >= (s_mid + margin)
+    neg_sel = s <= (s_mid - margin)
+    n_pos = int(np.count_nonzero(pos_sel))
+    n_neg = int(np.count_nonzero(neg_sel))
+    if n_pos == 0 or n_neg == 0:
+        pos_sel = s > s_mid
+        neg_sel = s <= s_mid
+        n_pos = int(np.count_nonzero(pos_sel))
+        n_neg = int(np.count_nonzero(neg_sel))
+
+    b_pos = float(gray[ys[pos_sel], xs[pos_sel]].mean()) if n_pos > 0 else 0.0
+    b_neg = float(gray[ys[neg_sel], xs[neg_sel]].mean()) if n_neg > 0 else 0.0
+    mass_ratio = max(n_pos, n_neg) / max(min(n_pos, n_neg), 1)
+
+    if mass_ratio >= 1.45:
+        lead_is_pos = n_pos < n_neg
+        pol_cue = "taper_mass"
+    else:
+        lead_is_pos = b_pos >= b_neg
+        pol_cue = "brightness"
+
+    if not lead_is_pos:
+        ux, uy = -ux, -uy
+        b_lead, b_body = b_neg, b_pos
+        n_lead, n_body = n_neg, n_pos
+        s_lead, s_body = -s_min, -s_max
+    else:
+        b_lead, b_body = b_pos, b_neg
+        n_lead, n_body = n_pos, n_neg
+        s_lead, s_body = s_max, s_min
+
+    sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, uy)))
+
+    result: dict[str, Any] = {
+        "angle_deg": sudut_norm,
+        "method": f"{mask_name}+{pol_cue}",
+        "mask_name": mask_name,
+        "pol_cue": pol_cue,
+        "b_lead": b_lead,
+        "b_body": b_body,
+        "n_lead": n_lead,
+        "n_body": n_body,
+        "mass_ratio": mass_ratio,
+    }
+    if collect_debug:
+        inv_s = 1.0 / scale
+        s_mid_dir = 0.5 * (s_body + s_lead)
+        result.update(
+            {
+                "center": (cx * inv_s, cy * inv_s),
+                "dir": (ux, uy),
+                "span": span * inv_s,
+                "s_body": s_body * inv_s,
+                "s_lead": s_lead * inv_s,
+                "pt_lead": (
+                    float(
+                        np.clip(
+                            (cx + ux * (s_mid_dir + 0.30 * span)) * inv_s,
+                            0,
+                            w_orig - 1,
+                        )
+                    ),
+                    float(
+                        np.clip(
+                            (cy + uy * (s_mid_dir + 0.30 * span)) * inv_s,
+                            0,
+                            h_orig - 1,
+                        )
+                    ),
+                ),
+                "pt_body": (
+                    float(
+                        np.clip(
+                            (cx + ux * (s_mid_dir - 0.30 * span)) * inv_s,
+                            0,
+                            w_orig - 1,
+                        )
+                    ),
+                    float(
+                        np.clip(
+                            (cy + uy * (s_mid_dir - 0.30 * span)) * inv_s,
+                            0,
+                            h_orig - 1,
+                        )
+                    ),
+                ),
+                "selected_mask": mask,
+                "blurred": blurred,
+                "masks": debug_masks,
+                "scale": scale,
+            }
+        )
+    return result
+
+
 def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
     """
     Menghitung sudut orientasi polaritas kapasitor dalam range [0°, 360°).
@@ -115,139 +483,10 @@ def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
         90°  = Kaki di kanan
         180° = Kaki di atas (terbalik)
         270° = Kaki di kiri
-
-    Strategi:
-    1. Segment the capacitor body using adaptive thresholding (tries both
-       BINARY and BINARY_INV to handle varying backgrounds).
-    2. Compute principal axis orientation via minAreaRect → continuous [0°, 180°).
-    3. Determine polarity (lead pin vs body base) via brightness centroid
-       shift along the major axis → extend to [0°, 360°).
     """
     if roi_bgr.size == 0 or roi_bgr.shape[0] < 5 or roi_bgr.shape[1] < 5:
         return 0.0
-
-    h_roi, w_roi = roi_bgr.shape[:2]
-    roi_area = h_roi * w_roi
-
-    gray = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-
-    # Try both threshold polarities and pick the one with better contour
-    best_rect = None
-    best_aspect = 0.0
-
-    for thresh_type in [cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU,
-                        cv2.THRESH_BINARY + cv2.THRESH_OTSU]:
-        _, thresh = cv2.threshold(blurred, 0, 255, thresh_type)
-        thresh = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, _MORPH_KERNEL, iterations=2)
-
-        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL,
-                                       cv2.CHAIN_APPROX_SIMPLE)
-        if not contours:
-            continue
-
-        cnt = max(contours, key=cv2.contourArea)
-        area = cv2.contourArea(cnt)
-
-        # Reject contours that fill >90% of ROI (likely background detection)
-        if area > 0.9 * roi_area:
-            continue
-        # Reject tiny contours (<5% of ROI)
-        if area < 0.05 * roi_area:
-            continue
-
-        rect = cv2.minAreaRect(cnt)
-        (_, _), (rw, rh), _ = rect
-        if min(rw, rh) < 1:
-            continue
-
-        aspect = max(rw, rh) / (min(rw, rh) + 1e-6)
-        # Prefer the contour with higher aspect ratio (more elongated = better
-        # capacitor body detection)
-        if aspect > best_aspect:
-            best_aspect = aspect
-            best_rect = rect
-
-    if best_rect is None:
-        # Fallback: use PCA directly on the grayscale image moments
-        # Compute image moments and use the orientation
-        moments = cv2.moments(gray)
-        if moments['mu20'] + moments['mu02'] > 0:
-            angle_pca = 0.5 * math.atan2(2 * moments['mu11'],
-                                          moments['mu20'] - moments['mu02'])
-            angle_deg = math.degrees(angle_pca) % 180.0
-            # Convert from math convention to system convention
-            sudut_360 = (90.0 - angle_deg + 360.0) % 360.0
-            return round(sudut_360, 2)
-        return 0.0
-
-    (cx, cy), (rw, rh), angle_rect = best_rect
-
-    # ─── Langkah 1: Sumbu geometris 0°–180° ───
-    # minAreaRect returns the angle of the WIDTH side relative to horizontal.
-    # We want the angle of the LONG axis.
-    if rw < rh:
-        # Width is shorter → the long side is 'h', perpendicular to the angle
-        angle_geom = (angle_rect + 90.0) % 180.0
-        length = rh
-    else:
-        angle_geom = angle_rect % 180.0
-        length = rw
-
-    # Handle negative angles from minAreaRect
-    if angle_geom < 0:
-        angle_geom += 180.0
-
-    # ─── Langkah 2: Deteksi posisi kaki → perluas ke 0°–360° ───
-    # Sample brightness at two points INSIDE the body (not at the tips,
-    # which bleed into background). Use 60% of half-length from center.
-    rad = math.radians(angle_geom)
-    sample_dist = (length / 2.0) * 0.6  # Stay well inside the body
-    dx = math.cos(rad) * sample_dist
-    dy = math.sin(rad) * sample_dist  # positive = downward in screen coords
-
-    # Point 1: in the direction of angle_geom (60% from center)
-    pt1_x = int(np.clip(cx + dx, 0, w_roi - 1))
-    pt1_y = int(np.clip(cy + dy, 0, h_roi - 1))
-
-    # Point 2: opposite direction (60% from center)
-    pt2_x = int(np.clip(cx - dx, 0, w_roi - 1))
-    pt2_y = int(np.clip(cy - dy, 0, h_roi - 1))
-
-    # Use a tight patch to avoid background bleed
-    patch_sz = max(2, int(length * 0.08))
-
-    def get_brightness(x, y, img, ps):
-        x1 = max(0, x - ps)
-        x2 = min(w_roi, x + ps + 1)
-        y1 = max(0, y - ps)
-        y2 = min(h_roi, y + ps + 1)
-        patch = img[y1:y2, x1:x2]
-        return float(np.mean(patch)) if patch.size > 0 else 0.0
-
-    b1 = get_brightness(pt1_x, pt1_y, gray, patch_sz)
-    b2 = get_brightness(pt2_x, pt2_y, gray, patch_sz)
-
-    # The lead pin side is BRIGHTER (metallic reflective pins).
-    # angle_geom points toward pt1. If pt1 is the pin side, use angle_geom.
-    # If pt2 is brighter, add 180° (pin is on the opposite side).
-    if b2 > b1:
-        math_angle = (angle_geom + 180.0) % 360.0
-    else:
-        math_angle = angle_geom
-
-    # ─── Konversi ke konvensi sistem ───
-    # OpenCV math angle: 0° = Right (horizontal), increases CW in screen coords
-    # System convention: 0° = Down, 90° = Right, 180° = Up, 270° = Left
-    # Mapping: system_angle = (90 - math_angle) mod 360
-    # BUT screen Y is inverted, so the sign convention means:
-    #   math 0° (right) → system 90°  ✓
-    #   math 90° (down in screen) → system 0° ✓
-    #   math 180° (left) → system 270° ✓
-    #   math 270° (up in screen) → system 180° ✓
-    sudut_360 = (90.0 - math_angle + 360.0) % 360.0
-
-    return round(sudut_360, 2)
+    return float(analisis_sudut_kontur(roi_bgr, collect_debug=False)["angle_deg"])
 
 
 def evaluasi_qc_dan_servo(class_id: int, class_name: str, roi_bgr: np.ndarray | None = None, sudut_manual: float | None = None):

@@ -29,6 +29,17 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+SOURCE_DIR = Path(__file__).resolve().parents[1]
+if str(SOURCE_DIR) not in sys.path:
+    sys.path.insert(0, str(SOURCE_DIR))
+
+from utils.camera_source import (
+    BaseCameraSource,
+    add_camera_args,
+    create_camera_from_args,
+    print_available_cameras,
+)
+
 ROOT_DIR = Path(__file__).resolve().parents[2]
 RESULT_DIR = ROOT_DIR / "05_Hasil_Pengujian"
 
@@ -81,14 +92,27 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--inspection-line", type=float, default=0.5,
                         help="Posisi garis inspeksi sebagai fraksi tinggi frame (default: 0.5)")
     parser.add_argument("--no-gui", action="store_true", help="Mode headless tanpa jendela (batch/CI)")
+    add_camera_args(parser, default_backend="auto", include_source=False, include_res_fps=False)
     return parser.parse_args()
 
 
-def open_source(source: str) -> tuple[cv2.VideoCapture, bool]:
-    """Buka sumber video. Mengembalikan ``(cap, is_file)``."""
-    if source.isdigit():
-        return cv2.VideoCapture(int(source)), False
-    return cv2.VideoCapture(source), Path(source).is_file()
+def _source_fps(cap: BaseCameraSource | cv2.VideoCapture, default: float = 30.0) -> float:
+    if hasattr(cap, "get_fps"):
+        return float(cap.get_fps(default=default))
+    fps = float(cap.get(cv2.CAP_PROP_FPS))
+    return fps if (fps > 0 and fps == fps) else default
+
+
+def open_source(args: argparse.Namespace) -> tuple[BaseCameraSource, bool]:
+    """Buka sumber kamera (OpenCV / Hikrobot MVS SDK) atau file video."""
+    cap = create_camera_from_args(args)
+    src_str = str(args.source)
+    is_file = (
+        cap.backend_name == "opencv"
+        and not src_str.isdigit()
+        and Path(src_str).is_file()
+    )
+    return cap, is_file
 
 
 class DatasetWriter:
@@ -150,11 +174,9 @@ def draw_hud(frame: np.ndarray, lines: list[str]) -> None:
         cv2.putText(frame, text, (8, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
 
 
-def run_no_gui(cap: cv2.VideoCapture, writer: DatasetWriter, args: argparse.Namespace, is_file: bool) -> int:
+def run_no_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, args: argparse.Namespace, is_file: bool) -> int:
     max_frames = args.max_frames if args.max_frames > 0 else DEFAULT_NO_GUI_FRAMES
-    src_fps = cap.get(cv2.CAP_PROP_FPS)
-    if not src_fps or src_fps <= 0 or src_fps != src_fps:
-        src_fps = 30.0
+    src_fps = _source_fps(cap)
     frame_idx = 0
     last_save_t: float | None = None
     fails = 0
@@ -181,10 +203,9 @@ def run_no_gui(cap: cv2.VideoCapture, writer: DatasetWriter, args: argparse.Name
     return 0
 
 
-def run_gui(cap: cv2.VideoCapture, writer: DatasetWriter, args: argparse.Namespace, is_file: bool) -> int:
-    src_fps = cap.get(cv2.CAP_PROP_FPS)
-    if not src_fps or src_fps <= 0 or src_fps != src_fps:
-        src_fps = 30.0
+def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, args: argparse.Namespace, is_file: bool) -> int:
+    src_fps = _source_fps(cap)
+    backend_tag = getattr(cap, "backend_name", "opencv").upper()
     video_writer: cv2.VideoWriter | None = None
     recording = False
     auto = args.auto
@@ -231,7 +252,7 @@ def run_gui(cap: cv2.VideoCapture, writer: DatasetWriter, args: argparse.Namespa
             draw_overlay(display, show_grid, args.inspection_line)
             limit = f"/{args.max_frames}" if args.max_frames > 0 else ""
             draw_hud(display, [
-                f"Tersimpan: {writer.count}{limit}   Frame: {frame_idx}",
+                f"Backend: {backend_tag}   Tersimpan: {writer.count}{limit}   Frame: {frame_idx}",
                 f"Kecerahan: {metrics[0]:.1f}   Ketajaman: {metrics[1]:.1f}",
                 f"AUTO: {'ON' if auto else 'OFF'}   REC: {'ON' if recording else 'OFF'}   GRID: {'ON' if show_grid else 'OFF'}",
                 "SPACE/S=simpan A=auto R=rekam G=grid Q/ESC=keluar",
@@ -274,22 +295,29 @@ def run_gui(cap: cv2.VideoCapture, writer: DatasetWriter, args: argparse.Namespa
 
 def main() -> int:
     args = parse_args()
+    if args.list_cameras:
+        print_available_cameras(sdk_path=args.sdk_path)
+        return 0
+
     out_dir = (Path(args.output_dir) if args.output_dir
                else RESULT_DIR / f"dataset_{datetime.now():%Y%m%d_%H%M%S}")
 
-    cap, is_file = open_source(args.source)
+    try:
+        cap, is_file = open_source(args)
+    except (RuntimeError, OSError, ImportError, ValueError) as exc:
+        print(f"ERROR: Gagal inisialisasi kamera ({args.camera_backend}): {exc}", file=sys.stderr)
+        return 1
+
     writer: DatasetWriter | None = None
     try:
-        if not cap.isOpened():
-            print(f"ERROR: Sumber '{args.source}' tidak dapat dibuka.", file=sys.stderr)
+        if not cap.is_opened():
+            print(
+                f"ERROR: Sumber '{args.camera_serial or args.source}' ({args.camera_backend}) tidak dapat dibuka.",
+                file=sys.stderr,
+            )
             return 1
-        if args.width:
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
-        if args.height:
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
-        if args.fps:
-            cap.set(cv2.CAP_PROP_FPS, args.fps)
 
+        print(f"Kamera aktif   : {cap.device_label}")
         writer = DatasetWriter(out_dir, args.prefix)
         print(f"Folder keluaran: {out_dir}")
         if args.no_gui:

@@ -18,7 +18,12 @@ sys.path.insert(0, str(VISION_ROOT / "04_Source_Code"))
 
 from tools.capture_dataset import compute_frame_metrics
 from tools.debug_angle_roi import diagnose_roi
-from tools.interactive_homography import render_homography_overlay
+from tools.interactive_homography import (
+    build_parser as build_homography_parser,
+)
+from tools.interactive_homography import (
+    render_homography_overlay,
+)
 from utils.uart_protocol import PixelToConveyorMapper
 
 
@@ -195,3 +200,73 @@ def test_new_debug_launchers_are_portable() -> None:
         assert "setlocal" in text.lower()
         assert "C:\\Users\\" not in text
         assert "HUSEN" not in text.upper()
+
+
+def test_tools_support_camera_sdk_cli_flags(tmp_path: Path) -> None:
+    """Live-camera bench tools accept --camera-backend and Hikrobot MVS SDK options."""
+    args = build_homography_parser().parse_args(
+        [
+            "--camera-backend",
+            "sdk",
+            "--camera-serial",
+            "00DA4619026",
+            "--width",
+            "1280",
+            "--height",
+            "720",
+            "--offset-x",
+            "64",
+            "--offset-y",
+            "32",
+            "--fps",
+            "30",
+            "--exposure",
+            "5000",
+            "--gain",
+            "6.0",
+            "--grab-strategy",
+            "latest",
+            "--wb-auto",
+            "Off",
+            "--user-set",
+            "UserSet1",
+        ]
+    )
+    assert args.camera_backend == "sdk"
+    assert args.camera_serial == "00DA4619026"
+    assert args.grab_strategy == "latest"
+    assert args.wb_auto == "Off"
+    assert args.user_set == "UserSet1"
+
+    vid_path = tmp_path / "backend_test.avi"
+    writer = cv2.VideoWriter(
+        str(vid_path), cv2.VideoWriter_fourcc(*"MJPG"), 10.0, (120, 90)
+    )
+    assert writer.isOpened()
+    for _ in range(3):
+        writer.write(np.full((90, 120, 3), 80, dtype=np.uint8))
+    writer.release()
+
+    out_dir = tmp_path / "out_opencv"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(TOOLS_DIR / "capture_dataset.py"),
+            "--camera-backend",
+            "opencv",
+            "--source",
+            str(vid_path),
+            "--output-dir",
+            str(out_dir),
+            "--max-frames",
+            "2",
+            "--interval",
+            "0",
+            "--no-gui",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert len(list(out_dir.glob("cap_*.png"))) == 2

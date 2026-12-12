@@ -16,6 +16,7 @@ set /p MODE="  Pilihan [default 1]: "
 if "!MODE!"=="" set "MODE=1"
 
 set "SRC_VALUE=0"
+set "CAM_BACKEND=auto"
 if "!MODE!"=="2" (
     set "SRC_VALUE="
     set /p SRC_VALUE="  Masukkan path file gambar: "
@@ -26,6 +27,16 @@ if "!MODE!"=="2" (
         exit /b 1
     )
 ) else (
+    echo.
+    echo   Pilih backend kamera:
+    echo   [1] Auto (Hikrobot MVS SDK jika terpasang, fallback OpenCV)
+    echo   [2] Kamera OpenCV (Webcam / USB UVC / RTSP)
+    echo   [3] Kamera SDK Hikrobot (MV-CE050-30UC / MVS)
+    set "CAM_CHOICE=1"
+    set /p CAM_CHOICE="  Pilihan [default 1]: "
+    if "!CAM_CHOICE!"=="" set "CAM_CHOICE=1"
+    if "!CAM_CHOICE!"=="2" set "CAM_BACKEND=opencv"
+    if "!CAM_CHOICE!"=="3" set "CAM_BACKEND=sdk"
     set /p SRC_VALUE="  Indeks kamera [default 0]: "
     if "!SRC_VALUE!"=="" set "SRC_VALUE=0"
 )
@@ -55,7 +66,7 @@ echo   [INFO] Kontrol: klik=tambah titik, Z=undo, ENTER/C=hitung, S=simpan, Q/ES
 if "!MODE!"=="2" (
     !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --output "!OUT_PATH!"
 ) else (
-    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --source "!SRC_VALUE!" --output "!OUT_PATH!"
+    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --camera-backend !CAM_BACKEND! --source "!SRC_VALUE!" --output "!OUT_PATH!"
 )
 
 echo.

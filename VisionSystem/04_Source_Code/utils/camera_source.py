@@ -11,10 +11,12 @@ Mendukung:
 
 from __future__ import annotations
 
+import argparse
 import atexit
 import ctypes
 import importlib
 import logging
+import math
 import os
 import sys
 import threading
@@ -329,6 +331,10 @@ class BaseCameraSource:
     def release(self) -> None:
         raise NotImplementedError
 
+    def get_fps(self, default: float = 30.0) -> float:
+        """Kembalikan FPS sumber kamera/video saat ini atau nilai default."""
+        return default
+
     # Alias kompatibilitas dengan cv2.VideoCapture
     def isOpened(self) -> bool:
         return self.is_opened()
@@ -385,6 +391,12 @@ class OpenCVCameraSource(BaseCameraSource):
             self.cap.release()
             self.cap = None
 
+    def get_fps(self, default: float = 30.0) -> float:
+        if self.cap is None or not self.cap.isOpened():
+            return default
+        fps = float(self.cap.get(cv2.CAP_PROP_FPS))
+        return fps if (math.isfinite(fps) and fps > 0.0) else default
+
 
 class HikrobotMVSCameraSource(BaseCameraSource):
     """
@@ -437,6 +449,9 @@ class HikrobotMVSCameraSource(BaseCameraSource):
             )
 
         self.timeout_ms = timeout_ms
+        self._configured_fps: float | None = (
+            float(fps) if (fps is not None and math.isfinite(fps) and fps > 0.0) else None
+        )
         self._mvs = _load_mvs_modules(sdk_path)
         self._cam: Any = None
         self._opened = False
@@ -951,6 +966,26 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         except (RuntimeError, OSError, ctypes.ArgumentError) as exc:
             logger.warning("MV_CC_DestroyHandle gagal dengan exception: %s", exc)
 
+    def get_fps(self, default: float = 30.0) -> float:
+        if self._cam is not None and self._opened:
+            header_mod = self._mvs.get("header")
+            float_cls = getattr(header_mod, "MVCC_FLOATVALUE", None)
+            get_float = getattr(self._cam, "MV_CC_GetFloatValue", None)
+            if float_cls is not None and get_float is not None:
+                for node in ("AcquisitionResultingFrameRate", "AcquisitionFrameRate"):
+                    try:
+                        st_val = float_cls()
+                        ctypes.memset(ctypes.byref(st_val), 0, ctypes.sizeof(st_val))
+                        ret = get_float(node, st_val)
+                        val = float(getattr(st_val, "fCurValue", 0.0))
+                        if ret == 0 and math.isfinite(val) and val > 0.0:
+                            return val
+                    except (RuntimeError, OSError, ctypes.ArgumentError, TypeError, ValueError):
+                        continue
+        if self._configured_fps is not None:
+            return self._configured_fps
+        return default
+
 
 def _parse_sdk_device_index(source: str | int) -> int:
     """Validasi index device MVS agar sumber tidak valid tidak diam-diam jadi 0."""
@@ -1071,4 +1106,160 @@ def create_camera_source(
 
     raise ValueError(
         f"Backend kamera tidak dikenal: '{backend}'. Gunakan 'opencv', 'sdk', atau 'auto'."
+    )
+
+
+def add_camera_args(
+    parser: argparse.ArgumentParser,
+    *,
+    default_backend: str = "auto",
+    include_source: bool = False,
+    include_res_fps: bool = True,
+) -> None:
+    """Daftarkan flag CLI kamera OpenCV + Hikrobot MVS SDK secara seragam."""
+    parser.add_argument(
+        "--camera-backend",
+        type=str,
+        default=default_backend,
+        choices=["auto", "opencv", "sdk"],
+        help="Backend kamera: auto (SDK jika terdeteksi, fallback OpenCV), opencv, atau sdk (Hikrobot MVS)",
+    )
+    if include_source:
+        parser.add_argument(
+            "--source",
+            type=str,
+            default="0",
+            help="Index kamera (0/1/2) atau RTSP/Video path",
+        )
+    parser.add_argument(
+        "--camera-serial",
+        type=str,
+        default=None,
+        help="Serial number kamera Hikrobot SDK (opsional)",
+    )
+    parser.add_argument(
+        "--sdk-path",
+        type=str,
+        default=None,
+        help="Path instalasi Hikrobot MVS SDK / MvImport (opsional)",
+    )
+    if include_res_fps:
+        parser.add_argument(
+            "--width", type=int, default=None, help="Lebar resolusi kamera (opsional)"
+        )
+        parser.add_argument(
+            "--height", type=int, default=None, help="Tinggi resolusi kamera (opsional)"
+        )
+        parser.add_argument(
+            "--fps", type=float, default=None, help="Target FPS kamera (opsional)"
+        )
+    parser.add_argument(
+        "--offset-x",
+        type=int,
+        default=None,
+        help="OffsetX ROI hardware kamera SDK dalam piksel (opsional)",
+    )
+    parser.add_argument(
+        "--offset-y",
+        type=int,
+        default=None,
+        help="OffsetY ROI hardware kamera SDK dalam piksel (opsional)",
+    )
+    parser.add_argument(
+        "--exposure",
+        type=float,
+        default=None,
+        help="ExposureTime manual dalam us untuk kamera SDK (opsional)",
+    )
+    parser.add_argument(
+        "--gain",
+        type=float,
+        default=None,
+        help="Gain manual dalam dB untuk kamera SDK (opsional)",
+    )
+    parser.add_argument(
+        "--pixel-format",
+        type=str,
+        default=None,
+        help="PixelFormat SDK, mis. BGR8Packed / BayerGR8 (opsional)",
+    )
+    parser.add_argument(
+        "--grab-strategy",
+        type=str,
+        default="latest",
+        choices=["latest", "one_by_one", "latest_images", "upcoming"],
+        help="Strategi antrian buffer MVS SDK (default: latest untuk lag minimum)",
+    )
+    parser.add_argument(
+        "--wb-auto",
+        type=str,
+        default=None,
+        choices=["Off", "Once", "Continuous"],
+        help="Mode BalanceWhiteAuto kamera SDK: Off / Once / Continuous (opsional)",
+    )
+    parser.add_argument(
+        "--user-set",
+        type=str,
+        default=None,
+        help="Muat profil UserSet tersimpan di flash kamera SDK, mis. UserSet1 (opsional)",
+    )
+    parser.add_argument(
+        "--list-cameras",
+        action="store_true",
+        help="Tampilkan daftar kamera Hikrobot MVS yang terdeteksi lalu keluar",
+    )
+
+
+def create_camera_from_args(args: argparse.Namespace) -> BaseCameraSource:
+    """Bangun BaseCameraSource dari Namespace argparse yang didaftarkan oleh add_camera_args."""
+    return create_camera_source(
+        backend=getattr(args, "camera_backend", "auto"),
+        source=getattr(args, "source", "0"),
+        serial_number=getattr(args, "camera_serial", None),
+        width=getattr(args, "width", None),
+        height=getattr(args, "height", None),
+        offset_x=getattr(args, "offset_x", None),
+        offset_y=getattr(args, "offset_y", None),
+        fps=getattr(args, "fps", None),
+        exposure_us=getattr(args, "exposure", None),
+        gain_db=getattr(args, "gain", None),
+        pixel_format=getattr(args, "pixel_format", None),
+        grab_strategy=getattr(args, "grab_strategy", "latest"),
+        balance_white_auto=getattr(args, "wb_auto", None),
+        user_set=getattr(args, "user_set", None),
+        sdk_path=getattr(args, "sdk_path", None),
+    )
+
+
+def print_available_cameras(sdk_path: str | None = None) -> None:
+    """Tampilkan daftar kamera Hikrobot MVS SDK yang terdeteksi."""
+    print("=" * 70)
+    print("  DAFTAR KAMERA HIKROBOT MVS SDK")
+    print("=" * 70)
+    try:
+        devices = list_hikrobot_devices(sdk_path=sdk_path)
+    except (RuntimeError, OSError, ImportError) as exc:
+        print(f"  [!] Tidak dapat mengakses MVS SDK: {exc}")
+        print("  [i] Untuk kamera OpenCV biasa, gunakan --camera-backend opencv --source 0")
+        return
+
+    if not devices:
+        print("  (Tidak ada kamera Hikrobot USB3/GigE yang terdeteksi)")
+        return
+
+    for dev in devices:
+        print(
+            f"  [{dev.index}] {dev.transport:<4} | Model: {dev.model_name:<18} | "
+            f"Serial: {dev.serial_number}"
+        )
+
+
+def is_live_camera_source(cap: BaseCameraSource) -> bool:
+    """True jika sumber kamera berupa kamera live (SDK, indeks webcam, atau RTSP/HTTP)."""
+    if cap.backend_name == "sdk":
+        return True
+    cam_src = getattr(cap, "source", None)
+    return isinstance(cam_src, int) or (
+        isinstance(cam_src, str)
+        and cam_src.lower().startswith(("rtsp://", "http://", "https://"))
     )

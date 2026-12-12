@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import math
 import sys
 import time
 from pathlib import Path
@@ -33,7 +32,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from utils.angle_calculator import (
-    _MORPH_KERNEL,
+    analisis_sudut_kontur,
     evaluasi_qc_dan_servo,
 )
 
@@ -63,61 +62,6 @@ def _to_bgr(img: np.ndarray) -> np.ndarray:
     if img.shape[2] == 4:
         return cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
     return img
-
-
-def _find_best_rect(blurred: np.ndarray, roi_area: int) -> dict[str, Any]:
-    """Salinan logika pemilihan kontur ``hitung_sudut_kontur`` (INV dulu, lalu BINARY)."""
-    masks: dict[str, np.ndarray] = {}
-    best: dict[str, Any] = {"rect": None, "cnt": None, "mask": None}
-    best_aspect = 0.0
-    for name, ttype in (("BINARY_INV", cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU),
-                        ("BINARY", cv2.THRESH_BINARY + cv2.THRESH_OTSU)):
-        _, thresh = cv2.threshold(blurred, 0, 255, ttype)
-        thresh = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, _MORPH_KERNEL, iterations=2)
-        masks[name] = thresh
-        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not contours:
-            continue
-        cnt = max(contours, key=cv2.contourArea)
-        area = cv2.contourArea(cnt)
-        if area > 0.9 * roi_area or area < 0.05 * roi_area:
-            continue
-        rect = cv2.minAreaRect(cnt)
-        (_, _), (rw, rh), _ = rect
-        if min(rw, rh) < 1:
-            continue
-        aspect = max(rw, rh) / (min(rw, rh) + 1e-6)
-        if aspect > best_aspect:
-            best_aspect = aspect
-            best = {"rect": rect, "cnt": cnt, "mask": name}
-    best["masks"] = masks
-    return best
-
-
-def _polarity_points(rect: tuple, gray: np.ndarray) -> dict[str, Any]:
-    """Titik sampel polaritas, identik dengan ``hitung_sudut_kontur``."""
-    h_roi, w_roi = gray.shape[:2]
-    (cx, cy), (rw, rh), angle_rect = rect
-    if rw < rh:
-        angle_geom = (angle_rect + 90.0) % 180.0
-        length = rh
-    else:
-        angle_geom = angle_rect % 180.0
-        length = rw
-    rad = math.radians(angle_geom)
-    dist = (length / 2.0) * 0.6
-    dx, dy = math.cos(rad) * dist, math.sin(rad) * dist
-    pt1 = (int(np.clip(cx + dx, 0, w_roi - 1)), int(np.clip(cy + dy, 0, h_roi - 1)))
-    pt2 = (int(np.clip(cx - dx, 0, w_roi - 1)), int(np.clip(cy - dy, 0, h_roi - 1)))
-    ps = max(2, int(length * 0.08))
-
-    def brightness(p: tuple[int, int]) -> float:
-        patch = gray[max(0, p[1] - ps):min(h_roi, p[1] + ps + 1),
-                     max(0, p[0] - ps):min(w_roi, p[0] + ps + 1)]
-        return float(np.mean(patch)) if patch.size > 0 else 0.0
-
-    return {"pt1": pt1, "pt2": pt2, "b1": brightness(pt1), "b2": brightness(pt2),
-            "center": (cx, cy), "angle_geom": angle_geom, "length": length}
 
 
 def _put(img: np.ndarray, text: str, org: tuple[int, int], color: tuple = WHITE,
@@ -212,48 +156,72 @@ def diagnose_roi(roi_bgr: np.ndarray, class_name: str = "Elco_Benar") -> dict[st
         return res
 
     roi = _to_bgr(roi_bgr)
-    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    best = _find_best_rect(blurred, roi.shape[0] * roi.shape[1])
-    masks = best["masks"]
-    rect, cnt = best["rect"], best["cnt"]
+    diag = analisis_sudut_kontur(roi, collect_debug=True)
+    masks = diag.get("masks", {})
+    mask_name = diag.get("mask_name", "NONE")
+    selected_mask = diag.get("selected_mask")
+    blurred = diag.get("blurred")
+    if blurred is None:
+        blurred = cv2.GaussianBlur(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+
+    otsu_key = "BINARY" if mask_name == "BINARY" else "BINARY_INV"
+    if otsu_key not in masks and "BINARY" in masks:
+        otsu_key = "BINARY"
 
     t1 = _Tile(roi, "(1) ROI asli")
     t2 = _Tile(blurred, "(2) Gray + Blur 5x5")
-    t3 = _Tile(masks["BINARY"], "(3) Otsu BINARY" + (" *" if best["mask"] == "BINARY" else ""))
-    t4 = _Tile(masks["BINARY_INV"], "(4) Otsu BINARY_INV" + (" *" if best["mask"] == "BINARY_INV" else ""))
+    t3 = _Tile(
+        masks.get("BG_DIFF"),
+        "(3) Mask BG_DIFF" + (" *" if mask_name == "BG_DIFF" else ""),
+    )
+    t4 = _Tile(
+        masks.get(otsu_key),
+        f"(4) Otsu {otsu_key}" + (" *" if mask_name == otsu_key else ""),
+    )
     t5 = _Tile(roi, "(5) Kontur + sumbu mayor")
 
-    if rect is None:
-        res["metode"] = "fallback PCA (kontur tidak valid)" if sudut is not None else "gagal"
-        t1.note("Tidak ada kontur valid")
-        t5.note("Tidak ada kontur valid -> fallback PCA")
+    res["metode"] = diag.get("method", "gagal")
+    if "b_lead" in diag and "b_body" in diag:
+        b_lead = float(diag["b_lead"])
+        b_body = float(diag["b_body"])
+        res.update(b1=b_lead, b2=b_body, contrast=abs(b_lead - b_body))
+
+        pt_lead = diag["pt_lead"]
+        pt_body = diag["pt_body"]
+        cv2.arrowedLine(
+            t1.canvas, t1.pt(pt_body), t1.pt(pt_lead), GREEN, 2, cv2.LINE_AA, tipLength=0.25
+        )
+        cv2.circle(t1.canvas, t1.pt(pt_lead), 5, RED, 2, cv2.LINE_AA)
+        cv2.circle(t1.canvas, t1.pt(pt_body), 5, YELLOW, 2, cv2.LINE_AA)
+        _put(t1.canvas, "lead", (t1.pt(pt_lead)[0] + 7, t1.pt(pt_lead)[1]), RED, 0.4)
+        _put(t1.canvas, "body", (t1.pt(pt_body)[0] + 7, t1.pt(pt_body)[1]), YELLOW, 0.4)
+        ratio = float(diag.get("mass_ratio", 1.0))
+        t1.note(f"b_lead={b_lead:.0f} b_body={b_body:.0f} r={ratio:.2f} ({diag.get('pol_cue', '')})", WHITE)
+
+        if selected_mask is not None:
+            inv_s = 1.0 / float(diag.get("scale", 1.0))
+            contours, _ = cv2.findContours(
+                selected_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            )
+            scaled_cnts = [
+                np.array([t5.pt((float(p[0][0]) * inv_s, float(p[0][1]) * inv_s)) for p in c], np.int32)
+                for c in contours
+                if len(c) >= 3
+            ]
+            if scaled_cnts:
+                cv2.drawContours(t5.canvas, scaled_cnts, -1, GREEN, 2)
+
+        cx, cy = diag["center"]
+        ux, uy = diag["dir"]
+        s_body = float(diag["s_body"])
+        s_lead = float(diag["s_lead"])
+        p_body = (cx + ux * s_body, cy + uy * s_body)
+        p_lead = (cx + ux * s_lead, cy + uy * s_lead)
+        cv2.line(t5.canvas, t5.pt(p_body), t5.pt(p_lead), RED, 2, cv2.LINE_AA)
+        t5.note(f"sudut {diag['angle_deg']:.1f} deg | {diag['method']}", WHITE)
     else:
-        res["metode"] = "kontur minAreaRect"
-        pol = _polarity_points(rect, gray)
-        b1, b2 = pol["b1"], pol["b2"]
-        res.update(b1=b1, b2=b2, contrast=abs(b1 - b2))
-
-        box = np.array([t1.pt(p) for p in cv2.boxPoints(rect)], np.int32)
-        cv2.polylines(t1.canvas, [box], True, CYAN, 1, cv2.LINE_AA)
-        pin_is_pt1 = b2 <= b1
-        tail, head = (pol["pt2"], pol["pt1"]) if pin_is_pt1 else (pol["pt1"], pol["pt2"])
-        cv2.arrowedLine(t1.canvas, t1.pt(tail), t1.pt(head), GREEN, 2, cv2.LINE_AA, tipLength=0.25)
-        cv2.circle(t1.canvas, t1.pt(pol["pt1"]), 5, RED, 2, cv2.LINE_AA)
-        cv2.circle(t1.canvas, t1.pt(pol["pt2"]), 5, YELLOW, 2, cv2.LINE_AA)
-        _put(t1.canvas, "pt1", (t1.pt(pol["pt1"])[0] + 7, t1.pt(pol["pt1"])[1]), RED, 0.4)
-        _put(t1.canvas, "pt2", (t1.pt(pol["pt2"])[0] + 7, t1.pt(pol["pt2"])[1]), YELLOW, 0.4)
-        t1.note(f"b1={b1:.0f} b2={b2:.0f} | panah -> sisi kaki (lebih terang)", WHITE)
-
-        cv2.drawContours(t5.canvas, [np.array([t5.pt(p[0]) for p in cnt], np.int32)], -1, GREEN, 2)
-        rad = math.radians(pol["angle_geom"])
-        half = pol["length"] / 2.0
-        cx, cy = pol["center"]
-        cv2.line(t5.canvas,
-                 t5.pt((cx - math.cos(rad) * half, cy - math.sin(rad) * half)),
-                 t5.pt((cx + math.cos(rad) * half, cy + math.sin(rad) * half)),
-                 RED, 2, cv2.LINE_AA)
-        t5.note(f"sumbu mayor {pol['angle_geom']:.1f} deg | mask {best['mask']}", WHITE)
+        t1.note(f"Segmentasi terbatas ({res['metode']})")
+        t5.note(f"Metode: {res['metode']}")
 
     res["montage"] = _assemble([t1.canvas, t2.canvas, t3.canvas, t4.canvas, t5.canvas,
                                 _metrics_tile(res, class_name)])

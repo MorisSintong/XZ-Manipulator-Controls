@@ -8,11 +8,12 @@ Pipeline *machine vision* untuk inspeksi kualitas (*Quality Control*) kapasitor 
 
 **VisionSystem** menjalankan inspeksi optik otomatis (*Automated Optical Inspection*) dari kamera *overhead* di atas ban berjalan (*conveyor*):
 
-1. **Deteksi Objek (YOLO):** Mendeteksi kapasitor elektrolit (`Elco_Benar`, `Elco_Salah`) dan objek asing (`Non_Elco`) menggunakan model Ultralytics YOLO (`03_Models/best.pt`).
-2. **Estimasi Sudut & Polaritas Kontinu (`angle_calculator.py`):** Menghitung sudut fisik kontinu pada rentang $[0^\circ, 360^\circ)$ menggunakan thresholding Otsu dual-polaritas + `cv2.minAreaRect` (dengan *fallback* momen citra PCA jika kontur gagal filter) serta sampling kecerahan dua titik di sepanjang sumbu utama untuk membedakan sisi kaki (*lead pins*) vs. bodi kapasitor.
-3. **Pelacakan Spasial & Smoothing Sudut (`conveyor_tracker.py`):** Pelacakan berbasis *centroid* dengan **latch pemicu satu kali (*one-shot*)** saat kapasitor melintasi garis inspeksi (`--inspection-line`) agar tidak membanjiri UART di setiap frame. Saat pemicu aktif, sudut akhir dihitung dengan **median sirkular (`circular_median_deg`)** dari riwayat `--angle-window` frame terakhir untuk mencegah *wrap-around* ($359^\circ/1^\circ$) dan menolak *outlier* flip polaritas $180^\circ$ pada satu frame.
-4. **Transformasi Koordinat Piksel $\to$ Milimeter (`uart_protocol.py`):** Memetakan koordinat piksel $(u, v)$ ke koordinat konveyor $(X, Y)$ dalam mm, baik secara **linear** (`--px-per-mm-x`, `--px-per-mm-y`) maupun menggunakan **matriks homography $3\times 3$** (`--homography`) yang dikalibrasi melalui `calibrate_homography.py`.
-5. **Pengiriman Telemetri Biner (`uart_handler.py`, `diag_receiver.py`):** Membungkus target ke dalam frame biner **18 byte** dengan checksum **CRC16-CCITT** dan mengirimkannya ke **STM32H723ZET6** melalui USB-C CDC atau `USART2` (`PD5`/`PD6` pada konektor `J26`).
+1. **Akuisisi Kamera (`camera_source.py`):** Mendukung kamera industri **Hikrobot USB3/GigE (mis. `MV-CE050-30UC`) melalui MVS SDK** maupun kamera OpenCV (webcam UVC/RTSP/video) dengan mode `--camera-backend auto|sdk|opencv`, `LatestImagesOnly`, ROI *offset*, metadata frame, dan kunci `UserSet`/`BalanceWhiteAuto`.
+2. **Deteksi Objek (YOLO):** Mendeteksi kapasitor elektrolit (`Elco_Benar`, `Elco_Salah`) dan objek asing (`Non_Elco`) menggunakan model Ultralytics YOLO (`03_Models/best.pt`).
+3. **Estimasi Sudut & Polaritas Kontinu (`angle_calculator.py`):** Menghitung sudut fisik kontinu pada rentang $[0^\circ, 360^\circ)$ menggunakan segmentasi dua-sisi deviasi bidang latar tepi ROI (`BG_DIFF`, tahan kapasitor hitam di atas konveyor hitam maupun gradien pencahayaan) + *fallback* Otsu, sumbu mayor PCA momen biner, serta penentuan polaritas hibrida (*taper-mass* rasio massa ujung kaki vs bodi + kecerahan *foreground* untuk ROI simetris).
+4. **Pelacakan Spasial & Smoothing Sudut (`conveyor_tracker.py`):** Pelacakan berbasis *centroid* dengan **latch pemicu satu kali (*one-shot*)** saat kapasitor melintasi garis inspeksi (`--inspection-line`) agar tidak membanjiri UART di setiap frame. Saat pemicu aktif, sudut akhir dihitung dengan **median sirkular (`circular_median_deg`)** dari riwayat `--angle-window` frame terakhir untuk mencegah *wrap-around* ($359^\circ/1^\circ$) dan menolak *outlier* flip polaritas $180^\circ$ pada satu frame.
+5. **Transformasi Koordinat Piksel $\to$ Milimeter (`uart_protocol.py`):** Memetakan koordinat piksel $(u, v)$ ke koordinat konveyor $(X, Y)$ dalam mm, baik secara **linear** (`--px-per-mm-x`, `--px-per-mm-y`) maupun menggunakan **matriks homography $3\times 3$** (`--homography`) yang dikalibrasi melalui `calibrate_homography.py` atau `tools/interactive_homography.py`.
+6. **Pengiriman Telemetri Biner (`uart_handler.py`, `diag_receiver.py`):** Membungkus target ke dalam frame biner **18 byte** dengan checksum **CRC16-CCITT** dan mengirimkannya ke **STM32H723ZET6** melalui USB-C CDC atau `USART2` (`PD5`/`PD6` pada konektor `J26`).
 
 ```mermaid
 flowchart LR
@@ -48,7 +49,8 @@ VisionSystem/
 │   ├── firmware_esp32/            # Sketch jembatan serial ESP32 non-blocking (ACK ASCII saja)
 │   └── utils/                     # Modul inti visi & transportasi
 │       ├── __init__.py            # Ekspor publik paket utils
-│       ├── angle_calculator.py    # Sudut kontinu [0°, 360°), circular_median_deg, koreksi & anotasi
+│       ├── angle_calculator.py    # Sudut kontinu [0°, 360°), BG_DIFF/Otsu + PCA + polaritas hibrida
+│       ├── camera_source.py       # Abstraksi kamera OpenCV & Hikrobot MVS SDK (MV-CE050-30UC)
 │       ├── conveyor_tracker.py    # Tracker centroid one-shot + circular-median angle smoothing
 │       ├── uart_protocol.py       # Encoder/decoder frame 18B, CRC16, & PixelToConveyorMapper
 │       ├── vision_command.py      # Kuantisasi sudut (0.1°), wrapping, & konversi tanda servo
@@ -154,7 +156,13 @@ uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realti
 
 | Flag | Default | Keterangan |
 | :--- | :--- | :--- |
+| `--camera-backend` | `auto` | Backend kamera: `auto` (Hikrobot MVS SDK jika terdeteksi, *fallback* OpenCV), `sdk`, atau `opencv` |
 | `--source` | `0` | Indeks kamera (`0`, `1`, dst.), URL RTSP, atau path file video |
+| `--camera-serial` / `--sdk-path` | `None` | Serial number kamera Hikrobot & path kustom MVS SDK / `MvImport` (`MVCAM_SDK_PATH`) |
+| `--width` / `--height` / `--offset-x` / `--offset-y` | `None` | Resolusi & offset ROI hardware kamera SDK (piksel) |
+| `--fps` / `--exposure` / `--gain` | `None` | Target FPS, *ExposureTime* ($\mu\text{s}$), & *Gain* (dB) manual kamera SDK |
+| `--pixel-format` / `--grab-strategy` | `None` / `latest` | Format piksel SDK (default Bayer 8-bit) & strategi buffer (`latest`, `one_by_one`, `latest_images`, `upcoming`) |
+| `--wb-auto` / `--user-set` / `--list-cameras` | `None` / `False` | Kunci *BalanceWhiteAuto* (`Off`/`Once`/`Continuous`), muat `UserSet`, atau tampilkan kamera SDK aktif |
 | `--weights` | `03_Models/best.pt` | Path bobot model YOLO (`.pt`) |
 | `--conf` / `--iou` | `0.40` / `0.45` | Ambang *confidence* deteksi & *NMS IoU* |
 | `--uart-port` / `--baudrate` | `AUTO` / `115200` | Port serial STM32 (`AUTO` hanya berhasil jika tepat 1 port aktif) |
@@ -191,9 +199,9 @@ Tersedia 3 skrip khusus (beserta *launcher* `.bat` di `06_Launchers/`) untuk mem
 
 | Alat / Launcher | Fungsi Utama | Contoh Perintah CLI |
 | :--- | :--- | :--- |
-| `tools/capture_dataset.py`<br>(`7_KUMPUL_DATASET.bat`) | Rekam foto/video dataset dari kamera konveyor (`SPACE`/`S` simpan, `A` *auto-capture*, `R` rekam MP4, `G` grid & garis inspeksi) + tulis `metadata.csv` berisi `mean_brightness` & `sharpness_laplacian_var` untuk menyaring foto buram/gelap | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\capture_dataset.py --source 0 --interval 1.0` |
-| `tools/debug_angle_roi.py`<br>(`8_DEBUG_SUDUT_ROI.bat`) | Diagnosa *step-by-step* `angle_calculator.py` pada 1 gambar atau 1 folder ROI: simpan montase 2×3 (ROI + `minAreaRect` + titik sampel polaritas `b1`/`b2`, *grayscale blur*, Otsu `BINARY`/`BINARY_INV`, kontur terpilih, panel metrik) + `angle_debug_summary.csv` | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\debug_angle_roi.py --input VisionSystem\02_Dataset\test\images --no-gui` |
-| `tools/interactive_homography.py`<br>(`9_KALIBRASI_HOMOGRAPHY.bat`) | Kalibrasi homography 3×3 interaktif dengan **klik titik** langsung di frame kamera (`SPACE` bekukan frame, klik 4+ titik kalibrasi, `Z` undo, `C` pratinjau grid mm & error per titik, `S` simpan `homography.json` + gambar verifikasi `*_check.png`) | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\interactive_homography.py --source 0 --mm "0,0;100,0;100,60;0,60" --output VisionSystem\homography.json` |
+| `tools/capture_dataset.py`<br>(`7_KUMPUL_DATASET.bat`) | Rekam foto/video dataset dari kamera **Hikrobot MVS SDK / OpenCV** (`--camera-backend auto\|sdk\|opencv`, `SPACE`/`S` simpan, `A` *auto-capture*, `R` rekam MP4, `G` grid & garis inspeksi) + tulis `metadata.csv` berisi `mean_brightness` & `sharpness_laplacian_var` | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\capture_dataset.py --camera-backend auto --source 0 --interval 1.0` |
+| `tools/debug_angle_roi.py`<br>(`8_DEBUG_SUDUT_ROI.bat`) | Diagnosa *step-by-step* `angle_calculator.py` pada 1 gambar atau 1 folder ROI: simpan montase 2×3 (ROI + panah polaritas `lead`/`body`, *grayscale blur*, masker `BG_DIFF`, Otsu, kontur + sumbu mayor PCA, panel metrik) + `angle_debug_summary.csv` | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\debug_angle_roi.py --input VisionSystem\02_Dataset\test\images --no-gui` |
+| `tools/interactive_homography.py`<br>(`9_KALIBRASI_HOMOGRAPHY.bat`) | Kalibrasi homography 3×3 interaktif dengan **klik titik** langsung di frame kamera **Hikrobot MVS SDK / OpenCV** (`SPACE` bekukan frame, klik 4+ titik kalibrasi, `Z` undo, `C` pratinjau grid mm & error per titik, `S` simpan `homography.json` + `*_check.png`) | `uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\interactive_homography.py --camera-backend auto --source 0 --mm "0,0;100,0;100,60;0,60" --output VisionSystem\homography.json` |
 
 ---
 

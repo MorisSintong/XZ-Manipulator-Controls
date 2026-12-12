@@ -9,6 +9,18 @@ echo   KUMPUL DATASET GAMBAR KAPASITOR
 echo ============================================================
 echo.
 
+echo   Pilih backend kamera:
+echo   [1] Auto (Hikrobot MVS SDK jika terpasang, fallback OpenCV)
+echo   [2] Kamera OpenCV (Webcam / USB UVC / RTSP / Video)
+echo   [3] Kamera SDK Hikrobot (MV-CE050-30UC / MVS)
+set "CAM_CHOICE=1"
+set /p CAM_CHOICE="  Pilihan [default 1]: "
+if "!CAM_CHOICE!"=="" set "CAM_CHOICE=1"
+set "CAM_BACKEND=auto"
+if "!CAM_CHOICE!"=="2" set "CAM_BACKEND=opencv"
+if "!CAM_CHOICE!"=="3" set "CAM_BACKEND=sdk"
+
+echo.
 set "CAM_SOURCE=0"
 set /p CAM_SOURCE="  Sumber kamera/video [default 0]: "
 if "!CAM_SOURCE!"=="" set "CAM_SOURCE=0"
@@ -38,12 +50,12 @@ if not defined PYTHON_CMD (
 
 if "!MODE!"=="2" (
     echo.
-    echo   [INFO] Mode AUTO-CAPTURE tiap 1 detik, sumber: !CAM_SOURCE!
-    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --source "!CAM_SOURCE!" --auto --interval 1.0
+    echo   [INFO] Mode AUTO-CAPTURE tiap 1 detik, backend: !CAM_BACKEND!, sumber: !CAM_SOURCE!
+    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --camera-backend !CAM_BACKEND! --source "!CAM_SOURCE!" --auto --interval 1.0
 ) else (
     echo.
-    echo   [INFO] Mode MANUAL/INTERAKTIF, sumber: !CAM_SOURCE!
-    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --source "!CAM_SOURCE!"
+    echo   [INFO] Mode MANUAL/INTERAKTIF, backend: !CAM_BACKEND!, sumber: !CAM_SOURCE!
+    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --camera-backend !CAM_BACKEND! --source "!CAM_SOURCE!"
 )
 
 echo.

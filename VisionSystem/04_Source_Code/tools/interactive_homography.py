@@ -32,10 +32,18 @@ SOURCE_DIR = Path(__file__).resolve().parents[1]
 if str(SOURCE_DIR) not in sys.path:
     sys.path.insert(0, str(SOURCE_DIR))
 
+from utils.camera_source import (
+    BaseCameraSource,
+    add_camera_args,
+    create_camera_from_args,
+    is_live_camera_source,
+    print_available_cameras,
+)
 from utils.uart_protocol import PixelToConveyorMapper
 
 DEFAULT_OUTPUT = SOURCE_DIR.parent / "05_Hasil_Pengujian" / "homography.json"
 WINDOW_NAME = "Kalibrasi Homography"
+MAX_CONSECUTIVE_TIMEOUTS = 10
 
 COLOR_GRID = (255, 255, 160)  # cyan muda (BGR)
 COLOR_CLICK = (0, 220, 0)
@@ -224,25 +232,45 @@ def _draw_clicking(frame: np.ndarray, session: _ClickSession, status: str) -> np
     return canvas
 
 
-def _open_source(source: str) -> cv2.VideoCapture:
-    cap = cv2.VideoCapture(int(source) if source.isdigit() else source)
-    if not cap.isOpened():
+def _open_source(args: argparse.Namespace) -> BaseCameraSource:
+    try:
+        cap = create_camera_from_args(args)
+    except (RuntimeError, OSError, ImportError, ValueError) as exc:
+        raise RuntimeError(
+            f"Gagal inisialisasi kamera ({getattr(args, 'camera_backend', 'auto')}): {exc}"
+        ) from exc
+    if not cap.is_opened():
         cap.release()
-        raise RuntimeError(f"Tidak dapat membuka sumber video/kamera: {source}")
+        src_label = getattr(args, "camera_serial", None) or getattr(args, "source", "0")
+        raise RuntimeError(f"Tidak dapat membuka sumber video/kamera: {src_label}")
     return cap
 
 
-def _live_freeze(source: str) -> np.ndarray | None:
-    """Pratinjau langsung; SPASI membekukan frame. Return None jika dibatalkan."""
-    cap = _open_source(source)
+def _live_freeze(args: argparse.Namespace) -> np.ndarray | None:
+    """Pratinjau langsung (OpenCV / Hikrobot MVS SDK); SPASI membekukan frame."""
+    cap = _open_source(args)
+    is_live = is_live_camera_source(cap)
+    timeouts = 0
+    print(f"[INFO] Kamera aktif: {cap.device_label}")
     try:
         while True:
             ok, frame = cap.read()
             if not ok or frame is None:
+                if is_live:
+                    timeouts += 1
+                    if timeouts >= MAX_CONSECUTIVE_TIMEOUTS:
+                        raise RuntimeError(
+                            f"Terlalu banyak frame timeout ({timeouts}) dari {cap.device_label}."
+                        )
+                    if cv2.waitKey(10) & 0xFF in (ord("q"), ord("Q"), 27):
+                        return None
+                    continue
                 raise RuntimeError("Gagal membaca frame dari sumber video/kamera.")
+            timeouts = 0
             view = frame.copy()
             cv2.rectangle(view, (0, 0), (view.shape[1], 30), COLOR_BANNER, -1)
-            cv2.putText(view, "PRATINJAU LIVE | SPASI = bekukan frame | Q/ESC = keluar", (10, 21),
+            banner = f"PRATINJAU LIVE ({cap.backend_name.upper()}) | SPASI = bekukan frame | Q/ESC = keluar"
+            cv2.putText(view, banner, (10, 21),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, COLOR_TEXT, 1, cv2.LINE_AA)
             cv2.imshow(WINDOW_NAME, view)
             key = cv2.waitKey(1) & 0xFF
@@ -271,7 +299,7 @@ def _run_gui(args: argparse.Namespace, output: Path, overlay_out: Path) -> int:
                 print(f"[ERROR] Gagal membaca gambar: {args.image}")
                 return 2
         else:
-            frame = _live_freeze(args.source)
+            frame = _live_freeze(args)
             if frame is None:
                 print("[INFO] Dibatalkan oleh pengguna.")
                 return 1
@@ -368,11 +396,15 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Jarak grid verifikasi dalam mm (default: 20.0).")
     parser.add_argument("--no-gui", action="store_true",
                         help="Mode headless: wajib --px dan --mm, --image opsional.")
+    add_camera_args(parser, default_backend="auto", include_source=False, include_res_fps=True)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.list_cameras:
+        print_available_cameras(sdk_path=args.sdk_path)
+        return 0
     output = Path(args.output)
     overlay_out = Path(args.overlay_out) if args.overlay_out else output.with_name(f"{output.stem}_check.png")
     if not (math.isfinite(args.grid_step_mm) and args.grid_step_mm > 0):

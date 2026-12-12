@@ -268,6 +268,44 @@ class TestContinuousAngle(unittest.TestCase):
             msg=f"Class name is affecting angle! Benar={angle_benar}, Salah={angle_salah}"
         )
 
+    def test_dark_capacitor_on_dark_conveyor_with_metallic_lead(self):
+        """
+        Black electrolytic capacitor on dark conveyor belt (two-sided contrast:
+        glossy black body darker than belt + specular highlight + thin bright metallic
+        lead wire) must resolve full [0, 360) orientation without 180° polarity flips.
+        """
+        size = 220
+        cx, cy = size // 2, size // 2
+        for target_angle in [15.0, 45.0, 135.0, 168.0, 225.0, 315.0]:
+            img = np.full((size, size, 3), 29, dtype=np.uint8)
+            rad = float(np.radians(target_angle))
+            # System convention: 0° = Down (+Y), 90° = Right (+X)
+            ux, uy = float(np.sin(rad)), float(np.cos(rad))
+
+            # Black cylindrical body extending toward -u (opposite to lead)
+            body_start = (round(cx - ux * 5), round(cy - uy * 5))
+            body_end = (round(cx - ux * 58), round(cy - uy * 58))
+            cv2.line(img, body_start, body_end, (10, 10, 10), thickness=28, lineType=cv2.LINE_AA)
+            # Bright specular stripe along the black body (mimics real overhead reflection)
+            spec_off_x, spec_off_y = -uy * 5.0, ux * 5.0
+            sp1 = (round(body_start[0] + spec_off_x), round(body_start[1] + spec_off_y))
+            sp2 = (round(body_end[0] + spec_off_x), round(body_end[1] + spec_off_y))
+            cv2.line(img, sp1, sp2, (140, 140, 140), thickness=2, lineType=cv2.LINE_AA)
+
+            # Thin bright metallic lead wire extending toward +u
+            lead_start = (round(cx + ux * 4), round(cy + uy * 4))
+            lead_end = (round(cx + ux * 68), round(cy + uy * 68))
+            cv2.line(img, lead_start, lead_end, (210, 210, 210), thickness=3, lineType=cv2.LINE_AA)
+
+            measured = hitung_sudut_kontur(img)
+            err = abs(measured - target_angle)
+            err = min(err, 360.0 - err)
+            self.assertLessEqual(
+                err,
+                2.5,
+                f"Dark-on-dark capacitor failed at {target_angle}°: got {measured}° (err={err:.2f}°)",
+            )
+
 
 # =============================================================================
 # TEST 2: UART Protocol Serialization & CRC16
@@ -1228,7 +1266,7 @@ class TestCameraSource(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             vid_path = Path(tmpdir) / "sample.avi"
-            fourcc = cv2.VideoWriter_fourcc(*"MJPG")  # ty: ignore[unresolved-attribute]
+            fourcc = cv2.VideoWriter_fourcc(*"MJPG")  # ty: ignore[missing-attribute]
             writer = cv2.VideoWriter(str(vid_path), fourcc, 10.0, (64, 48))
             frame_in = np.full((48, 64, 3), 120, dtype=np.uint8)
             writer.write(frame_in)
@@ -1586,6 +1624,21 @@ class TestCameraSource(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             create_camera_source(backend="sdk", balance_white_auto="InvalidWB")
+
+    def test_get_fps_sdk_and_opencv_fallback(self):
+        """BaseCameraSource.get_fps() returns configured SDK FPS or default cleanly."""
+        self._install_mock_mvs_modules([])
+        cam = create_camera_source(backend="sdk", fps=25.0)
+        try:
+            self.assertAlmostEqual(cam.get_fps(default=30.0), 25.0, places=3)
+        finally:
+            cam.release()
+
+        cam_default = create_camera_source(backend="sdk")
+        try:
+            self.assertAlmostEqual(cam_default.get_fps(default=24.0), 24.0, places=3)
+        finally:
+            cam_default.release()
 
 
 # =============================================================================
