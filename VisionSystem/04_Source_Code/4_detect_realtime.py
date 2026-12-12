@@ -30,6 +30,7 @@ from ultralytics import YOLO
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 
 from utils.angle_calculator import evaluasi_qc_dan_servo, gambar_anotasi
+from utils.camera_source import create_camera_source, list_hikrobot_devices
 from utils.conveyor_tracker import ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import (
@@ -38,9 +39,37 @@ from utils.uart_protocol import (
 )
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
+MAX_CONSECUTIVE_TIMEOUTS = 10
+
+
+def print_available_cameras(sdk_path: str | None = None) -> None:
+    """Tampilkan daftar kamera Hikrobot MVS SDK yang terdeteksi."""
+    print("=" * 70)
+    print("  DAFTAR KAMERA HIKROBOT MVS SDK")
+    print("=" * 70)
+    try:
+        devices = list_hikrobot_devices(sdk_path=sdk_path)
+    except (RuntimeError, OSError, ImportError) as exc:
+        print(f"  [!] Tidak dapat mengakses MVS SDK: {exc}")
+        print("  [i] Untuk kamera OpenCV biasa, gunakan --camera-backend opencv --source 0")
+        return
+
+    if not devices:
+        print("  (Tidak ada kamera Hikrobot USB3/GigE yang terdeteksi)")
+        return
+
+    for dev in devices:
+        print(
+            f"  [{dev.index}] {dev.transport:<4} | Model: {dev.model_name:<18} | "
+            f"Serial: {dev.serial_number}"
+        )
 
 
 def detect_realtime(args):
+    if args.list_cameras:
+        print_available_cameras(sdk_path=args.sdk_path)
+        return
+
     model_path = Path(args.weights)
     if not model_path.exists():
         print(f"[ERROR] Bobot model tidak ditemukan: {model_path}")
@@ -50,7 +79,8 @@ def detect_realtime(args):
     print("  DETEKSI REAL-TIME QC KAPASITOR v2.0 — HUSEIN ALHAMID")
     print("=" * 70)
     print(f"  Model Weights : {model_path.name}")
-    print(f"  Camera Source : {args.source}")
+    print(f"  Camera Backend: {args.camera_backend.upper()}")
+    print(f"  Camera Source : {args.camera_serial or args.source}")
     print(f"  UART Port     : {args.uart_port if not args.no_uart else 'DISABLED'}")
     print("  Protocol      : Binary Framed (CRC16); debug display is local only")
     print(
@@ -61,17 +91,55 @@ def detect_realtime(args):
     model = YOLO(str(model_path))
     class_names = model.names
 
-    # Buka Kamera
-    cam_src = int(args.source) if args.source.isdigit() else args.source
-    is_live = isinstance(cam_src, int) or str(cam_src).lower().startswith(
-        ("rtsp://", "http://")
-    )
-    cap = cv2.VideoCapture(cam_src)
+    # Buka Kamera (OpenCV atau Hikrobot MVS SDK)
+    try:
+        cap = create_camera_source(
+            backend=args.camera_backend,
+            source=args.source,
+            serial_number=args.camera_serial,
+            width=args.width,
+            height=args.height,
+            offset_x=args.offset_x,
+            offset_y=args.offset_y,
+            fps=args.fps,
+            exposure_us=args.exposure,
+            gain_db=args.gain,
+            pixel_format=args.pixel_format,
+            grab_strategy=args.grab_strategy,
+            balance_white_auto=args.wb_auto,
+            user_set=args.user_set,
+            sdk_path=args.sdk_path,
+        )
+    except (RuntimeError, OSError, ImportError, ValueError) as exc:
+        print(f"[ERROR] Gagal inisialisasi kamera ({args.camera_backend}): {exc}")
+        sys.exit(1)
+
     uart = None
     try:
-        if not cap.isOpened():
-            print(f"[ERROR] Tidak dapat membuka sumber kamera: {cam_src}")
+        if not cap.is_opened():
+            print(
+                f"[ERROR] Tidak dapat membuka sumber kamera ({args.camera_backend}): "
+                f"{args.camera_serial or args.source}"
+            )
             sys.exit(1)
+        print(f"  Active Camera : {cap.device_label}")
+
+        if cap.backend_name == "opencv" and any(
+            v is not None
+            for v in (
+                args.exposure,
+                args.gain,
+                args.pixel_format,
+                args.offset_x,
+                args.offset_y,
+                args.wb_auto,
+                args.user_set,
+            )
+        ):
+            print(
+                "[WARN] Parameter khusus SDK (--exposure/--gain/--pixel-format/--offset-x/"
+                "--offset-y/--wb-auto/--user-set) diabaikan pada OpenCV."
+            )
 
         # Inisialisasi UART ke STM32
         if not args.no_uart:
@@ -100,20 +168,39 @@ def detect_realtime(args):
 
         print("\n[✓] Kamera aktif! Tekan 'Q' untuk keluar, 'S' untuk screenshot.")
         fps_history = deque(maxlen=30)
-        empty_reads = 0
-        max_empty_reads = 10
+        cam_src = getattr(cap, "source", None)
+        is_live_camera = (
+            cap.backend_name == "sdk"
+            or isinstance(cam_src, int)
+            or (
+                isinstance(cam_src, str)
+                and cam_src.lower().startswith(("rtsp://", "http://", "https://"))
+            )
+        )
+        consecutive_timeouts = 0
 
         while True:
             t0 = time.perf_counter()
             ret, frame = cap.read()
-            if not ret:
-                if is_live and empty_reads < max_empty_reads:
-                    empty_reads += 1
-                    time.sleep(0.05)
+            if not ret or frame is None:
+                if is_live_camera:
+                    consecutive_timeouts += 1
+                    print(
+                        f"[WARN] Frame timeout ({consecutive_timeouts}/{MAX_CONSECUTIVE_TIMEOUTS}) "
+                        f"dari {cap.device_label}"
+                    )
+                    if consecutive_timeouts >= MAX_CONSECUTIVE_TIMEOUTS:
+                        print(
+                            "[ERROR] Terlalu banyak frame timeout berturut-turut; menghentikan loop."
+                        )
+                        break
+                    if cap.backend_name != "sdk":
+                        time.sleep(0.05)
+                    if cv2.waitKey(1) & 0xFF == ord("q"):
+                        break
                     continue
                 break
-            empty_reads = 0
-
+            consecutive_timeouts = 0
             frame_h, frame_w = frame.shape[:2]
             results = model.predict(frame, conf=args.conf, iou=args.iou, verbose=False)
             annotated_frame = frame.copy()
@@ -268,7 +355,7 @@ def detect_realtime(args):
                     c_uart = (120, 120, 120)
 
             track_count = len(tracker.tracks)
-            header_text = f"QC Kapasitor v2.0 | FPS: {avg_fps:.1f} | {uart_status} | Tracks: {track_count} | [Q] Quit [S] SS"
+            header_text = f"QC Kapasitor v2.0 | {cap.backend_name.upper()} | FPS: {avg_fps:.1f} | {uart_status} | Tracks: {track_count} | [Q] Quit [S] SS"
             cv2.putText(
                 annotated_frame,
                 header_text,
@@ -300,16 +387,98 @@ def detect_realtime(args):
             uart.tutup()
 
 
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Deteksi Real-Time QC Kapasitor + UART STM32 v2.0"
+    )
+    parser.add_argument(
+        "--camera-backend",
+        type=str,
+        default="auto",
+        choices=["auto", "opencv", "sdk"],
+        help="Backend kamera: auto (SDK jika terdeteksi, fallback OpenCV), opencv, atau sdk (Hikrobot MVS)",
     )
     parser.add_argument(
         "--source",
         type=str,
         default="0",
         help="Index kamera (0/1/2) atau RTSP/Video path",
+    )
+    parser.add_argument(
+        "--camera-serial",
+        type=str,
+        default=None,
+        help="Serial number kamera Hikrobot SDK (opsional)",
+    )
+    parser.add_argument(
+        "--sdk-path",
+        type=str,
+        default=None,
+        help="Path instalasi Hikrobot MVS SDK / MvImport (opsional)",
+    )
+    parser.add_argument(
+        "--width", type=int, default=None, help="Lebar resolusi kamera (opsional)"
+    )
+    parser.add_argument(
+        "--height", type=int, default=None, help="Tinggi resolusi kamera (opsional)"
+    )
+    parser.add_argument(
+        "--offset-x",
+        type=int,
+        default=None,
+        help="OffsetX ROI hardware kamera SDK dalam piksel (opsional)",
+    )
+    parser.add_argument(
+        "--offset-y",
+        type=int,
+        default=None,
+        help="OffsetY ROI hardware kamera SDK dalam piksel (opsional)",
+    )
+    parser.add_argument(
+        "--fps", type=float, default=None, help="Target FPS kamera (opsional)"
+    )
+    parser.add_argument(
+        "--exposure",
+        type=float,
+        default=None,
+        help="ExposureTime manual dalam us untuk kamera SDK (opsional)",
+    )
+    parser.add_argument(
+        "--gain",
+        type=float,
+        default=None,
+        help="Gain manual dalam dB untuk kamera SDK (opsional)",
+    )
+    parser.add_argument(
+        "--pixel-format",
+        type=str,
+        default=None,
+        help="PixelFormat SDK, mis. BGR8Packed / BayerGR8 (opsional)",
+    )
+    parser.add_argument(
+        "--grab-strategy",
+        type=str,
+        default="latest",
+        choices=["latest", "one_by_one", "latest_images", "upcoming"],
+        help="Strategi antrian buffer MVS SDK (default: latest untuk lag minimum)",
+    )
+    parser.add_argument(
+        "--wb-auto",
+        type=str,
+        default=None,
+        choices=["Off", "Once", "Continuous"],
+        help="Mode BalanceWhiteAuto kamera SDK: Off / Once / Continuous (opsional)",
+    )
+    parser.add_argument(
+        "--user-set",
+        type=str,
+        default=None,
+        help="Muat profil UserSet tersimpan di flash kamera SDK, mis. UserSet1 (opsional)",
+    )
+    parser.add_argument(
+        "--list-cameras",
+        action="store_true",
+        help="Tampilkan daftar kamera Hikrobot MVS yang terdeteksi lalu keluar",
     )
     parser.add_argument(
         "--weights", type=str, default=str(DEFAULT_MODEL), help="Path model .pt"

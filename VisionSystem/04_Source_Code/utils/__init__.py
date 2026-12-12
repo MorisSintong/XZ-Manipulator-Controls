@@ -7,6 +7,15 @@ from .angle_calculator import (
     hitung_sudut_kontur,
     normalisasi_sudut_360,
 )
+from .camera_source import (
+    BaseCameraSource,
+    FrameMetadata,
+    HikrobotDeviceInfo,
+    HikrobotMVSCameraSource,
+    OpenCVCameraSource,
+    create_camera_source,
+    list_hikrobot_devices,
+)
 from .conveyor_tracker import ConveyorTracker
 from .uart_handler import KoneksiUART
 from .uart_protocol import (
@@ -19,11 +28,17 @@ from .uart_protocol import (
 )
 
 __all__ = [
+    "BaseCameraSource",
     "ConveyorTracker",
+    "FrameMetadata",
+    "HikrobotDeviceInfo",
+    "HikrobotMVSCameraSource",
     "KoneksiUART",
+    "OpenCVCameraSource",
     "PixelToConveyorMapper",
     "circular_median_deg",
     "crc16_ccitt",
+    "create_camera_source",
     "decode_detection_packet",
     "encode_detection_packet",
     "encode_heartbeat_packet",
@@ -32,5 +47,6 @@ __all__ = [
     "gambar_anotasi",
     "hitung_koreksi_terpendek",
     "hitung_sudut_kontur",
+    "list_hikrobot_devices",
     "normalisasi_sudut_360",
 ]
