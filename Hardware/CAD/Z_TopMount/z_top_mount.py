@@ -23,9 +23,13 @@ APEX = SPRING + RAIL_HALF * SLOPE
 RIB_START, RIB_KNEE, RIB_HALF, RIB_Y, RIB_END_Y, RAMP = -12.0, 23.0, 2.4, 5.5, 12.0, 14.0
 BOSS_X, BOSS_Y, BOSS_CUT = 16.0, 25.0, 8.0
 TOP, BORE, EAR, FLANGE = DECK + 13.0, 14.0, 18.0, 4.0
-M6, M6_AF, M6_LENGTH, M6_WASH, LAND = 6.5, 5.0, 30.0, 1.6, 13.0
-M5, M5_AF, M5_LENGTH, M5_WASH, WASH_OD = 5.4, 4.0, 25.0, 1.0, 8.0
-NUT_AF, TRAP_AF, NUT_T, NUT_Z, TRAP_RISE = 8.0, 8.4, 4.0, 166.4, 2.6
+M6, M6_AF, M6_LENGTH, COUNTER, FLOOR = 6.5, 5.0, 10.0, 11.0, 4.8
+HEAD_SEAT, WEB, HIP = BASE + FLOOR, 3.1, 1.05
+M5, M5_AF, M5_LENGTH, M5_WASH, WASH_OD = 6.0, 4.0, 15.0, 0.2, 8.0
+NUT_AF, TRAP_AF, NUT_T, TIP, TRAP_RISE = 8.0, 8.4, 4.0, 0.6, 1.9
+NUT_Z = TOP + FLANGE + M5_WASH - M5_LENGTH + TIP + NUT_T
+TRAP_START = NUT_Z - TRAP_RISE * (TRAP_AF - NUT_AF) / (TRAP_AF - math.sqrt(3) * M5 / 2)
+TRAP_END = TRAP_START + TRAP_RISE
 POST_HOLES = tuple(product((-15.0, 15.0), repeat=2))
 EARS = ((AXIS, -EAR), (AXIS, EAR))
 BODY = 'ZTopMount'
@@ -64,16 +68,13 @@ def hex_wire(x, y, af, z):
 
 def nut_trap(x, y):
     # Match each hex flat to a 60-degree arc. No horizontal ledge, and the
-    # circular upper drill has a true Ø5.4 wall right down to the roof.
-    corner = TRAP_AF / math.sqrt(3)
-    start = NUT_Z - TRAP_RISE * (corner - NUT_AF / math.sqrt(3)) / (corner - M5 / 2)
-    end = start + TRAP_RISE
-    bottom = hex_wire(x, y, TRAP_AF, start)
-    top = Part.Wire([Part.makeCircle(M5 / 2, V(x, y, end), V(0, 0, 1), a, a + 60)
+    # circular upper drill clears the screw right down to the roof.
+    bottom = hex_wire(x, y, TRAP_AF, TRAP_START)
+    top = Part.Wire([Part.makeCircle(M5 / 2, V(x, y, TRAP_END), V(0, 0, 1), a, a + 60)
                      for a in range(0, 360, 60)])
-    guide = Part.Face(bottom).extrude(V(0, 0, BASE - 1 - start))
+    guide = Part.Face(bottom).extrude(V(0, 0, BASE - 1 - TRAP_START))
     roof = Part.makeLoft([bottom, top], True, True)
-    return guide.fuse((roof, cyl(x, y, M5, end, TOP + 1)))
+    return guide.fuse((roof, cyl(x, y, M5, TRAP_END, TOP + 1)))
 
 
 def rib():
@@ -97,17 +98,34 @@ def bed_edges(shape, points, bed, sign, holes):
     return shape.cut((strip.cut(relief), *entries)).removeSplitter()
 
 
+def rail_vault():
+    section = [(-RAIL_HALF, BASE - 1), (-RAIL_HALF, SPRING), (0, APEX),
+               (RAIL_HALF, SPRING), (RAIL_HALF, BASE - 1)]
+    vault = prism([(RAIL_START, y, z) for y, z in section], (RAIL_END - RAIL_START, 0, 0))
+    # Hip the two corners facing the front screws. Each plane is normal in
+    # plan to the line from the screw axis to the nearest rail corner.
+    for x, y in POST_HOLES:
+        if x < 0:
+            continue
+        normal = V(20 - x, math.copysign(7.5, y) - y, 0).normalize()
+        tangent = V(0, 0, 1).cross(normal)
+        span = 2 * PAD
+        root = V(x, y, HEAD_SEAT) + normal * (COUNTER / 2 + WEB) - tangent * span
+        rising = normal * span + V(0, 0, span * HIP)
+        below = V(0, 0, -2 * span)
+        points = [root - rising, root + rising, root + rising + below, root - rising + below]
+        vault = vault.common(prism(points, tangent * (2 * span)))
+    return vault
+
+
 def body():
     outline = plan(-PAD, NOSE, PAD, HEEL_CUT, NOSE_CUT)
     boss = plan(AXIS - BOSS_X, AXIS + BOSS_X, BOSS_Y, BOSS_CUT, BOSS_CUT)
     spine = rib()
     stock = pad(outline, BASE, DECK).fuse((spine, spine.mirror(V(), V(0, 1, 0)),
                                           pad(boss, DECK, TOP))).removeSplitter()
-    section = [(-RAIL_HALF, BASE - 1), (-RAIL_HALF, SPRING), (0, APEX),
-               (RAIL_HALF, SPRING), (RAIL_HALF, BASE - 1)]
-    vault = prism([(RAIL_START, y, z) for y, z in section], (RAIL_END - RAIL_START, 0, 0))
     holes = [(x, y, M6) for x, y in POST_HOLES] + [(AXIS, 0, BORE)]
-    tools = [vault]
+    tools = [rail_vault(), *(cyl(x, y, COUNTER, HEAD_SEAT, TOP + 1) for x, y in POST_HOLES)]
     tools.extend(cyl(x, y, d, BASE - 1, TOP + 1) for x, y, d in holes)
     for x, y in EARS:
         tools.append(nut_trap(x, y))
@@ -117,7 +135,7 @@ def body():
 def hardware():
     parts = {}
     for group, stations, z, washer, length, d, head, af in (
-            ('Post', POST_HOLES, DECK, M6_WASH, M6_LENGTH, 6, 10, M6_AF),
+            ('Post', POST_HOLES, HEAD_SEAT, 0, M6_LENGTH, 6, 10, M6_AF),
             ('Flange', EARS, TOP + FLANGE, M5_WASH, M5_LENGTH, 5, 8.5, M5_AF)):
         for i, (x, y) in enumerate(stations):
             face = z + washer
@@ -126,11 +144,10 @@ def hardware():
                 # Only the thread root occupies the untapped NX pilot. Separately check
                 # full major diameter above the tapped face and actual thread engagement.
                 shank = cyl(x, y, d, BASE, face).fuse(cyl(x, y, 4.8, tip, BASE))
-                assert 9 <= BASE - tip <= 12
-                parts[f'PostWasher{i}'] = ring(x, y, 12, 6.4, z, face)
+                assert BASE - tip >= 5 and FLOOR >= 4
             else:
                 shank = cyl(x, y, d, tip, face)
-                assert 0.5 <= NUT_Z - NUT_T - tip <= 2
+                assert 0.5 <= NUT_Z - NUT_T - tip <= 1 and TOP - TRAP_END >= 4.5
                 # A standard Ø10 washer fouls the R1 casting fillet. Use a narrow shim.
                 parts[f'FlangeWasher{i}'] = ring(x, y, WASH_OD, 5.3, z, face)
                 nut = Part.Face(hex_wire(x, y, NUT_AF, NUT_Z)).extrude(V(0, 0, -NUT_T))
@@ -162,7 +179,7 @@ def references():
     assert len(pilots) == 4
     for centre in POST_HOLES:
         delta = min(math.dist(centre, p) for p in pilots)
-        assert delta + 3 < M6 / 2 and delta + 6 < LAND / 2
+        assert delta + 3 < M6 / 2 and delta + 5 < COUNTER / 2
     end, = [f for f in post.Faces if abs(f.BoundBox.ZMin - BASE) < 1e-5]
     tower = end.extrude(V(0, 0, COLUMN_FOOT - BASE))
     assert tower.isValid() and len(tower.Solids) == 1 and abs(tower.Volume - end.Area * (BASE - COLUMN_FOOT)) < 0.001
@@ -179,9 +196,10 @@ def volume_estimate():
         return math.pi * d**2 / 4
 
     gross = ((NOSE + PAD) * 2 * PAD - HEEL_CUT**2 - NOSE_CUT**2 - 4 * area(M6)) * (DECK - BASE)
+    gross -= 4 * (area(COUNTER) - area(M6)) * (DECK - HEAD_SEAT)
     gross += (4 * BOSS_X * BOSS_Y - 2 * BOSS_CUT**2) * (TOP - DECK)
     gross += 4 * RIB_HALF * (AXIS - BOSS_X - RIB_START - RAMP / 2) * (TOP - DECK)
-    gross -= (RAIL_END - RAIL_START) * RAIL_HALF * (APEX + SPRING - 2 * BASE)
+    gross -= rail_vault().Volume - (RAIL_END - RAIL_START) * 2 * RAIL_HALF
     transition = NUT_Z + TRAP_RISE / 3
     gross -= area(BORE) * (TOP - BASE)
     return gross - 2 * (math.sqrt(3) / 2 * TRAP_AF**2 * (transition - BASE) + area(M5) * (TOP - transition))
@@ -196,7 +214,8 @@ def validate(name, shape, source):
     assert max(abs(a - e) for a, e in zip(actual, bounds)) < 1e-4, actual
     assert math.isclose(shape.Volume, volume_estimate(), rel_tol=0.003), (shape.Volume, volume_estimate())
     assert (AXIS, 0) in drills(shape, BORE)
-    assert set(POST_HOLES) == drills(shape, M6) and set(EARS) == drills(shape, M5)
+    assert set(POST_HOLES) == drills(shape, M6) == drills(shape, COUNTER)
+    assert set(EARS) == drills(shape, M5)
     print(f'CHECK {source} {name}: valid, one solid, {b}, V={shape.Volume:.6f}', flush=True)
 
 
@@ -218,16 +237,23 @@ def verify(parts, refs):
     b = refs['Rail'].BoundBox
     margins = (b.XMin - RAIL_START, RAIL_END - b.XMax, RAIL_HALF - max(abs(b.YMin), b.YMax), SPRING - b.ZMax)
     assert min(margins) >= 1 and DECK - APEX >= 4
-    print('CHECK rail margins:', margins, flush=True)
+    rail_gap = parts[BODY].distToShape(refs['Rail'])[0]
+    assert rail_gap >= 1.4
+    print('CHECK rail margins:', margins, 'minimum distance', rail_gap, flush=True)
     for name in ('Carriage', 'Gantry', 'T8Nut'):
         gap = BASE - refs[name].optimalBoundingBox().ZMax
         assert gap > 1
         print(f'CHECK {name} upper swept vertical gap >= {gap:.6f} mm', flush=True)
     for x, y in POST_HOLES:
-        land = ring(x, y, LAND, M6, DECK - 0.5, DECK)
-        assert abs(land.common(parts[BODY]).Volume - land.Volume) < 1e-5
-        interference('washer and driver', cyl(x, y, LAND, DECK, TOP + 50), parts[BODY])
-        interference('M6 driver vs KFL08', cyl(x, y, LAND, DECK, TOP + 50), parts['KFL08'])
+        floor = ring(x, y, COUNTER, M6, BASE + EDGE * SLOPE, HEAD_SEAT)
+        wall = ring(x, y, COUNTER + 2 * WEB, COUNTER, HEAD_SEAT, DECK)
+        for gauge in (floor, wall):
+            assert abs(gauge.common(parts[BODY]).Volume - gauge.Volume) < 1e-5, (x, y, gauge.Volume)
+        for item in (parts[BODY], parts['KFL08']):
+            interference('M6 head and driver', cyl(x, y, COUNTER, HEAD_SEAT, TOP + 50), item)
+    print(f'CHECK M6: floor {FLOOR}, engagement {M6_LENGTH - FLOOR:.2f}, wall >= {WEB}', flush=True)
+    print(f'CHECK M5: solid land {TOP - TRAP_END:.6f}, nut seat {TOP - NUT_Z:.6f}, '
+          f'nut engagement {NUT_T}, protrusion {TIP}', flush=True)
     housing = parts['KFL08']
     for x, y in EARS:
         interference('M5 driver', cyl(x, y, 8.5, TOP + FLANGE + M5_WASH, TOP + 50), housing)

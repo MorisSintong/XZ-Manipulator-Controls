@@ -12,26 +12,40 @@ Keep the existing **KFL08 bearing** and **four M6 tapped post holes**. Replace o
 |---:|---|---|
 | 1 | ZTopMount | One piece, PLA+ or PETG; print as exported |
 | 1 | Existing KFL08 | Reuse `Z-Rod-Bearing.stp` hardware, Ø8 bore, 36 mm flange pitch, 4 mm ears |
-| 4 | M6 × 1 × 30 socket-head cap screws | ISO 4762 / DIN 912; 5 mm hex key; reuse if under-head length and thread engagement match |
-| 4 | M6 flat washers | DIN 125 A, 6.4 ID × 12 OD × 1.6 mm |
-| 2 | M5 × 0.8 × 25 socket-head cap screws | ISO 4762 / DIN 912; 4 mm hex key; Ø8.5 × 5 mm heads |
-| 2 | Narrow M5 flat washers | **5.3 ID × 8 OD × 1.0 mm** steel shim rings; check dimensions rather than substituting a standard wide washer |
+| 4 | **M6 × 1 × 10** socket-head cap screws | DIN 912; Ø10 × 6 mm heads, 5 mm hex key, **no washers** |
+| 2 | **M5 × 0.8 × 15** socket-head cap screws | DIN 912; Ø8.5 × 5 mm heads, 4 mm hex key |
+| 2 | Thin M5 shim rings | **5.3 ID × 8 OD × 0.2 mm** steel, one under each flange screw head; not a thick or wide washer |
 | 2 | M5 × 0.8 regular hex nuts | DIN 934, 8 mm across flats × 4 mm thick, not locknuts |
 
-Reuse the existing tapped 4040 extrusion, 6709K302 rail and T8 screw. **Check screw lengths** before reusing fasteners from the thin plate. The printed plate stack is thicker; M6 specifies the thread, not the required length.
+Reuse the tapped 4040 extrusion, 6709K302 rail and T8 screw. The only screw lengths used are **10 mm under the M6 heads and 15 mm under the M5 heads**. The two thin shims and regular nuts are required in addition to the six screws.
 
-### Why the narrow washers matter
+## Short-screw stack and limits
 
-The KFL08 has an R1 casting fillet next to each bolt. At the modelled ear face, OCCT finds overlap of **0.490053 mm³** for a concentric Ø10 washer, **0.036037 mm³** for Ø9 and **0.003051 mm³** for Ø8.5. An Ø8 × 1 washer clears it, and raises the Ø8.5 head above the fillet. The Ø8 washer is nominally tangent to the start of the fillet: centre it carefully, verify both washers lie flat on the actual casting and do not force a tilted washer down. The physical bearing may differ from the reference, especially near the fillets, locking screws and collar.
+**M6 × 10:** Each Ø11 counterbore extends 13.6 mm down from the deck to Z = 154.8. The head bears directly on a 4.8 mm printed floor, leaving **10 − 4.8 = 5.2 mm nominal penetration** into the tapped aluminium. The head top is 7.6 mm below the deck. A conventional 1.6 mm washer would leave only 3.4 mm of plastic at 5 mm engagement, below the 3.5 mm floor limit. A thin washer could spread load but would need a wider bore or thinner floor. The chosen washerless design keeps the thicker floor and at least **3.1 mm radial wall** continuously from the head seat to the deck. Direct head pressure can still indent or creep the plastic: print these regions solid and use modest preload.
+
+**M5 × 15:** The KFL08 has an R1 fillet immediately beside each hole. FreeCAD finds **0.003051 mm³** interference between a bare Ø8.5 head and the original casting. A Ø10 washer fouls it by 0.490053 mm³ and even Ø9 by 0.036037 mm³. The narrow Ø8 × 0.2 shim raises the head clear; both head and shim have zero common volume with the casting. Centre the shim: its outside edge is nominally tangent to the start of the fillet. Do not omit it or substitute a 1 mm washer, which would take away the screw-tip allowance.
+
+| M5 stack, head underside to tip | mm |
+|---|---:|
+| Thin steel shim | 0.2 |
+| Existing KFL08 ear | 4.0 |
+| Seat to nut top, including pitched transition | 6.2 |
+| DIN 934 nut, fully traversed | 4.0 |
+| Tip beyond nut | 0.6 |
+| **Total** | **15.0** |
+
+The uninterrupted solid land above the pitched roof is **4.537215 mm**, not the entire 6.2 mm. The circular clearance in the print is Ø6.0 to bring the corner-to-round transition under 45° while preserving that land. The unmodified Ø5 flange holes locate the fasteners. Keeping Ø5.4 in the print would require at least 1.919 mm of rise from the nominal nut corners, leaving only 4.281 mm of continuous land in this stack.
+
+**Inspect the actual stack before loading.** Nominal penetration is not a guarantee of full-form thread length: screw-tip chamfers, the post tap lead, screw length tolerance, nut chamfers and printed seat errors reduce it. The M6 design has only 0.2 mm reserve above the 5.0 mm insertion target; the M5 tip has 0.1 mm reserve above 0.5 mm. Measure the actual screw lengths and printed heights. If the M6 insertion is under 5 mm, the M5 tip extends less than 0.5 mm past the nut or the bearing does not sit flat, do not force the joint or load the axis. The 5.2 mm aluminium engagement is under one nominal diameter; verify thread strength against the actual loads.
 
 ## Fit and load path
 
-- **Column:** OCCT finds the plate (`id28`) holes at exactly (±15, ±15). The extrusion (`id30`) has Ø5.90 raw pilot centres at (±15.025, ±15.025), within about 0.000001 mm per coordinate. The printed Ø6.50 holes stay at **(±15.000, ±15.000)**. A nominal Ø6 shank following a pilot is offset by 0.03536 mm radially, leaving 0.21464 mm nominal minimum radial clearance. A Ø12 washer still has 0.465 mm radial margin on its Ø13 land. Straight access from above remains clear at all four M6 stations.
-- **Threads:** The raw model does not show tap depth or thread quality. The 18.4 mm deck and 1.6 mm washer use 20 mm of a 30 mm screw, leaving **10 mm engagement**. Check each physical tap for sound threads and bottom clearance beyond this depth. A smooth Ø5.9 bore does not demonstrate usable M6 threads. The NX post occurrence spans −150 to +150 mm; the assembly extends its end profile down to −300 mm, leaving the top and source STEP unchanged.
-- **Rail:** The 6709K302 spans X = 20–35, Y = ±7.5 and reaches Z = 153. The open-bottom vault spans X = 18.5–36.5, Y = ±9, with spring at Z = 154.4 and crown at 164.3. This gives **1.5 mm on each X and Y side and at least 1.4 mm above** at the spring. Each roof face rises 1.1 mm per mm of run, leaving 4.1 mm of deck at the crown. There is no horizontal bridge.
-- **Structure:** The 51 mm wide deck is 18.4 mm thick, with twin 4.8 mm longitudinal ribs rising a further 13 mm. They pass between the M6 rows, spread into the 32 × 50 mm chamfered bearing pad, and end flush with its upper face. No printed material extends below the column top. At X = 22 mm through the vault, the STEP cross-section measures 894.79 mm² and its centroidal second moment about Y is **46,452.50 mm⁴**. A solid 51 × 6 mm rectangular strip gives 918 mm⁴. This is a section comparison, not an assembled stiffness or load rating. Layer adhesion, shell thickness, material modulus, creep, actual forces and thread condition matter; no fatigue or structural load test was performed.
-- **KFL08:** The imported `id27` is an unchanged single solid translated **+0.05 mm X, +25.4 mm Z** from the original X = 60.95, Z = 156 seat. The exact flat footprint measures **27 × 47 mm** in X × Y rather than the often-quoted 27 × 48 mm nominal envelope. It has two Ø5 holes at (61, ±18) and a central Ø8 bore. The printed pad has Ø5.4 circular passages and a Ø14 centre relief, leaving 3 mm radial plastic clearance to the Ø8 screw. The flange is entirely within the pad, with no unsupported ears. Of its 758.237789 mm² underside, 648.030719 mm² makes planar contact: **100% of the available area outside the three relief openings**. The remaining 110.207070 mm² is exactly the clearance annuli, not unsupported perimeter. The pad spans 50 mm along Y, allowing for a nominal 48 mm long flange; confirm any different casting against the chamfered corners.
-- **M5 capture:** Each 8.4 mm AF guide admits the nut from below and retains it against rotation. A 2.6 mm high ruled roof transitions from the hexagon to a round Ø5.4 passage. Nut top Z = 166.4, bottom Z = 162.4; the M5 tip reaches 161.4, giving 1 mm past the nominal nut while staying above the underside. The nut seats on sloping shoulders, not a broad flat shelf. Nut chamfers and plastic bedding change seating height. The guide is open underneath: support the nuts until threaded and catch them during service.
+- **Column:** OCCT finds the plate (`id28`) holes at exactly (±15, ±15). The extrusion (`id30`) has Ø5.90 raw pilot centres at (±15.025, ±15.025), within about 0.000001 mm per coordinate. The printed Ø6.50 holes stay at **(±15.000, ±15.000)**. Following the pilots gives 0.03536 mm radial offset, leaving nominal radial margins of 0.21464 mm at the shank and 0.46464 mm at the head. All four heads have vertical access for a 5 mm hex key.
+- **Threads:** Check each tap for sound threads and adequate depth. A smooth Ø5.9 bore does not demonstrate usable M6 threads. The NX post occurrence spans −150 to +150 mm; the assembly extends its end profile down to −300 mm without changing the top or source STEP.
+- **Rail:** The 6709K302 spans X = 20–35, Y = ±7.5 and reaches Z = 153. The vault spans X = 18.5–36.5, Y = ±9, with spring at Z = 154.4 and crown at 164.3. The two front corners slope diagonally to preserve the counterbore walls. Main pitch is 1.1 mm rise per mm run and corner pitch is 1.05. The crown retains 4.1 mm of deck. OCCT measures **1.50 mm minimum distance** to the rail, with no flat bridge.
+- **Structure:** The 51 mm wide deck is 18.4 mm thick, with twin 4.8 mm longitudinal ribs rising another 13 mm. They pass between the M6 rows and spread into the 32 × 50 mm bearing pad. No printed material extends below the column top. At X = 22 mm, the STEP section measures 902.82 mm² and the centroidal second moment about Y is **46,470.45 mm⁴**. A solid 51 × 6 mm strip gives 918 mm⁴. This compares section geometry, not assembled stiffness or load capacity. Layer adhesion, shell thickness, material modulus, creep and thread condition matter; no fatigue or structural load test was performed.
+- **KFL08:** The imported `id27` is an unchanged solid translated **+0.05 mm X, +25.4 mm Z** from the original X = 60.95, Z = 156 seat. The flat footprint measures **27 × 47 mm** in X × Y. It has two Ø5 holes at (61, ±18) and a central Ø8 bore. The printed Ø14 centre relief gives 3 mm radial plastic clearance to the Ø8 screw. Of the 758.237789 mm² underside, 637.286472 mm² makes planar contact: **100% of the available area outside the three clearance openings**. Neither ear overhangs. The pad spans 50 mm along Y; check any different casting at the chamfered corners.
+- **M5 capture:** Each 8.4 mm AF guide admits the nut from below and prevents rotation. A 1.9 mm high ruled roof transitions to the circular passage. Nut top Z = 175.2, bottom Z = 171.2; the M5 tip reaches 170.6. The nut seats on sloping shoulders, not a broad flat shelf. The guide is open underneath: support the nuts until threaded and catch them during service.
 - **Screw:** The original `id24` has optimal bounds X = 57–65, Y = ±4, Z = −74.382 to +225.618. The KFL08 top is at 193.4, leaving 32.218 mm of exposed screw above. The nominal Ø8-on-Ø8 fit gives no guaranteed running allowance. Check the physical fit, straightness and locking method. Follow the bearing maker’s instructions and preserve provision for screw expansion; do not inadvertently fix both ends axially. The STEP does not resolve separate locking hardware or thread tolerances.
 
 ![Stepped XZ section through post bolts and screw, with rail, flange and M5 capture details](Section.png)
@@ -41,8 +55,8 @@ The KFL08 has an R1 casting fillet next to each bolt. At the modelled ear face, 
 1. Use the STL in millimetres at 100%, flat column face on the bed, ribs up. No supports or raft. Use a 0.4 mm nozzle, 0.2 mm layers, 5–6 walls, at least 6 solid top and bottom layers, and 45–60% infill. Use dense local infill around the bolt stations, webs and bearing pad. The outer footprint and round first-layer entries have 0.32 mm elephant-foot relief. Check the nut guide mouths for first-layer squeeze.
 2. Use a clean, level bed. Follow filament-specific temperature and cooling guidance. Check the slice at both nut roofs and the rail crown. Calibrate hole compensation first: M5 screws should pass freely and nuts should slide but not turn. Reject a warped seat. The geometric overhang screen does not guarantee fit or layer strength on every printer. Avoid heat with PLA+; inspect PETG for clamp relaxation.
 3. Isolate power, support the moving axis and lower it for access. Mark the original bearing orientation, release its locking hardware as necessary, remove the KFL08 and remove the old plate. Inspect post taps, screw crests, bearing and washers. Verify that the flange fits freely and both narrow washers seat flat.
-4. Slide the new mount down over the screw with the vault above the rail. Seat it squarely on the post. Start the four M6 screws with their washers by hand. Leave them slightly loose for alignment; do not pull down a bowed part with the screws.
-5. Slide the existing KFL08 onto the screw and seat the flange on the pad. Feed the M5 nuts up the two guides from below with a small flat-ended tool. Hold each until its M5 screw and narrow washer engage. Check that the flange is fully seated and the T8 screw is not being bent sideways.
+4. Slide the new mount down over the screw with the vault above the rail. Seat it squarely on the post. Start the four M6 × 10 screws **without washers** by hand. Leave them slightly loose for alignment; do not pull down a bowed part with the screws.
+5. Slide the existing KFL08 onto the screw and seat the flange on the pad. Feed the M5 nuts up the guides from below with a small flat-ended tool. Hold each until its M5 × 15 screw and **one 0.2 mm shim** engage. Check the thread projection, flange seating and screw alignment.
 6. Rotate the screw by hand, snug the M6 screws diagonally, then snug the M5 pair alternately. Use light preload appropriate to the plastic and sloping nut seats, not generic steel-joint torque tables. Restore the bearing’s intended locking arrangement. Check screw rotation, axial accommodation and free motion through the full stroke before powered use. Inspect after the first runs for settling, cracks or loose fasteners.
 7. To service the KFL08, lower and support the carriage, release the bearing as required, catch the two nuts and remove the M5 pair. The four M6 screws remain installed.
 
@@ -50,12 +64,12 @@ The KFL08 has an R1 casting fillet next to each bolt. At the modelled ear face, 
 
 | Check | Result |
 |---|---|
-| FreeCAD B-rep, STEP and reopened FCStd | `isValid()` true, 1 solid, `check(True)` clean; volume **107,772.128469 mm³** for each |
+| FreeCAD B-rep, STEP and reopened FCStd | `isValid()` true, 1 solid, `check(True)` clean; volume **103,787.680742 mm³** for each |
 | Installed mount bounds | X −25.5…78, Y −25.5…25.5, Z 150…181.4; **103.5 × 51 × 31.4 mm** |
-| Analytical volume estimate | 107,799.882413 mm³ before detailed edge and roof corrections; within 0.03% |
+| Volume estimate | 103,812.856568 mm³ from pad / web areas, hole deductions and vault volume; within 0.03% |
 | KFL08 reference | Valid, 1 solid, 4,911.276334 mm³; optimal X 47.5…74.5, Y ±23.5, Z 181.4…193.4 |
-| Reopened STL | One connected closed mesh, 6,904 facets, 107,775.718750 mm³; minimum XYZ = 0, size 103.5 × 51 × 31.4 mm |
-| Downward facets | **43.020742° maximum from vertical; 0 violations >45°** |
+| Reopened STL | One connected closed mesh, 8,950 facets, 103,790.226562 mm³; minimum XYZ = 0, size 103.5 × 51 × 31.4 mm |
+| Downward facets | **43.962044° maximum from vertical; 0 violations >45°** |
 
 STEP and FCStd readbacks agree with the generated part within 0.001 mm³. STL deflection is 0.05 mm absolute linear and 0.1 rad angular. The support screen evaluates `asin(−normal.z)` for every downward triangle except those wholly on the bed.
 
@@ -68,9 +82,9 @@ STEP and FCStd readbacks agree with the generated part within 0.001 mm³. STL de
 | T8 nut | 0.000000 | ≥52.239834 mm below |
 | 97783A180 screw | 0.000000 | Coaxial KFL08 bore |
 | Seated KFL08 vs mount | 0.000000 | Full available landing area supported |
-| All 120 internal pairs including washers, bolt heads, shanks, nuts, housing and print | 0.000000 | Nominal mating envelopes |
+| All 66 internal pairs including shims, bolt heads, shanks, nuts, housing and print | 0.000000 | Nominal mating envelopes |
 
-`TRAVEL_Z[1] = +73.8 mm` was added to all three moving references. Any lower pose down to −20 mm increases vertical clearance. The checks include Ø13 vertical tool/washer gauges at the M6 stations and Ø8.5 head access at the M5 stations. Thread envelopes use Ø6 shanks above the post and Ø4.8 roots inside the raw pilots; M5 nuts use a nominal major-diameter bore. These represent engagement without treating uncut threads as interference. They are not thread-strength or torque simulations.
+`TRAVEL_Z[1] = +73.8 mm` was added to all three moving references. Lower poses down to −20 mm increase vertical clearance. The checks include Ø11 vertical head/driver gauges, solid annular floor and 3.1 mm radial wall gauges at each M6 station, plus Ø8.5 head access at each M5 station. Thread envelopes use Ø6 shanks above the post and Ø4.8 roots inside the raw pilots; M5 nuts use a nominal major-diameter bore. These represent engagement without treating uncut threads as interference. They are not thread-strength or torque simulations.
 
 From this directory, with the portable FreeCAD runtime, its VTK/Pillow packages and Windows Segoe UI fonts:
 
