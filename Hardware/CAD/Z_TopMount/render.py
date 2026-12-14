@@ -14,13 +14,11 @@ Font = import_module('PIL.ImageFont')
 V = App.Vector
 OUT = Path(__file__).resolve().parent
 CAD = runpy.run_path(str(OUT / 'z_top_mount.py'))
-BODY, CAP = CAD['BODY'], CAD['CAP']
+BODY = CAD['BODY']
 INK, SUB, GREEN, PAPER = '#142f40', '#486075', '#00696e', '#f7fafb'
-COLORS = {BODY: '009098', CAP: 'eea12b', 'Tower': 'cad6de', 'Rail': '7d93a4', 'Screw': '73879a',
-          'Carriage': '31485f', 'Gantry': 'a4b5c1', 'T8Nut': 'ba7526', 'OuterRace': '405873',
-          'InnerRace': '576c7d', 'Shields': 'ccd8e0', 'Nut': 'b47a2b', 'PostBolt': '374859',
-          'CapBolt': '374859', 'CapWasher': 'a5b8c6', 'PostWasher': 'a5b8c6'}
-RACES = ('OuterRace', 'InnerRace', 'Shields')
+COLORS = {BODY: '009098', 'KFL08': 'eca539', 'Tower': 'cad6de', 'Rail': '7d93a4', 'Screw': '73879a',
+          'Carriage': '31485f', 'Gantry': 'a4b5c1', 'T8Nut': 'ba7526', 'Nut': 'b47a2b',
+          'PostBolt': '374859', 'FlangeBolt': '374859', 'FlangeWasher': 'a5b8c6', 'PostWasher': 'a5b8c6'}
 
 
 def color(code):
@@ -114,7 +112,7 @@ def view(win, image, area, solids, look, focus, scale, shifts=None):
     lights.AddLightsToRenderer(ren)
     for name, data in solids.items():
         shift = (shifts or {}).get(name, (0, 0, 0))
-        kind = name.rstrip('0123456789')
+        kind = name if name in COLORS else name.rstrip('0123456789')
         actor(ren, data, COLORS[kind], shift)
         if kind not in ('Screw', 'Carriage', 'T8Nut'):
             actor(ren, data, '18384a', shift, edges=True)
@@ -172,16 +170,16 @@ def save(image, name):
 
 
 def mount(win, data):
-    image = plate('Body and retainer', '01')
-    pair = {key: data[key] for key in (BODY, CAP)}
-    view(win, image, (25, 170, 1370, 1260), pair, (0.55, -1, 0.82), (27, 0, 178), 54,
-         {CAP: (0, 0, 33)})
-    view(win, image, (1410, 165, 965, 670), {BODY: data[BODY]}, (-0.38, -1, -1.25), (27, 0, 164), 42)
-    view(win, image, (1410, 850, 965, 550), {CAP: data[CAP]}, (0.8, -1, -1.6), (61, 0, 184), 22)
-    label(image, (76, 1455), 'Twin 4.8 mm ribs and a Ø22.20 mm seat', 40, strong=True)
-    label(image, (76, 1525), 'The cap lifts off without disturbing the four column screws.', 32, fill=SUB)
-    label(image, (1450, 1455), 'Underside details', 40, strong=True)
-    label(image, (1450, 1525), 'Rail vault, nut guides and outer-ring lip', 32, fill=SUB)
+    image = plate('One-piece KFL08 mount', '01')
+    single = {BODY: data[BODY]}
+    view(win, image, (25, 170, 1370, 1260), single, (0.55, -1, 0.93), (27, 0, 165), 56)
+    view(win, image, (1410, 165, 965, 670), single, (-0.38, -1, -1.25), (27, 0, 164), 43)
+    view(win, image, (1410, 850, 965, 550), {**single, 'KFL08': data['KFL08']},
+         (0.7, -1, 1.15), (51, 0, 176), 32)
+    label(image, (76, 1455), 'Twin 4.8 mm ribs and a flat flange seat', 40, strong=True)
+    label(image, (76, 1525), 'Four Ø6.50 mm post holes and two Ø5.40 mm flange holes', 32, fill=SUB)
+    label(image, (1450, 1455), 'Underside and bearing fit', 40, strong=True)
+    label(image, (1450, 1525), 'Rail vault, M5 guides and original KFL08', 32, fill=SUB)
     save(image, 'Mount')
 
 
@@ -203,26 +201,28 @@ def sections(win, data, shapes):
     left = Part.makeBox(48.5, 0.04, 110, V(-30, -15.02, 125))
     right = Part.makeBox(70, 0.04, 110, V(18.5, -0.02, 125))
     front = Part.makeBox(60, 0.04, 110, V(-30, -15.02, 125))
-    COLORS.update(Tower='99abb9', Shields='a8bace')
+    COLORS['Tower'] = '99abb9'
     cut = {}
-    for key in (BODY, CAP, 'Tower', 'Rail', 'PostBolt0', 'PostBolt2', 'PostWasher0', 'PostWasher2', *RACES):
+    for key in (BODY, 'KFL08', 'Tower', 'Rail', 'PostBolt0', 'PostBolt2', 'PostWasher0', 'PostWasher2'):
         tools = (front,) if key.startswith('Post') or key == 'Tower' else (left, right)
         slices = [shapes[key].common(tool) for tool in tools if shapes[key].BoundBox.intersect(tool.BoundBox)]
         cut[key] = mesh(Part.makeCompound(slices))
     cut['Screw'] = crop(data['Screw'], (0, 1, 0), (0, 0.005, 0))
-    view(win, image, (65, 180, 2270, 1050), cut, (0, -1, 0), (26.5, 0, 164), 25.5)
+    view(win, image, (65, 180, 2270, 1050), cut, (0, -1, 0), (26.5, 0, 168), 28.5)
     label(image, (85, 220), 'XZ   /   M6 row at Y = −15', 34, strong=True)
     label(image, (940, 220), 'Rail and screw at Y = 0', 34, strong=True)
     label(image, (85, 285), 'Column end at Z = 150 mm', 30, fill=SUB)
     yz = {key: mesh(shapes[key].common(Part.makeBox(0.04, 60, 48, V(27, -30, 134)))) for key in (BODY, 'Rail')}
-    view(win, image, (65, 1260, 690, 490), yz, (1, 0, 0), (27, 0, 157), 14)
-    view(win, image, (810, 1260, 780, 490), cut, (0, -1, 0), (61, 0, 177.4), 9.7)
-    keys = (BODY, CAP, 'CapBolt0', 'Nut0', 'CapWasher0')
-    trap = {key: mesh(shapes[key].common(Part.makeBox(0.04, 14, 46, V(60.98, -25, 148)))) for key in keys}
-    view(win, image, (1640, 1260, 690, 490), trap, (1, 0, 0), (61, -17.5, 177), 15)
+    view(win, image, (65, 1260, 690, 490), yz, (1, 0, 0), (27, 0, 157), 15)
+    keys = [k for k in data if k.startswith(('Flange', 'Nut')) or k in (BODY, 'KFL08')]
+    plane = Part.makeBox(0.04, 58, 60, V(60.98, -29, 144))
+    trap = {key: mesh(shapes[key].common(plane)) for key in keys}
+    trap['Screw'] = crop(data['Screw'], (-1, 0, 0), (60.995, 0, 0))
+    view(win, image, (810, 1260, 780, 490), trap, (1, 0, 0), (61, 0, 172), 24)
+    view(win, image, (1640, 1260, 690, 490), trap, (1, 0, 0), (61, -18, 175), 17)
     for x, header, note in [(76, 'Rail vault · YZ', '1.50 mm per side; 1.40 mm above at spring'),
-                            (830, '608ZZ · XZ', 'Contact on the outer ring only'),
-                            (1650, 'M3 capture · YZ', 'Hex guide with sloping shoulders')]:
+                            (830, 'KFL08 · YZ', '36 mm bolt pitch and Ø14 mm screw relief'),
+                            (1650, 'M5 capture · YZ', '8.4 mm hex guide with a pitched shoulder')]:
         label(image, (x, 1790), header, 34, strong=True)
         label(image, (x, 1850), note, 28, fill=SUB)
     save(image, 'Section')
@@ -234,8 +234,8 @@ def exploded(win, data):
     for name, level in [('Tower', 117), ('Rail', 117), ('Screw', 177)]:
         loose[name] = crop(loose[name], (0, 0, 1), (0, 0, level))
     lifts = {'Tower': -53, 'Rail': -53, 'Screw': -108, 'PostBolt': 74, 'PostWasher': 32,
-             'CapWasher': 83, 'CapBolt': 113, 'Nut': -45, CAP: 59, **dict.fromkeys(RACES, 33)}
-    shifts = {k: (0, 0, lifts.get(k.rstrip('0123456789'), 0)) for k in loose}
+             'FlangeWasher': 72, 'FlangeBolt': 110, 'Nut': -41, 'KFL08': 41}
+    shifts = {k: (0, 0, lifts.get(k, lifts.get(k.rstrip('0123456789'), 0))) for k in loose}
     project = view(win, image, (40, 170, 2200, 2350), loose, (0.50, -1, 0.56), (27, 0, 183), 119, shifts)
     draw = Draw.Draw(image)
 
@@ -248,19 +248,18 @@ def exploded(win, data):
         axis(x, y, 169, 200)
         axis(x, y, 203, 214)
     for x, y in CAD['EARS']:
-        axis(x, y, 246, 269)
-        axis(x, y, 271, 279)
+        axis(x, y, 227, 256)
+        axis(x, y, 259, 271)
     for side, height, xyz, header, note in [
             ('L', 580, (-18, -15, 246), '4 × M6 × 30', 'Socket heads · 5 mm key'),
             ('L', 965, (-19, -15, 201), '4 × M6 washers', 'Ø12 × 1.6 mm'),
-            ('L', 1390, (-20, -20, 159), 'ZTopBody', 'Ribbed bearing carrier'),
+            ('L', 1390, (-23, -22, 159), 'ZTopMount', 'One-piece printed mount'),
             ('L', 2040, (-12, -20, 88), '4040 column', 'Four tapped corner holes'),
             ('L', 2320, (32, -7, 75), '6709K302 rail', '3 mm above the column'),
-            ('R', 330, (63, 17.5, 301), '2 × M3 × 20', 'Socket heads · 2.5 mm key'),
-            ('R', 570, (64, 17.5, 270), '2 × M3 washers', 'Ø7 × 0.5 mm'),
-            ('R', 830, (75, 5, 243), 'ZTopCap', 'Outer-ring retainer'),
-            ('R', 1090, (71, 0, 210), '608ZZ bearing', '8 × 22 × 7 mm'),
-            ('R', 1760, (63, 17.5, 124), '2 × M3 hex nuts', 'Insert from below'),
+            ('R', 330, (64, 18, 299), '2 × M5 × 25', 'Socket heads · 4 mm key'),
+            ('R', 620, (64, 18, 258), '2 × M5 washers', 'Narrow · Ø8 × 1 mm'),
+            ('R', 920, (73, 0, 227), 'KFL08 bearing', 'Original two-bolt flange'),
+            ('R', 1760, (64, 18, 124), '2 × M5 hex nuts', 'Insert from below'),
             ('R', 2160, (64, 0, 92), 'T8 leadscrew', 'Ø8 mm · X = 61 mm')]:
         callout(image, project(xyz), side, height, header, note)
     label(image, (76, 2560), 'Column, rail and leadscrew shortened for clarity. Dashed lines indicate fastener axes.', 31, fill=SUB)

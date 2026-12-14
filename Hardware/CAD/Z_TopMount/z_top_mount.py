@@ -15,26 +15,20 @@ OUT = Path(__file__).resolve().parent
 NAME = 'Z_TopMount'
 LIMIT = runpy.run_path(str(OUT.parent / 'Z_Limit' / 'z_limit.py'))
 
-BASE, COLUMN_FOOT, AXIS = 150.0, -300.0, 61.0
-PAD, NOSE, DECK = 23.5, AXIS + 16.0, BASE + 18.4
+BASE, COLUMN_FOOT, AXIS, SHAFT = 150.0, -300.0, 61.0, 8.0
+PAD, NOSE, DECK = 25.5, AXIS + 17.0, BASE + 18.4
 HEEL_CUT, NOSE_CUT, EDGE, SLOPE = 5.0, 8.0, 0.32, 1.1
 RAIL_START, RAIL_END, RAIL_HALF, SPRING = 18.5, 36.5, 9.0, 154.4
 APEX = SPRING + RAIL_HALF * SLOPE
 RIB_START, RIB_KNEE, RIB_HALF, RIB_Y, RIB_END_Y, RAMP = -12.0, 23.0, 2.4, 5.5, 12.0, 14.0
-BOSS_X, BOSS_Y, BOSS_CUT = 15.0, 23.0, 8.0
-SOCKET, BORE, OD, ID, WIDTH = 22.2, 12.0, 22.0, 8.0, 7.0
-SEAT, DEPTH, PINCH = 173.9, 7.5, 0.1
-TOP, CONTACT = SEAT + DEPTH, SEAT + WIDTH
-LIP_ID, LIP_OD, RACE_ID, RELIEF = 17.0, 21.6, 19.6, 0.4
-CAP_X, CAP_Y, CAP_CUT, CAP_T = 14.0, 22.5, 8.0, 5.0
-CAP_BASE = TOP + PINCH  # Unflexed cap touching the ring; take-up at ears, not a solid clash.
-CAP_TOP = CAP_BASE + CAP_T
+BOSS_X, BOSS_Y, BOSS_CUT = 16.0, 25.0, 8.0
+TOP, BORE, EAR, FLANGE = DECK + 13.0, 14.0, 18.0, 4.0
 M6, M6_AF, M6_LENGTH, M6_WASH, LAND = 6.5, 5.0, 30.0, 1.6, 13.0
-M3, M3_AF, M3_LENGTH, M3_WASH, EAR = 3.5, 2.5, 20.0, 0.5, 17.5
-NUT_AF, TRAP_AF, NUT_T, NUT_Z, TRAP_SLOPE = 5.5, 5.9, 2.4, 170.4, 1.2
+M5, M5_AF, M5_LENGTH, M5_WASH, WASH_OD = 5.4, 4.0, 25.0, 1.0, 8.0
+NUT_AF, TRAP_AF, NUT_T, NUT_Z, TRAP_RISE = 8.0, 8.4, 4.0, 166.4, 2.6
 POST_HOLES = tuple(product((-15.0, 15.0), repeat=2))
 EARS = ((AXIS, -EAR), (AXIS, EAR))
-BODY, CAP = 'ZTopBody', 'ZTopCap'
+BODY = 'ZTopMount'
 
 
 def cyl(x, y, d, z0, z1):
@@ -69,17 +63,21 @@ def hex_wire(x, y, af, z):
 
 
 def nut_trap(x, y):
-    # Ruled shoulder closes into the drill. Flat nut contacts the six sides at NUT_Z.
-    def level(af):
-        return NUT_Z + (NUT_AF - af) * TRAP_SLOPE / 2
-
-    # Continue through the body with the same hex section, 3.5 across flats.
-    stations = [(TRAP_AF, BASE - 1), (TRAP_AF, level(TRAP_AF)), (M3, level(M3)), (M3, TOP + 1)]
-    return Part.makeLoft([hex_wire(x, y, af, z) for af, z in stations], True, True)
+    # Match each hex flat to a 60-degree arc. No horizontal ledge, and the
+    # circular upper drill has a true Ø5.4 wall right down to the roof.
+    corner = TRAP_AF / math.sqrt(3)
+    start = NUT_Z - TRAP_RISE * (corner - NUT_AF / math.sqrt(3)) / (corner - M5 / 2)
+    end = start + TRAP_RISE
+    bottom = hex_wire(x, y, TRAP_AF, start)
+    top = Part.Wire([Part.makeCircle(M5 / 2, V(x, y, end), V(0, 0, 1), a, a + 60)
+                     for a in range(0, 360, 60)])
+    guide = Part.Face(bottom).extrude(V(0, 0, BASE - 1 - start))
+    roof = Part.makeLoft([bottom, top], True, True)
+    return guide.fuse((roof, cyl(x, y, M5, end, TOP + 1)))
 
 
 def rib():
-    # Parallel clear passage between both M6 rows, splaying to the cartridge walls.
+    # Parallel clear passage between both M6 rows, splaying to the flange pad.
     path = [(RIB_START, RIB_Y), (RIB_KNEE, RIB_Y), (AXIS - BOSS_X, RIB_END_Y)]
     strip = [(x, y - RIB_HALF) for x, y in path] + [(x, y + RIB_HALF) for x, y in reversed(path)]
     web = pad(strip, DECK, TOP)
@@ -109,32 +107,18 @@ def body():
                (RAIL_HALF, SPRING), (RAIL_HALF, BASE - 1)]
     vault = prism([(RAIL_START, y, z) for y, z in section], (RAIL_END - RAIL_START, 0, 0))
     holes = [(x, y, M6) for x, y in POST_HOLES] + [(AXIS, 0, BORE)]
-    tools = [vault, cyl(AXIS, 0, SOCKET, SEAT, TOP + 1), cyl(AXIS, 0, RACE_ID, SEAT - RELIEF, SEAT + 1)]
+    tools = [vault]
     tools.extend(cyl(x, y, d, BASE - 1, TOP + 1) for x, y, d in holes)
     for x, y in EARS:
         tools.append(nut_trap(x, y))
     return bed_edges(stock.cut(tuple(tools)).removeSplitter(), outline, BASE, 1, holes)
 
 
-def cap():
-    outline = plan(AXIS - CAP_X, AXIS + CAP_X, CAP_Y, CAP_CUT, CAP_CUT)
-    blank = pad(outline, CAP_BASE, CAP_TOP)
-    lip = ring(AXIS, 0, LIP_OD, LIP_ID, CONTACT, CAP_BASE)
-    lip = lip.cut(cyl(AXIS, 0, RACE_ID, CONTACT - 1, CONTACT + RELIEF))
-    holes = [(AXIS, 0, BORE), *((x, y, M3) for x, y in EARS)]
-    stock = blank.fuse(lip).cut(tuple(cyl(x, y, d, CONTACT - 1, CAP_TOP + 1) for x, y, d in holes))
-    return bed_edges(stock, outline, CAP_TOP, -1, holes)
-
-
 def hardware():
     parts = {}
-    # Nominal race and shield envelopes, not an internal ball/raceway model.
-    parts['OuterRace'] = ring(AXIS, 0, OD, RACE_ID, SEAT, CONTACT)
-    parts['InnerRace'] = ring(AXIS, 0, BORE, ID, SEAT, CONTACT)
-    parts['Shields'] = ring(AXIS, 0, RACE_ID, BORE, SEAT + 0.3, CONTACT - 0.3)
     for group, stations, z, washer, length, d, head, af in (
             ('Post', POST_HOLES, DECK, M6_WASH, M6_LENGTH, 6, 10, M6_AF),
-            ('Cap', EARS, CAP_TOP, M3_WASH, M3_LENGTH, 3, 5.5, M3_AF)):
+            ('Flange', EARS, TOP + FLANGE, M5_WASH, M5_LENGTH, 5, 8.5, M5_AF)):
         for i, (x, y) in enumerate(stations):
             face = z + washer
             tip = face - length
@@ -147,7 +131,8 @@ def hardware():
             else:
                 shank = cyl(x, y, d, tip, face)
                 assert 0.5 <= NUT_Z - NUT_T - tip <= 2
-                parts[f'CapWasher{i}'] = ring(x, y, 7, 3.2, z, face)
+                # A standard Ø10 washer fouls the R1 casting fillet. Use a narrow shim.
+                parts[f'FlangeWasher{i}'] = ring(x, y, WASH_OD, 5.3, z, face)
                 nut = Part.Face(hex_wire(x, y, NUT_AF, NUT_Z)).extrude(V(0, 0, -NUT_T))
                 parts[f'Nut{i}'] = nut.cut(cyl(x, y, d, tip - 1, NUT_Z + 1))
             recess = Part.Face(hex_wire(x, y, af, face + d / 2)).extrude(V(0, 0, d))
@@ -163,10 +148,13 @@ def drills(shape, diameter):
 
 def references():
     tags = {'id22': 'T8Nut', 'id24': 'Screw', 'id25': 'Gantry', 'id26': 'Carriage',
-            'id27': 'OldBearing', 'id28': 'OldPlate', 'id29': 'Rail', 'id30': 'Tower'}
+            'id27': 'KFL08', 'id28': 'OldPlate', 'id29': 'Rail', 'id30': 'Tower'}
     refs = {tags[uid]: s for uid, _, s in LIMIT['nx_parts']() if uid in tags}
-    plate, old = refs.pop('OldPlate'), refs.pop('OldBearing')
-    assert set(POST_HOLES) == drills(plate, 5.9) and (60.95, 0) in drills(old, 8)
+    plate, housing = refs.pop('OldPlate'), refs['KFL08']
+    assert set(POST_HOLES) == drills(plate, 5.9) and (60.95, 0) in drills(housing, 8)
+    housing.translate(V(AXIS - 60.95, 0, TOP - housing.BoundBox.ZMin))
+    assert set(EARS) == drills(housing, 5) and (AXIS, 0) in drills(housing, 8)
+    assert housing.isValid() and len(housing.Solids) == 1
     assert abs(plate.BoundBox.ZMin - BASE) < 1e-5 and abs(plate.BoundBox.ZLength - 6) < 1e-5
     post = refs['Tower']
     pilots = drills(post, 5.9)
@@ -182,29 +170,21 @@ def references():
     for name in ('Carriage', 'Gantry', 'T8Nut'):
         refs[name].translate(V(0, 0, LIMIT['TRAVEL_Z'][1]))
     shaft = refs['Screw'].optimalBoundingBox()
-    assert abs(shaft.Center.x - AXIS) < 1e-5 and abs(shaft.Center.y) < 1e-5 and abs(shaft.XLength - ID) < 1e-5
+    assert abs(shaft.Center.x - AXIS) < 1e-5 and abs(shaft.Center.y) < 1e-5 and abs(shaft.XLength - SHAFT) < 1e-5
     return refs
 
 
-def expected(name):
-    if name == BODY:
-        return (-PAD, NOSE, -PAD, PAD, BASE, TOP)
-    return (AXIS - CAP_X, AXIS + CAP_X, -CAP_Y, CAP_Y, CONTACT, CAP_TOP)
-
-
-def volume_estimate(name):
+def volume_estimate():
     def area(d):
         return math.pi * d**2 / 4
 
-    if name == CAP:
-        gross = (4 * CAP_X * CAP_Y - 2 * CAP_CUT**2 - area(BORE) - 2 * area(M3)) * CAP_T
-        return gross + (area(LIP_OD) - area(LIP_ID)) * (CAP_BASE - CONTACT) - (area(RACE_ID) - area(LIP_ID)) * RELIEF
     gross = ((NOSE + PAD) * 2 * PAD - HEEL_CUT**2 - NOSE_CUT**2 - 4 * area(M6)) * (DECK - BASE)
     gross += (4 * BOSS_X * BOSS_Y - 2 * BOSS_CUT**2) * (TOP - DECK)
     gross += 4 * RIB_HALF * (AXIS - BOSS_X - RIB_START - RAMP / 2) * (TOP - DECK)
     gross -= (RAIL_END - RAIL_START) * RAIL_HALF * (APEX + SPRING - 2 * BASE)
-    gross -= area(BORE) * (SEAT - BASE - RELIEF) + area(RACE_ID) * RELIEF + area(SOCKET) * DEPTH
-    return gross - 2 * (math.sqrt(3) / 2 * TRAP_AF**2 * (NUT_Z - BASE) + area(M3) * (TOP - NUT_Z))
+    transition = NUT_Z + TRAP_RISE / 3
+    gross -= area(BORE) * (TOP - BASE)
+    return gross - 2 * (math.sqrt(3) / 2 * TRAP_AF**2 * (transition - BASE) + area(M5) * (TOP - transition))
 
 
 def validate(name, shape, source):
@@ -212,16 +192,11 @@ def validate(name, shape, source):
     shape.check(True)
     b = shape.BoundBox
     actual = (b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax)
-    assert max(abs(a - e) for a, e in zip(actual, expected(name))) < 1e-4, actual
-    assert math.isclose(shape.Volume, volume_estimate(name), rel_tol=0.003), (shape.Volume, volume_estimate(name))
+    bounds = (-PAD, NOSE, -PAD, PAD, BASE, TOP)
+    assert max(abs(a - e) for a, e in zip(actual, bounds)) < 1e-4, actual
+    assert math.isclose(shape.Volume, volume_estimate(), rel_tol=0.003), (shape.Volume, volume_estimate())
     assert (AXIS, 0) in drills(shape, BORE)
-    if name == BODY:
-        assert set(POST_HOLES) == drills(shape, M6) and (AXIS, 0) in drills(shape, SOCKET)
-        for x, y in EARS:
-            interference('M3 pass gauge', shape, cyl(x, y, M3, BASE, TOP))
-    else:
-        assert set(EARS) == drills(shape, M3)
-        assert (AXIS, 0) in drills(shape, RACE_ID) and (AXIS, 0) in drills(shape, LIP_OD)
+    assert set(POST_HOLES) == drills(shape, M6) and set(EARS) == drills(shape, M5)
     print(f'CHECK {source} {name}: valid, one solid, {b}, V={shape.Volume:.6f}', flush=True)
 
 
@@ -252,22 +227,25 @@ def verify(parts, refs):
         land = ring(x, y, LAND, M6, DECK - 0.5, DECK)
         assert abs(land.common(parts[BODY]).Volume - land.Volume) < 1e-5
         interference('washer and driver', cyl(x, y, LAND, DECK, TOP + 50), parts[BODY])
+        interference('M6 driver vs KFL08', cyl(x, y, LAND, DECK, TOP + 50), parts['KFL08'])
+    housing = parts['KFL08']
     for x, y in EARS:
-        interference('cap driver', cyl(x, y, 7, CAP_TOP, CAP_TOP + 50), parts[CAP])
-    assert min(EAR - TRAP_AF / 2 - SOCKET / 2, BOSS_Y - EAR - TRAP_AF / 2,
-               BOSS_X - SOCKET / 2, RIB_HALF * 2, CAP_Y - EAR - M3 / 2) >= 1.6
-    assert abs(WIDTH + (CAP_BASE - CONTACT) - DEPTH - PINCH) < 1e-6
-    assert RACE_ID < LIP_OD < OD < SOCKET and TRAP_AF < 2 * NUT_AF / math.sqrt(3)
-    for name in (BODY, CAP):
-        assert abs(parts[name].distToShape(parts['OuterRace'])[0]) < 1e-5
-        assert parts[name].distToShape(parts['InnerRace'])[0] >= RELIEF - 1e-5
-        assert parts[name].distToShape(parts['Shields'])[0] >= 0.3 - 1e-5
+        interference('M5 driver', cyl(x, y, 8.5, TOP + FLANGE + M5_WASH, TOP + 50), housing)
+    base, = [f for f in housing.Faces if abs(f.BoundBox.ZMax - TOP) < 1e-5]
+    # The entire flange bottom must be supported except for the three clearance holes.
+    contact = base.common(parts[BODY]).Area
+    allowance = math.pi / 4 * (BORE**2 - SHAFT**2 + 2 * (M5**2 - 5**2))
+    assert abs(base.Area - allowance - contact) < 1e-4, (base.Area, contact, allowance)
+    print(f'CHECK KFL08: {housing.optimalBoundingBox()}, V={housing.Volume:.6f}, '
+          f'base={base.Area:.6f}, supported={contact:.6f} mm2', flush=True)
+    assert min(BOSS_Y - EAR - TRAP_AF / 2, BOSS_X - BORE / 2, 2 * RIB_HALF,
+               EAR - TRAP_AF / 2 - BORE / 2) >= 1.6
+    assert NUT_AF < TRAP_AF < 2 * NUT_AF / math.sqrt(3)
+    assert TRAP_RISE > TRAP_AF / math.sqrt(3) - M5 / 2
 
 
 def export_mesh(name, shape):
     part = shape.copy()
-    if name == CAP:
-        part.rotate(V(), V(1, 0, 0), 180)
     b = part.BoundBox
     part.translate(V(-b.XMin, -b.YMin, -b.ZMin))
     mesh = MeshPart.meshFromShape(Shape=part, LinearDeflection=0.05, AngularDeflection=0.1, Relative=False)
@@ -288,20 +266,20 @@ def export_mesh(name, shape):
 
 def build():
     doc = App.newDocument(NAME)
-    parts = {BODY: body(), CAP: cap()}
-    for key, shape in parts.items():
-        obj = doc.addObject('Part::Feature', key)
-        obj.Shape = shape
-        doc.recompute()
-        validate(key, obj.Shape, 'FreeCAD')
-        path = str(OUT / (key + '.step'))
-        Part.export([obj], path)
-        loaded = Part.read(path)
-        validate(key, loaded, 'STEP')
-        assert abs(loaded.Volume - shape.Volume) < 0.001
-        export_mesh(key, shape)
+    mount = doc.addObject('Part::Feature', BODY)
+    mount.Shape = body()
+    doc.recompute()
+    validate(BODY, mount.Shape, 'FreeCAD')
+    path = str(OUT / (BODY + '.step'))
+    Part.export([mount], path)
+    loaded = Part.read(path)
+    validate(BODY, loaded, 'STEP')
+    volume = mount.Shape.Volume
+    assert abs(loaded.Volume - volume) < 0.001
+    export_mesh(BODY, mount.Shape)
     bolts, refs = hardware(), references()
-    verify({**parts, **bolts}, refs)
+    bolts['KFL08'] = refs.pop('KFL08')
+    verify({BODY: mount.Shape, **bolts}, refs)
     for name, group in [('Hardware', bolts), ('UpperTravel', refs)]:
         folder = doc.addObject('App::DocumentObjectGroup', name)
         for label, shape in group.items():
@@ -315,10 +293,11 @@ def build():
     App.closeDocument(doc.Name)
     doc = App.openDocument(path)
     doc.recompute()
-    for key, shape in parts.items():
-        loaded = doc.getObject(key).Shape
-        validate(key, loaded, 'FCStd')
-        assert abs(loaded.Volume - shape.Volume) < 0.001
+    loaded = doc.getObject(BODY).Shape
+    validate(BODY, loaded, 'FCStd')
+    assert abs(loaded.Volume - volume) < 0.001
+    assert doc.KFL08.Shape.isValid() and len(doc.KFL08.Shape.Solids) == 1
+    interference('FCStd KFL08', doc.KFL08.Shape, loaded)
     print('CHECK complete', flush=True)
 
 
