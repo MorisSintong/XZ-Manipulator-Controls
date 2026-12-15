@@ -1,0 +1,66 @@
+{
+  "zgantry": [
+    {
+      "file": "baseline_zgantry.step",
+      "mass_g": 34.55,
+      "vol_mm3": 27206.9,
+      "nodes": 13698,
+      "tets": 7254,
+      "max_disp_mm": 0.1318,
+      "max_vm_mpa": 4.87,
+      "p99_vm_mpa": 1.95
+    },
+    {
+      "file": "proto_zgantry_A_ribbed.step",
+      "mass_g": 50.08,
+      "vol_mm3": 39430.8,
+      "nodes": 13343,
+      "tets": 6962,
+      "max_disp_mm": 0.048,
+      "max_vm_mpa": 2.28,
+      "p99_vm_mpa": 1.2
+    },
+    {
+      "file": "proto_zgantry_B_boxed.step",
+      "mass_g": 68.5,
+      "vol_mm3": 53936.3,
+      "nodes": 15598,
+      "tets": 8214,
+      "max_disp_mm": 0.0479,
+      "max_vm_mpa": 2.28,
+      "p99_vm_mpa": 1.14
+    }
+  ],
+  "zstepper": [
+    {
+      "file": "baseline_zstepper.step",
+      "mass_g": 25.69,
+      "vol_mm3": 20229.5,
+      "nodes": 9971,
+      "tets": 4862,
+      "max_disp_mm": 1.0154,
+      "max_vm_mpa": 8.12,
+      "p99_vm_mpa": 6.19
+    },
+    {
+      "file": "proto_zstepper_A_2bolt.step",
+      "mass_g": 70.34,
+      "vol_mm3": 55386.6,
+      "nodes": 17611,
+      "tets": 8773,
+      "max_disp_mm": 0.3319,
+      "max_vm_mpa": 3.52,
+      "p99_vm_mpa": 1.57
+    },
+    {
+      "file": "proto_zstepper_B_4bolt.step",
+      "mass_g": 69.65,
+      "vol_mm3": 54844.2,
+      "nodes": 18128,
+      "tets": 9055,
+      "max_disp_mm": 0.2661,
+      "max_vm_mpa": 3.41,
+      "p99_vm_mpa": 1.44
+    }
+  ]
+}

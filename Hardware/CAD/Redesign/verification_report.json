@@ -1,0 +1,221 @@
+{
+  "parts": {
+    "ZGantry.stp": {
+      "step": "ZGantry.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 23742.9,
+      "mass_pla_plus_g": 29.44,
+      "bbox_min": [
+        48.0,
+        -30.0,
+        10.46
+      ],
+      "bbox_max": [
+        79.9,
+        30.0,
+        60.44
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 23744.1
+    },
+    "Z-StepperMount.stp": {
+      "step": "Z-StepperMount.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 44014.2,
+      "mass_pla_plus_g": 54.58,
+      "bbox_min": [
+        -23.0,
+        -25.6,
+        -130.0
+      ],
+      "bbox_max": [
+        83.4,
+        25.6,
+        -87.56
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 44017.9
+    },
+    "ZaxisTopMount.stp": {
+      "step": "ZaxisTopMount.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 29997.4,
+      "mass_pla_plus_g": 37.2,
+      "bbox_min": [
+        -21.0,
+        -26.3,
+        127.0
+      ],
+      "bbox_max": [
+        77.25,
+        26.3,
+        156.0
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 30000.0
+    },
+    "X-StepperMount.stp": {
+      "step": "X-StepperMount.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 14400.3,
+      "mass_pla_plus_g": 17.86,
+      "bbox_min": [
+        44.85,
+        -77.8,
+        -0.18
+      ],
+      "bbox_max": [
+        72.99,
+        -18.9,
+        52.22
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 14402.3
+    },
+    "X-Carriage.stp": {
+      "step": "X-Carriage.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 28184.1,
+      "mass_pla_plus_g": 34.95,
+      "bbox_min": [
+        73.2,
+        74.53,
+        2.96
+      ],
+      "bbox_max": [
+        164.9,
+        137.01,
+        44.57
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 28186.9
+    },
+    "Encoder-Housing-x.stp": {
+      "step": "Encoder-Housing-x.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 14352.5,
+      "mass_pla_plus_g": 17.8,
+      "bbox_min": [
+        12.98,
+        -87.8,
+        2.94
+      ],
+      "bbox_max": [
+        32.58,
+        -29.52,
+        50.3
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 14352.3
+    },
+    "Encoder-Housing-z.stp": {
+      "step": "Encoder-Housing-z.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 14394.2,
+      "mass_pla_plus_g": 17.85,
+      "bbox_min": [
+        37.32,
+        -23.68,
+        -158.0
+      ],
+      "bbox_max": [
+        84.68,
+        34.6,
+        -138.4
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 14394.0
+    },
+    "tabs.stp": {
+      "step": "tabs.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 901.0,
+      "mass_pla_plus_g": 1.12,
+      "bbox_min": [
+        74.0,
+        75.43,
+        39.8
+      ],
+      "bbox_max": [
+        96.0,
+        88.03,
+        45.4
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 901.0
+    },
+    "X-Idler-Housing.step": {
+      "step": "X-Idler-Housing.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 19653.9,
+      "mass_pla_plus_g": 24.37,
+      "bbox_min": [
+        68.5,
+        241.5,
+        14.62
+      ],
+      "bbox_max": [
+        102.55,
+        322.4,
+        38.62
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 19653.3
+    },
+    "X-Idler-Slider.step": {
+      "step": "X-Idler-Slider.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 6130.3,
+      "mass_pla_plus_g": 7.6,
+      "bbox_min": [
+        75.35,
+        275.3,
+        19.22
+      ],
+      "bbox_max": [
+        97.35,
+        312.3,
+        34.02
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 6130.2
+    }
+  },
+  "extremes": {
+    "X_min_Z_min": [],
+    "X_max_Z_min": [],
+    "X_min_Z_max": [],
+    "X_max_Z_max": [],
+    "Nominal": []
+  },
+  "sensor_drive": {
+    "z_as5600_pcb_center": [
+      61.0,
+      0.0
+    ],
+    "z_as5600_eccentricity_mm": 0.0,
+    "z_as5600_seat_z_mm": -152.2,
+    "z_as5600_air_gap_mm": 0.7,
+    "x_as5600_pcb_center": [
+      -53.2,
+      26.62
+    ],
+    "x_as5600_eccentricity_mm": 0.001,
+    "x_as5600_seat_x_mm": 18.481,
+    "x_as5600_air_gap_mm": 0.0,
+    "gt2_pulley_tangent_z_mm": 32.99,
+    "gt2_belt_offset_before_mm": 9.98,
+    "gt2_belt_offset_after_mm": 6.81,
+    "x_carriage_boom_clearance_mm": 0.34
+  }
+}
