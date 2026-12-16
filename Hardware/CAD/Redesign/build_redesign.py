@@ -1,12 +1,14 @@
-"""Regenerate the nine designs. STEP is in FullAsm coordinates; STL is bed-down.
+"""Build the full assembly in FullAsm coordinates; STLs are bed-down.
 
-Run with the build123d interpreter. The assembled STEP includes two tabs, the
-re-seated encoder boards and the real 450 mm post. No purchased part is meshed.
+Run theta_head_v2 first to supply the seven installed head STEPs. Use
+--assembly-only to reuse all locked exports without regenerating any part.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+from copy import deepcopy
 from itertools import combinations, product
 from math import isclose
 from pathlib import Path
@@ -65,38 +67,6 @@ def finish(base: Solid | Compound, additions: list[Solid], cuts: list[Solid]) ->
     if len(solids) != 1 or not result.is_valid:
         raise ValueError(f'Invalid part: {len(solids)} solids, volumes {[s.volume for s in solids]}')
     return solids[0]
-
-
-def gantry() -> Solid:
-    a, b, z = p.HGH_X, p.SADDLE_X, p.SHELF
-    top = z + 50
-    plate = box(a, b, -p.SADDLE_R, p.SADDLE_R, z, top)
-    additions = [
-        box(b, 74.6, -30, 30, z, p.ELBOW_Z),
-        box(b, 73.6, -12.8, 12.8, p.ELBOW_Z, p.T8_FACE+p.NUT.grip),
-        box(b, p.SCREW_X-p.SCREW_R-1.4, -4, 4, p.T8_FACE+p.NUT.grip, top),
-        # The inner fins flank the screw and stay inside the M4 tool corridors.
-        *reflected(xz(5.65, 8.85, (b, p.T8_FACE+p.NUT.grip), (73.6, p.T8_FACE+p.NUT.grip),
-                      (73.6, 21), (57, top), (b, top))),
-        # 0.2 free to the elbows, relieved at the flange OD below.
-        *reflected(box(b, 73.6, 11, 12.8, p.ELBOW_Z, 19.4)),
-    ]
-    cuts = [
-        zhole(p.SCREW_X, 0, z-1, p.T8_FACE, p.T8_FLANGE),
-        zhole(p.SCREW_X, 0, p.T8_FACE, top+1, p.T8_SHAFT),
-        # Relieved lands register on the HGH perimeter without a rear projection.
-        *reflected(box(a-1, a+0.4, p.HGH_HALF, p.HGH_HALF+1.6, z-1, top+1)),
-    ]
-    for side in p.SIGNS:
-        cuts.extend([
-            zhole(p.ELBOW_X, side*p.ELBOW_Y, z-1, p.ELBOW_Z+1, p.ELBOW.diameter),
-            zhole(p.SCREW_X, side*p.T8_Y, z-1, p.T8_FACE+p.NUT.grip, p.NUT.diameter),
-        ])
-    for y, h in p.HGH_HOLES:
-        cuts.extend([xhole(a-1, a+p.HGH.grip, y, h, p.HGH.diameter),
-                     xhole(a+p.HGH.grip, b+1, y, h, p.HGH.recess)])
-    cuts.extend(xhole(a-1, b+1, p.TIE_Y, h, p.TIE.diameter) for h in p.TIE_Z)
-    return finish(plate, additions, cuts)
 
 
 def slot_key(z0: float, z1: float) -> Solid:
@@ -329,10 +299,29 @@ def designs() -> dict[str, Solid]:
 
 
 def instances(parts: dict[str, Solid]) -> dict[str, Solid]:
-    return {**parts, 'tabs-2': parts['tabs'].translate((0,p.TAB_Y[1]-p.TAB_Y[0],0))}
+    """Use fresh designs where supplied, otherwise the locked world-coordinate STEP."""
+    installed: dict[str, Solid] = {}
+    for name in p.BED_FACE:
+        if name in parts:
+            installed[name] = parts[name]
+        else:
+            (installed[name],) = import_step(p.PARTS / f'{name}.step').solids()
+    # XCAF coalesces shared geometry into one product, losing one keeper's label.
+    installed['tabs-2'] = deepcopy(installed['tabs']).translate((0, p.TAB_Y[1] - p.TAB_Y[0], 0))
+    return installed
 
 
-def purchased() -> dict[str, Shape]:
+def place_stock(raw: Shape, name: str, matrix: np.ndarray) -> Shape:
+    """Apply the redesign's nut flip to the original FullAsm occurrence once."""
+    shape = transform_shape(raw, matrix)
+    if name == 'T8 Screw nut.stp':
+        # The original lower flange face at SHELF becomes the new upper face.
+        hinge = Axis((p.SCREW_X, 0, p.SHELF), (1, 0, 0))
+        shape = shape.rotate(hinge, 180).translate((0, 0, p.T8_FACE - p.SHELF))
+    return shape
+
+
+def purchased(*, screw_envelope: bool = False) -> dict[str, Shape]:
     """Repeat the audited occurrence transforms, not stale custom geometry."""
     result: dict[str, Shape] = {}
     raw: dict[str, Shape] = {}
@@ -340,6 +329,10 @@ def purchased() -> dict[str, Shape]:
         if (item['is_custom'] and item['file'] != 'Z-Rod-Bearing.stp') or not item['solids']:
             continue
         name = item['file']
+        key = f"{item['idx']:02}-{Path(name).stem}"
+        if screw_envelope and name.startswith('97783A180'):
+            result[key] = zhole(p.SCREW_X, 0, item['bbox_min'][2], item['bbox_max'][2], 2*p.SCREW_R)
+            continue
         if name not in raw:
             raw[name] = import_step(p.CAD/name)
         matrix = np.array(item['matrix'])
@@ -348,7 +341,7 @@ def purchased() -> dict[str, Shape]:
                 matrix[:3,3] = (p.SCREW_X,0,p.ENC_Z.pcb_face)
             else:
                 matrix[:3,3] = (p.ENC_X.pcb_face,p.X_AXIS_Y,p.X_AXIS_Z)
-        shape = transform_shape(raw[name],matrix)
+        shape = place_stock(raw[name], name, matrix)
         if name.startswith('4040 '):
             # Sweep the actual end section with its four corner holes, slot
             # lips and core. No seam or superimposed second extrusion.
@@ -357,7 +350,7 @@ def purchased() -> dict[str, Shape]:
             expected = item['volume_mm3']*(p.POST_TOP-p.POST_BOTTOM)/item['size'][2]
             if not shape.is_valid or not isclose(shape.volume,expected,rel_tol=1e-6):
                 raise ValueError('Extrusion profile does not match the audited 4040')
-        result[f"{item['idx']:02}-{Path(name).stem}"] = shape
+        result[key] = shape
     return result
 
 
@@ -422,22 +415,42 @@ def check_interference(printed: dict[str, Solid], stock: dict[str, Shape]) -> No
         raise ValueError(f'Nominal interference (mm³): {errors}')
 
 
-def main() -> None:
-    p.PARTS.mkdir(exist_ok=True)
-    p.PRINT_PARTS.mkdir(exist_ok=True)
-    parts = designs()
-    for name, solid in parts.items():
-        solid.label = name
-        export_part(name,solid)
+def export_assembly(parts: dict[str, Solid]) -> None:
     printed, stock = instances(parts), purchased()
     check_interference(printed,stock)
     assembly = {**printed,**stock}
     for name, shape in assembly.items():
         shape.label = name
     target = p.ROOT/'redesign_full_asm.step'
-    if not export_step(Compound(children=list(assembly.values())),target):
+    model = Compound(children=list(assembly.values()))
+    if not export_step(model, target):
         raise OSError(target)
-    print(f'Wrote {target} ({len(printed)} printed, {len(stock)} COTS occurrences)')
+    loaded = import_step(target)
+    solids = len(loaded.solids())
+    if (not loaded.is_valid or len(loaded.children) != len(assembly)
+            or {child.label for child in loaded.children} != assembly.keys()
+            or solids != len(model.solids())
+            or not np.allclose(tuple(loaded.bounding_box().size), tuple(model.bounding_box().size), atol=1e-5)
+            or not isclose(loaded.volume, model.volume, rel_tol=1e-6)):
+        raise ValueError(f'{target}: STEP round-trip mismatch')
+    print(f'Wrote {target}: {len(printed)} printed + {len(stock)} COTS, '
+          f'{len(loaded.children)} components, {solids} solids, valid, '
+          f'box={loaded.bounding_box().size}, volume={loaded.volume:.3f} mm³')
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--assembly-only', action='store_true')
+    if parser.parse_args().assembly_only:
+        export_assembly({})
+        return
+    p.PARTS.mkdir(exist_ok=True)
+    p.PRINT_PARTS.mkdir(exist_ok=True)
+    parts = designs()
+    for name, solid in parts.items():
+        solid.label = name
+        export_part(name,solid)
+    export_assembly(parts)
 
 
 if __name__ == '__main__':

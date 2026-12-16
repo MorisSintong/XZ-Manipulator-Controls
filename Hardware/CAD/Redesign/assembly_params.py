@@ -41,7 +41,8 @@ class Joint:
 
 HGH = Joint('M4', 4, 4, 3, 8, 3)
 ELBOW = Joint('M5', 2, 4.8, 5)
-NUT = Joint('M3 direct', 2, 2.8, 2.5)
+NUT = Joint('M3 heat-set', 2, 3.3, 3.0, 4.0, 3.0)  # shank through shoulder, insert from +Z
+M3X10_LENGTH, M3X10_MAX = 10.0, 10.3
 TIE = Joint('M3 through fork', 2, 3, 6)
 FORK = 3.0  # each cheek of the same two joints
 CLAMP = Joint('M4 T-nut', 2, 4, 1.2, 8.2, 2.6)
@@ -54,7 +55,7 @@ MGN = Joint('M3', 4, 3.5, 2, 6, 3)
 PAYLOAD = Joint('M2.5', 4, 2.5, 2, 6, 3)
 CUP = Joint('M3', 3, 3, 3)
 BELT = Joint('M3 direct', 4, 3, 3)
-TAB = Joint('M3', 4, 3.2, 3)
+TAB = Joint('M3', 4, 3.2, 6.8)
 Z_REAR = Joint('M3', 4, 3.5, 1, 5.8, 5.4)
 Z_REAR_STEP = (5.0, 3.6)  # intermediate counterbore before the Ø5.8 seat
 X_REAR = Joint('M3', 4, 3.5, 0.8, 6, 5.4)
@@ -86,8 +87,11 @@ SEAT_D, SEAT_H, BEARING_BORE = 22.1, 7.0, 10.0
 SHELF = 10.460157
 ELBOW_Z = SHELF + ELBOW.grip
 ELBOW_X, ELBOW_Y = 64.0, 21.5
-T8_FACE = SHELF + 3.5
-T8_FLANGE, T8_SHAFT, T8_Y = 22.2, 10.4, 8.0
+T8_THICKNESS, T8_COLLAR = 3.5, 1.5
+T8_FACE = SHELF + 18.5 + T8_THICKNESS  # flipped flange, long barrel down
+T8_INSERT = T8_FACE + NUT.grip
+T8_TOP = T8_INSERT + NUT.depth
+T8_FLANGE, T8_SHAFT, T8_BORE, T8_Y = 22.2, 10.4, 8.5, 8.0
 HGH_X = 48.0
 HGH_HALF = 17.0
 HGH_HOLES = tuple(product((-13.0, 13.0), (27.46, 53.46)))
@@ -149,6 +153,16 @@ ENC_Z = Encoder(Z_END, Z_MAGNET, Z_SEAT_ORIG, Z_REAR, Z_BOARD)
 ENC_X = Encoder(X_END, X_MAGNET, X_SEAT_ORIG, X_REAR, X_BOARD)
 
 # Outward face placed against bed; e.g. -X means build from low X to high X.
+# Only installed designs belong here. Theta-FitCoupon is a bench gauge.
+THETA_BED_FACE = {
+    'Theta-Cartridge': '+Z',
+    'Theta-FillerPlate': '+Z',
+    'Theta-Barrel': '+Z',
+    'Theta-Retainer': '-Z',
+    'Theta-SpindleGear': '+Z',
+    'Theta-HexClamp': '-Z',
+    'Theta-Pinion': '-Z',
+}
 BED_FACE = {
     'ZGantry': '-X',
     'Z-StepperMount': '+Z',
@@ -160,4 +174,5 @@ BED_FACE = {
     'Encoder-Housing-x': '-X',
     'X-Idler-Housing': '+Y',
     'X-Idler-Slider': '+Y',
+    **THETA_BED_FACE,
 }

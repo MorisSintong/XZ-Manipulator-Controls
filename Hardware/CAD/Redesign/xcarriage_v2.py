@@ -228,7 +228,11 @@ def _gauge(body: Solid, cap: Solid) -> None:
     assert PILOT_DEPTH - INSERT_LEN >= 0.8 and _near(STOP - PILOT_DEPTH - FLOOR, p.WALL)
     assert ROOF - VALLEY >= BACKING + TOOTH_H and ROOF - VALLEY - HEIGHT >= BACKING
     assert _near(ROOF - NOMINAL, 1.2)
-    assert _near(cap.bounding_box().min.Z, ROOF)
+    bounds = cap.bounding_box()
+    assert _near(bounds.min.Z, ROOF)
+    grip = bounds.max.Z - STOP
+    assert p.M3X10_LENGTH - grip >= INSERT_LEN
+    assert grip + PILOT_DEPTH - p.M3X10_MAX >= 0.5 - 1e-5
     bores = [f for f in body.faces().filter_by(GeomType.CYLINDER)
              if f.radius is not None and _near(f.radius, PILOT_D / 2)]
     for x, y in product(PILOT_X, p.TAB_Y):

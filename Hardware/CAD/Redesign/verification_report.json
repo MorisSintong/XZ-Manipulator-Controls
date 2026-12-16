@@ -4,8 +4,8 @@
       "step": "ZGantry.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 23742.9,
-      "mass_pla_plus_g": 29.44,
+      "vol_mm3": 22409.8,
+      "mass_pla_plus_g": 27.79,
       "bbox_min": [
         48.0,
         -30.0,
@@ -17,7 +17,7 @@
         60.44
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 23744.1
+      "stl_vol_mm3": 22410.8
     },
     "Z-StepperMount.stp": {
       "step": "Z-StepperMount.step",
@@ -95,24 +95,24 @@
       "stl_watertight": true,
       "stl_vol_mm3": 28186.9
     },
-    "Encoder-Housing-x.stp": {
-      "step": "Encoder-Housing-x.step",
+    "tabs.stp": {
+      "step": "tabs.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 14352.5,
-      "mass_pla_plus_g": 17.8,
+      "vol_mm3": 1853.3,
+      "mass_pla_plus_g": 2.3,
       "bbox_min": [
-        12.98,
-        -87.8,
-        2.94
+        74.0,
+        75.43,
+        39.8
       ],
       "bbox_max": [
-        32.58,
-        -29.52,
-        50.3
+        96.0,
+        88.03,
+        49.2
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 14352.3
+      "stl_vol_mm3": 1853.2
     },
     "Encoder-Housing-z.stp": {
       "step": "Encoder-Housing-z.step",
@@ -133,24 +133,24 @@
       "stl_watertight": true,
       "stl_vol_mm3": 14394.0
     },
-    "tabs.stp": {
-      "step": "tabs.step",
+    "Encoder-Housing-x.stp": {
+      "step": "Encoder-Housing-x.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 901.0,
-      "mass_pla_plus_g": 1.12,
+      "vol_mm3": 14352.5,
+      "mass_pla_plus_g": 17.8,
       "bbox_min": [
-        74.0,
-        75.43,
-        39.8
+        12.98,
+        -87.8,
+        2.94
       ],
       "bbox_max": [
-        96.0,
-        88.03,
-        45.4
+        32.58,
+        -29.52,
+        50.3
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 901.0
+      "stl_vol_mm3": 14352.3
     },
     "X-Idler-Housing.step": {
       "step": "X-Idler-Housing.step",
@@ -189,14 +189,147 @@
       ],
       "stl_watertight": true,
       "stl_vol_mm3": 6130.2
+    },
+    "Theta-Cartridge.step": {
+      "step": "Theta-Cartridge.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 6892.8,
+      "mass_pla_plus_g": 8.55,
+      "bbox_min": [
+        127.0,
+        75.89,
+        -9.44
+      ],
+      "bbox_max": [
+        170.09,
+        119.75,
+        2.96
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 6891.9
+    },
+    "Theta-FillerPlate.step": {
+      "step": "Theta-FillerPlate.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 946.0,
+      "mass_pla_plus_g": 1.17,
+      "bbox_min": [
+        140.1,
+        85.43,
+        5.96
+      ],
+      "bbox_max": [
+        162.7,
+        108.03,
+        9.56
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 945.8
+    },
+    "Theta-Barrel.step": {
+      "step": "Theta-Barrel.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 8660.8,
+      "mass_pla_plus_g": 10.74,
+      "bbox_min": [
+        127.0,
+        75.89,
+        -26.64
+      ],
+      "bbox_max": [
+        170.4,
+        119.75,
+        -9.44
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 8660.8
+    },
+    "Theta-Retainer.step": {
+      "step": "Theta-Retainer.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 1902.9,
+      "mass_pla_plus_g": 2.36,
+      "bbox_min": [
+        127.0,
+        75.89,
+        -29.64
+      ],
+      "bbox_max": [
+        170.4,
+        119.75,
+        -26.64
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 1902.8
+    },
+    "Theta-SpindleGear.step": {
+      "step": "Theta-SpindleGear.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 7426.8,
+      "mass_pla_plus_g": 9.21,
+      "bbox_min": [
+        135.4,
+        80.77,
+        -41.84
+      ],
+      "bbox_max": [
+        167.4,
+        112.69,
+        -4.04
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 7421.8
+    },
+    "Theta-HexClamp.step": {
+      "step": "Theta-HexClamp.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 2648.3,
+      "mass_pla_plus_g": 3.28,
+      "bbox_min": [
+        133.29,
+        83.93,
+        -41.24
+      ],
+      "bbox_max": [
+        164.2,
+        114.44,
+        -26.64
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 2647.9
+    },
+    "Theta-Pinion.step": {
+      "step": "Theta-Pinion.step",
+      "is_valid": true,
+      "solids": 1,
+      "vol_mm3": 3938.2,
+      "mass_pla_plus_g": 4.88,
+      "bbox_min": [
+        115.76,
+        103.41,
+        -8.84
+      ],
+      "bbox_max": [
+        147.68,
+        135.41,
+        2.56
+      ],
+      "stl_watertight": true,
+      "stl_vol_mm3": 3935.6
     }
   },
   "extremes": {
+    "Nominal": [],
     "X_min_Z_min": [],
     "X_max_Z_min": [],
     "X_min_Z_max": [],
-    "X_max_Z_max": [],
-    "Nominal": []
+    "X_max_Z_max": []
   },
   "sensor_drive": {
     "z_as5600_pcb_center": [

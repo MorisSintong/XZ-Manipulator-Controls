@@ -42,13 +42,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 from Hardware.CAD.Redesign import assembly_params as p
 from Hardware.CAD.Redesign import encoders_v2 as enc
+from Hardware.CAD.Redesign import theta_head_v2 as theta
 from Hardware.CAD.Redesign import xcarriage_v2 as car
 from Hardware.CAD.Redesign import xidler_v2 as idle
 from Hardware.CAD.Redesign import xstepper_v2 as drive
 from Hardware.CAD.Redesign import zstepper_v2 as base
 from Hardware.CAD.Redesign import ztop_v2 as top
-from Hardware.CAD.Redesign.audit_baseline import transform_shape
-from Hardware.CAD.Redesign.build_redesign import box, xhole, zhole
+from Hardware.CAD.Redesign.build_redesign import box, place_stock, xhole, zhole
 
 
 class Occurrence(TypedDict):
@@ -82,7 +82,7 @@ def stock(index: int) -> Shape:
     elif index == 8:
         m[:3, 3] = (p.ENC_X.pcb_face, p.X_AXIS_Y, p.X_AXIS_Z)
     raw = import_step(p.CAD / entry['file'])
-    mate = transform_shape(raw, m)
+    mate = place_stock(raw, entry['file'], m)
     assert len(mate.solids()) == entry['solids'], entry['file']
     return mate
 
@@ -281,14 +281,15 @@ def z_top() -> list[View]:
 
 
 def gantry() -> list[View]:
-    v = View('Saddle  /  T8 nut', (0.34, -1, 0.43))
+    v = View('Saddle  /  T8 barrel down', (0.55, -1, 0.46))
     v.bought(23, (-53, 0, 0))
     v.printed('ZGantry')
-    v.bought(19, (0, 0, -33), BRONZE)
+    v.bought(19, (0, 0, -47), BRONZE)
     for y, z in p.HGH_HOLES:
         v.fastening((p.HGH_X-53, y, z), X, 103, 4, 8)
     for s in p.SIGNS:
-        v.fastening((p.SCREW_X, s*p.T8_Y, p.T8_FACE), NZ, 60, 3, 6)
+        v.fastening((p.SCREW_X, s*p.T8_Y, p.T8_TOP), Z, 39, 3, kind='insert')
+        v.fastening((p.SCREW_X, s*p.T8_Y, p.T8_FACE-p.T8_THICKNESS), NZ, 78, 3, p.M3X10_LENGTH)
     e = View('Elbows  /  boom', (-0.55, -1, 0.55))
     e.section(15, -30, 43, (45, 0, 0))
     for s, idx in zip(p.SIGNS, (17, 16)):
@@ -323,7 +324,7 @@ def carriage() -> list[View]:
         for x in car.PILOT_X:
             origin = (x, y, car.STOP)
             v.fastening(origin, Z, 30, 3, kind='insert')
-            v.fastening(origin, Z, 99, 3, 6)
+            v.fastening(origin, Z, 99, 3, p.M3X10_LENGTH)
     return [v]
 
 
@@ -346,6 +347,61 @@ def tensioner() -> list[View]:
     v.fastening((idle.SOCKET, y, idle.Z), NX, 55, 5, idle.AXLE_LENGTH)
     v.fastening((idle.RIGHT-idle.NUT_DEPTH, y, idle.Z), X, 33, 5, kind='nut')
     return [v]
+
+
+def theta_head() -> list[View]:
+    # Work in the head's datum: Z=0 at the deck underside, +X toward the motor.
+    stock_parts = theta.hardware()
+    prints = {name.removeprefix('Theta-'): theta.local(import_step(p.PARTS / f'{name}.step'))
+              for name in p.THETA_BED_FACE}
+    deck = View('X-Carriage v2  /  cartridge and six inserts', (0.92, -1, 0.34))
+    deck.add(stock_parts['Carriage'], 'X-Carriage', PRINT)
+    deck.add(prints['FillerPlate'], 'FillerPlate', PRINT, (0, 0, 16))
+    deck.add(prints['Cartridge'], 'Cartridge', PRINT, (0, 0, -26))
+    for x, y in theta.BOLTS:
+        deck.fastening((x, y, -26), Z, 13, 3, kind='insert')
+        deck.fastening((x, y, -26), Z, 71, 3, theta.CAP_SCREW)
+    for x, y in theta.POSTS:
+        deck.fastening((x, y, theta.BARREL_TOP-26), NZ, 16, 3, kind='insert')
+
+    stack = View('Spindle gear  /  barrel, 2 × 6804 and retainer', (-0.45, -1, 0.35), (1, -0.45, 0))
+    stack.add(prints['SpindleGear'], 'SpindleGear', MOVING, (0, 0, 51))
+    stack.add(prints['Barrel'], 'Barrel', PRINT)
+    for i, dz in enumerate((-29, -43)):
+        for label, color in (('Inner', STEEL), ('Outer', GREY), ('Seals', DARK)):
+            key = f'{label} {i}'
+            stack.add(stock_parts[key], key, color, (0, 0, dz))
+    stack.add(prints['Retainer'], 'Retainer', PRINT, (0, 0, -62))
+    stack.lines.append(((0, 0, theta.GEAR_TOP+51), (0, 0, theta.RING_END-62)))
+    for x, y in theta.POSTS:
+        stack.fastening((x, y, theta.BARREL_TOP), NZ, 139+theta.BARREL_TOP, 3, theta.BARREL_SCREW)
+
+    vacuum = View('Ø6 hose  /  hex clamp, MPCF 06-01 and VASB-15', (1, -0.55, 0.28), (0.55, 1, 0))
+    vacuum.add(prints['HexClamp'], 'HexClamp', MOVING)
+    blue = (0.15, 0.43, 0.78)
+    for name, dz, color in (('PU', 24, (0.18, 0.71, 0.76)), ('MPCF', -42, BRONZE),
+                            ('Release', -42, blue), ('Festo', -57, BRONZE), ('Bellows', -57, blue)):
+        vacuum.add(stock_parts[name], name, color, (0, 0, dz))
+    vacuum.lines.append(((0, 0, theta.SEAL-57), (0, 0, theta.DECK+24)))
+
+    motor = View('HANPOSE 28HD1411  /  shaft and pinion', (1, -0.52, 0.33), (0.52, 1, 0))
+    for i, color in enumerate((GREY, DARK, GREY)):
+        motor.add(stock_parts[f'Motor {i}'], f'Motor {i}', color)
+    motor.add(stock_parts['Shaft'], 'Shaft', STEEL)
+    for i in range(4):
+        screw = stock_parts[f'Motor screw {i}']
+        motor.add(screw, 'M2.5 × 6', DARK, (0, 0, -21))
+        center = screw.bounding_box().center()
+        motor.lines.append(((center.X, center.Y, theta.DECK), (center.X, center.Y, -18)))
+    motor.add(prints['Pinion'], 'Pinion', MOVING, (0, 0, -38))
+    motor.lines.append(((theta.DISTANCE, 0, 0), (theta.DISTANCE, 0, theta.GEAR_END-38)))
+    for view, key, dz in ((vacuum, 'Hex', 0), (motor, 'Pin', -38)):
+        screw = stock_parts[key + ' screw']
+        view.add(screw, key + ' screw', DARK, (0, -34, dz))
+        view.add(stock_parts[key + ' nut'], key + ' nut', STEEL, (0, 22, dz))
+        center = screw.bounding_box().center()
+        view.lines.append(((center.X, -34, center.Z+dz), (center.X, 22, center.Z+dz)))
+    return [deck, stack, vacuum, motor]
 
 
 def coords(vec: Vector) -> str:
@@ -406,6 +462,7 @@ STAGES = (
     ('z_gantry_x_drive', gantry),
     ('x_carriage_belt', carriage),
     ('x_idler', tensioner),
+    ('theta_head', theta_head),
 )
 
 
