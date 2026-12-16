@@ -31,14 +31,16 @@ MOTOR, BEVEL, SLIP = 21.2, 4.24, 0.18
 SKIRT, THICKNESS = 11.6, 2.3
 OUTER = MOTOR + SLIP + THICKNESS
 CORNER, BREAK, LEAD = 3.5, 0.8, 0.3
+RIM_BREAK = p.LAYER
 CHAMBER, DECK, BASE = 19.1, 2.0, -8.0
 FLOOR = BASE + DECK
 BOSS, BLEND = 6.6, 0.9
 PIN_D, PIN_HEIGHT = 3.35, 1.4
 PCB_BOSS, PCB_CLEARANCE, PCB_INSERT_LENGTH = 7.8, 3.4, 3.0
 PCB_SCREW_LENGTH, WAFER_D, WAFER_HEIGHT = 6.0, 6.0, 0.8
-SOCKET, SOCKET_RADIUS = 7.2, 1.3
-EXIT, WINDOW, SPAN = 13.3, 5.6, 11.2
+SOCKET, SOCKET_RADIUS = 12.8, 2.0
+EXIT, WINDOW, SPAN, EXIT_RADIUS = 17.7, 6.5, 18.0, 2.5
+XHP_WIDTH, XHP_SPAN = 5.7, 12.3  # JST XHP-4 including the flange
 SLIT, ROOT, RELIEF = 1.6, 14.4, 1.8
 # Install the insert from the outside (-X), screw in from +X. The last
 # 1.8 mm of the insert ear is a clearance bore, not an unsupported shoulder.
@@ -66,6 +68,10 @@ def _blank() -> Solid:
     shell = shell.fillet(CORNER, shell.edges().filter_by(Axis.Z))
     rim = [e for e in shell.edges() if _near(e.center().Z, BASE)]
     shell = shell.chamfer(BREAK, None, rim)
+    # Preserve the full ear edge break. Limit the skirt chamfer to one
+    # layer so even the rounded corners clear the sharp motor lead-in.
+    top = [e for e in shell.edges() if _near(e.center().Z, SKIRT)]
+    skirt = shell.chamfer(RIM_BREAK, None, top)
     # A tangent 45° buttress carries the ears out from the back cap. The
     # rounded nose is above the bed, leaving a broad flat for each tool.
     profile = [(OUTER - 1, HEEL - 1), (TOE, HEEL + TOE - OUTER),
@@ -75,10 +81,11 @@ def _blank() -> Solid:
     ear = ear.fillet(CORNER, [e for e in ear.edges().filter_by(Axis.X) if _near(e.center().Y, TOE)])
     shell, = shell.fuse(ear).clean().solids()
     roots = [e for e in shell.edges().filter_by(Axis.Z) if _near(e.center().Y, OUTER)
-             and abs(e.center().X) < SOCKET]
+             and (_near(e.center().X, -INSERT) or _near(e.center().X, HEAD))]
     shell = shell.fillet(ROOT_RADIUS, roots)
     rim = [e for e in shell.edges() if _near(e.center().Z, SKIRT) and e.center().Y < 0]
     shell, = shell.chamfer(BREAK, None, rim).solids()
+    shell, = shell.fuse(skirt).clean().solids()
     return shell
 
 
@@ -109,7 +116,7 @@ def _collar() -> Solid:
     shell, = shell.cut(jst).clean().solids()
     mouth = [e for e in shell.edges().filter_by(Axis.X) if _near(e.center().Z, SKIRT)
              and _near(abs(e.center().Y), SOCKET)]
-    shell = shell.fillet(2, mouth)
+    shell = shell.fillet(SOCKET_RADIUS, mouth)
     # The slit continues through the cap to a circular strain relief rather
     # than ending in a sharp notch at the base of an otherwise rigid ring.
     slit = box(-SLIT / 2, SLIT / 2, ROOT, TOE + 1, BASE - 1, SKIRT + 1)
@@ -129,6 +136,13 @@ def _sites(x_axis: bool, *, locating: bool) -> list[tuple[float, float]]:
     return [(-v, u) if x_axis else (u, v) for u, v in p.PCB_PADS if (u * v > 0) == locating]
 
 
+def _exit_box(x_axis: bool, width: float, span: float) -> Solid:
+    # Continue through the chamber shoulder up to the motor bore. A blind
+    # cut here would leave a roof across the outboard part of the plug path.
+    path = box(-EXIT - width / 2, -EXIT + width / 2, -span / 2, span / 2, BASE - 1, SKIRT + 1)
+    return path.rotate(Axis.Z, 90) if x_axis else path
+
+
 def _board(x_axis: bool) -> Solid:
     cfg = p.ENC_X if x_axis else p.ENC_Z
     seat = cfg.seat - cfg.end
@@ -142,17 +156,24 @@ def _board(x_axis: bool) -> Solid:
     shell = shell.fillet(BLEND, roots)
     # The four actual 2.54-pitch SDA/SCL/power vias are on the -X side of
     # the board. Exit axially just outside this edge, clear of all four pads.
-    exit_slot = box(-EXIT - WINDOW / 2, -EXIT + WINDOW / 2, -SPAN / 2, SPAN / 2, BASE - 1, FLOOR + 1)
-    exit_slot = exit_slot.fillet(2, exit_slot.edges().filter_by(Axis.Z))
-    if x_axis:
-        exit_slot = exit_slot.rotate(Axis.Z, 90)
+    path = _exit_box(x_axis, WINDOW, SPAN)
+    exit_slot = path.fillet(EXIT_RADIUS, path.edges().filter_by(Axis.Z))
+    for sites, diameter in ((locators, BOSS), (screws, PCB_BOSS)):
+        for u, v in sites:
+            assert exit_slot.distance_to((u, v, FLOOR)) >= diameter / 2 + BLEND + p.WALL
+    assert exit_slot.distance_to((0, ROOT, FLOOR)) >= RELIEF + LEAD + p.WALL
     # Sink M3×3×4.5 inserts flush from the seat. A smaller through bore
     # clears the screw tip and gives displaced plastic somewhere to go.
     drills = [zhole(u, v, BASE - 1, seat + 1, PCB_CLEARANCE) for u, v in screws]
     drills.extend(zhole(u, v, FLOOR, seat + 1, PILOT) for u, v in screws)
     shell, = shell.cut(exit_slot, *drills).clean().solids()
+    shoulders = [e for e in shell.edges().filter_by(Axis.Z)
+                 if _near(e.center().Y if x_axis else e.center().X, -CHAMBER)
+                 and abs(e.center().X if x_axis else e.center().Y) < SPAN / 2]
+    assert len(shoulders) == 2
+    shell = shell.fillet(ROOT_RADIUS, shoulders)
     edges = [e for e in shell.edges().filter_by(GeomType.CIRCLE)
-             if _near(e.center().Z, BASE) and (_near(e.radius, 2) or _near(e.radius, PCB_CLEARANCE / 2))]
+             if _near(e.center().Z, BASE) and (_near(e.radius, EXIT_RADIUS) or _near(e.radius, PCB_CLEARANCE / 2))]
     shell, = shell.chamfer(LEAD, None, edges).solids()
     pins = [zhole(u, v, seat, seat + PIN_HEIGHT, PIN_D) for u, v in locators]
     shell, = shell.fuse(*pins).clean().solids()
@@ -215,6 +236,16 @@ def _check_features(part: Solid, x_axis: bool) -> None:
     local = (part.translate((-p.X_END, -p.X_AXIS_Y, -p.X_AXIS_Z)).rotate(Axis.Y, -90).rotate(Axis.Z, 180)
              if x_axis else part.translate((-p.SCREW_X, 0, -p.Z_END)))
     assert _near(local.bounding_box().size.Z, SKIRT - BASE)
+    plug = _exit_box(x_axis, XHP_WIDTH, XHP_SPAN)
+    assert local.distance_to(plug) >= p.FIT
+    assert OUTER - BREAK - (EXIT + WINDOW / 2 + LEAD) >= p.WALL
+    rim = [e for e in local.edges().filter_by(Axis.Y) if _near(e.center().Z, SKIRT)]
+    lands = [e for e in rim if _near(e.center().X, OUTER - RIM_BREAK)]
+    inside = [e for e in rim if _near(e.center().X, MOTOR + SLIP + LEAD)]
+    corners = [e for e in local.edges().filter_by(GeomType.CIRCLE)
+               if _near(e.center().Z, SKIRT) and _near(e.radius, CORNER - RIM_BREAK)]
+    assert len(lands) == len(inside) == 2 and min(e.length for e in lands) >= p.WALL
+    assert min(arc.distance_to(edge) for arc in corners for edge in inside) >= p.WALL
     cylinders = local.faces().filter_by(GeomType.CYLINDER)
     seat = cfg.seat - cfg.end
     for locating, diameter, bottom, top in (
