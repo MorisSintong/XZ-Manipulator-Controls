@@ -32,7 +32,8 @@ HEAD_R, CAMBER, CAP_R = 19.5, 1.15, 95.0
 NOSE_R, RAIL_R = 15.9, 1.65
 CORNER, BREAK, LEAD = 4.0, 0.8, 0.5
 BRIDGE_X, BRIDGE_Y = p.SCREW_X + 9.6, 12.55
-COLLAR_DEPTH = p.T8_COLLAR + 2 * p.FIT
+COLLAR_DEPTH = p.T8_COLLAR + p.FIT
+SETTING_D = 5.6  # Ø5.2 setting tool plus radial fit allowance
 ACCESS_R = p.HGH.recess / 2 + LEAD
 RUNOUT_SLOPE, RUNOUT_R = 0.22, 2.0
 # The actual 2020 castings have two 4 mm wide, 1 mm proud indexing feet.
@@ -150,7 +151,9 @@ def _insert_pilot(y: float) -> Solid:
     profile = Face(Wire.make_polygon([(x - tangent, y - half, z), (x - reach, y, z),
                                       (x - tangent, y + half, z)]))
     pilot = _passage(y, z, p.NUT.recess, p.NUT.depth)
-    tool, = pilot.fuse(Solid.extrude(profile, (0, 0, p.NUT.depth))).clean().solids()
+    # Recess only the insert seats, leaving the bridge and both side ribs full height.
+    setting = _passage(y, p.T8_INSERT_FACE, SETTING_D, p.T8_TOP - p.T8_INSERT_FACE)
+    tool, = pilot.fuse(Solid.extrude(profile, (0, 0, p.NUT.depth)), setting).clean().solids()
     return tool
 
 
@@ -197,13 +200,18 @@ def gantry() -> Solid:
     seats = [e for e in part.edges().filter_by(GeomType.CIRCLE) if _near(e.center().Z, BASE)
              and (_near(e.radius, p.T8_FLANGE / 2) or _near(e.radius, p.ELBOW.diameter / 2))]
     part, = part.chamfer(LEAD, None, seats).solids()
-    stack = p.T8_THICKNESS + p.NUT.grip + p.NUT.depth
-    assert _near(p.M3X10_LENGTH - stack, 0.5)
+    seat = p.T8_FACE - p.T8_THICKNESS
+    grip = p.T8_INSERT - seat
+    assert p.NUT.grip >= max(p.WALL, COLLAR_DEPTH)
+    assert BRIDGE_Y - p.T8_Y - SETTING_D / 2 >= p.WALL
+    assert min(p.NUT.depth, p.M3X8_MIN - grip) >= 2.5 - 1e-5
+    assert seat + p.M3X10_MAX + 0.5 < HEAD
     for sign in p.SIGNS:
         y = sign*p.T8_Y
-        # The insert tool must reach the entire top face from above.
-        gauge = _drill(p.SCREW_X, y, p.T8_TOP, 6, HEAD - p.T8_TOP, entrance=0)
-        assert not part.intersect(gauge)
+        # The setting tool and longer screw both exit through the open pocket.
+        gauge = _drill(p.SCREW_X, y, p.T8_INSERT_FACE, SETTING_D - 2 * p.FIT,
+                       HEAD - p.T8_INSERT_FACE, entrance=0)
+        assert not part.intersect(gauge).solids()
         # Both diameters must pass their entire design depth, with solid
         # shoulder stock between the shank and the nominal pilot diameter.
         shank = _passage(y, p.T8_FACE, p.NUT.diameter, p.NUT.grip)

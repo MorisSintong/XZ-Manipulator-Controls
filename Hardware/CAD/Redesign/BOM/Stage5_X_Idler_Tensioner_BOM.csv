@@ -1,0 +1,10 @@
+Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
+Stage 5,Print,X-Idler-Housing,1,+Y,24.37,parts/X-Idler-Housing.stl,End-stop body on +Y boom tip (Y=270)
+Stage 5,Print,X-Idler-Slider,1,+Y,7.60,parts/X-Idler-Slider.stl,Anti-twist clevis with captive M4 & M5 traps
+Stage 5,Screw,M4x8 SHCS,2,,,,X-Idler-Housing to 2020 boom -X slot
+Stage 5,Screw,M4x25 SHCS,1,,,,Belt tension adjuster (+Y end wall -> slider heel)
+Stage 5,Screw,M5x20 SHCS,1,,,,20T GT2 idler axle through clevis cheeks
+Stage 5,Hex nut,DIN 934 M4 (7 mm AF),1,,,,X-Idler-Slider heel pocket
+Stage 5,Hex nut,"DIN 934 M5 (8 mm AF, 4 mm thick)",1,,,,X-Idler-Slider +X axle trap
+Stage 5,T-nut,M4 T-nut (2020 V-slot),2,,,,Boom -X slot tip
+Stage 5,COTS,20T GT2 toothed idler pulley,1,,,,"Ø5 mm bore, 8.5 mm hub width, Ø18 mm flanges"

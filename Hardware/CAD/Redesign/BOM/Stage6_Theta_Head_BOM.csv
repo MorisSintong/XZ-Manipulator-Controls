@@ -1,0 +1,20 @@
+Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
+Stage 6,Bench,Theta-FitCoupon,1,-Z,4.00,parts/Theta-FitCoupon.stl,Bench-only test coupon; print first to verify fits
+Stage 6,Print,Theta-Cartridge,1,+Z,8.55,parts/Theta-Cartridge.stl,Under-deck stationary frame (6x brass inserts)
+Stage 6,Print,Theta-FillerPlate,1,+Z,1.17,parts/Theta-FillerPlate.stl,Top flanged deck pilot washer
+Stage 6,Print,Theta-Barrel,1,+Z,10.74,parts/Theta-Barrel.stl,Dual 6804 outer-race bearing housing
+Stage 6,Print,Theta-Retainer,1,-Z,2.36,parts/Theta-Retainer.stl,Lower bearing race clamp ring
+Stage 6,Print,Theta-SpindleGear,1,+Z,9.21,parts/Theta-SpindleGear.stl,Integral 30T Mod-1 gear + Ø20 split AF14 hex sleeve
+Stage 6,Print,Theta-HexClamp,1,-Z,3.28,parts/Theta-HexClamp.stl,Split clamp ring locking MPCF 06-01 hex flats
+Stage 6,Print,Theta-Pinion,1,-Z,4.88,parts/Theta-Pinion.stl,30T Mod-1 split-clamp motor pinion (Ø5 shaft)
+Stage 6,Screw,M2.5x6 SHCS,4,,,,HANPOSE 28HD1411 NEMA 11 to X-Carriage deck
+Stage 6,Screw,M3x10 SHCS,3,,,,Theta-FillerPlate + deck into Theta-Cartridge
+Stage 6,Screw,M3x12 SHCS,2,,,,Theta-Pinion (x1) + Theta-HexClamp (x1)
+Stage 6,Screw,M3x25 SHCS,3,,,,Theta-Retainer + Theta-Barrel into cartridge posts
+Stage 6,Hex nut,DIN 934 M3 (5.5 mm AF),2,,,,Theta-Pinion (x1) + Theta-HexClamp (x1)
+Stage 6,Insert,M3x3.0x4.5 brass heat-set insert,6,,,,Theta-Cartridge (3x top deck + 3x lower posts)
+Stage 6,COTS,HANPOSE 28HD1411 NEMA 11 stepper motor,1,,,,"28x28x28, Ø5x15 mm shaft, Ø22 pilot, 23x23 M2.5"
+Stage 6,COTS,6804-2RS or 6804-ZZ ball bearing,2,,,,20 ID x 32 OD x 7 mm (matched pair)
+Stage 6,COTS,MPCF 06-01 push-in pneumatic fitting,1,,,,"Ø6 tube, G1/8 female, AF14 hex, 28 mm overall"
+Stage 6,COTS,FESTO VASB-15-1/8-PUR-B (1395671) cup,1,,,,G1/8 male vacuum suction cup (Ø15 bellows)
+Stage 6,COTS,Ø6 mm OD PU pneumatic tubing,1,,,,Flexible service loop (+/-180 deg + unwind)

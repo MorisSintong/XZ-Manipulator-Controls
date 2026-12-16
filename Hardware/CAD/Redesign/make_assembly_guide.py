@@ -288,7 +288,7 @@ def gantry() -> list[View]:
     for y, z in p.HGH_HOLES:
         v.fastening((p.HGH_X-53, y, z), X, 103, 4, 8)
     for s in p.SIGNS:
-        v.fastening((p.SCREW_X, s*p.T8_Y, p.T8_TOP), Z, 39, 3, kind='insert')
+        v.fastening((p.SCREW_X, s*p.T8_Y, p.T8_INSERT_FACE), Z, 39, 3, kind='insert')
         v.fastening((p.SCREW_X, s*p.T8_Y, p.T8_FACE-p.T8_THICKNESS), NZ, 78, 3, p.M3X10_LENGTH)
     e = View('Elbows  /  boom', (-0.55, -1, 0.55))
     e.section(15, -30, 43, (45, 0, 0))

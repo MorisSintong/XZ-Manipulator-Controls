@@ -1,0 +1,9 @@
+Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
+Stage 4,Print,X-Carriage,1,-Y,37.06,parts/X-Carriage.stl,MGN12H 20x20 pattern + integral GT2 rack with raised stop lands
+Stage 4,Print,tabs,2,+Z,1.93,parts/tabs.stl,5.0 mm grip hard-stop keeper caps for M3x8 or M3x10 SHCS
+Stage 4,Screw,M3x6 SHCS,4,,,,X-Carriage to MGN12H linear block
+Stage 4,Screw,M3x8 or M3x10 SHCS,4,,,,2x tabs keepers to X-Carriage belt shelf
+Stage 4,Insert,M3x3.0x4.5 brass heat-set insert,4,,,,"X-Carriage belt shelf (X=77.5/92.5, Y=81.73/111.73)"
+Stage 4,COTS,MGN12 linear rail,1,,,,"300 mm long, +X face of 2020 boom"
+Stage 4,COTS,MGN12H long linear carriage block,1,,,,20x20 mm M3 mounting pattern
+Stage 4,COTS,GT2 timing belt (2 mm pitch x 6 mm wide),1,,,,"Open-ended run; clamp teeth-down, tension via Stage 5"

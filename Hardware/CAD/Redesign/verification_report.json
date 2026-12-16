@@ -4,8 +4,8 @@
       "step": "ZGantry.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 22409.8,
-      "mass_pla_plus_g": 27.79,
+      "vol_mm3": 22371.2,
+      "mass_pla_plus_g": 27.74,
       "bbox_min": [
         48.0,
         -30.0,
@@ -17,7 +17,7 @@
         60.44
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 22410.8
+      "stl_vol_mm3": 22372.2
     },
     "Z-StepperMount.stp": {
       "step": "Z-StepperMount.step",
@@ -80,8 +80,8 @@
       "step": "X-Carriage.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 28184.1,
-      "mass_pla_plus_g": 34.95,
+      "vol_mm3": 29891.1,
+      "mass_pla_plus_g": 37.06,
       "bbox_min": [
         73.2,
         74.53,
@@ -93,14 +93,14 @@
         44.57
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 28186.9
+      "stl_vol_mm3": 29894.0
     },
     "tabs.stp": {
       "step": "tabs.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 1853.3,
-      "mass_pla_plus_g": 2.3,
+      "vol_mm3": 1553.3,
+      "mass_pla_plus_g": 1.93,
       "bbox_min": [
         74.0,
         75.43,
@@ -109,17 +109,17 @@
       "bbox_max": [
         96.0,
         88.03,
-        49.2
+        49.57
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 1853.2
+      "stl_vol_mm3": 1553.2
     },
     "Encoder-Housing-z.stp": {
       "step": "Encoder-Housing-z.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 14394.2,
-      "mass_pla_plus_g": 17.85,
+      "vol_mm3": 13850.4,
+      "mass_pla_plus_g": 17.17,
       "bbox_min": [
         37.32,
         -23.68,
@@ -131,14 +131,14 @@
         -138.4
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 14394.0
+      "stl_vol_mm3": 13850.2
     },
     "Encoder-Housing-x.stp": {
       "step": "Encoder-Housing-x.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 14352.5,
-      "mass_pla_plus_g": 17.8,
+      "vol_mm3": 13808.7,
+      "mass_pla_plus_g": 17.12,
       "bbox_min": [
         12.98,
         -87.8,
@@ -150,7 +150,7 @@
         50.3
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 14352.3
+      "stl_vol_mm3": 13808.6
     },
     "X-Idler-Housing.step": {
       "step": "X-Idler-Housing.step",

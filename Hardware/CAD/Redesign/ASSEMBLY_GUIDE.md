@@ -15,13 +15,13 @@ Use PLA+, **0.4 mm nozzle, 0.2 mm layers, 4 walls, 0 supports**. Use the bed-ori
 | Check | Design | Qty | `BED_FACE` | PLA+ g each | Stage |
 |---|---|---:|:---:|---:|:---:|
 | ☐ | `Z-StepperMount` | 1 | +Z | 54.58 | 1 |
-| ☐ | `Encoder-Housing-z` | 1 | −Z | 17.85 | 1 |
+| ☐ | `Encoder-Housing-z` | 1 | −Z | 17.18 | 1 |
 | ☐ | `ZaxisTopMount` | 1 | +Z | 37.20 | 2 |
-| ☐ | `ZGantry` | 1 | −X | 27.79 | 2–3 |
+| ☐ | `ZGantry` | 1 | −X | 27.74 | 2–3 |
 | ☐ | `X-StepperMount` | 1 | +Z | 17.86 | 3 |
-| ☐ | `Encoder-Housing-x` | 1 | −X | 17.80 | 3 |
-| ☐ | `X-Carriage` | 1 | −Y | 34.95 | 4 |
-| ☐ | `tabs` | 2 | +Z | 2.30 | 4 |
+| ☐ | `Encoder-Housing-x` | 1 | −X | 17.12 | 3 |
+| ☐ | `X-Carriage` | 1 | −Y | 37.06 | 4 |
+| ☐ | `tabs` | 2 | +Z | 1.93 | 4 |
 | ☐ | `X-Idler-Housing` | 1 | +Y | 24.37 | 5 |
 | ☐ | `X-Idler-Slider` | 1 | +Y | 7.60 | 5 |
 | ☐ | `Theta-Cartridge` | 1 | +Z | 8.55 | 6 |
@@ -31,7 +31,7 @@ Use PLA+, **0.4 mm nozzle, 0.2 mm layers, 4 walls, 0 supports**. Use the bed-ori
 | ☐ | `Theta-SpindleGear` | 1 | +Z | 9.21 | 6 |
 | ☐ | `Theta-HexClamp` | 1 | −Z | 3.28 | 6 |
 | ☐ | `Theta-Pinion` | 1 | −Z | 4.88 | 6 |
-| | **Installed (unrounded volumes)** | **18** | | **284.78** | |
+| | **Installed (unrounded volumes)** | **18** | | **284.75** | |
 | ☐ | `Theta-FitCoupon` | 1 | −Z | 4.00 | 6 · bench only |
 
 Deburr the slot keys, teardrop entrances, nut pockets and belt teeth. Check the printed parts for warping and layer separation. Keep the small lands beneath the keeper feet flat. Never open a blind insert pilot all the way through.
@@ -48,7 +48,8 @@ Deburr the slot keys, teardrop entrances, nut pockets and belt teeth. Check the 
 | M3×6 SHCS † | 4 | 4: MGN12H | 2 web + 4 block |
 | M3×6 wafer head | 4 | 1, 3: AS5600 ×2 per board | Ø6 head; verify Z projection **≤ 0.60** and X clearance against 0.90 allowance |
 | M3×8 SHCS † | 8 | 1: Z motor ×4; 3: X motor ×4 | 3 / 4 flange leaves 5 / 4 in motor |
-| M3×10 SHCS † | 9 | 3: T8 flange ×2; 4: keepers ×4; 6: cartridge ×3 | 3.5 flange + 3 shoulder + 3 insert + 0.5 beyond; 6.8 keeper + 3 insert + 0.2 beyond; 5 deck + 1.6 flange + 3 insert + 0.4 beyond |
+| M3×8 or M3×10 SHCS † | 6 | 3: T8 flange ×2; 4: keepers ×4 | Choose six screws total. T8: 5.2 grip, 2.8 / 3.0 engagement. Keepers: 5.0 grip, 3.0 engagement with either length. |
+| M3×10 SHCS † | 3 | 6: cartridge | 5 deck + 1.6 flange + 3 insert + 0.4 beyond |
 | M3×12 SHCS | 4 | 1, 3: encoder pinch ×1 each; 6: pinion and hex clamp | 11.6 across encoder ears; 9 across split hubs + 2.4 nut |
 | M3×16 SHCS † | 2 | 3: mount fork | 12.3 through fork + 2.4 nut |
 | M3×25 SHCS † | 3 | 6: barrel and retainer | 17.2 barrel + 3 retainer leaves 4.8 into the post; 6-deep pilot |
@@ -100,6 +101,8 @@ Deburr the slot keys, teardrop entrances, nut pockets and belt teeth. Check the 
 
 These counts cover the shown joints. Rail attachment kits, pulley retention, coupling hardware, magnet retention and electrical wiring belong to their respective purchased assemblies. The locked inputs do not define a separate rail screw schedule or a belt cut length. Verify those supplies before starting. The drive pulley and belt are routing prerequisites, not shown in the exploded plates.
 
+> Standalone per-stage Markdown and CSV BOM files live in [`Hardware/CAD/Redesign/BOM/`](BOM/README.md).
+
 ### Stage allocation
 
 Each section-specific BOM counts an item **once**, when first needed. The saddle and its two inserts are staged before closing the tower in Stage 2, then bolted in Stage 3. The belt is issued in Stage 4 and tensioned in Stage 5. A run of belt or hose counts as one item. The bench coupon is additional to the installed prints. The purchased column below is a procurement count, not a STEP count: the [master STEP](redesign_full_asm.step) contains 18 prints and 18 audited stock occurrences. Stage 6 motor, bearing, pneumatic and fastening hardware are illustrated in the guide, not additional master STEP occurrences.
@@ -117,9 +120,10 @@ Each section-specific BOM counts an item **once**, when first needed. The saddle
 ### Bench preparation
 
 - Isolate power and support the vertical load. Use a square, calipers, depth gauge, metric hex keys, small spanners, a temperature-controlled insert tool and a flat setting block. Keep rail blocks on their rails or transfer keepers.
-- **Set all 18 inserts before fitting hardware.** The order is thread × length × outside diameter. Hold the pilot vertical (Ø4.00 in Stages 1–4, Ø4.10 in Stage 6). Start the 3.0-long insert squarely, warm it at the insert supplier's PLA setting and press slowly until flush. Withdraw straight, hold square until cool, then verify the thread by hand. The pinch ears and belt shelf have 4.0-deep pilots. The PCB pilots are 3.8 deep on Z and 3.5 on X, with Ø3.4 through relief below. The T8 saddle pilots are 3.0 deep; install both from the top as shown in 3A. Keep the Ø3.3 shank passages clear. Reject raised, tilted or spinning inserts. Never use screw torque to pull an insert into place.
+- **Set all 18 inserts before fitting hardware.** The order is thread × length × outside diameter. Hold the pilot vertical (Ø4.00 in Stages 1–4, Ø4.10 in Stage 6). Start the 3.0-long insert squarely, warm it at the insert supplier's PLA setting and press slowly until flush with the **pilot mouth**. Withdraw straight, hold square until cool, then verify the thread by hand. The pinch ears have 4.0-deep pilots; the belt shelf has 6.0-deep pilots. The PCB pilots are 3.8 deep on Z and 3.5 on X, with Ø3.4 through relief below. The T8 pilots are 3.0 deep **below a 1.3-deep setting pocket**; see 3A before installing. Keep the Ø3.3 shank passages clear. Reject raised, tilted or spinning inserts. Never use screw torque to pull an insert into place.
 - **Encoder pattern:** viewed in PCB coordinates, the 16.000 × 16.000 square has Ø3.35 locating pins at (−8, −8) and (+8, +8). Install the two board inserts in the opposite diagonal at (−8, +8) and (+8, −8). The wafer heads face the motor, never the outside of the deck. Keep the PCB flat and do not countersink it.
 - Dry-fit metal threads before clamping plastic. Check that a head bears on its seat rather than the end of the screw bottoming out. Tighten opposing screws in small alternating steps. Do not use the motor, rail block or bearing as a lever to correct misalignment.
+- **For the six interchangeable screws only:** use fully threaded SHCS without washers. Measure under the head and check the actual grip to the first brass thread. Require at least 2.5 engagement and, in each keeper, at least 0.5 free depth beyond the tip after heat-setting. At 7.7 actual length the T8 joint has exactly 2.5 nominal engagement; reject a shallow-set insert or a short screw that misses the minimum. The T8 barrel is Ø10.3 on a Ø16 screw circle: a Ø5.68 head leaves only 0.01 radial clearance. Check the actual heads and barrel for free seating before tightening.
 
 ## Stage 1 · Z tower base
 
@@ -191,7 +195,7 @@ Use the `ZGantry` with both inserts, HGH15 block and T8 nut already on the tower
 | Print | `Encoder-Housing-x` | 1 |
 | Screw | M3×6 wafer head | 2 |
 | Screw | M3×8 SHCS | 4 |
-| Screw | M3×10 SHCS | 2 |
+| Screw | M3×8 or M3×10 SHCS | 2 |
 | Screw | M3×12 SHCS | 1 |
 | Screw | M3×16 SHCS | 2 |
 | Screw | M4×8 SHCS | 4 |
@@ -210,7 +214,7 @@ Use the `ZGantry` with both inserts, HGH15 block and T8 nut already on the tower
 
 ### Assembly
 
-1. **3A — Saddle.** Before Stage 2, set **2 × M3×3.0×4.5 brass heat-set inserts** flush **from above (+Z)** at X 61, Y ±8. Leave the 3.0-thick shoulder below each insert intact. With the saddle on the screw and the block supported, seat the gantry back against `6709K12`. Fit **4 × M4×8 SHCS** from +X through the counterbores on the 26 × 26 pattern. Bring the T8 nut up from below, **10 mm barrel down**, until its short collar enters the Ø10.4 recess and the flange sits flat beneath the bridge (reference Z 32.460157). Drive **2 × M3×10 SHCS upward from underneath** through the ±Y holes and Ø3.3 passages into the inserts. Leave the other two flange holes empty. Check that both heads sit flat without rubbing the barrel. The tips project 0.5 above the inserts nominally, 0.8 with a 10.3 screw. Turn the screw by hand to check for binding.
+1. **3A — Saddle.** Before Stage 2, set **2 × M3×3.0×4.5 brass heat-set inserts from above (+Z)** at X 61, Y ±8. Use a setting tip no wider than Ø5.2 in each Ø5.6 pocket. Set the brass top flush with the pocket floor, **1.3 below the bridge top**, not flush with the bridge. Leave the 1.7 shoulder intact. With the saddle on the screw and the block supported, seat the gantry back against `6709K12`. Fit **4 × M4×8 SHCS** from +X through the counterbores on the 26 × 26 pattern. Bring the T8 nut up from below, **10 mm barrel down**, until its short collar enters the Ø10.4 recess and the flange sits flat beneath the bridge (reference Z 32.460157). Drive **2 × M3×8 or M3×10 SHCS upward from underneath** through the ±Y holes and Ø3.3 passages. Leave the other two flange holes empty. Check that both heads sit flat without rubbing the barrel. The 3.5 flange and 1.7 shoulder give 2.8 engagement with an 8 screw. A 10 screw uses all 3.0 of brass and projects 1.8 past it into open air (0.5 above the bridge). Turn the screw by hand to check for binding.
 2. **3C — Fork first.** Before obstructing access with an elbow, slide the fork over the saddle's −Y edge. Seat **2 × DIN 934 M3 nuts** in the +X traps. Drive **2 × M3×16 SHCS** from −X, through both cheeks and the saddle, at Y −24.5 and Z 29.91 / 39.91. Confirm that the nut flats cannot spin.
 3. **3B — Boom.** Preload **2 × M5 2020 T-nuts** in the −X slot. Locate both elbow feet in the saddle grooves at Y ±21.5. From above, fit **2 × M5×14 SHCS** through the feet and saddle, with **2 × DIN 934 M5 nuts** below. Pass **2 × M5×8 SHCS** through the upright legs into the boom T-nuts. Square the boom to the column and tighten both brackets evenly.
 4. **3C — Motor.** Seat `6627T91` behind the flange, shaft toward +X. Use **4 × M3×8 SHCS** from +X. Fit the drive pulley and align the belt centerline at X 85 before locking it to the shaft.
@@ -227,7 +231,7 @@ Use the `ZGantry` with both inserts, HGH15 block and T8 nut already on the tower
 | Print | `X-Carriage` | 1 |
 | Print | `tabs` | 2 |
 | Screw | M3×6 SHCS | 4 |
-| Screw | M3×10 SHCS | 4 |
+| Screw | M3×8 or M3×10 SHCS | 4 |
 | Insert | M3×3.0×4.5 brass heat-set insert | 4 |
 | COTS | MGN12 rail | 1 |
 | COTS | MGN12H long block | 1 |
@@ -235,10 +239,10 @@ Use the `ZGantry` with both inserts, HGH15 block and T8 nut already on the tower
 
 ### Assembly
 
-1. Set **4 brass inserts** into the upward-facing pilots at X 77.5 / 92.5 and Y 81.73 / 111.73 in the reference pose. Check that all four stop lands remain flat.
+1. Set **4 brass inserts** flush with the raised lands at X 77.5 / 92.5 and Y 81.73 / 111.73 in the reference pose. Do not push the inserts down to the floor of the 6.0-deep pilots. Check that all four stop lands remain flat.
 2. Mount the rail along the +X boom face. Use the physical **MGN12H**, not the grey MGN12C STEP proxy with 15 mm longitudinal pitch. Seat the carriage on the **20 × 20** pattern, shelf above the boom. Fit **4 × M3×6 SHCS** from +X through the recessed web. Move the carriage by hand; verify clearance under the shelf (nominal 0.34).
 3. Dry-fit the two keepers. Leave both off while feeding the belt. Assemble the Stage 5 idler, then return here with it near the slack end of its stroke. Route the belt around the drive and idler without twisting. Bring one end to each rack from opposite directions, **teeth down**, backing up. Drop the teeth into the six grooves at each end; do not overlap the tails.
-4. Put each orange keeper tongue down over the belt. Start **2 × M3×10 SHCS per keeper** and alternate until both feet contact the hard stops. Use the **6.8-thick** keepers, not the earlier 3.0 caps. The screws engage the full 3.0 insert and leave 0.8 tip clearance, or 0.5 at 10.3 screw length. If a foot rocks or stands proud, lift the keeper and re-index the belt. **Do not use the keeper screws to tension the belt.**
+4. Use the **5.0-grip keepers and raised shelf together**. Put each orange keeper tongue down over the belt. Start **2 × M3×8 or M3×10 SHCS per keeper** and alternate until both feet contact the hard stops. Both lengths engage the full 3.0 insert nominally. Tip clearance to the pilot floor is 3.0 with an 8 screw, 1.0 with a 10 screw and 0.7 at 10.3 actual length. If a foot rocks or stands proud, lift the keeper and re-index the belt. **Do not use the keeper screws to tension the belt.**
 
 ## Stage 5 · X idler and belt tension
 

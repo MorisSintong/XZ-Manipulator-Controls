@@ -37,14 +37,15 @@ BED, END = p.TAB_Y[0] - 7.2, p.TAB_Y[1] + 7.2
 TAIL, TIP = p.NEMA11[1] + 17.6, p.SPINDLE[0] + 13.5
 BRIDGE, RAMP = p.X_BLOCK_TOP + p.FIT, p.X_BLOCK_MIN - p.FIT
 CROWN = BRIDGE + 4.4
-INSERT_OD, INSERT_LEN, PILOT_D, PILOT_DEPTH = 4.5, 3.0, 4.0, 4.0
+# Raise the hard stops rather than drilling into the wall over the 2020 boom.
+INSERT_OD, INSERT_LEN, PILOT_D, PILOT_DEPTH = 4.5, 3.0, 4.0, 6.0
 INSERT_PITCH = 15.0
 PILOT_X = tuple(X + sign * INSERT_PITCH / 2 for sign in p.SIGNS)
 BELT_W, BACKING, TOOTH_H = 6.0, 0.63, 0.75
 LANE = BELT_W / 2 + p.FIT
 LAND = INSERT_PITCH / 2 - LANE
 EDGE = min(PILOT_X) - LAND
-STOP = FLOOR + p.WALL + PILOT_DEPTH
+STOP = CROWN
 CAP_TOP, CAP_R, CAP_HALF = STOP + p.TAB.grip, 3.5, 6.3
 VALLEY = FLOOR + p.WALL
 NOMINAL = VALLEY + p.LAYER
@@ -63,10 +64,9 @@ def _shelf() -> Solid:
     # The full side silhouette is on the bed. The shallow rack floor is
     # independent of the deeper insert lands on either side of the belt.
     blank = xz(BED, END, (EDGE, FLOOR), (RAMP - 1.1, FLOOR), (RAMP, BRIDGE),
-               (BACK, BRIDGE), (BACK, DECK), (FRONT, DECK), (FRONT, CROWN),
-               (RAMP + 2.5, CROWN), (RAMP - 1.1, STOP), (EDGE, STOP))
+               (BACK, BRIDGE), (BACK, DECK), (FRONT, DECK), (FRONT, CROWN), (EDGE, STOP))
     blank = blank.fillet(CORNER, [e for e in blank.edges().filter_by(Axis.Y)
-                                   if _near(e.center().Z, CROWN)])
+                                   if _near(e.center().X, FRONT) and _near(e.center().Z, CROWN)])
     blank = blank.fillet(1.4, [e for e in blank.edges().filter_by(Axis.Y)
                                if _near(e.center().X, RAMP - 1.1) and _near(e.center().Z, FLOOR)])
     blank = blank.chamfer(2.2, None, [e for e in blank.edges().filter_by(Axis.Z)
@@ -225,12 +225,14 @@ def _clear(a: Shape, b: Shape) -> None:
 
 def _gauge(body: Solid, cap: Solid) -> None:
     assert LAND - INSERT_OD / 2 - p.FIT >= 1.8
-    assert PILOT_DEPTH - INSERT_LEN >= 0.8 and _near(STOP - PILOT_DEPTH - FLOOR, p.WALL)
+    assert PILOT_DEPTH - INSERT_LEN >= 0.8 and STOP - PILOT_DEPTH - FLOOR >= p.WALL
     assert ROOF - VALLEY >= BACKING + TOOTH_H and ROOF - VALLEY - HEIGHT >= BACKING
     assert _near(ROOF - NOMINAL, 1.2)
     bounds = cap.bounding_box()
     assert _near(bounds.min.Z, ROOF)
     grip = bounds.max.Z - STOP
+    assert _near(grip, p.TAB.grip)
+    assert min(INSERT_LEN, p.M3X8_MIN - grip) >= 2.5
     assert p.M3X10_LENGTH - grip >= INSERT_LEN
     assert grip + PILOT_DEPTH - p.M3X10_MAX >= 0.5 - 1e-5
     bores = [f for f in body.faces().filter_by(GeomType.CYLINDER)

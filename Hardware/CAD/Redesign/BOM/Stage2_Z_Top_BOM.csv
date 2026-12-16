@@ -1,0 +1,10 @@
+Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
+Stage 2,Print,ZaxisTopMount,1,+Z,37.20,parts/ZaxisTopMount.stl,Tapered +/-Y side-return ribs + captive M5 hex pockets
+Stage 2,Print,ZGantry,1,-X,27.74,parts/ZGantry.stl,Staged on rail/leadscrew here; bolted in Stage 3
+Stage 2,Screw,M5x15 external hex bolt,2,,,,KFL08 pillow bearing to ZaxisTopMount
+Stage 2,Screw,M6x16 SHCS,4,,,,ZaxisTopMount to 4040 column top taps
+Stage 2,Hex nut,"DIN 934 M5 (8 mm AF, 4 mm thick)",2,,,,ZaxisTopMount underside captive pockets
+Stage 2,Insert,M3x3.0x4.5 brass heat-set insert,2,,,,ZGantry T8 bridge (installed from +Z top)
+Stage 2,COTS,6709K12 HGH15 linear carriage block,1,,,,Transfer onto Z rail before fitting top cap
+Stage 2,COTS,Brass T8 flanged leadscrew nut,1,,,,Install flipped (10 mm long barrel DOWN)
+Stage 2,COTS,KFL08 pillow block bearing (Ø8 bore),1,,,,"Unmodified COTS (Z-Rod-Bearing.stp, 36 mm ear spacing)"

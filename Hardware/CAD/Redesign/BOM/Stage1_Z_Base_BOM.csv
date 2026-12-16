@@ -1,0 +1,16 @@
+Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
+Stage 1,Print,Z-StepperMount,1,+Z,54.58,parts/Z-StepperMount.stl,Floating 450 mm 4040 column wrap
+Stage 1,Print,Encoder-Housing-z,1,-Z,17.18,parts/Encoder-Housing-z.stl,Widened 6.5x18.0 mm wire exit & 25.6 mm JST port
+Stage 1,Screw,M3x6 wafer head,2,,,,AS5600 PCB to Encoder-Housing-z (verify <=0.60 mm head projection)
+Stage 1,Screw,M3x8 SHCS,4,,,,Z NEMA 17 (6627T92) to Z-StepperMount
+Stage 1,Screw,M3x12 SHCS,1,,,,Encoder-Housing-z split-collar pinch ear
+Stage 1,Screw,M4x12 SHCS,2,,,,Z-StepperMount to 4040 column +/-Y slots
+Stage 1,T-nut,"M4 T-nut (4040, slot 8)",2,,,,Opposing +/-Y column slots
+Stage 1,Insert,M3x3.0x4.5 brass heat-set insert,3,,,,Encoder-Housing-z: PCB x2 + pinch ear x1
+Stage 1,COTS,4040 aluminium extrusion column,1,,,,"450 mm long, 4x M6 end taps on 30x30 mm pattern"
+Stage 1,COTS,6709K302 Z linear rail,1,,,,15 mm wide (audited span Z -147..+153)
+Stage 1,COTS,6627T92 NEMA 17 stepper motor (Z),1,,,,31x31 mm M3 mounting pattern
+Stage 1,COTS,AS5600 magnetic encoder PCB,1,,,,16x16 mm diagonal Ø3.35 pins + inserts
+Stage 1,COTS,Ø6x2.5 diametric magnet,1,,,,Centered on Z motor rear shaft
+Stage 1,COTS,2764K135 flexible shaft coupling,1,,,,Motor shaft to Ø8 leadscrew
+Stage 1,COTS,97783A180 Ø8x300 T8 leadscrew,1,,,,Verify thread pitch/lead against brass T8 nut
