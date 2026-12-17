@@ -15,7 +15,7 @@ from motion_diagnostics.frames import (
     StatusPayload,
     encode_record,
 )
-from utils.angle_calculator import evaluasi_qc_dan_servo
+from utils.angle_calculator import DEFAULT_SUDUT_REF, evaluasi_qc_dan_servo
 from utils.diag_receiver import DiagnosticReceiver
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import encode_detection_packet
@@ -217,16 +217,19 @@ def test_slow_disk_does_not_block_admission_and_overflow_fault(tmp_path):
 
 @pytest.mark.parametrize("class_id", [1, 2])
 def test_full_runtime_angle_sweep_signed_correction(class_id):
+    ref_units = round(DEFAULT_SUDUT_REF * 10) % 3600
+    assert DEFAULT_SUDUT_REF == 180.0
     for units in range(3600):
-        angle, _, _, correction, *_ = evaluasi_qc_dan_servo(
-            class_id, "elco_benar", sudut_manual=units / 10
+        angle, sudut_ref, _, correction, *_ = evaluasi_qc_dan_servo(
+            class_id, "Kapasitor_Elco_Orientas_Benar", sudut_manual=units / 10
         )
+        assert sudut_ref == DEFAULT_SUDUT_REF
         frame = encode_runtime_detection_packet(
             units, class_id, 1, 2, angle, correction
         )
         decoded = decode_command(frame)
         assert decoded.angle_01deg == units
-        expected = (-units) % 3600
+        expected = (ref_units - units) % 3600
         if expected > 1800:
             expected -= 3600
         assert decoded.corr_01deg == expected

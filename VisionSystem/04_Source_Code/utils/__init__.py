@@ -1,5 +1,6 @@
 # utils package for TA Machine Vision - Husein Alhamid
 from .angle_calculator import (
+    DEFAULT_SUDUT_REF,
     analisis_sudut_kontur,
     circular_median_deg,
     evaluasi_qc_dan_servo,
@@ -33,6 +34,7 @@ from .uart_protocol import (
 )
 
 __all__ = [
+    "DEFAULT_SUDUT_REF",
     "BaseCameraSource",
     "ConveyorTracker",
     "FrameMetadata",

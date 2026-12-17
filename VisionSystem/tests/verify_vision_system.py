@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT_DIR / "04_Source_Code"))
 import cv2
 import numpy as np
 from utils.angle_calculator import (
+    DEFAULT_SUDUT_REF,
     evaluasi_qc_dan_servo,
     hitung_sudut_kontur,
     normalisasi_sudut_360,
@@ -267,6 +268,57 @@ class TestContinuousAngle(unittest.TestCase):
             angle_benar, angle_salah, places=1,
             msg=f"Class name is affecting angle! Benar={angle_benar}, Salah={angle_salah}"
         )
+
+    def test_latest_model_reference_orientation_180deg(self):
+        """
+        Verify DEFAULT_SUDUT_REF == 180.0° (leads pointing UP, matching latest trained model
+        Kapasitor_Elco_Orientas_Benar):
+          - 180° (leads UP)   -> PASS (dev=0°, corr=0°, DIAM)
+          - 0°   (leads DOWN) -> REORIENTASI (dev=-180°, corr=180°)
+          - 90°  (leads RIGHT)-> REORIENTASI (dev=-90°, corr=90°)
+          - 270° (leads LEFT) -> REORIENTASI (dev=+90°, corr=270°)
+        """
+        self.assertEqual(DEFAULT_SUDUT_REF, 180.0)
+
+        roi_up = make_capacitor_roi(180.0, size=150)
+        ang, ref, dev, _kor, _arah, st_qc, aksi, _ = evaluasi_qc_dan_servo(
+            1, "Kapasitor_Elco_Orientas_Benar", roi_up
+        )
+        self.assertEqual(ref, 180.0)
+        self.assertLessEqual(self._angle_error(ang, 180.0), 2.5)
+        self.assertLess(abs(dev), 15.0)
+        self.assertEqual(st_qc, "BENAR (SESUAI REFERENSI)")
+        self.assertEqual(aksi, "LANJUT KE JIG (PASS)")
+
+        # Exact manual angle checks across cardinal orientations
+        ang_180, ref_180, dev_180, kor_180, arah_180, st_180, aksi_180, _ = evaluasi_qc_dan_servo(
+            1, "Kapasitor_Elco_Orientas_Benar", sudut_manual=180.0
+        )
+        self.assertEqual((ang_180, ref_180, dev_180, kor_180, arah_180), (180.0, 180.0, 0.0, 0.0, "DIAM"))
+        self.assertEqual(st_180, "BENAR (SESUAI REFERENSI)")
+        self.assertEqual(aksi_180, "LANJUT KE JIG (PASS)")
+
+        _, _, dev_0, kor_0, _, st_0, aksi_0, _ = evaluasi_qc_dan_servo(
+            2, "Kapasitor_Orientasi_Salah", sudut_manual=0.0
+        )
+        self.assertAlmostEqual(abs(dev_0), 180.0, places=2)
+        self.assertAlmostEqual(kor_0, 180.0, places=2)
+        self.assertEqual(st_0, "SALAH (PERLU REORIENTASI)")
+        self.assertEqual(aksi_0, "PUTAR SERVO CW 180.0°")
+
+        _, _, dev_90, kor_90, _, st_90, _, _ = evaluasi_qc_dan_servo(
+            2, "Kapasitor_Orientasi_Salah", sudut_manual=90.0
+        )
+        self.assertAlmostEqual(dev_90, -90.0, places=2)
+        self.assertAlmostEqual(kor_90, 90.0, places=2)
+        self.assertEqual(st_90, "SALAH (PERLU REORIENTASI)")
+
+        _, _, dev_270, kor_270, _, st_270, _, _ = evaluasi_qc_dan_servo(
+            2, "Kapasitor_Orientasi_Salah", sudut_manual=270.0
+        )
+        self.assertAlmostEqual(dev_270, 90.0, places=2)
+        self.assertAlmostEqual(kor_270, 270.0, places=2)
+        self.assertEqual(st_270, "SALAH (PERLU REORIENTASI)")
 
     def test_dark_capacitor_on_dark_conveyor_with_metallic_lead(self):
         """
@@ -649,6 +701,35 @@ class TestTrackerDebounce(unittest.TestCase):
 
         # Wide 2-sample tie (>45 deg apart) must return most recent instead of phantom midpoint
         self.assertAlmostEqual(circular_median_deg([20.0, 190.0]), 190.0, places=2)
+
+        # Default target_ref when 'sudut_ref' is omitted must follow DEFAULT_SUDUT_REF (180.0°)
+        tracker_default_ref = ConveyorTracker(inspection_line_y=0.5, angle_window=3)
+        default_trigs = []
+        for y, ang in [(210, 179.0), (225, 181.0), (245, 180.0)]:
+            default_trigs.extend(
+                tracker_default_ref.update(
+                    [
+                        {
+                            "bbox": (150, y - 10, 190, y + 10),
+                            "class_id": 1,
+                            "class_name": "Kapasitor_Elco_Orientas_Benar",
+                            "conf": 0.92,
+                            "angle": ang,
+                            "correction": (180.0 - ang) % 360.0,
+                            "deviasi": ang - 180.0,
+                            "arah": "DIAM",
+                            "status_qc": "BENAR (SESUAI REFERENSI)",
+                            "aksi": "LANJUT KE JIG (PASS)",
+                        }
+                    ],
+                    480,
+                )
+            )
+        self.assertEqual(len(default_trigs), 1)
+        self.assertAlmostEqual(default_trigs[0]["angle"], 180.0, places=2)
+        self.assertAlmostEqual(default_trigs[0]["correction"], 0.0, places=2)
+        self.assertEqual(default_trigs[0]["arah"], "DIAM")
+        self.assertEqual(default_trigs[0]["status_qc"], "BENAR (SESUAI REFERENSI)")
 
     def test_track_born_below_line_ignored_and_untrigger_rearms(self):
         """Track born below inspection line must not fire; untrigger() re-arms a triggered track."""

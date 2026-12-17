@@ -16,6 +16,11 @@ COLOR_BENAR   = (34, 197, 94)    # Hijau (Sesuai Referensi / Target)
 COLOR_SALAH   = (38, 38, 239)    # Merah (Polaritas Terbalik / Reorientasi)
 COLOR_NONELCO = (0, 165, 255)    # Oranye (Bukan Elco / Reject)
 
+# Sudut referensi orientasi BENAR mengikuti hasil training model terbaru
+# (Kapasitor_Elco_Orientas_Benar = kaki menghadap ke atas = 180.0°).
+# Sistem koordinat sudut fisik tetap: 0° = Bawah, 90° = Kanan, 180° = Atas, 270° = Kiri.
+DEFAULT_SUDUT_REF = 180.0
+
 # Kernel morfologi dipakai ulang di hot-path analisis_sudut_kontur
 _MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
 _CLOSE_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
@@ -77,7 +82,23 @@ def circular_median_deg(angles_deg: Sequence[float]) -> float:
     return normalisasi_sudut_360(math.degrees(math.atan2(sin_sum, cos_sum)))
 
 
-def hitung_koreksi_terpendek(sudut_aktual: float, target_ref: float = 0.0) -> tuple:
+def _label_arah_sudut(sudut_deg: float) -> str:
+    """Kembalikan label arah kardinal singkat untuk sudut referensi pada overlay."""
+    norm = normalisasi_sudut_360(sudut_deg)
+    if abs(norm) < 1e-2 or abs(norm - 360.0) < 1e-2:
+        return "Bawah"
+    if abs(norm - 90.0) < 1e-2:
+        return "Kanan"
+    if abs(norm - 180.0) < 1e-2:
+        return "Atas"
+    if abs(norm - 270.0) < 1e-2:
+        return "Kiri"
+    return ""
+
+
+def hitung_koreksi_terpendek(
+    sudut_aktual: float, target_ref: float = DEFAULT_SUDUT_REF
+) -> tuple:
     """
     Menghitung sudut deviasi dan koreksi putaran servo SEARAH JARUM JAM (CW).
 
@@ -478,10 +499,10 @@ def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
     """
     Menghitung sudut orientasi polaritas kapasitor dalam range [0°, 360°).
 
-    Konvensi sudut (CW dari bawah, sesuai tampilan layar):
-        0°   = Kaki di bawah (polaritas BENAR / referensi)
+    Konvensi sudut fisik (sesuai tampilan layar):
+        0°   = Kaki di bawah (terbalik terhadap referensi terbaru)
         90°  = Kaki di kanan
-        180° = Kaki di atas (terbalik)
+        180° = Kaki di atas (polaritas BENAR / referensi model terbaru)
         270° = Kaki di kiri
     """
     if roi_bgr.size == 0 or roi_bgr.shape[0] < 5 or roi_bgr.shape[1] < 5:
@@ -489,13 +510,19 @@ def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
     return float(analisis_sudut_kontur(roi_bgr, collect_debug=False)["angle_deg"])
 
 
-def evaluasi_qc_dan_servo(class_id: int, class_name: str, roi_bgr: np.ndarray | None = None, sudut_manual: float | None = None):
+def evaluasi_qc_dan_servo(
+    class_id: int,
+    class_name: str,
+    roi_bgr: np.ndarray | None = None,
+    sudut_manual: float | None = None,
+    sudut_ref: float = DEFAULT_SUDUT_REF,
+):
     """
     Menentukan status QC, deviasi sudut, koreksi putaran micro-servo (CW),
     serta format framing UART ke ESP32.
     """
     nama_lower = class_name.lower()
-    sudut_ref = 0.0
+    sudut_ref = normalisasi_sudut_360(sudut_ref)
 
     is_elco = ("benar" in nama_lower) or ("salah" in nama_lower)
 
@@ -549,12 +576,12 @@ def gambar_anotasi(
     koreksi_servo: float,
     status_qc: str,
     aksi: str,
-    sudut_ref: float = 0.0,
+    sudut_ref: float = DEFAULT_SUDUT_REF,
     *,
     inplace: bool = False,
 ) -> np.ndarray:
     """
-    Menggambar bounding box, panah referensi (selalu ke bawah 0°),
+    Menggambar bounding box, panah referensi (default 180° / kaki di atas),
     panah polaritas aktual, serta overlay informasi Quality Control.
     """
     img = image if inplace else image.copy()
@@ -582,15 +609,18 @@ def gambar_anotasi(
     w_box = x2 - x1
     panjang_vektor = int(max(24, min(w_box, h_box) * 0.55))
 
-    # 1. Panah Referensi Target (0.0° = Mengarah ke Bawah)
+    # 1. Panah Referensi Target (default 180.0° = Mengarah ke Atas)
+    ref_norm = normalisasi_sudut_360(sudut_ref)
+    arah_ref = _label_arah_sudut(ref_norm)
+    ref_suffix = f" ({arah_ref})" if arah_ref else ""
     if "salah" in nama_lower or abs(deviasi) >= 15.0:
-        rad_ref = math.radians(normalisasi_sudut_360(sudut_ref))
+        rad_ref = math.radians(ref_norm)
         dx_ref = math.sin(rad_ref)
         dy_ref = math.cos(rad_ref)
         end_ref = (int(cx + dx_ref * panjang_vektor), int(cy + dy_ref * panjang_vektor))
         color_ref = (255, 230, 0)  # Cyan/Kuning cerah (BGR)
         cv2.arrowedLine(img, (cx, cy), end_ref, color_ref, 2, tipLength=0.3, line_type=cv2.LINE_AA)
-        cv2.putText(img, "Ref: 0 (Bawah)", (end_ref[0] + 4, end_ref[1] + 4),
+        cv2.putText(img, f"Ref: {ref_norm:.0f}{ref_suffix}", (end_ref[0] + 4, end_ref[1] + 4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.38, color_ref, 1, cv2.LINE_AA)
 
     # 2. Panah Polaritas Aktual Objek (skip jika pengukuran gagal)
@@ -610,7 +640,7 @@ def gambar_anotasi(
     teks_list = [
         f"{class_name} ({conf*100:.1f}%)",
         f"Status  : {status_qc}",
-        f"Ref     : {sudut_ref:.1f} deg (Bawah)",
+        f"Ref     : {ref_norm:.1f} deg{ref_suffix}",
         sudut_line,
         f"Aksi    : {aksi}",
     ]

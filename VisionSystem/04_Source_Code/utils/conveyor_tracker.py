@@ -2,7 +2,11 @@ import math
 from collections import deque
 from typing import Any
 
-from .angle_calculator import circular_median_deg, hitung_koreksi_terpendek
+from .angle_calculator import (
+    DEFAULT_SUDUT_REF,
+    circular_median_deg,
+    hitung_koreksi_terpendek,
+)
 
 
 class TrackInfo:
@@ -158,7 +162,7 @@ class ConveyorTracker:
                         result_dict['angle'] = smoothed_angle
                         result_dict['angle_samples'] = len(track.angle_history)
                         if result_dict.get('class_id', 1) != 0 and 'correction' in result_dict:
-                            target_ref = float(result_dict.get('sudut_ref', 0.0))
+                            target_ref = float(result_dict.get('sudut_ref', DEFAULT_SUDUT_REF))
                             _, dev, kor, arah = hitung_koreksi_terpendek(
                                 smoothed_angle, target_ref=target_ref
                             )
