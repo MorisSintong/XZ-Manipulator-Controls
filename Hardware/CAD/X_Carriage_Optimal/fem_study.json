@@ -1,0 +1,1849 @@
+{
+  "material": {
+    "E_MPa": 3000.0,
+    "nu": 0.35,
+    "density_kg_m3": 1240.0,
+    "yield_MPa": 35.0
+  },
+  "frame": "Installed X outward, Y travel, Z up; cases +Y then -Y, plus simultaneous opposed ends on Rack.",
+  "method": "Linear static, solid isotropic PLA, straight-sided C3D10. Larger of nodal extrapolated and integration-point maxima controls SF. Sharp edges and ideal fixed supports may give nonconvergent local peaks.",
+  "constraints": "Fixed Bridge rear face within MGN12H height, Yoke leg within rounded Bridge contact, Rack pilots over insert engagement. No joint slip, fastener preload, layer anisotropy, creep or added gravity.",
+  "rack_load": "40.0 N total normal reaction on 6 mm lands plus 40 N travel per active end and its flank-normal separating component. Rigid inserts and tongue reference. Prescribed tractions do not predict actual belt pressure.",
+  "tilt": "Best-fit small rigid rotation of cylindrical seat nodes, excluding spin.",
+  "PETG": "At equal Poisson ratio and applied forces: displacement and tilt scale by 3000/E_PETG_MPa; stress unchanged, SF scales by yield_PETG_MPa/35. Use printed coupon properties.",
+  "reinforced": {
+    "Bridge": {
+      "mesh_size_mm": 2.25,
+      "nodes": 51146,
+      "elements": 26972,
+      "fixed_nodes": 1295,
+      "mesh_volume_mm3": 36284.48449878201,
+      "step_volume_mm3": 36293.062374054556,
+      "patches": {
+        "6804 shoulder": {
+          "area_mm2": 169.88779795027867,
+          "centroid_mm": [
+            133.80000000000004,
+            96.72999999999999,
+            -14.540000000000004
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -15
+            ],
+            [
+              0,
+              0,
+              -15
+            ]
+          ]
+        },
+        "6804 cylindrical seat": {
+          "area_mm2": 1378.2387858522125,
+          "centroid_mm": [
+            133.80006431965248,
+            96.72970151171421,
+            -7.715091417008332
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              10,
+              0
+            ],
+            [
+              0,
+              -10,
+              0
+            ]
+          ]
+        },
+        "NEMA 11 flange": {
+          "area_mm2": 339.7782424805912,
+          "centroid_mm": [
+            128.87099931714923,
+            61.115615915797555,
+            -12.540000000000006
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -3
+            ],
+            [
+              0,
+              0,
+              -3
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            -3.027629994281633e-06,
+            -9.999995446264494,
+            17.999984972049994
+          ],
+          "peak_integration_MPa": 3.7870370629510965,
+          "peak_nodal_MPa": 4.173565039897787,
+          "peak_element_centroid_mm": [
+            110.1,
+            120.93,
+            21.918333333333337
+          ],
+          "peak_node_mm": [
+            110.4,
+            120.93000000000002,
+            22.46
+          ],
+          "peak_von_mises_MPa": 4.173565039897787,
+          "max_displacement_mm": 0.09039915782666341,
+          "max_displacement_um": 90.39915782666341,
+          "max_displacement_at_mm": [
+            159.21077825531648,
+            99.27838593730027,
+            -16.54
+          ],
+          "safety_factor": 8.38611586627081,
+          "spindle_tilt_mrad": 1.6918370065904944
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            -1.0785190005829781e-05,
+            9.999992873560013,
+            18.000025156847006
+          ],
+          "peak_integration_MPa": 5.251692923270688,
+          "peak_nodal_MPa": 5.7601901141494,
+          "peak_element_centroid_mm": [
+            110.1,
+            120.93,
+            21.918333333333337
+          ],
+          "peak_node_mm": [
+            110.4,
+            120.93000000000002,
+            22.46
+          ],
+          "peak_von_mises_MPa": 5.7601901141494,
+          "max_displacement_mm": 0.1095192900997354,
+          "max_displacement_um": 109.5192900997354,
+          "max_displacement_at_mm": [
+            141.623975946628,
+            41.63303637779501,
+            -16.54
+          ],
+          "safety_factor": 6.076188338649723,
+          "spindle_tilt_mrad": 1.534350741791338
+        }
+      ],
+      "coarse": {
+        "mesh_size_mm": 3.2,
+        "nodes": 27574,
+        "elements": 13982,
+        "fixed_nodes": 727,
+        "mesh_volume_mm3": 36318.50443363051,
+        "step_volume_mm3": 36293.062374054556,
+        "patches": {
+          "6804 shoulder": {
+            "area_mm2": 169.69090869490742,
+            "centroid_mm": [
+              133.79999999999998,
+              96.73,
+              -14.539999999999996
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                -15
+              ],
+              [
+                0,
+                0,
+                -15
+              ]
+            ]
+          },
+          "6804 cylindrical seat": {
+            "area_mm2": 1377.4941260375203,
+            "centroid_mm": [
+              133.80061670853206,
+              96.73055765855587,
+              -7.715000234220165
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                10,
+                0
+              ],
+              [
+                0,
+                -10,
+                0
+              ]
+            ]
+          },
+          "NEMA 11 flange": {
+            "area_mm2": 350.15760722259097,
+            "centroid_mm": [
+              128.85895920287456,
+              61.20564137405026,
+              -12.540000000000001
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                -3
+              ],
+              [
+                0,
+                0,
+                -3
+              ]
+            ]
+          }
+        },
+        "cases": [
+          {
+            "direction": "+Y",
+            "reaction_N": [
+              1.1273200002128586e-05,
+              -9.999996554599996,
+              17.999983348940994
+            ],
+            "peak_integration_MPa": 2.6011689357128382,
+            "peak_nodal_MPa": 3.1313939667867454,
+            "peak_element_centroid_mm": [
+              108.6,
+              118.50178402803628,
+              12.745032404491841
+            ],
+            "peak_node_mm": [
+              110.4,
+              120.93000000000002,
+              22.46
+            ],
+            "peak_von_mises_MPa": 3.1313939667867454,
+            "max_displacement_mm": 0.08760985355089917,
+            "max_displacement_um": 87.60985355089917,
+            "max_displacement_at_mm": [
+              159.21077825531648,
+              99.27838593730027,
+              -16.54
+            ],
+            "safety_factor": 11.17713081497534,
+            "spindle_tilt_mrad": 1.6410384255283783
+          },
+          {
+            "direction": "-Y",
+            "reaction_N": [
+              -1.1173500002504416e-05,
+              9.999991147530006,
+              17.999976061749983
+            ],
+            "peak_integration_MPa": 3.2928210918397665,
+            "peak_nodal_MPa": 4.5496912093498105,
+            "peak_element_centroid_mm": [
+              109.80000000000001,
+              121.18,
+              21.276987298107784
+            ],
+            "peak_node_mm": [
+              110.4,
+              120.93000000000002,
+              22.46
+            ],
+            "peak_von_mises_MPa": 4.5496912093498105,
+            "max_displacement_mm": 0.10768502302799587,
+            "max_displacement_um": 107.68502302799587,
+            "max_displacement_at_mm": [
+              141.623975946628,
+              41.63303637779501,
+              -16.54
+            ],
+            "safety_factor": 7.692829774485244,
+            "spindle_tilt_mrad": 1.494060558242317
+          }
+        ]
+      },
+      "peak_von_mises_MPa": 5.7601901141494,
+      "peak_von_mises_MPa_change_pct": 26.606177190925884,
+      "max_displacement_mm": 0.1095192900997354,
+      "max_displacement_mm_change_pct": 1.7033632163153012,
+      "safety_factor": 6.076188338649723,
+      "max_displacement_um": 109.5192900997354,
+      "flags": [
+        "Displacement above 0.10 mm"
+      ]
+    },
+    "Yoke": {
+      "mesh_size_mm": 1.45,
+      "nodes": 31263,
+      "elements": 18347,
+      "fixed_nodes": 874,
+      "mesh_volume_mm3": 8488.243060514123,
+      "step_volume_mm3": 8479.744345595696,
+      "patches": {
+        "GT2 tongue": {
+          "area_mm2": 192.0,
+          "centroid_mm": [
+            85.00000000000001,
+            96.73000000000006,
+            40.24999999999998
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              40,
+              0
+            ],
+            [
+              0,
+              -40,
+              0
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            1.2737120013987108e-05,
+            -39.99999160329996,
+            2.812000010586624e-07
+          ],
+          "peak_integration_MPa": 10.76505172039308,
+          "peak_nodal_MPa": 7.645218504052581,
+          "peak_element_centroid_mm": [
+            112.31882541115161,
+            82.61664272909049,
+            40.839195435520324
+          ],
+          "peak_node_mm": [
+            112.0,
+            80.73,
+            40.73642857142857
+          ],
+          "peak_von_mises_MPa": 10.76505172039308,
+          "max_displacement_mm": 0.0611752260576943,
+          "max_displacement_um": 61.1752260576943,
+          "max_displacement_at_mm": [
+            82.0,
+            80.73,
+            40.25
+          ],
+          "safety_factor": 3.2512616668340533
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            -1.2737120013987108e-05,
+            39.99999160329996,
+            -2.812000010586624e-07
+          ],
+          "peak_integration_MPa": 10.76505172039308,
+          "peak_nodal_MPa": 7.645218504052581,
+          "peak_element_centroid_mm": [
+            112.31882541115161,
+            82.61664272909049,
+            40.839195435520324
+          ],
+          "peak_node_mm": [
+            112.0,
+            80.73,
+            40.73642857142857
+          ],
+          "peak_von_mises_MPa": 10.76505172039308,
+          "max_displacement_mm": 0.0611752260576943,
+          "max_displacement_um": 61.1752260576943,
+          "max_displacement_at_mm": [
+            82.0,
+            80.73,
+            40.25
+          ],
+          "safety_factor": 3.2512616668340533
+        }
+      ],
+      "coarse": {
+        "mesh_size_mm": 2.1,
+        "nodes": 16500,
+        "elements": 9083,
+        "fixed_nodes": 496,
+        "mesh_volume_mm3": 8489.513953104166,
+        "step_volume_mm3": 8479.744345595696,
+        "patches": {
+          "GT2 tongue": {
+            "area_mm2": 192.0,
+            "centroid_mm": [
+              84.99999999999997,
+              96.73,
+              40.25000000000002
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                40,
+                0
+              ],
+              [
+                0,
+                -40,
+                0
+              ]
+            ]
+          }
+        },
+        "cases": [
+          {
+            "direction": "+Y",
+            "reaction_N": [
+              8.822999991275893e-06,
+              -39.99999447509999,
+              2.7039999997702235e-05
+            ],
+            "peak_integration_MPa": 8.012490555188593,
+            "peak_nodal_MPa": 5.784999783738112,
+            "peak_element_centroid_mm": [
+              112.35490643985858,
+              81.5819780071422,
+              40.732122942392
+            ],
+            "peak_node_mm": [
+              112.00000000000001,
+              80.73,
+              41.45
+            ],
+            "peak_von_mises_MPa": 8.012490555188593,
+            "max_displacement_mm": 0.06041394657179748,
+            "max_displacement_um": 60.41394657179748,
+            "max_displacement_at_mm": [
+              82.0,
+              80.73,
+              40.25
+            ],
+            "safety_factor": 4.368179876023103
+          },
+          {
+            "direction": "-Y",
+            "reaction_N": [
+              -8.822999991275893e-06,
+              39.99999447509999,
+              -2.7039999997702235e-05
+            ],
+            "peak_integration_MPa": 8.012490555188593,
+            "peak_nodal_MPa": 5.784999783738112,
+            "peak_element_centroid_mm": [
+              112.35490643985858,
+              81.5819780071422,
+              40.732122942392
+            ],
+            "peak_node_mm": [
+              112.00000000000001,
+              80.73,
+              41.45
+            ],
+            "peak_von_mises_MPa": 8.012490555188593,
+            "max_displacement_mm": 0.06041394657179748,
+            "max_displacement_um": 60.41394657179748,
+            "max_displacement_at_mm": [
+              82.0,
+              80.73,
+              40.25
+            ],
+            "safety_factor": 4.368179876023103
+          }
+        ]
+      },
+      "peak_von_mises_MPa": 10.76505172039308,
+      "peak_von_mises_MPa_change_pct": 34.35337796962556,
+      "max_displacement_mm": 0.0611752260576943,
+      "max_displacement_mm_change_pct": 1.2601055370420111,
+      "safety_factor": 3.2512616668340533,
+      "max_displacement_um": 61.1752260576943,
+      "flags": []
+    }
+  },
+  "baseline_bridge": {
+    "mesh_size_mm": 2.25,
+    "nodes": 31193,
+    "elements": 16600,
+    "fixed_nodes": 1074,
+    "mesh_volume_mm3": 19454.324919720275,
+    "step_volume_mm3": 19465.774187441235,
+    "patches": {
+      "6804 shoulder": {
+        "area_mm2": 169.88779795027867,
+        "centroid_mm": [
+          133.8,
+          96.72999999999502,
+          -14.539999999999992
+        ],
+        "force_N_by_step": [
+          [
+            0,
+            0,
+            -15
+          ],
+          [
+            0,
+            0,
+            -15
+          ]
+        ]
+      },
+      "6804 cylindrical seat": {
+        "area_mm2": 1378.2427490438313,
+        "centroid_mm": [
+          133.8001569467846,
+          96.72965570499902,
+          -7.714913504733519
+        ],
+        "force_N_by_step": [
+          [
+            0,
+            10,
+            0
+          ],
+          [
+            0,
+            -10,
+            0
+          ]
+        ]
+      },
+      "NEMA 11 flange": {
+        "area_mm2": 340.90225577813544,
+        "centroid_mm": [
+          128.60328170646233,
+          60.99426959786696,
+          -12.540000000000004
+        ],
+        "force_N_by_step": [
+          [
+            0,
+            0,
+            -3
+          ],
+          [
+            0,
+            0,
+            -3
+          ]
+        ]
+      }
+    },
+    "cases": [
+      {
+        "direction": "+Y",
+        "reaction_N": [
+          -2.1154949997909123e-05,
+          -9.999993855563993,
+          17.999987995540028
+        ],
+        "peak_integration_MPa": 8.417743465676178,
+        "peak_nodal_MPa": 9.424843077935037,
+        "peak_element_centroid_mm": [
+          108.47881212228467,
+          112.17473452947303,
+          13.369139805275552
+        ],
+        "peak_node_mm": [
+          108.0,
+          112.72999999999502,
+          12.21000000000004
+        ],
+        "peak_von_mises_MPa": 9.424843077935037,
+        "max_displacement_mm": 0.7792834803503792,
+        "max_displacement_um": 779.2834803503793,
+        "max_displacement_at_mm": [
+          159.30652080301567,
+          101.22748780156877,
+          -16.54
+        ],
+        "safety_factor": 3.7135896810781093,
+        "spindle_tilt_mrad": 14.169020874662447
+      },
+      {
+        "direction": "-Y",
+        "reaction_N": [
+          2.126369499985334e-05,
+          9.999998317539987,
+          17.99999799261695
+        ],
+        "peak_integration_MPa": 8.286084870397417,
+        "peak_nodal_MPa": 8.56138110561608,
+        "peak_element_centroid_mm": [
+          108.51945508487236,
+          87.59815827099204,
+          13.187983776703353
+        ],
+        "peak_node_mm": [
+          108.0,
+          80.72999999999502,
+          11.980833333333344
+        ],
+        "peak_von_mises_MPa": 8.56138110561608,
+        "max_displacement_mm": 0.7539999872904508,
+        "max_displacement_um": 753.9999872904508,
+        "max_displacement_at_mm": [
+          159.21077825531648,
+          99.27838593729527,
+          -16.54
+        ],
+        "safety_factor": 4.0881254517499235,
+        "spindle_tilt_mrad": 13.962980279544484
+      }
+    ],
+    "coarse": {
+      "mesh_size_mm": 3.2,
+      "nodes": 17235,
+      "elements": 8708,
+      "fixed_nodes": 599,
+      "mesh_volume_mm3": 19488.589412565,
+      "step_volume_mm3": 19465.774187441235,
+      "patches": {
+        "6804 shoulder": {
+          "area_mm2": 169.6909086949076,
+          "centroid_mm": [
+            133.79999999999998,
+            96.72999999999503,
+            -14.53999999999999
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -15
+            ],
+            [
+              0,
+              0,
+              -15
+            ]
+          ]
+        },
+        "6804 cylindrical seat": {
+          "area_mm2": 1377.4660766536322,
+          "centroid_mm": [
+            133.79975631567515,
+            96.72955972946366,
+            -7.715012445960041
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              10,
+              0
+            ],
+            [
+              0,
+              -10,
+              0
+            ]
+          ]
+        },
+        "NEMA 11 flange": {
+          "area_mm2": 330.55088185606854,
+          "centroid_mm": [
+            128.11675236032502,
+            61.487684851809874,
+            -12.540000000000001
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -3
+            ],
+            [
+              0,
+              0,
+              -3
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            2.6812400003239922e-05,
+            -9.999991354580002,
+            17.999944714799973
+          ],
+          "peak_integration_MPa": 8.645200016901521,
+          "peak_nodal_MPa": 7.624981962927781,
+          "peak_element_centroid_mm": [
+            112.57413258347313,
+            85.79133465496314,
+            -0.8116836734693864
+          ],
+          "peak_node_mm": [
+            108.0,
+            111.35419828932052,
+            11.30622010489882
+          ],
+          "peak_von_mises_MPa": 8.645200016901521,
+          "max_displacement_mm": 0.7654104791247635,
+          "max_displacement_um": 765.4104791247635,
+          "max_displacement_at_mm": [
+            159.30652080301567,
+            101.22748780156877,
+            -16.54
+          ],
+          "safety_factor": 4.048489327207511,
+          "spindle_tilt_mrad": 13.922336280110358
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            4.459229995812386e-06,
+            10.000010230340012,
+            17.999991820550004
+          ],
+          "peak_integration_MPa": 7.946389956600376,
+          "peak_nodal_MPa": 7.72842256670906,
+          "peak_element_centroid_mm": [
+            108.5,
+            81.81836069071862,
+            12.029523713937227
+          ],
+          "peak_node_mm": [
+            108.0,
+            81.70159877297354,
+            11.807698988304047
+          ],
+          "peak_von_mises_MPa": 7.946389956600376,
+          "max_displacement_mm": 0.745584324222284,
+          "max_displacement_um": 745.5843242222841,
+          "max_displacement_at_mm": [
+            159.21077825531648,
+            99.27838593729527,
+            -16.54
+          ],
+          "safety_factor": 4.404515785300537,
+          "spindle_tilt_mrad": 13.79013703837287
+        }
+      ]
+    },
+    "peak_von_mises_MPa": 9.424843077935037,
+    "peak_von_mises_MPa_change_pct": 9.01821889035881,
+    "max_displacement_mm": 0.7792834803503792,
+    "max_displacement_mm_change_pct": 1.8124916765549504,
+    "safety_factor": 3.7135896810781093,
+    "max_displacement_um": 779.2834803503793,
+    "flags": [
+      "Displacement above 0.10 mm"
+    ]
+  },
+  "solver": "CalculiX Version 2.23, Copyright(C) 1998-2025 Guido Dhondt",
+  "baseline_yoke": {
+    "mesh_size_mm": 1.45,
+    "nodes": 21796,
+    "elements": 12118,
+    "fixed_nodes": 874,
+    "mesh_volume_mm3": 5406.560094164441,
+    "step_volume_mm3": 5401.976343238125,
+    "patches": {
+      "GT2 tongue": {
+        "area_mm2": 192.0,
+        "centroid_mm": [
+          85.0,
+          96.73000000000003,
+          40.24999999999998
+        ],
+        "force_N_by_step": [
+          [
+            0,
+            40,
+            0
+          ],
+          [
+            0,
+            -40,
+            0
+          ]
+        ]
+      }
+    },
+    "cases": [
+      {
+        "direction": "+Y",
+        "reaction_N": [
+          -2.3531999881910154e-06,
+          -39.99998119780002,
+          4.712599999033562e-06
+        ],
+        "peak_integration_MPa": 14.85940635688101,
+        "peak_nodal_MPa": 12.289398964229292,
+        "peak_element_centroid_mm": [
+          112.19994535135385,
+          112.13413582825822,
+          41.00418654397497
+        ],
+        "peak_node_mm": [
+          112.00000000000001,
+          80.73,
+          40.73642857142857
+        ],
+        "peak_von_mises_MPa": 14.85940635688101,
+        "max_displacement_mm": 0.11130769217794428,
+        "max_displacement_um": 111.30769217794429,
+        "max_displacement_at_mm": [
+          82.0,
+          80.73,
+          40.25
+        ],
+        "safety_factor": 2.3554103817742624
+      },
+      {
+        "direction": "-Y",
+        "reaction_N": [
+          2.3531999881910154e-06,
+          39.99998119780002,
+          -4.712599999033562e-06
+        ],
+        "peak_integration_MPa": 14.85940635688101,
+        "peak_nodal_MPa": 12.289398964229292,
+        "peak_element_centroid_mm": [
+          112.19994535135385,
+          112.13413582825822,
+          41.00418654397497
+        ],
+        "peak_node_mm": [
+          112.00000000000001,
+          80.73,
+          40.73642857142857
+        ],
+        "peak_von_mises_MPa": 14.85940635688101,
+        "max_displacement_mm": 0.11130769217794428,
+        "max_displacement_um": 111.30769217794429,
+        "max_displacement_at_mm": [
+          82.0,
+          80.73,
+          40.25
+        ],
+        "safety_factor": 2.3554103817742624
+      }
+    ],
+    "coarse": {
+      "mesh_size_mm": 2.1,
+      "nodes": 11511,
+      "elements": 6018,
+      "fixed_nodes": 504,
+      "mesh_volume_mm3": 5407.363195501728,
+      "step_volume_mm3": 5401.976343238125,
+      "patches": {
+        "GT2 tongue": {
+          "area_mm2": 192.0,
+          "centroid_mm": [
+            85.0,
+            96.73000000000002,
+            40.249999999999986
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              40,
+              0
+            ],
+            [
+              0,
+              -40,
+              0
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            -2.4991999994238706e-05,
+            -40.000007962199966,
+            5.257999993762974e-06
+          ],
+          "peak_integration_MPa": 10.588222266447032,
+          "peak_nodal_MPa": 8.361596921614375,
+          "peak_element_centroid_mm": [
+            112.36051512597057,
+            81.58197800714221,
+            40.88195400911226
+          ],
+          "peak_node_mm": [
+            112.00000000000001,
+            112.73,
+            41.45
+          ],
+          "peak_von_mises_MPa": 10.588222266447032,
+          "max_displacement_mm": 0.10997733312255759,
+          "max_displacement_um": 109.97733312255758,
+          "max_displacement_at_mm": [
+            82.0,
+            112.73,
+            40.25
+          ],
+          "safety_factor": 3.305559622686741
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            2.4991999994238706e-05,
+            40.000007962199966,
+            -5.257999993762974e-06
+          ],
+          "peak_integration_MPa": 10.588222266447032,
+          "peak_nodal_MPa": 8.361596921614375,
+          "peak_element_centroid_mm": [
+            112.36051512597057,
+            81.58197800714221,
+            40.88195400911226
+          ],
+          "peak_node_mm": [
+            112.00000000000001,
+            112.73,
+            41.45
+          ],
+          "peak_von_mises_MPa": 10.588222266447032,
+          "max_displacement_mm": 0.10997733312255759,
+          "max_displacement_um": 109.97733312255758,
+          "max_displacement_at_mm": [
+            82.0,
+            112.73,
+            40.25
+          ],
+          "safety_factor": 3.305559622686741
+        }
+      ]
+    },
+    "peak_von_mises_MPa": 14.85940635688101,
+    "peak_von_mises_MPa_change_pct": 40.339010486858726,
+    "max_displacement_mm": 0.11130769217794428,
+    "max_displacement_mm_change_pct": 1.2096665900273917,
+    "safety_factor": 2.3554103817742624,
+    "max_displacement_um": 111.30769217794429,
+    "flags": [
+      "Safety factor below 3.0",
+      "Displacement above 0.10 mm"
+    ]
+  },
+  "stiffened": {
+    "Bridge": {
+      "mesh_size_mm": 2.25,
+      "nodes": 35469,
+      "elements": 18634,
+      "fixed_nodes": 1276,
+      "mesh_volume_mm3": 18581.78563268777,
+      "step_volume_mm3": 18576.781473149094,
+      "patches": {
+        "6804 shoulder": {
+          "area_mm2": 169.88779795027827,
+          "centroid_mm": [
+            137.00000000000003,
+            96.72999999999904,
+            12.000000000000002
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -15
+            ],
+            [
+              0,
+              0,
+              -15
+            ]
+          ]
+        },
+        "6804 cylindrical seat": {
+          "area_mm2": 1258.161595869458,
+          "centroid_mm": [
+            137.5967130890922,
+            96.72929259750745,
+            19.03461092848448
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              10,
+              0
+            ],
+            [
+              0,
+              -10,
+              0
+            ]
+          ]
+        },
+        "NEMA 11 flange": {
+          "area_mm2": 333.61908633724914,
+          "centroid_mm": [
+            130.81709440971755,
+            61.24197552647027,
+            13.999999999999996
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -3
+            ],
+            [
+              0,
+              0,
+              -3
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            4.939859997277196e-06,
+            -10.00000007243001,
+            17.999999476239974
+          ],
+          "peak_integration_MPa": 3.3761648388466936,
+          "peak_nodal_MPa": 4.06449371559058,
+          "peak_element_centroid_mm": [
+            118.50109841433425,
+            77.93768178246901,
+            19.041666666666664
+          ],
+          "peak_node_mm": [
+            118.53768353871101,
+            77.937681782469,
+            19.5
+          ],
+          "peak_von_mises_MPa": 4.06449371559058,
+          "max_displacement_mm": 0.045457305330716645,
+          "max_displacement_um": 45.45730533071664,
+          "max_displacement_at_mm": [
+            162.59991392953722,
+            97.64143061742782,
+            26.0
+          ],
+          "safety_factor": 8.611158596640719,
+          "spindle_tilt_mrad": 0.8309060953034954
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            -6.493546997526911e-06,
+            10.000001205489994,
+            18.000002508076005
+          ],
+          "peak_integration_MPa": 2.190028340052626,
+          "peak_nodal_MPa": 1.5830769854140636,
+          "peak_element_centroid_mm": [
+            108.69106822380917,
+            76.51280040083606,
+            12.864485491824913
+          ],
+          "peak_node_mm": [
+            120.77374402521,
+            80.574730876703,
+            25.65
+          ],
+          "peak_von_mises_MPa": 2.190028340052626,
+          "max_displacement_mm": 0.03951455463262746,
+          "max_displacement_um": 39.51455463262746,
+          "max_displacement_at_mm": [
+            144.7185649804666,
+            44.44741621779747,
+            10.0
+          ],
+          "safety_factor": 15.981528348239985,
+          "spindle_tilt_mrad": 0.6973326636680253
+        }
+      ],
+      "coarse": {
+        "mesh_size_mm": 3.2,
+        "nodes": 21761,
+        "elements": 11034,
+        "fixed_nodes": 760,
+        "mesh_volume_mm3": 18609.1640821258,
+        "step_volume_mm3": 18576.781473149094,
+        "patches": {
+          "6804 shoulder": {
+            "area_mm2": 169.69090869490773,
+            "centroid_mm": [
+              137.00000000000003,
+              96.72999999999902,
+              12.0
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                -15
+              ],
+              [
+                0,
+                0,
+                -15
+              ]
+            ]
+          },
+          "6804 cylindrical seat": {
+            "area_mm2": 1257.499736427545,
+            "centroid_mm": [
+              137.59597501864607,
+              96.72906778157939,
+              19.034373264490636
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                10,
+                0
+              ],
+              [
+                0,
+                -10,
+                0
+              ]
+            ]
+          },
+          "NEMA 11 flange": {
+            "area_mm2": 333.1298325614773,
+            "centroid_mm": [
+              130.82820280849342,
+              61.14350301891353,
+              14.000000000000004
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                -3
+              ],
+              [
+                0,
+                0,
+                -3
+              ]
+            ]
+          }
+        },
+        "cases": [
+          {
+            "direction": "+Y",
+            "reaction_N": [
+              7.2877999901192064e-06,
+              -10.000003588930012,
+              18.00000041821099
+            ],
+            "peak_integration_MPa": 4.057961008995957,
+            "peak_nodal_MPa": 4.996466846282481,
+            "peak_element_centroid_mm": [
+              118.50109841433425,
+              77.93768178246901,
+              18.8125
+            ],
+            "peak_node_mm": [
+              118.53768353871101,
+              77.937681782469,
+              19.5
+            ],
+            "peak_von_mises_MPa": 4.996466846282481,
+            "max_displacement_mm": 0.04457972287289816,
+            "max_displacement_um": 44.57972287289816,
+            "max_displacement_at_mm": [
+              162.59991392953722,
+              97.64143061742782,
+              26.0
+            ],
+            "safety_factor": 7.0049499129652055,
+            "spindle_tilt_mrad": 0.8163774219452636
+          },
+          {
+            "direction": "-Y",
+            "reaction_N": [
+              -2.5280000034988426e-06,
+              10.000003274920008,
+              18.000003946849997
+            ],
+            "peak_integration_MPa": 1.4931607273041319,
+            "peak_nodal_MPa": 1.869151189075758,
+            "peak_element_centroid_mm": [
+              120.15220221399477,
+              80.68516384066808,
+              25.471943027734753
+            ],
+            "peak_node_mm": [
+              118.53768353871101,
+              77.937681782469,
+              19.5
+            ],
+            "peak_von_mises_MPa": 1.869151189075758,
+            "max_displacement_mm": 0.03931626251835364,
+            "max_displacement_um": 39.31626251835364,
+            "max_displacement_at_mm": [
+              144.7185649804666,
+              44.44741621779747,
+              10.0
+            ],
+            "safety_factor": 18.72507703205459,
+            "spindle_tilt_mrad": 0.6903021064339686
+          }
+        ]
+      },
+      "peak_von_mises_MPa": 4.06449371559058,
+      "peak_von_mises_MPa_change_pct": -18.652643144931837,
+      "max_displacement_mm": 0.045457305330716645,
+      "max_displacement_mm_change_pct": 1.9685686703808658,
+      "safety_factor": 8.611158596640719,
+      "max_displacement_um": 45.45730533071664,
+      "flags": []
+    },
+    "Yoke": {
+      "mesh_size_mm": 1.45,
+      "nodes": 43931,
+      "elements": 25402,
+      "fixed_nodes": 790,
+      "mesh_volume_mm3": 10654.291655950856,
+      "step_volume_mm3": 10635.829729162944,
+      "patches": {
+        "+Y tongue": {
+          "area_mm2": 84.0,
+          "centroid_mm": [
+            84.99999999999997,
+            105.72999999999999,
+            40.84999999999998
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              40,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "-Y tongue": {
+          "area_mm2": 83.99999999999999,
+          "centroid_mm": [
+            85.00000000000007,
+            87.72999999999999,
+            40.84999999999998
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              -40,
+              0
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            -7.4580999946533e-06,
+            -40.00000363110004,
+            -2.688620001262132e-05
+          ],
+          "peak_integration_MPa": 7.843095797111559,
+          "peak_nodal_MPa": 6.166767631487909,
+          "peak_element_centroid_mm": [
+            112.0004079887002,
+            114.2513270233626,
+            40.34834654626335
+          ],
+          "peak_node_mm": [
+            111.6,
+            113.3411111111111,
+            40.551882522254
+          ],
+          "peak_von_mises_MPa": 7.843095797111559,
+          "max_displacement_mm": 0.07011185251054203,
+          "max_displacement_um": 70.11185251054202,
+          "max_displacement_at_mm": [
+            82.0,
+            112.73,
+            40.85
+          ],
+          "safety_factor": 4.462523588311868
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            1.1554000004847242e-05,
+            39.99998376390007,
+            1.7421999966710233e-06
+          ],
+          "peak_integration_MPa": 7.635139668363245,
+          "peak_nodal_MPa": 6.005751576210259,
+          "peak_element_centroid_mm": [
+            112.0004079887002,
+            114.2513270233626,
+            40.34834654626335
+          ],
+          "peak_node_mm": [
+            111.6,
+            113.3411111111111,
+            40.551882522254
+          ],
+          "peak_von_mises_MPa": 7.635139668363245,
+          "max_displacement_mm": 0.07029675918710619,
+          "max_displacement_um": 70.29675918710619,
+          "max_displacement_at_mm": [
+            82.0,
+            80.73,
+            40.85
+          ],
+          "safety_factor": 4.584068074749836
+        }
+      ],
+      "coarse": {
+        "mesh_size_mm": 2.1,
+        "nodes": 27521,
+        "elements": 15065,
+        "fixed_nodes": 562,
+        "mesh_volume_mm3": 10658.059797144304,
+        "step_volume_mm3": 10635.829729162944,
+        "patches": {
+          "+Y tongue": {
+            "area_mm2": 84.0,
+            "centroid_mm": [
+              85.00000000000004,
+              105.73000000000003,
+              40.849999999999994
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                40,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "-Y tongue": {
+            "area_mm2": 84.0,
+            "centroid_mm": [
+              84.99999999999999,
+              87.72999999999999,
+              40.85000000000005
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                -40,
+                0
+              ]
+            ]
+          }
+        },
+        "cases": [
+          {
+            "direction": "+Y",
+            "reaction_N": [
+              1.9999999986586303e-05,
+              -39.99998679215477,
+              -1.5507100018574693e-05
+            ],
+            "peak_integration_MPa": 7.3676698824687445,
+            "peak_nodal_MPa": 6.046853191102893,
+            "peak_element_centroid_mm": [
+              112.16377992509163,
+              79.48,
+              40.18447864401507
+            ],
+            "peak_node_mm": [
+              111.6,
+              80.23,
+              40.551882522254
+            ],
+            "peak_von_mises_MPa": 7.3676698824687445,
+            "max_displacement_mm": 0.06916346037749992,
+            "max_displacement_um": 69.16346037749992,
+            "max_displacement_at_mm": [
+              82.0,
+              112.73,
+              40.85
+            ],
+            "safety_factor": 4.750484285850259
+          },
+          {
+            "direction": "-Y",
+            "reaction_N": [
+              -1.914299998539981e-05,
+              39.999989319599976,
+              -2.6270000019201767e-06
+            ],
+            "peak_integration_MPa": 7.538879055897435,
+            "peak_nodal_MPa": 6.262708982979053,
+            "peak_element_centroid_mm": [
+              112.16377992509163,
+              79.48,
+              40.18447864401507
+            ],
+            "peak_node_mm": [
+              111.6,
+              80.23,
+              40.551882522254
+            ],
+            "peak_von_mises_MPa": 7.538879055897435,
+            "max_displacement_mm": 0.06983765153404001,
+            "max_displacement_um": 69.83765153404,
+            "max_displacement_at_mm": [
+              82.0,
+              80.73,
+              40.85
+            ],
+            "safety_factor": 4.642600012613356
+          }
+        ]
+      },
+      "peak_von_mises_MPa": 7.843095797111559,
+      "peak_von_mises_MPa_change_pct": 4.03530470456539,
+      "max_displacement_mm": 0.07029675918710619,
+      "max_displacement_mm_change_pct": 0.657392742999674,
+      "safety_factor": 4.462523588311868,
+      "max_displacement_um": 70.29675918710619,
+      "flags": []
+    },
+    "Rack": {
+      "mesh_size_mm": 0.95,
+      "nodes": 26425,
+      "elements": 14580,
+      "fixed_nodes": 1260,
+      "mesh_volume_mm3": 1776.7494727798958,
+      "step_volume_mm3": 1773.3971365874668,
+      "patches": {
+        "backing": {
+          "area_mm2": 50.39999999999952,
+          "centroid_mm": [
+            84.99999999999997,
+            96.73000000000025,
+            40.26999999999995
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              -40.0
+            ],
+            [
+              0,
+              0,
+              -40.0
+            ],
+            [
+              0,
+              0,
+              -40.0
+            ]
+          ]
+        },
+        "+Y flanks": {
+          "area_mm2": 36.005049645848295,
+          "centroid_mm": [
+            85.00000000000009,
+            106.30500000000013,
+            39.859999999999985
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              40,
+              -12.195121951219507
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              40,
+              -12.195121951219507
+            ]
+          ]
+        },
+        "-Y flanks": {
+          "area_mm2": 36.005049645848295,
+          "centroid_mm": [
+            85.00000000000003,
+            87.15500000000003,
+            39.859999999999935
+          ],
+          "force_N_by_step": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              -40,
+              -12.195121951219507
+            ],
+            [
+              0,
+              -40,
+              -12.195121951219507
+            ]
+          ]
+        }
+      },
+      "cases": [
+        {
+          "direction": "+Y",
+          "reaction_N": [
+            -1.1607400001841829e-05,
+            -40.00001000830001,
+            52.195121849820026
+          ],
+          "peak_integration_MPa": 7.656158220651015,
+          "peak_nodal_MPa": 7.122940001610501,
+          "peak_element_centroid_mm": [
+            87.85714285714285,
+            112.47375000000001,
+            40.167500000000004
+          ],
+          "peak_node_mm": [
+            79.3006783795161,
+            106.59716100421043,
+            41.3
+          ],
+          "peak_von_mises_MPa": 7.656158220651015,
+          "max_displacement_mm": 0.018344210225412248,
+          "max_displacement_um": 18.344210225412247,
+          "max_displacement_at_mm": [
+            85.0,
+            112.73,
+            40.27
+          ],
+          "safety_factor": 4.571483372116609,
+          "land_samples": 16,
+          "min_remaining_squeeze_um": 36.1727,
+          "max_edge_difference_um": 0.02706697265607988,
+          "max_cross_width_range_um": 5.572115624999999,
+          "outboard_inboard_N": [
+            26.0679852305,
+            26.127136619319998
+          ],
+          "applied_roll_Nmm": -6.464273560879974e-14
+        },
+        {
+          "direction": "-Y",
+          "reaction_N": [
+            2.842720006460131e-06,
+            39.9999997105,
+            52.195118842699976
+          ],
+          "peak_integration_MPa": 7.356679616918846,
+          "peak_nodal_MPa": 7.335945554580881,
+          "peak_element_centroid_mm": [
+            88.08571428571429,
+            81.04875,
+            39.9625
+          ],
+          "peak_node_mm": [
+            90.6993216204839,
+            86.86283899578959,
+            41.3
+          ],
+          "peak_von_mises_MPa": 7.356679616918846,
+          "max_displacement_mm": 0.018178916505571185,
+          "max_displacement_um": 18.178916505571184,
+          "max_displacement_at_mm": [
+            85.0,
+            80.73,
+            40.27
+          ],
+          "safety_factor": 4.757581113021045,
+          "land_samples": 16,
+          "min_remaining_squeeze_um": 36.276899999999415,
+          "max_edge_difference_um": 0.044726660156250986,
+          "max_cross_width_range_um": 5.537731738281836,
+          "outboard_inboard_N": [
+            26.110759226099997,
+            26.084359616599997
+          ],
+          "applied_roll_Nmm": -6.47953912746857e-14
+        },
+        {
+          "direction": "both ends",
+          "reaction_N": [
+            -5.677000080202277e-07,
+            2.0681000078232384e-06,
+            64.3902384851
+          ],
+          "peak_integration_MPa": 7.590250809098041,
+          "peak_nodal_MPa": 7.262999075002213,
+          "peak_element_centroid_mm": [
+            87.85714285714285,
+            112.47375000000001,
+            40.167500000000004
+          ],
+          "peak_node_mm": [
+            90.6993216204839,
+            86.86283899578959,
+            41.3
+          ],
+          "peak_von_mises_MPa": 7.590250809098041,
+          "max_displacement_mm": 0.01836647934386076,
+          "max_displacement_um": 18.36647934386076,
+          "max_displacement_at_mm": [
+            85.0,
+            112.73,
+            40.27
+          ],
+          "safety_factor": 4.61117832338917,
+          "land_samples": 16,
+          "min_remaining_squeeze_um": 35.9909,
+          "max_edge_difference_um": 0.049085156250003315,
+          "max_cross_width_range_um": 5.564392089843745,
+          "outboard_inboard_N": [
+            32.187115285,
+            32.203123200099995
+          ],
+          "applied_roll_Nmm": -6.859790513402686e-14
+        }
+      ],
+      "coarse": {
+        "mesh_size_mm": 1.35,
+        "nodes": 16149,
+        "elements": 8531,
+        "fixed_nodes": 1259,
+        "mesh_volume_mm3": 1773.8715919513415,
+        "step_volume_mm3": 1773.3971365874668,
+        "patches": {
+          "backing": {
+            "area_mm2": 50.3999999999995,
+            "centroid_mm": [
+              84.99999999999987,
+              96.73000000000013,
+              40.26999999999967
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                -40.0
+              ],
+              [
+                0,
+                0,
+                -40.0
+              ],
+              [
+                0,
+                0,
+                -40.0
+              ]
+            ]
+          },
+          "+Y flanks": {
+            "area_mm2": 36.0050496458483,
+            "centroid_mm": [
+              84.99999999999994,
+              106.30500000000002,
+              39.860000000000035
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                40,
+                -12.195121951219505
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                40,
+                -12.195121951219505
+              ]
+            ]
+          },
+          "-Y flanks": {
+            "area_mm2": 36.0050496458483,
+            "centroid_mm": [
+              85.0,
+              87.15499999999979,
+              39.85999999999996
+            ],
+            "force_N_by_step": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                -40,
+                -12.195121951219509
+              ],
+              [
+                0,
+                -40,
+                -12.195121951219509
+              ]
+            ]
+          }
+        },
+        "cases": [
+          {
+            "direction": "+Y",
+            "reaction_N": [
+              -3.5187999980635515e-06,
+              -40.00000494061919,
+              52.19512884729994
+            ],
+            "peak_integration_MPa": 6.06844673875109,
+            "peak_nodal_MPa": 7.797589401127441,
+            "peak_element_centroid_mm": [
+              79.353656926165,
+              106.62267412761784,
+              41.19294850837106
+            ],
+            "peak_node_mm": [
+              90.6993216204839,
+              106.59716100421042,
+              41.3
+            ],
+            "peak_von_mises_MPa": 7.797589401127441,
+            "max_displacement_mm": 0.017835950227884933,
+            "max_displacement_um": 17.835950227884933,
+            "max_displacement_at_mm": [
+              85.0,
+              112.73,
+              40.27
+            ],
+            "safety_factor": 4.4885666838189,
+            "land_samples": 16,
+            "min_remaining_squeeze_um": 36.4998,
+            "max_edge_difference_um": 0.0333492773444688,
+            "max_cross_width_range_um": 5.427341113279679,
+            "outboard_inboard_N": [
+              26.127710302400004,
+              26.0674185449
+            ],
+            "applied_roll_Nmm": 2.1413426587457707e-13
+          },
+          {
+            "direction": "-Y",
+            "reaction_N": [
+              8.702000005925137e-07,
+              39.99999942162999,
+              52.19512250749997
+            ],
+            "peak_integration_MPa": 6.287755579229402,
+            "peak_nodal_MPa": 7.936116268968595,
+            "peak_element_centroid_mm": [
+              90.646343073835,
+              86.83732587238215,
+              41.197253987809255
+            ],
+            "peak_node_mm": [
+              90.6993216204839,
+              86.86283899578959,
+              41.3
+            ],
+            "peak_von_mises_MPa": 7.936116268968595,
+            "max_displacement_mm": 0.01764829386422817,
+            "max_displacement_um": 17.648293864228172,
+            "max_displacement_at_mm": [
+              85.0,
+              80.73,
+              40.27
+            ],
+            "safety_factor": 4.4102176447257015,
+            "land_samples": 16,
+            "min_remaining_squeeze_um": 36.583600000000004,
+            "max_edge_difference_um": 0.028603730468562683,
+            "max_cross_width_range_um": 5.388217285156253,
+            "outboard_inboard_N": [
+              26.1601676948,
+              26.0349548127
+            ],
+            "applied_roll_Nmm": 1.9301227283108346e-13
+          },
+          {
+            "direction": "both ends",
+            "reaction_N": [
+              -8.952000075512084e-07,
+              4.908800002719968e-06,
+              64.39024014280001
+            ],
+            "peak_integration_MPa": 6.186566391235798,
+            "peak_nodal_MPa": 7.872696080055866,
+            "peak_element_centroid_mm": [
+              90.646343073835,
+              86.83732587238215,
+              41.197253987809255
+            ],
+            "peak_node_mm": [
+              90.6993216204839,
+              86.86283899578959,
+              41.3
+            ],
+            "peak_von_mises_MPa": 7.872696080055866,
+            "max_displacement_mm": 0.017858004084358232,
+            "max_displacement_um": 17.85800408435823,
+            "max_displacement_at_mm": [
+              85.0,
+              112.73,
+              40.27
+            ],
+            "safety_factor": 4.445745097243946,
+            "land_samples": 16,
+            "min_remaining_squeeze_um": 36.3211,
+            "max_edge_difference_um": 0.03272878906323412,
+            "max_cross_width_range_um": 5.421545292967143,
+            "outboard_inboard_N": [
+              32.2529767157,
+              32.137263427099995
+            ],
+            "applied_roll_Nmm": 2.1821433549007452e-13
+          }
+        ]
+      },
+      "peak_von_mises_MPa": 7.656158220651015,
+      "peak_von_mises_MPa_change_pct": -3.527645498494747,
+      "max_displacement_mm": 0.01836647934386076,
+      "max_displacement_mm_change_pct": 2.8473241304043606,
+      "safety_factor": 4.571483372116609,
+      "max_displacement_um": 18.36647934386076,
+      "flags": []
+    }
+  }
+}
