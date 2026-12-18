@@ -1,0 +1,73 @@
+{
+  "filament_g": 6.15,
+  "time_s": 2830,
+  "layers": 62,
+  "extruding_xy_moves": {
+    "Overhang wall": 0,
+    "Bridge": 151,
+    "Skirt": 40,
+    "Inner wall": 41118,
+    "Outer wall": 15378,
+    "Bottom surface": 390,
+    "Internal solid infill": 2634,
+    "Sparse infill": 7070,
+    "Internal Bridge": 272,
+    "Top surface": 144
+  },
+  "features_by_layer_z_mm": {
+    "Bridge": {
+      "4.4": {
+        "moves": 151,
+        "max_move_mm": 7.104,
+        "xy_bounds_mm": [
+          116.609,
+          115.823,
+          135.177,
+          136.366
+        ]
+      }
+    }
+  },
+  "gcode_sha256": "a3420d1ef7a98f4a4d6f2e18633d1d6a42791b0a66372af60a6ac83b615c7c77",
+  "augura": {
+    "error": 0,
+    "warning": 0,
+    "findings": [
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 13.2 mm2 ceiling, 4.1 mm span - bridges, no support needed",
+        "area": 13.202543126711099,
+        "location": [
+          28.278325736146776,
+          16.30923099315242,
+          4.200000000000004
+        ]
+      },
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 13.2 mm2 ceiling, 4.1 mm span - bridges, no support needed",
+        "area": 13.202543126711099,
+        "location": [
+          28.27832573614489,
+          29.729230993153152,
+          4.200000000000002
+        ]
+      },
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 13.2 mm2 ceiling, 4.1 mm span - bridges, no support needed",
+        "area": 13.202543126711099,
+        "location": [
+          16.64832573614575,
+          23.01923099315046,
+          4.200000000000003
+        ]
+      }
+    ]
+  },
+  "cad": "OK Hardware/CAD/Redesign/XCarriage_Alt/parts_print/Cartridge_print.step: printing fdm: 6875.33 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.9, p05 2.55, median 6.4 mm; support ~164.43 mm3",
+  "stl_sha256": "82cf7b31f1b98c7511b7810a34965b9ea65246a29b8e4aa5440717b322572557"
+}

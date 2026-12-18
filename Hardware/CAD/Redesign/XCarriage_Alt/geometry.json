@@ -1,0 +1,122 @@
+{
+  "XCarriage_Alt": {
+    "volume_mm3": 32450.493661303535,
+    "mass_g": 40.238612140016386,
+    "size_mm": [
+      90.2000001,
+      64.48000010000104,
+      42.610000000000014
+    ],
+    "bed_face": "-Y",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 32460.213437017406
+  },
+  "Keeper": {
+    "volume_mm3": 1528.7599239192577,
+    "mass_g": 1.8956623056598796,
+    "size_mm": [
+      22.0,
+      12.599999999999994,
+      9.770000000000003
+    ],
+    "bed_face": "+Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 1528.7833258785204
+  },
+  "Cartridge": {
+    "volume_mm3": 6875.326118253865,
+    "mass_g": 8.525404386634793,
+    "size_mm": [
+      43.0891428979657,
+      43.858038575980956,
+      12.400000000000002
+    ],
+    "bed_face": "+Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 6874.393119137686
+  },
+  "BearingCase": {
+    "volume_mm3": 8463.3097628635,
+    "mass_g": 10.49450410595074,
+    "size_mm": [
+      50.41817155950679,
+      49.94296789669046,
+      17.2
+    ],
+    "bed_face": "+Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 8464.031535326174
+  },
+  "Retainer": {
+    "volume_mm3": 1902.9423139228857,
+    "mass_g": 2.359648469264378,
+    "size_mm": [
+      45.01984582336124,
+      49.94296789669046,
+      3.0
+    ],
+    "bed_face": "-Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 1902.8348803053825
+  },
+  "SpindleGear": {
+    "volume_mm3": 7426.758705710219,
+    "mass_g": 9.209180795080673,
+    "size_mm": [
+      32.00000019999999,
+      31.92693540266626,
+      37.8000001
+    ],
+    "bed_face": "+Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 7421.807351856951
+  },
+  "Pinion": {
+    "volume_mm3": 3865.982243228661,
+    "mass_g": 4.79381798160354,
+    "size_mm": [
+      31.926935402666317,
+      32.00000019999467,
+      11.400000100000305
+    ],
+    "bed_face": "-Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 3863.36019950168
+  },
+  "HexClamp": {
+    "volume_mm3": 2543.1925391741597,
+    "mass_g": 3.153558748575958,
+    "size_mm": [
+      30.908580968057663,
+      30.310902055144766,
+      14.600000000000001
+    ],
+    "bed_face": "-Z",
+    "solids": 1,
+    "valid": true,
+    "watertight": true,
+    "consistent_winding": true,
+    "mesh_volume_mm3": 2542.841084298451
+  }
+}

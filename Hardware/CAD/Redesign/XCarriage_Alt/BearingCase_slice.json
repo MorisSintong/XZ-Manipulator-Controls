@@ -1,0 +1,26 @@
+{
+  "filament_g": 9.33,
+  "time_s": 4522,
+  "layers": 86,
+  "extruding_xy_moves": {
+    "Overhang wall": 0,
+    "Bridge": 0,
+    "Skirt": 38,
+    "Inner wall": 86262,
+    "Outer wall": 37350,
+    "Bottom surface": 266,
+    "Internal solid infill": 5356,
+    "Sparse infill": 6092,
+    "Internal Bridge": 402,
+    "Top surface": 295
+  },
+  "features_by_layer_z_mm": {},
+  "gcode_sha256": "f37fd3e99e1bdf85d13c5892ef63541b5a76d794f2018599ce39a2168edbb6c6",
+  "augura": {
+    "error": 0,
+    "warning": 0,
+    "findings": []
+  },
+  "cad": "OK Hardware/CAD/Redesign/XCarriage_Alt/parts_print/BearingCase_print.step: printing fdm: 8463.31 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.57, p05 2.07, median 3 mm; support ~0 mm3",
+  "stl_sha256": "2044b5927342e82ef8018a1803575c9a6be8f7da6f82a975336fbfa21bcb010f"
+}
