@@ -278,7 +278,6 @@ def conditions(name, xyz, tri, g):
     areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
     z = verts[:, :, 2]
     x, _, height = xyz.T
-    loads = np.zeros((2, len(xyz), 3))
     patches = {}
 
     def apply(label, selected, pair):
@@ -299,6 +298,7 @@ def conditions(name, xyz, tri, g):
     if name == "Rack":
         fixed, loads, seat, patches = rack_conditions(xyz, tri, verts, g)
     elif name == "Bridge":
+        loads = np.zeros((2, len(xyz), 3))
         fixed = (
             np.isclose(x, g["face"])
             & (height >= g["block_z"][0])
@@ -327,11 +327,12 @@ def conditions(name, xyz, tri, g):
         u = np.maximum(0, np.abs(xyz[:, 1] - g["spindle"][1]) - g["pad_half"] + r)
         v = np.maximum(0, height - g["yoke_top"] + r)
         fixed = np.isclose(x, g["yoke_face"]) & (u * u + v * v <= r * r)
+        loads = np.zeros((3, len(xyz), 3))
         tongue = np.isclose(z, g["tongue"]).all(axis=1)
         for side, label in ((1, "+Y tongue"), (-1, "-Y tongue")):
             pair = [
-                [0, 40 * side, 0] if direction == side else [0, 0, 0]
-                for direction in (1, -1)
+                [0, 40 * side, 0] if direction in (side, 0) else [0, 0, 0]
+                for direction in (1, -1, 0)
             ]
             patch = belt_traction(xyz, tri[tongue], g, side, loads, pair)
             assert (
@@ -484,7 +485,7 @@ def run():
             "density_kg_m3": DENSITY,
             "yield_MPa": YIELD,
         },
-        "frame": "Installed X outward, Y travel, Z up; cases +Y then -Y, plus simultaneous opposed ends on Rack.",
+        "frame": "Installed X outward, Y travel, Z up; cases +Y then -Y, plus simultaneous opposed ends on Yoke and Rack.",
         "method": "Linear static, solid isotropic PLA, straight-sided C3D10. Larger of nodal extrapolated and integration-point maxima controls SF. Sharp edges and ideal fixed supports may give nonconvergent local peaks.",
         "constraints": "Fixed Bridge rear face within MGN12H height, Yoke leg within rounded Bridge contact, Rack pilots over insert engagement. No joint slip, fastener preload, layer anisotropy, creep or added gravity.",
         "rack_load": f"{NORMAL_N} N total normal reaction on 6 mm lands plus 40 N travel per active end and its flank-normal separating component. Rigid inserts and tongue reference. Prescribed tractions do not predict actual belt pressure.",

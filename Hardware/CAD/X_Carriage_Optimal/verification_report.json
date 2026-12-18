@@ -107,16 +107,16 @@
       "solids": 1,
       "bbox_mm": [
         39.0,
-        45.5,
-        17.79
+        46.3,
+        19.44
       ],
-      "volume_mm3": 10635.8298,
-      "step_volume_mm3": 10635.8297,
+      "volume_mm3": 11041.8433,
+      "step_volume_mm3": 11041.8433,
       "watertight": true,
       "consistent_winding": true,
-      "mesh_volume_mm3": 10637.4021,
+      "mesh_volume_mm3": 11043.6166,
       "over_45_deg_mm2": 0.0,
-      "bed_contact_max_gap_deg": 30.294,
+      "bed_contact_max_gap_deg": 22.038,
       "bed": "+Z"
     }
   },
@@ -126,12 +126,15 @@
     "bbox_mm": [
       89.2,
       138.0,
-      68.05
+      69.7
     ],
-    "volume_mm3": 140532.782,
-    "step_volume_mm3": 140532.7799
+    "volume_mm3": 140938.7956,
+    "step_volume_mm3": 140938.7934
   },
   "clamp": {
+    "yoke_deck_mm": 7.6,
+    "screw_reach_mm": 4.399999999999999,
+    "screw_tip_above_rack_bottom_mm": 0.4000000000000057,
     "backing_mm": 2.6,
     "width_mm": 6.0,
     "installed_squeeze_mm": 0.05,
@@ -559,49 +562,36 @@
         "audit_min_mm": [
           60.0,
           5.730000000000004,
-          36.85
+          38.5
         ],
         "audit_max_mm": [
           100.0,
           37.730000000000004,
-          52.0
+          53.900000000000006
         ],
-        "local_stock": [
-          {
-            "min_mm": [
-              59.99999999999999,
-              5.730000000000003,
-              36.85
-            ],
-            "max_mm": [
-              70.6,
-              12.55,
-              38.460157
-            ]
-          }
-        ],
+        "local_stock": [],
         "guard_diameter_mm": 8.0,
-        "guard_top_mm": 52.25000000000001,
+        "guard_top_mm": 53.900000000000006,
         "posts": [
           {
             "x_mm": 77.5,
             "y_mm": 30.730000000000004,
-            "clearance_mm": 16.055439
+            "clearance_mm": 16.055489
           },
           {
             "x_mm": 92.5,
             "y_mm": 30.730000000000004,
-            "clearance_mm": 25.280064
+            "clearance_mm": 25.280095
           },
           {
             "x_mm": 77.5,
             "y_mm": 12.730000000000004,
-            "clearance_mm": 3.1631
+            "clearance_mm": 3.163351
           },
           {
             "x_mm": 92.5,
             "y_mm": 12.730000000000004,
-            "clearance_mm": 17.999217
+            "clearance_mm": 17.999261
           }
         ]
       },
@@ -620,16 +610,16 @@
         "audit_min_mm": [
           60.0,
           5.730000000000004,
-          36.85
+          38.5
         ],
         "audit_max_mm": [
           100.0,
           37.730000000000004,
-          52.0
+          53.900000000000006
         ],
         "local_stock": [],
         "guard_diameter_mm": 8.0,
-        "guard_top_mm": 52.25000000000001,
+        "guard_top_mm": 53.900000000000006,
         "posts": [
           {
             "x_mm": 77.5,
@@ -668,36 +658,36 @@
         "audit_min_mm": [
           60.0,
           205.73000000000002,
-          36.85
+          38.5
         ],
         "audit_max_mm": [
           100.0,
           237.73000000000002,
-          52.0
+          53.900000000000006
         ],
         "local_stock": [],
         "guard_diameter_mm": 8.0,
-        "guard_top_mm": 52.25000000000001,
+        "guard_top_mm": 53.900000000000006,
         "posts": [
           {
             "x_mm": 77.5,
             "y_mm": 230.73000000000002,
-            "clearance_mm": 9.013017
+            "clearance_mm": 9.952451
           },
           {
             "x_mm": 92.5,
             "y_mm": 230.73000000000002,
-            "clearance_mm": 17.52848
+            "clearance_mm": 18.050223
           },
           {
             "x_mm": 77.5,
             "y_mm": 212.73000000000002,
-            "clearance_mm": 25.687843
+            "clearance_mm": 26.113208
           },
           {
             "x_mm": 92.5,
             "y_mm": 212.73000000000002,
-            "clearance_mm": 30.358189
+            "clearance_mm": 30.719949
           }
         ]
       },
@@ -716,36 +706,36 @@
         "audit_min_mm": [
           60.0,
           205.73000000000002,
-          36.85
+          38.5
         ],
         "audit_max_mm": [
           100.0,
           237.73000000000002,
-          52.0
+          53.900000000000006
         ],
         "local_stock": [],
         "guard_diameter_mm": 8.0,
-        "guard_top_mm": 52.25000000000001,
+        "guard_top_mm": 53.900000000000006,
         "posts": [
           {
             "x_mm": 77.5,
             "y_mm": 230.73000000000002,
-            "clearance_mm": 41.568468
+            "clearance_mm": 41.940335
           },
           {
             "x_mm": 92.5,
             "y_mm": 230.73000000000002,
-            "clearance_mm": 41.568468
+            "clearance_mm": 41.940335
           },
           {
             "x_mm": 77.5,
             "y_mm": 212.73000000000002,
-            "clearance_mm": 59.285111
+            "clearance_mm": 59.553398
           },
           {
             "x_mm": 92.5,
             "y_mm": 212.73000000000002,
-            "clearance_mm": 59.285111
+            "clearance_mm": 59.553398
           }
         ]
       }
@@ -758,6 +748,11 @@
       ],
       "overlaps_mm3": {
         "Bridge": 0.0,
+        "Keeper": 0.0,
+        "Wheel": 0.0,
+        "Pinion": 0.0,
+        "Collet": 0.0,
+        "Rack": 0.0,
         "Yoke": 0.0,
         "ZGantry": 0.0,
         "X-StepperMount": 0.0,
@@ -766,12 +761,43 @@
       }
     },
     "belt_x_mm": 85.0,
-    "rack_bottom_z_mm": 36.85,
-    "boom_gap_mm": 0.389793717132342,
-    "belt_tooth_min_z_mm": 39.52,
-    "backing_mid_z_mm": 40.56000000000001,
-    "offset_from_32_99_mm": 7.570000000000007,
-    "bridge_soffit_z_mm": 41.650000000000006,
+    "rack_bottom_z_mm": 38.5,
+    "boom_gap_mm": 2.0397937171323406,
+    "rack_top_z_mm": 43.300000000000004,
+    "yoke_top_z_mm": 50.90000010000001,
+    "soffit_above_block_top_mm": 3.3300000000000054,
+    "rack_to_solid_block_mm": 1.5,
+    "belt_back_z_mm": 42.50000000000001,
+    "belt_tooth_min_z_mm": 41.17,
+    "backing_mid_z_mm": 42.21000000000001,
+    "offset_from_32_99_mm": 9.220000000000006,
+    "entry_to_fixed_32_99_tangent": [
+      {
+        "shift_y_mm": -75.0,
+        "end": "motor",
+        "run_mm": 58.93000000000001,
+        "angle_deg": 8.892225906758561
+      },
+      {
+        "shift_y_mm": -75.0,
+        "end": "idler",
+        "run_mm": 246.26999999999998,
+        "angle_deg": 2.1440714651228
+      },
+      {
+        "shift_y_mm": 125.0,
+        "end": "motor",
+        "run_mm": 258.93,
+        "angle_deg": 2.0393310443461026
+      },
+      {
+        "shift_y_mm": 125.0,
+        "end": "idler",
+        "run_mm": 46.26999999999998,
+        "angle_deg": 11.269444130104034
+      }
+    ],
+    "bridge_soffit_z_mm": 43.300000000000004,
     "lip_z_mm": -15.8,
     "lip_below_prints_mm": 13.200000000000001,
     "lip_below_hardware_mm": 13.200000000000001,
@@ -1018,8 +1044,8 @@
       "MGN screw 2": 13.945,
       "MGN screw 3": 2.238,
       "MGN12H": 8.553,
-      "GT2 left": 28.594,
-      "GT2 right": 28.594,
+      "GT2 left": 28.625,
+      "GT2 right": 28.625,
       "NEMA 0": 13.688,
       "NEMA 1": 1.553,
       "NEMA 2": 2.859,
@@ -1029,11 +1055,11 @@
       "Keeper insert 1": 6.6,
       "Keeper screw 2": 1.2,
       "Keeper insert 2": 6.6,
-      "Rack screw 0": 37.891,
+      "Rack screw 0": 38.301,
       "Rack insert 0": 37.38,
       "Rack screw 1": 23.725,
       "Rack insert 1": 22.604,
-      "Rack screw 2": 37.891,
+      "Rack screw 2": 38.301,
       "Rack insert 2": 37.38,
       "Rack screw 3": 23.725,
       "Rack insert 3": 22.604
@@ -1058,9 +1084,9 @@
   "printed_comparison": {
     "legacy": {
       "count": 10,
-      "solid_pla_g": 81.113,
-      "volume_mm3": 65413.363,
-      "cg_from_face_mm": 22.139,
+      "solid_pla_g": 80.961,
+      "volume_mm3": 65291.244,
+      "cg_from_face_mm": 22.122,
       "spindle_from_face_mm": 43.4,
       "motor_from_face_mm": 23.72,
       "bbox_travel_normal_vertical_mm": [
@@ -1071,22 +1097,22 @@
     },
     "optimal": {
       "count": 7,
-      "solid_pla_g": 59.436,
-      "volume_mm3": 47931.906,
-      "cg_from_face_mm": 13.844,
+      "solid_pla_g": 59.939,
+      "volume_mm3": 48337.919,
+      "cg_from_face_mm": 13.848,
       "spindle_from_face_mm": 29.0,
       "motor_from_face_mm": 22.8,
       "bbox_travel_normal_vertical_mm": [
         78.3641,
         89.2,
-        51.85
+        53.5
       ]
     },
     "reduction_percent": {
       "count": 30.0,
-      "solid_pla_g": 26.72,
-      "volume_mm3": 26.72,
-      "cg_from_face_mm": 37.47,
+      "solid_pla_g": 25.97,
+      "volume_mm3": 25.97,
+      "cg_from_face_mm": 37.4,
       "spindle_from_face_mm": 33.18,
       "motor_from_face_mm": 3.88
     }
@@ -1149,15 +1175,7 @@
     },
     "Yoke": {
       "exit_code": 0,
-      "findings": [
-        {
-          "kind": "min_feature",
-          "severity": "warning",
-          "message": "Smallest vertical feature 0.21 mm caps the layer height (use <= 0.21 mm)",
-          "area": null,
-          "location": null
-        }
-      ]
+      "findings": []
     }
   },
   "mesh_study": {
@@ -20850,12 +20868,12 @@
       "manifold3d": {
         "status": "No error",
         "watertight": true,
-        "vertices": 2999,
-        "edges": 9045,
-        "triangles": 6030,
+        "vertices": 3080,
+        "edges": 9288,
+        "triangles": 6192,
         "euler": -16,
         "genus": 9,
-        "volume_mm3": 10637.40213065982
+        "volume_mm3": 11043.616634956546
       },
       "cad_step_dfm": {
         "exit_code": 0,
@@ -20894,7 +20912,7 @@
               "refs": []
             }
           ],
-          "summary": "OK Hardware/CAD/X_Carriage_Optimal/parts/Yoke.step: printing fdm: 10635.8 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.8071, p05 2.8, median 7.6 mm; support ~0 mm3",
+          "summary": "OK Hardware/CAD/X_Carriage_Optimal/parts/Yoke.step: printing fdm: 11041.8 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.1111, p05 2.4446, median 7.6 mm; support ~0 mm3",
           "measurements": {
             "process": "printing",
             "source": {
@@ -20907,7 +20925,7 @@
               "part_count": 1,
               "occurrence_count": 1,
               "solid_count": 1,
-              "volume_mm3": 10635.8297,
+              "volume_mm3": 11041.8433,
               "units": "mm",
               "empty_parts": []
             },
@@ -20931,19 +20949,19 @@
                 "process": null,
                 "bbox_mm": [
                   39.0,
-                  45.5,
-                  17.79
+                  46.3,
+                  19.44
                 ],
                 "bbox_min_mm": [
                   0.0,
                   -0.0,
                   -0.0
                 ],
-                "volume_mm3": 10635.8297,
-                "area_mm2": 5603.4221,
+                "volume_mm3": 11041.8433,
+                "area_mm2": 5750.107,
                 "solid_count": 1,
-                "face_count": 82,
-                "edge_count": 243
+                "face_count": 85,
+                "edge_count": 249
               }
             ],
             "technology": "fdm",
@@ -20955,8 +20973,8 @@
                   "faulty_faces": [],
                   "xyz": [
                     19.5,
-                    22.75,
-                    8.895
+                    23.15,
+                    9.72
                   ],
                   "solids": 1,
                   "shells": 1,
@@ -20965,42 +20983,42 @@
                   "sound": true,
                   "issues": [],
                   "check": "boolean",
-                  "volume_mm3": 10635.83,
-                  "area_mm2": 5603.422,
+                  "volume_mm3": 11041.843,
+                  "area_mm2": 5750.107,
                   "occurrences": 1
                 }
               ],
               "part_count": 1,
               "body_count": 1,
               "sound_budget_faces": 1000,
-              "volume_mm3": 10635.83,
+              "volume_mm3": 11041.843,
               "watertight": true,
               "sound": true,
               "bbox_mm": [
                 39.0,
-                45.5,
-                17.79
+                46.3,
+                19.44
               ]
             },
             "scale": {
-              "bbox_diagonal_mm": 62.5119,
+              "bbox_diagonal_mm": 63.5815,
               "units_suspect": false,
-              "note": "it reads 62.51 mm across: a plausible size"
+              "note": "it reads 63.58 mm across: a plausible size"
             },
             "overhangs": {
               "items": [
                 {
-                  "location": "Yoke/Yoke/face 67",
+                  "location": "Yoke/Yoke/face 83",
                   "xyz": [
-                    30.0851,
-                    2.1235,
-                    16.6368
+                    7.668,
+                    2.7963,
+                    16.9956
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 18.168,
+                  "area_mm2": 18.5,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.783,
-                  "max_height_mm": 16.637,
+                  "height_mm": 16.46,
+                  "max_height_mm": 18.615,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
@@ -21009,83 +21027,49 @@
                 {
                   "location": "Yoke/Yoke/face 70",
                   "xyz": [
-                    6.6694,
-                    1.5333,
-                    14.3115
+                    32.0465,
+                    0.664,
+                    16.2556
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 18.168,
+                  "area_mm2": 18.356,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.311,
-                  "max_height_mm": 17.04,
+                  "height_mm": 15.859,
+                  "max_height_mm": 17.578,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 71",
-                  "xyz": [
-                    10.2601,
-                    2.8067,
-                    16.4556
-                  ],
-                  "angle_deg": 46.0,
-                  "area_mm2": 11.297,
-                  "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.704,
-                  "max_height_mm": 16.456,
-                  "kind": "slope",
-                  "surface": "plane",
-                  "reach_mm": null,
-                  "counted": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 79",
+                  "location": "Yoke/Yoke/face 76",
                   "xyz": [
                     26.6645,
-                    3.223,
-                    14.3063
+                    4.023,
+                    15.9563
                   ],
                   "angle_deg": 46.0,
                   "area_mm2": 11.297,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.306,
-                  "max_height_mm": 16.456,
+                  "height_mm": 15.956,
+                  "max_height_mm": 18.106,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 59",
+                  "location": "Yoke/Yoke/face 77",
                   "xyz": [
-                    30.5191,
-                    5.5333,
-                    14.172
+                    10.2601,
+                    3.6067,
+                    18.1056
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 4.929,
+                  "area_mm2": 11.297,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.172,
-                  "max_height_mm": 15.016,
-                  "kind": "slope",
-                  "surface": "plane",
-                  "reach_mm": null,
-                  "counted": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 60",
-                  "xyz": [
-                    29.2962,
-                    5.5333,
-                    15.0162
-                  ],
-                  "angle_deg": 46.0,
-                  "area_mm2": 4.929,
-                  "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.172,
-                  "max_height_mm": 15.016,
+                  "height_mm": 16.354,
+                  "max_height_mm": 18.106,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
@@ -21094,15 +21078,15 @@
                 {
                   "location": "Yoke/Yoke/face 62",
                   "xyz": [
-                    10.5191,
-                    5.5333,
-                    14.172
+                    30.5191,
+                    6.3333,
+                    15.822
                   ],
                   "angle_deg": 46.0,
                   "area_mm2": 4.929,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.172,
-                  "max_height_mm": 15.016,
+                  "height_mm": 15.822,
+                  "max_height_mm": 16.666,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
@@ -21111,49 +21095,83 @@
                 {
                   "location": "Yoke/Yoke/face 63",
                   "xyz": [
-                    9.2962,
-                    5.5333,
-                    15.0162
+                    29.2962,
+                    6.3333,
+                    16.6662
                   ],
                   "angle_deg": 46.0,
                   "area_mm2": 4.929,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 14.172,
-                  "max_height_mm": 15.016,
+                  "height_mm": 15.822,
+                  "max_height_mm": 16.666,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 58",
+                  "location": "Yoke/Yoke/face 65",
                   "xyz": [
-                    28.1844,
-                    5.5333,
-                    13.8567
+                    10.5191,
+                    6.3333,
+                    15.822
                   ],
-                  "angle_deg": 50.701754386,
-                  "area_mm2": 11.132,
+                  "angle_deg": 46.0,
+                  "area_mm2": 4.929,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 12.969,
-                  "max_height_mm": 13.857,
-                  "kind": "hole",
-                  "surface": "cylinder",
+                  "height_mm": 15.822,
+                  "max_height_mm": 16.666,
+                  "kind": "slope",
+                  "surface": "plane",
+                  "reach_mm": null,
+                  "counted": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 66",
+                  "xyz": [
+                    9.2962,
+                    6.3333,
+                    16.6662
+                  ],
+                  "angle_deg": 46.0,
+                  "area_mm2": 4.929,
+                  "area_below_limit_mm2": 0.0,
+                  "height_mm": 15.822,
+                  "max_height_mm": 16.666,
+                  "kind": "slope",
+                  "surface": "plane",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
                   "location": "Yoke/Yoke/face 61",
                   "xyz": [
+                    28.1844,
+                    6.3333,
+                    15.5067
+                  ],
+                  "angle_deg": 50.701754386,
+                  "area_mm2": 11.132,
+                  "area_below_limit_mm2": 0.0,
+                  "height_mm": 14.619,
+                  "max_height_mm": 15.507,
+                  "kind": "hole",
+                  "surface": "cylinder",
+                  "reach_mm": null,
+                  "counted": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 64",
+                  "xyz": [
                     8.1844,
-                    5.5333,
-                    13.8567
+                    6.3333,
+                    15.5067
                   ],
                   "angle_deg": 50.701754386,
                   "area_mm2": 8.349,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 12.969,
-                  "max_height_mm": 13.857,
+                  "height_mm": 14.619,
+                  "max_height_mm": 15.507,
                   "kind": "hole",
                   "surface": "cylinder",
                   "reach_mm": null,
@@ -21166,10 +21184,9 @@
               "down_facing_area_below_limit_pct": 0.0,
               "face_count_below_limit": 0,
               "down_facing_angle_histogram_mm2": {
-                "40-50deg": 78.65,
+                "40-50deg": 79.17,
                 "50-60deg": 11.13,
-                "70-80deg": 2.78,
-                "80-90deg": 5.57
+                "80-90deg": 8.35
               },
               "largest_faces_below_limit": [],
               "plate_band_mm": 1.0,
@@ -21189,55 +21206,35 @@
                 {
                   "location": "Yoke/Yoke/face 28",
                   "xyz": [
-                    14.0032,
-                    26.3332,
-                    3.8
-                  ],
-                  "thickness_mm": 1.807138812,
-                  "median_mm": 12.9273,
-                  "opposite": "Yoke/Yoke/face 34",
-                  "faces": [
-                    "Yoke/Yoke/face 34"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 10,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 30",
-                  "xyz": [
-                    24.9968,
-                    26.3332,
-                    7.5981
-                  ],
-                  "thickness_mm": 1.807138812,
-                  "median_mm": 12.9273,
-                  "opposite": "Yoke/Yoke/face 33",
-                  "faces": [
-                    "Yoke/Yoke/face 33"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 10,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 8",
-                  "xyz": [
-                    25.0,
-                    26.2,
+                    13.2317,
+                    26.6366,
                     7.6
                   ],
-                  "thickness_mm": 1.812833614,
-                  "median_mm": 11.4204,
-                  "opposite": "Yoke/Yoke/face 33",
+                  "thickness_mm": 1.111144644,
+                  "median_mm": 1.2044,
+                  "opposite": "Yoke/Yoke/face 36",
                   "faces": [
-                    "Yoke/Yoke/face 33"
+                    "Yoke/Yoke/face 36"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 9,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 32",
+                  "xyz": [
+                    25.7683,
+                    26.6366,
+                    7.6
+                  ],
+                  "thickness_mm": 1.111144644,
+                  "median_mm": 1.3948,
+                  "opposite": "Yoke/Yoke/face 35",
+                  "faces": [
+                    "Yoke/Yoke/face 35"
                   ],
                   "supported": true,
                   "joined_sides": 2,
@@ -21247,95 +21244,95 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 14",
+                  "location": "Yoke/Yoke/face 9",
                   "xyz": [
-                    14.0,
-                    26.2,
-                    7.6
+                    26.1223,
+                    18.2267,
+                    6.9313
                   ],
-                  "thickness_mm": 1.812833614,
-                  "median_mm": 11.7081,
-                  "opposite": "Yoke/Yoke/face 34",
+                  "thickness_mm": 1.704525675,
+                  "median_mm": 2.1663,
+                  "opposite": "Yoke/Yoke/face 17",
                   "faces": [
-                    "Yoke/Yoke/face 34"
+                    "Yoke/Yoke/face 17"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 11,
+                  "samples": 16,
                   "sampled": true,
                   "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 53",
+                  "location": "Yoke/Yoke/face 13",
+                  "xyz": [
+                    12.8777,
+                    18.2267,
+                    0.0018
+                  ],
+                  "thickness_mm": 1.704525675,
+                  "median_mm": 6.9505,
+                  "opposite": "Yoke/Yoke/face 18",
+                  "faces": [
+                    "Yoke/Yoke/face 18"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 16,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 56",
                   "xyz": [
                     14.5,
-                    3.9127,
-                    13.29
+                    4.4802,
+                    13.1733
                   ],
                   "thickness_mm": 1.9,
-                  "median_mm": 3.9983,
-                  "opposite": "Yoke/Yoke/face 72",
-                  "faces": [
-                    "Yoke/Yoke/face 72"
-                  ],
-                  "supported": true,
-                  "joined_sides": 3,
-                  "samples": 8,
-                  "sampled": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 57",
-                  "xyz": [
-                    24.5,
-                    3.9127,
-                    13.29
-                  ],
-                  "thickness_mm": 1.9,
-                  "median_mm": 3.9983,
+                  "median_mm": 3.6982,
                   "opposite": "Yoke/Yoke/face 78",
                   "faces": [
                     "Yoke/Yoke/face 78"
                   ],
                   "supported": true,
                   "joined_sides": 3,
-                  "samples": 8,
+                  "samples": 9,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 71",
+                  "location": "Yoke/Yoke/face 60",
                   "xyz": [
-                    12.6,
-                    4.6,
-                    14.0325
+                    24.5,
+                    4.4802,
+                    13.1733
                   ],
                   "thickness_mm": 1.9,
-                  "median_mm": 3.5434,
-                  "opposite": "Yoke/Yoke/face 53",
+                  "median_mm": 3.6982,
+                  "opposite": "Yoke/Yoke/face 75",
                   "faces": [
-                    "Yoke/Yoke/face 53"
+                    "Yoke/Yoke/face 75"
                   ],
                   "supported": true,
                   "joined_sides": 3,
-                  "samples": 1,
+                  "samples": 9,
                   "sampled": true,
-                  "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 79",
+                  "location": "Yoke/Yoke/face 76",
                   "xyz": [
                     26.4,
-                    4.6,
-                    14.0325
+                    5.4,
+                    15.6825
                   ],
                   "thickness_mm": 1.9,
                   "median_mm": 3.009,
-                  "opposite": "Yoke/Yoke/face 57",
+                  "opposite": "Yoke/Yoke/face 60",
                   "faces": [
-                    "Yoke/Yoke/face 57"
+                    "Yoke/Yoke/face 60"
                   ],
                   "supported": true,
                   "joined_sides": 3,
@@ -21345,57 +21342,57 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 39",
+                  "location": "Yoke/Yoke/face 77",
                   "xyz": [
-                    14.3,
-                    41.5,
-                    0.0
+                    12.6,
+                    5.4,
+                    15.6825
                   ],
-                  "thickness_mm": 2.1,
-                  "median_mm": 8.0173,
-                  "opposite": "Yoke/Yoke/face 52",
+                  "thickness_mm": 1.9,
+                  "median_mm": 3.5434,
+                  "opposite": "Yoke/Yoke/face 56",
                   "faces": [
-                    "Yoke/Yoke/face 52"
+                    "Yoke/Yoke/face 56"
                   ],
                   "supported": true,
-                  "joined_sides": 2,
-                  "samples": 10,
+                  "joined_sides": 3,
+                  "samples": 1,
                   "sampled": true,
                   "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 43",
+                  "location": "Yoke/Yoke/face 41",
+                  "xyz": [
+                    14.3,
+                    42.3,
+                    0.0
+                  ],
+                  "thickness_mm": 2.1,
+                  "median_mm": 8.0173,
+                  "opposite": "Yoke/Yoke/face 55",
+                  "faces": [
+                    "Yoke/Yoke/face 55"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 7,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 45",
                   "xyz": [
                     24.7,
-                    41.5,
+                    42.3,
                     0.0
                   ],
                   "thickness_mm": 2.1,
                   "median_mm": 8.0173,
-                  "opposite": "Yoke/Yoke/face 51",
+                  "opposite": "Yoke/Yoke/face 54",
                   "faces": [
-                    "Yoke/Yoke/face 51"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 10,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 40",
-                  "xyz": [
-                    14.3,
-                    41.2,
-                    7.6
-                  ],
-                  "thickness_mm": 2.111823711,
-                  "median_mm": 11.7654,
-                  "opposite": "Yoke/Yoke/face 52",
-                  "faces": [
-                    "Yoke/Yoke/face 52"
+                    "Yoke/Yoke/face 54"
                   ],
                   "supported": true,
                   "joined_sides": 2,
@@ -21407,15 +21404,35 @@
                 {
                   "location": "Yoke/Yoke/face 42",
                   "xyz": [
-                    24.7,
-                    41.2,
-                    7.6
+                    14.3,
+                    42.0,
+                    0.0
                   ],
                   "thickness_mm": 2.111823711,
-                  "median_mm": 11.7654,
-                  "opposite": "Yoke/Yoke/face 51",
+                  "median_mm": 11.9895,
+                  "opposite": "Yoke/Yoke/face 55",
                   "faces": [
-                    "Yoke/Yoke/face 51"
+                    "Yoke/Yoke/face 55"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 7,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 44",
+                  "xyz": [
+                    24.7,
+                    42.0,
+                    0.0
+                  ],
+                  "thickness_mm": 2.111823711,
+                  "median_mm": 11.4044,
+                  "opposite": "Yoke/Yoke/face 54",
+                  "faces": [
+                    "Yoke/Yoke/face 54"
                   ],
                   "supported": true,
                   "joined_sides": 2,
@@ -21425,121 +21442,81 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 38",
+                  "location": "Yoke/Yoke/face 40",
                   "xyz": [
                     10.5,
-                    45.5,
+                    46.3,
                     7.6
                   ],
                   "thickness_mm": 2.3,
                   "median_mm": 2.4638,
-                  "opposite": "Yoke/Yoke/face 52",
+                  "opposite": "Yoke/Yoke/face 55",
                   "faces": [
-                    "Yoke/Yoke/face 52"
+                    "Yoke/Yoke/face 55"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 9,
+                  "samples": 4,
                   "sampled": true,
                   "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 44",
+                  "location": "Yoke/Yoke/face 46",
                   "xyz": [
                     28.5,
-                    45.5,
+                    46.3,
                     7.6
                   ],
                   "thickness_mm": 2.3,
                   "median_mm": 2.4638,
-                  "opposite": "Yoke/Yoke/face 51",
+                  "opposite": "Yoke/Yoke/face 54",
                   "faces": [
-                    "Yoke/Yoke/face 51"
+                    "Yoke/Yoke/face 54"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 9,
+                  "samples": 5,
                   "sampled": true,
                   "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 10",
-                  "xyz": [
-                    25.2748,
-                    17.4824,
-                    6.5245
-                  ],
-                  "thickness_mm": 2.552653661,
-                  "median_mm": 13.8652,
-                  "opposite": "Yoke/Yoke/face 17",
-                  "faces": [
-                    "Yoke/Yoke/face 17"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 9,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 12",
-                  "xyz": [
-                    13.7252,
-                    17.4824,
-                    6.5245
-                  ],
-                  "thickness_mm": 2.552653661,
-                  "median_mm": 13.4639,
-                  "opposite": "Yoke/Yoke/face 18",
-                  "faces": [
-                    "Yoke/Yoke/face 18"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 10,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 37",
+                  "location": "Yoke/Yoke/face 39",
                   "xyz": [
                     8.4782,
-                    45.5,
-                    0.0
-                  ],
-                  "thickness_mm": 2.781932825,
-                  "median_mm": 3.5906,
-                  "opposite": "Yoke/Yoke/face 52",
-                  "faces": [
-                    "Yoke/Yoke/face 52"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 6,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 45",
-                  "xyz": [
-                    30.5218,
-                    45.5,
+                    46.3,
                     7.6
                   ],
                   "thickness_mm": 2.781932825,
                   "median_mm": 3.5906,
-                  "opposite": "Yoke/Yoke/face 51",
+                  "opposite": "Yoke/Yoke/face 55",
                   "faces": [
-                    "Yoke/Yoke/face 51"
+                    "Yoke/Yoke/face 55"
                   ],
                   "supported": true,
                   "joined_sides": 2,
                   "samples": 6,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 47",
+                  "xyz": [
+                    30.5218,
+                    46.3,
+                    7.6
+                  ],
+                  "thickness_mm": 2.781932825,
+                  "median_mm": 3.6002,
+                  "opposite": "Yoke/Yoke/face 54",
+                  "faces": [
+                    "Yoke/Yoke/face 54"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 7,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -21547,28 +21524,28 @@
                 {
                   "location": "Yoke/Yoke/face 22",
                   "xyz": [
-                    26.9879,
-                    7.4,
-                    11.0073
+                    32.4994,
+                    8.2,
+                    14.4822
                   ],
                   "thickness_mm": 2.8,
-                  "median_mm": 5.2672,
-                  "opposite": "Yoke/Yoke/face 81",
+                  "median_mm": 5.4841,
+                  "opposite": "Yoke/Yoke/face 84",
                   "faces": [
-                    "Yoke/Yoke/face 81"
+                    "Yoke/Yoke/face 84"
                   ],
                   "supported": true,
                   "joined_sides": 7,
-                  "samples": 87,
+                  "samples": 90,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 82",
+                  "location": "Yoke/Yoke/face 85",
                   "xyz": [
-                    7.4063,
-                    4.6,
-                    11.977
+                    7.5678,
+                    5.4,
+                    15.5236
                   ],
                   "thickness_mm": 2.8,
                   "median_mm": 2.8,
@@ -21578,22 +21555,22 @@
                   ],
                   "supported": true,
                   "joined_sides": 7,
-                  "samples": 9,
+                  "samples": 8,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 58",
+                  "location": "Yoke/Yoke/face 61",
                   "xyz": [
                     27.8,
-                    7.4,
-                    12.78
+                    8.2,
+                    14.43
                   ],
                   "thickness_mm": 3.3,
                   "median_mm": 7.8593,
-                  "opposite": "Yoke/Yoke/face 57",
+                  "opposite": "Yoke/Yoke/face 60",
                   "faces": [
-                    "Yoke/Yoke/face 57"
+                    "Yoke/Yoke/face 60"
                   ],
                   "supported": false,
                   "joined_sides": 1,
@@ -21603,17 +21580,17 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 61",
+                  "location": "Yoke/Yoke/face 64",
                   "xyz": [
                     11.2,
-                    7.4,
-                    12.78
+                    8.2,
+                    14.43
                   ],
                   "thickness_mm": 3.3,
-                  "median_mm": 9.5835,
-                  "opposite": "Yoke/Yoke/face 53",
+                  "median_mm": 10.4261,
+                  "opposite": "Yoke/Yoke/face 56",
                   "faces": [
-                    "Yoke/Yoke/face 53"
+                    "Yoke/Yoke/face 56"
                   ],
                   "supported": false,
                   "joined_sides": 1,
@@ -21623,81 +21600,41 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 54",
-                  "xyz": [
-                    14.5,
-                    7.4,
-                    12.39
-                  ],
-                  "thickness_mm": 3.315186936,
-                  "median_mm": 11.5585,
-                  "opposite": "Yoke/Yoke/face 61",
-                  "faces": [
-                    "Yoke/Yoke/face 61"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 6,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 56",
-                  "xyz": [
-                    24.5,
-                    7.4,
-                    12.39
-                  ],
-                  "thickness_mm": 3.315186936,
-                  "median_mm": 12.4773,
-                  "opposite": "Yoke/Yoke/face 58",
-                  "faces": [
-                    "Yoke/Yoke/face 58"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 6,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 36",
+                  "location": "Yoke/Yoke/face 38",
                   "xyz": [
                     5.6724,
-                    43.569,
+                    44.369,
                     7.6
                   ],
                   "thickness_mm": 3.552257314,
-                  "median_mm": 33.7683,
-                  "opposite": "Yoke/Yoke/face 52",
+                  "median_mm": 33.3927,
+                  "opposite": "Yoke/Yoke/face 55",
                   "faces": [
-                    "Yoke/Yoke/face 52"
+                    "Yoke/Yoke/face 55"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 14,
+                  "samples": 13,
                   "sampled": true,
                   "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 46",
+                  "location": "Yoke/Yoke/face 48",
                   "xyz": [
                     33.3276,
-                    43.569,
+                    44.369,
                     7.6
                   ],
                   "thickness_mm": 3.552257314,
-                  "median_mm": 33.3795,
-                  "opposite": "Yoke/Yoke/face 51",
+                  "median_mm": 33.818,
+                  "opposite": "Yoke/Yoke/face 54",
                   "faces": [
-                    "Yoke/Yoke/face 51"
+                    "Yoke/Yoke/face 54"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 14,
+                  "samples": 13,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -21706,72 +21643,72 @@
                   "location": "Yoke/Yoke/face 3",
                   "xyz": [
                     19.5,
-                    7.4,
-                    8.6981
+                    8.2,
+                    9.5472
                   ],
                   "thickness_mm": 3.603496365,
-                  "median_mm": 5.9141,
-                  "opposite": "Yoke/Yoke/face 49",
+                  "median_mm": 6.6093,
+                  "opposite": "Yoke/Yoke/face 52",
                   "faces": [
-                    "Yoke/Yoke/face 49"
+                    "Yoke/Yoke/face 52"
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 78,
+                  "samples": 70,
                   "sampled": true,
                   "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 19",
+                  "location": "Yoke/Yoke/face 51",
                   "xyz": [
-                    10.2774,
-                    11.0093,
-                    0.0
+                    35.2737,
+                    0.1292,
+                    12.96
                   ],
-                  "thickness_mm": 5.304568284,
-                  "median_mm": 7.6,
-                  "opposite": "Yoke/Yoke/face 3",
+                  "thickness_mm": 4.430188024,
+                  "median_mm": 7.895,
+                  "opposite": "Yoke/Yoke/face 23",
                   "faces": [
-                    "Yoke/Yoke/face 3"
+                    "Yoke/Yoke/face 23"
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 383,
+                  "samples": 14,
                   "sampled": true,
-                  "lying": true
-                },
-                {
-                  "location": "Yoke/Yoke/face 1",
-                  "xyz": [
-                    4.0995,
-                    11.7103,
-                    5.4135
-                  ],
-                  "thickness_mm": 5.523508356,
-                  "median_mm": 6.5506,
-                  "opposite": "Yoke/Yoke/face 19",
-                  "faces": [
-                    "Yoke/Yoke/face 19"
-                  ],
-                  "supported": false,
-                  "joined_sides": 1,
-                  "samples": 105,
-                  "sampled": true,
-                  "lying": true
+                  "lying": false
                 },
                 {
                   "location": "Yoke/Yoke/face 25",
                   "xyz": [
-                    35.5621,
-                    28.2383,
+                    35.5949,
+                    28.9798,
+                    5.0667
+                  ],
+                  "thickness_mm": 5.59579244,
+                  "median_mm": 5.874,
+                  "opposite": "Yoke/Yoke/face 35",
+                  "faces": [
+                    "Yoke/Yoke/face 35"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 4,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 27",
+                  "xyz": [
+                    3.4272,
+                    29.0717,
                     2.5333
                   ],
-                  "thickness_mm": 5.589829368,
-                  "median_mm": 5.8849,
-                  "opposite": "Yoke/Yoke/face 33",
+                  "thickness_mm": 5.598676892,
+                  "median_mm": 5.7727,
+                  "opposite": "Yoke/Yoke/face 36",
                   "faces": [
-                    "Yoke/Yoke/face 33"
+                    "Yoke/Yoke/face 36"
                   ],
                   "supported": true,
                   "joined_sides": 2,
@@ -21780,74 +21717,74 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 27",
+                  "location": "Yoke/Yoke/face 82",
                   "xyz": [
-                    3.4524,
-                    28.3133,
-                    2.5333
+                    6.4,
+                    1.0838,
+                    15.2597
                   ],
-                  "thickness_mm": 5.643705968,
-                  "median_mm": 5.7643,
-                  "opposite": "Yoke/Yoke/face 34",
+                  "thickness_mm": 5.708317509,
+                  "median_mm": 6.2092,
+                  "opposite": "Yoke/Yoke/face 20",
                   "faces": [
-                    "Yoke/Yoke/face 34"
+                    "Yoke/Yoke/face 20"
                   ],
                   "supported": true,
-                  "joined_sides": 2,
-                  "samples": 2,
+                  "joined_sides": 3,
+                  "samples": 5,
                   "sampled": true,
                   "lying": false
                 },
                 {
                   "location": "Yoke/Yoke/face 6",
                   "xyz": [
-                    35.7253,
-                    27.5344,
+                    35.8011,
+                    28.2676,
                     1.6889
                   ],
-                  "thickness_mm": 5.694190144,
-                  "median_mm": 11.8158,
-                  "opposite": "Yoke/Yoke/face 33",
+                  "thickness_mm": 5.997077585,
+                  "median_mm": 10.2334,
+                  "opposite": "Yoke/Yoke/face 35",
                   "faces": [
-                    "Yoke/Yoke/face 33"
+                    "Yoke/Yoke/face 35"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 29,
+                  "samples": 22,
                   "sampled": true,
                   "lying": false
                 },
                 {
                   "location": "Yoke/Yoke/face 15",
                   "xyz": [
-                    3.2747,
-                    27.5344,
-                    1.6889
+                    3.1989,
+                    28.2676,
+                    4.2222
                   ],
-                  "thickness_mm": 5.694190144,
-                  "median_mm": 11.9356,
-                  "opposite": "Yoke/Yoke/face 34",
+                  "thickness_mm": 5.997077585,
+                  "median_mm": 10.2076,
+                  "opposite": "Yoke/Yoke/face 36",
                   "faces": [
-                    "Yoke/Yoke/face 34"
+                    "Yoke/Yoke/face 36"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 29,
+                  "samples": 22,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 32",
+                  "location": "Yoke/Yoke/face 34",
                   "xyz": [
                     10.6111,
-                    31.0,
+                    31.8,
                     8.3111
                   ],
                   "thickness_mm": 6.0,
                   "median_mm": 6.0,
-                  "opposite": "Yoke/Yoke/face 65",
+                  "opposite": "Yoke/Yoke/face 68",
                   "faces": [
-                    "Yoke/Yoke/face 65"
+                    "Yoke/Yoke/face 68"
                   ],
                   "supported": false,
                   "joined_sides": 1,
@@ -21856,14 +21793,52 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 68",
+                  "location": "Yoke/Yoke/face 19",
+                  "xyz": [
+                    9.4225,
+                    11.5921,
+                    0.0
+                  ],
+                  "thickness_mm": 6.14716699,
+                  "median_mm": 7.6,
+                  "opposite": "Yoke/Yoke/face 3",
+                  "faces": [
+                    "Yoke/Yoke/face 3"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 387,
+                  "sampled": true,
+                  "lying": true
+                },
+                {
+                  "location": "Yoke/Yoke/face 1",
+                  "xyz": [
+                    6.8924,
+                    12.1681,
+                    6.1919
+                  ],
+                  "thickness_mm": 6.241269372,
+                  "median_mm": 6.868,
+                  "opposite": "Yoke/Yoke/face 19",
+                  "faces": [
+                    "Yoke/Yoke/face 19"
+                  ],
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 93,
+                  "sampled": true,
+                  "lying": true
+                },
+                {
+                  "location": "Yoke/Yoke/face 71",
                   "xyz": [
                     32.6,
-                    1.5333,
-                    13.6097
+                    2.3035,
+                    15.2597
                   ],
-                  "thickness_mm": 6.01703819,
-                  "median_mm": 6.2085,
+                  "thickness_mm": 6.318028687,
+                  "median_mm": 6.359,
                   "opposite": "Yoke/Yoke/face 23",
                   "faces": [
                     "Yoke/Yoke/face 23"
@@ -21875,40 +21850,21 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 80",
-                  "xyz": [
-                    6.4,
-                    1.5333,
-                    11.9187
-                  ],
-                  "thickness_mm": 6.01703819,
-                  "median_mm": 6.2085,
-                  "opposite": "Yoke/Yoke/face 20",
-                  "faces": [
-                    "Yoke/Yoke/face 20"
-                  ],
-                  "supported": true,
-                  "joined_sides": 3,
-                  "samples": 4,
-                  "sampled": true,
-                  "lying": false
-                },
-                {
                   "location": "Yoke/Yoke/face 2",
                   "xyz": [
                     0.0,
-                    3.7333,
-                    13.3097
+                    4.3867,
+                    15.5059
                   ],
                   "thickness_mm": 6.4,
                   "median_mm": 39.0,
-                  "opposite": "Yoke/Yoke/face 80",
+                  "opposite": "Yoke/Yoke/face 82",
                   "faces": [
-                    "Yoke/Yoke/face 80"
+                    "Yoke/Yoke/face 82"
                   ],
                   "supported": true,
                   "joined_sides": 3,
-                  "samples": 38,
+                  "samples": 46,
                   "sampled": true,
                   "lying": false
                 },
@@ -21916,64 +21872,64 @@
                   "location": "Yoke/Yoke/face 4",
                   "xyz": [
                     39.0,
-                    3.7333,
-                    13.3097
+                    4.3867,
+                    15.5059
                   ],
                   "thickness_mm": 6.4,
                   "median_mm": 39.0,
-                  "opposite": "Yoke/Yoke/face 68",
+                  "opposite": "Yoke/Yoke/face 71",
                   "faces": [
-                    "Yoke/Yoke/face 68"
+                    "Yoke/Yoke/face 71"
                   ],
                   "supported": true,
                   "joined_sides": 3,
-                  "samples": 38,
+                  "samples": 46,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 48",
+                  "location": "Yoke/Yoke/face 20",
                   "xyz": [
-                    32.6278,
-                    0.0,
-                    9.0411
+                    0.0021,
+                    2.8878,
+                    16.2
                   ],
-                  "thickness_mm": 7.4,
-                  "median_mm": 7.4,
-                  "opposite": "Yoke/Yoke/face 22",
+                  "thickness_mm": 6.902490993,
+                  "median_mm": 9.0044,
+                  "opposite": "Yoke/Yoke/face 83",
                   "faces": [
-                    "Yoke/Yoke/face 22"
+                    "Yoke/Yoke/face 83"
                   ],
-                  "supported": false,
-                  "joined_sides": 1,
-                  "samples": 19,
+                  "supported": true,
+                  "joined_sides": 3,
+                  "samples": 17,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 50",
+                  "location": "Yoke/Yoke/face 23",
                   "xyz": [
-                    5.968,
-                    0.0,
-                    9.4452
+                    38.9979,
+                    2.8878,
+                    16.2
                   ],
-                  "thickness_mm": 7.4,
-                  "median_mm": 7.4,
-                  "opposite": "Yoke/Yoke/face 22",
+                  "thickness_mm": 6.902490993,
+                  "median_mm": 9.7782,
+                  "opposite": "Yoke/Yoke/face 70",
                   "faces": [
-                    "Yoke/Yoke/face 22"
+                    "Yoke/Yoke/face 70"
                   ],
-                  "supported": false,
-                  "joined_sides": 1,
-                  "samples": 19,
+                  "supported": true,
+                  "joined_sides": 3,
+                  "samples": 16,
                   "sampled": true,
                   "lying": false
                 },
                 {
                   "location": "Yoke/Yoke/face 7",
                   "xyz": [
-                    35.1065,
-                    24.5571,
+                    36.2801,
+                    24.3202,
                     7.6
                   ],
                   "thickness_mm": 7.6,
@@ -21984,15 +21940,15 @@
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 69,
+                  "samples": 64,
                   "sampled": true,
                   "lying": true
                 },
                 {
-                  "location": "Yoke/Yoke/face 64",
+                  "location": "Yoke/Yoke/face 67",
                   "xyz": [
                     30.5031,
-                    44.5154,
+                    45.3154,
                     7.6
                   ],
                   "thickness_mm": 7.6,
@@ -22003,15 +21959,72 @@
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 59,
+                  "samples": 58,
                   "sampled": true,
                   "lying": true
                 },
                 {
-                  "location": "Yoke/Yoke/face 66",
+                  "location": "Yoke/Yoke/face 16",
                   "xyz": [
-                    7.0556,
-                    35.6667,
+                    0.0008,
+                    16.9424,
+                    4.5335
+                  ],
+                  "thickness_mm": 8.165028379,
+                  "median_mm": 10.7625,
+                  "opposite": "Yoke/Yoke/face 18",
+                  "faces": [
+                    "Yoke/Yoke/face 18"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 2,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 50",
+                  "xyz": [
+                    35.7841,
+                    0.0,
+                    16.2
+                  ],
+                  "thickness_mm": 8.2,
+                  "median_mm": 8.2,
+                  "opposite": "Yoke/Yoke/face 22",
+                  "faces": [
+                    "Yoke/Yoke/face 22"
+                  ],
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 2,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 53",
+                  "xyz": [
+                    5.5931,
+                    0.0,
+                    17.82
+                  ],
+                  "thickness_mm": 8.2,
+                  "median_mm": 8.2,
+                  "opposite": "Yoke/Yoke/face 22",
+                  "faces": [
+                    "Yoke/Yoke/face 22"
+                  ],
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 14,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 69",
+                  "xyz": [
+                    5.2778,
+                    36.1333,
                     8.4
                   ],
                   "thickness_mm": 8.4,
@@ -22022,19 +22035,95 @@
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 69,
+                  "samples": 67,
                   "sampled": true,
                   "lying": true
                 },
                 {
-                  "location": "Yoke/Yoke/face 75",
+                  "location": "Yoke/Yoke/face 11",
                   "xyz": [
-                    6.5761,
-                    3.0945,
-                    11.3198
+                    19.8924,
+                    13.3,
+                    3.5195
                   ],
-                  "thickness_mm": 9.300055271,
-                  "median_mm": 9.5735,
+                  "thickness_mm": 8.707028487,
+                  "median_mm": 8.792,
+                  "opposite": "Yoke/Yoke/face 52",
+                  "faces": [
+                    "Yoke/Yoke/face 52"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 16,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 12",
+                  "xyz": [
+                    15.7649,
+                    13.3074,
+                    4.2262
+                  ],
+                  "thickness_mm": 9.184572118,
+                  "median_mm": 14.4132,
+                  "opposite": "Yoke/Yoke/face 52",
+                  "faces": [
+                    "Yoke/Yoke/face 52"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 7,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 72",
+                  "xyz": [
+                    32.4202,
+                    3.8895,
+                    12.9661
+                  ],
+                  "thickness_mm": 9.305291624,
+                  "median_mm": 10.2045,
+                  "opposite": "Yoke/Yoke/face 4",
+                  "faces": [
+                    "Yoke/Yoke/face 4"
+                  ],
+                  "supported": true,
+                  "joined_sides": 3,
+                  "samples": 2,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 10",
+                  "xyz": [
+                    23.4179,
+                    13.3268,
+                    2.1135
+                  ],
+                  "thickness_mm": 9.455827442,
+                  "median_mm": 13.8109,
+                  "opposite": "Yoke/Yoke/face 52",
+                  "faces": [
+                    "Yoke/Yoke/face 52"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 9,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 81",
+                  "xyz": [
+                    6.9277,
+                    4.6931,
+                    12.6182
+                  ],
+                  "thickness_mm": 9.797307176,
+                  "median_mm": 10.1705,
                   "opposite": "Yoke/Yoke/face 2",
                   "faces": [
                     "Yoke/Yoke/face 2"
@@ -22046,48 +22135,10 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 74",
-                  "xyz": [
-                    10.4923,
-                    2.7169,
-                    9.68
-                  ],
-                  "thickness_mm": 9.68,
-                  "median_mm": 9.68,
-                  "opposite": "Yoke/Yoke/face 19",
-                  "faces": [
-                    "Yoke/Yoke/face 19"
-                  ],
-                  "supported": true,
-                  "joined_sides": 3,
-                  "samples": 4,
-                  "sampled": true,
-                  "lying": true
-                },
-                {
-                  "location": "Yoke/Yoke/face 76",
-                  "xyz": [
-                    29.9411,
-                    2.434,
-                    9.68
-                  ],
-                  "thickness_mm": 9.68,
-                  "median_mm": 9.68,
-                  "opposite": "Yoke/Yoke/face 19",
-                  "faces": [
-                    "Yoke/Yoke/face 19"
-                  ],
-                  "supported": true,
-                  "joined_sides": 3,
-                  "samples": 4,
-                  "sampled": true,
-                  "lying": true
-                },
-                {
-                  "location": "Yoke/Yoke/face 55",
+                  "location": "Yoke/Yoke/face 58",
                   "xyz": [
                     17.2775,
-                    6.1722,
+                    6.9722,
                     9.89
                   ],
                   "thickness_mm": 9.89,
@@ -22098,114 +22149,209 @@
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 7,
+                  "samples": 6,
                   "sampled": true,
                   "lying": true
                 },
                 {
-                  "location": "Yoke/Yoke/face 29",
+                  "location": "Yoke/Yoke/face 59",
                   "xyz": [
-                    17.4,
-                    29.0,
-                    1.6889
+                    22.117,
+                    5.6873,
+                    9.8927
+                  ],
+                  "thickness_mm": 9.903585607,
+                  "median_mm": 12.9476,
+                  "opposite": "Yoke/Yoke/face 19",
+                  "faces": [
+                    "Yoke/Yoke/face 19"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 5,
+                  "sampled": true,
+                  "lying": true
+                },
+                {
+                  "location": "Yoke/Yoke/face 57",
+                  "xyz": [
+                    16.8575,
+                    5.684,
+                    9.8941
+                  ],
+                  "thickness_mm": 9.910177337,
+                  "median_mm": 12.5829,
+                  "opposite": "Yoke/Yoke/face 19",
+                  "faces": [
+                    "Yoke/Yoke/face 19"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 4,
+                  "sampled": true,
+                  "lying": true
+                },
+                {
+                  "location": "Yoke/Yoke/face 30",
+                  "xyz": [
+                    19.1335,
+                    29.8,
+                    3.3778
                   ],
                   "thickness_mm": 10.0,
                   "median_mm": 10.0,
-                  "opposite": "Yoke/Yoke/face 41",
+                  "opposite": "Yoke/Yoke/face 43",
                   "faces": [
-                    "Yoke/Yoke/face 41"
+                    "Yoke/Yoke/face 43"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 15,
+                  "samples": 17,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 69",
+                  "location": "Yoke/Yoke/face 8",
                   "xyz": [
-                    31.1293,
-                    3.9152,
-                    10.0252
+                    26.5784,
+                    23.3005,
+                    5.0667
                   ],
-                  "thickness_mm": 11.130908549,
-                  "median_mm": 11.1309,
-                  "opposite": "Yoke/Yoke/face 4",
-                  "faces": [
-                    "Yoke/Yoke/face 4"
-                  ],
-                  "supported": true,
-                  "joined_sides": 3,
-                  "samples": 1,
-                  "sampled": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 11",
-                  "xyz": [
-                    19.1675,
-                    15.0,
-                    4.729
-                  ],
-                  "thickness_mm": 11.206033234,
-                  "median_mm": 11.267,
-                  "opposite": "Yoke/Yoke/face 49",
-                  "faces": [
-                    "Yoke/Yoke/face 49"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 10,
-                  "sampled": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 9",
-                  "xyz": [
-                    25.0318,
-                    21.5555,
-                    1.5763
-                  ],
-                  "thickness_mm": 11.920753375,
-                  "median_mm": 12.2046,
+                  "thickness_mm": 10.255194508,
+                  "median_mm": 10.5475,
                   "opposite": "Yoke/Yoke/face 6",
                   "faces": [
                     "Yoke/Yoke/face 6"
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 10,
+                  "samples": 4,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 13",
+                  "location": "Yoke/Yoke/face 14",
                   "xyz": [
-                    13.9682,
-                    21.5555,
-                    1.5763
+                    12.4215,
+                    23.3003,
+                    5.0667
                   ],
-                  "thickness_mm": 11.920753375,
-                  "median_mm": 12.1691,
+                  "thickness_mm": 10.255252852,
+                  "median_mm": 10.4718,
                   "opposite": "Yoke/Yoke/face 15",
                   "faces": [
                     "Yoke/Yoke/face 15"
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 10,
+                  "samples": 4,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 29",
+                  "xyz": [
+                    15.9943,
+                    29.7923,
+                    5.0667
+                  ],
+                  "thickness_mm": 10.445770292,
+                  "median_mm": 14.6452,
+                  "opposite": "Yoke/Yoke/face 42",
+                  "faces": [
+                    "Yoke/Yoke/face 42"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 9,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 31",
+                  "xyz": [
+                    23.0057,
+                    29.7923,
+                    2.5333
+                  ],
+                  "thickness_mm": 10.445770292,
+                  "median_mm": 12.6788,
+                  "opposite": "Yoke/Yoke/face 44",
+                  "faces": [
+                    "Yoke/Yoke/face 44"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 9,
                   "sampled": true,
                   "lying": false
                 },
                 {
                   "location": "Yoke/Yoke/face 73",
                   "xyz": [
-                    11.3128,
-                    4.2527,
-                    10.2087
+                    29.9411,
+                    3.234,
+                    11.33
                   ],
-                  "thickness_mm": 14.437273862,
-                  "median_mm": 14.8111,
+                  "thickness_mm": 11.33,
+                  "median_mm": 11.33,
+                  "opposite": "Yoke/Yoke/face 19",
+                  "faces": [
+                    "Yoke/Yoke/face 19"
+                  ],
+                  "supported": true,
+                  "joined_sides": 3,
+                  "samples": 4,
+                  "sampled": true,
+                  "lying": true
+                },
+                {
+                  "location": "Yoke/Yoke/face 80",
+                  "xyz": [
+                    10.4923,
+                    3.5169,
+                    11.33
+                  ],
+                  "thickness_mm": 11.33,
+                  "median_mm": 11.33,
+                  "opposite": "Yoke/Yoke/face 19",
+                  "faces": [
+                    "Yoke/Yoke/face 19"
+                  ],
+                  "supported": true,
+                  "joined_sides": 3,
+                  "samples": 4,
+                  "sampled": true,
+                  "lying": true
+                },
+                {
+                  "location": "Yoke/Yoke/face 5",
+                  "xyz": [
+                    38.9698,
+                    17.2957,
+                    2.2802
+                  ],
+                  "thickness_mm": 13.359979601,
+                  "median_mm": 13.36,
+                  "opposite": "Yoke/Yoke/face 10",
+                  "faces": [
+                    "Yoke/Yoke/face 10"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 1,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Yoke/Yoke/face 79",
+                  "xyz": [
+                    11.3128,
+                    5.0527,
+                    11.8587
+                  ],
+                  "thickness_mm": 16.77072624,
+                  "median_mm": 17.1446,
                   "opposite": "Yoke/Yoke/face 19",
                   "faces": [
                     "Yoke/Yoke/face 19"
@@ -22217,14 +22363,14 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 77",
+                  "location": "Yoke/Yoke/face 74",
                   "xyz": [
                     27.1585,
-                    3.9055,
-                    10.7374
+                    4.7055,
+                    12.3874
                   ],
-                  "thickness_mm": 15.18496044,
-                  "median_mm": 15.4531,
+                  "thickness_mm": 17.518412818,
+                  "median_mm": 17.7866,
                   "opposite": "Yoke/Yoke/face 19",
                   "faces": [
                     "Yoke/Yoke/face 19"
@@ -22238,31 +22384,31 @@
                 {
                   "location": "Yoke/Yoke/face 21",
                   "xyz": [
-                    14.074,
-                    3.7843,
-                    17.79
+                    14.0035,
+                    4.5574,
+                    19.44
                   ],
-                  "thickness_mm": 17.79,
-                  "median_mm": 17.79,
+                  "thickness_mm": 19.44,
+                  "median_mm": 19.44,
                   "opposite": "Yoke/Yoke/face 19",
                   "faces": [
                     "Yoke/Yoke/face 19"
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 25,
+                  "samples": 23,
                   "sampled": true,
                   "lying": true
                 },
                 {
                   "location": "Yoke/Yoke/face 24",
                   "xyz": [
-                    38.3063,
-                    1.1608,
-                    17.79
+                    35.9187,
+                    0.1477,
+                    19.44
                   ],
-                  "thickness_mm": 17.79,
-                  "median_mm": 17.79,
+                  "thickness_mm": 19.44,
+                  "median_mm": 19.44,
                   "opposite": "Yoke/Yoke/face 19",
                   "faces": [
                     "Yoke/Yoke/face 19"
@@ -22277,33 +22423,33 @@
                   "location": "Yoke/Yoke/face 26",
                   "xyz": [
                     3.5,
-                    29.2045,
+                    30.0738,
                     2.5333
                   ],
                   "thickness_mm": 32.0,
                   "median_mm": 32.0,
-                  "opposite": "Yoke/Yoke/face 31",
+                  "opposite": "Yoke/Yoke/face 33",
                   "faces": [
-                    "Yoke/Yoke/face 31"
+                    "Yoke/Yoke/face 33"
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 26,
+                  "samples": 25,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 35",
+                  "location": "Yoke/Yoke/face 37",
                   "xyz": [
                     3.503,
-                    38.0191,
+                    38.8191,
                     2.5333
                   ],
                   "thickness_mm": 32.02937158,
-                  "median_mm": 33.14,
-                  "opposite": "Yoke/Yoke/face 31",
+                  "median_mm": 33.1472,
+                  "opposite": "Yoke/Yoke/face 33",
                   "faces": [
-                    "Yoke/Yoke/face 31"
+                    "Yoke/Yoke/face 33"
                   ],
                   "supported": false,
                   "joined_sides": 1,
@@ -22312,10 +22458,10 @@
                   "lying": false
                 },
                 {
-                  "location": "Yoke/Yoke/face 47",
+                  "location": "Yoke/Yoke/face 49",
                   "xyz": [
                     35.4879,
-                    38.1538,
+                    38.9538,
                     2.5333
                   ],
                   "thickness_mm": 32.117784523,
@@ -22329,118 +22475,80 @@
                   "samples": 4,
                   "sampled": true,
                   "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 5",
-                  "xyz": [
-                    38.999,
-                    13.231,
-                    1.9021
-                  ],
-                  "thickness_mm": 39.01168033,
-                  "median_mm": 39.3292,
-                  "opposite": "Yoke/Yoke/face 2",
-                  "faces": [
-                    "Yoke/Yoke/face 2"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 4,
-                  "sampled": true,
-                  "lying": false
-                },
-                {
-                  "location": "Yoke/Yoke/face 16",
-                  "xyz": [
-                    0.001,
-                    13.231,
-                    1.9021
-                  ],
-                  "thickness_mm": 39.01168033,
-                  "median_mm": 39.1807,
-                  "opposite": "Yoke/Yoke/face 4",
-                  "faces": [
-                    "Yoke/Yoke/face 4"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 4,
-                  "sampled": true,
-                  "lying": false
                 }
               ],
-              "count": 61,
-              "samples_valid": 1696,
-              "min_mm": 1.8071,
-              "p05_mm": 2.8,
-              "p25_mm": 6.1327,
+              "count": 66,
+              "samples_valid": 1675,
+              "min_mm": 1.1111,
+              "p05_mm": 2.4446,
+              "p25_mm": 6.5335,
               "median_mm": 7.6,
-              "max_mm": 44.9456,
+              "max_mm": 41.8801,
               "method": "exact rays into the material from samples on every face, each to the first face it crosses that looks back along it (within 45 deg); none within a knife edge's thin depth that starts or lands on its flanks. Sampled (each item sampled: true): a face's thinnest sample; the listed items under 5 mm refined to the exact least distance to the face across (refined: true) where it runs within 45 deg of both faces' normals and nothing lies between; the field's figures are the samples'",
               "thinnest_samples": [
                 {
                   "location_xyz": [
-                    12.1945,
-                    26.3632,
-                    2.5333
+                    25.7548,
+                    26.6919,
+                    1.6889
                   ],
-                  "thickness_mm": 1.8114
+                  "thickness_mm": 1.1121
                 },
                 {
                   "location_xyz": [
-                    14.0078,
-                    26.4092,
+                    25.7548,
+                    26.6919,
+                    4.2222
+                  ],
+                  "thickness_mm": 1.1121
+                },
+                {
+                  "location_xyz": [
+                    13.2452,
+                    26.6919,
+                    0.8444
+                  ],
+                  "thickness_mm": 1.1121
+                },
+                {
+                  "location_xyz": [
+                    13.2452,
+                    26.6919,
+                    5.9111
+                  ],
+                  "thickness_mm": 1.1121
+                },
+                {
+                  "location_xyz": [
+                    26.8875,
+                    26.7617,
                     5.0667
                   ],
-                  "thickness_mm": 1.8135
-                },
-                {
-                  "location_xyz": [
-                    24.9922,
-                    26.4092,
-                    5.0667
-                  ],
-                  "thickness_mm": 1.8135
-                },
-                {
-                  "location_xyz": [
-                    26.822,
-                    26.2273,
-                    2.5333
-                  ],
-                  "thickness_mm": 1.8459
+                  "thickness_mm": 1.1211
                 },
                 {
                   "location_xyz": [
                     26.8055,
-                    26.6368,
+                    27.1632,
+                    5.0667
+                  ],
+                  "thickness_mm": 1.1465
+                },
+                {
+                  "location_xyz": [
+                    12.1945,
+                    27.1632,
                     2.5333
                   ],
-                  "thickness_mm": 1.8739
+                  "thickness_mm": 1.1465
                 },
                 {
                   "location_xyz": [
-                    24.5,
-                    3.9127,
-                    13.29
+                    12.064,
+                    26.6337,
+                    5.0667
                   ],
-                  "thickness_mm": 1.9
-                },
-                {
-                  "location_xyz": [
-                    26.4,
-                    3.317,
-                    13.187
-                  ],
-                  "thickness_mm": 1.9
-                },
-                {
-                  "location_xyz": [
-                    26.4,
-                    3.9585,
-                    13.6097
-                  ],
-                  "thickness_mm": 1.9
+                  "thickness_mm": 1.1496
                 }
               ]
             },
@@ -22457,8 +22565,8 @@
                   "location": "Yoke/Yoke/face 17",
                   "xyz": [
                     29.5,
-                    17.0,
-                    3.2427
+                    17.8,
+                    3.4522
                   ],
                   "diameter_mm": 3.4,
                   "orientation": "vertical",
@@ -22469,7 +22577,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 6.4854,
+                  "depth_mm": 6.9043,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
@@ -22479,8 +22587,8 @@
                   "location": "Yoke/Yoke/face 18",
                   "xyz": [
                     9.5,
-                    17.0,
-                    3.2427
+                    17.8,
+                    3.4522
                   ],
                   "diameter_mm": 3.4,
                   "orientation": "vertical",
@@ -22491,17 +22599,17 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 6.4854,
+                  "depth_mm": 6.9043,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
                   "low_z_mm": -0.0
                 },
                 {
-                  "location": "Yoke/Yoke/face 33",
+                  "location": "Yoke/Yoke/face 35",
                   "xyz": [
                     28.5,
-                    26.5,
+                    27.3,
                     3.8
                   ],
                   "diameter_mm": 3.4,
@@ -22520,10 +22628,10 @@
                   "low_z_mm": -0.0
                 },
                 {
-                  "location": "Yoke/Yoke/face 34",
+                  "location": "Yoke/Yoke/face 36",
                   "xyz": [
                     10.5,
-                    26.5,
+                    27.3,
                     3.8
                   ],
                   "diameter_mm": 3.4,
@@ -22542,10 +22650,10 @@
                   "low_z_mm": -0.0
                 },
                 {
-                  "location": "Yoke/Yoke/face 51",
+                  "location": "Yoke/Yoke/face 54",
                   "xyz": [
                     28.5,
-                    41.5,
+                    42.3,
                     3.8
                   ],
                   "diameter_mm": 3.4,
@@ -22564,10 +22672,10 @@
                   "low_z_mm": -0.0
                 },
                 {
-                  "location": "Yoke/Yoke/face 52",
+                  "location": "Yoke/Yoke/face 55",
                   "xyz": [
                     10.5,
-                    41.5,
+                    42.3,
                     3.8
                   ],
                   "diameter_mm": 3.4,
@@ -22584,35 +22692,13 @@
                   "channel": false,
                   "teardrop": false,
                   "low_z_mm": -0.0
-                },
-                {
-                  "location": "Yoke/Yoke/face 58",
-                  "xyz": [
-                    29.5,
-                    6.0,
-                    12.78
-                  ],
-                  "diameter_mm": 3.4,
-                  "orientation": "horizontal",
-                  "axis": [
-                    0.0,
-                    -1.0,
-                    0.0
-                  ],
-                  "coverage_deg": 268.0,
-                  "faces": [],
-                  "depth_mm": 2.8,
-                  "through": true,
-                  "channel": false,
-                  "teardrop": true,
-                  "low_z_mm": 11.08
                 },
                 {
                   "location": "Yoke/Yoke/face 61",
                   "xyz": [
-                    9.5,
-                    6.0,
-                    12.78
+                    29.5,
+                    6.8,
+                    14.43
                   ],
                   "diameter_mm": 3.4,
                   "orientation": "horizontal",
@@ -22627,7 +22713,29 @@
                   "through": true,
                   "channel": false,
                   "teardrop": true,
-                  "low_z_mm": 11.08
+                  "low_z_mm": 12.73
+                },
+                {
+                  "location": "Yoke/Yoke/face 64",
+                  "xyz": [
+                    9.5,
+                    6.8,
+                    14.43
+                  ],
+                  "diameter_mm": 3.4,
+                  "orientation": "horizontal",
+                  "axis": [
+                    0.0,
+                    -1.0,
+                    0.0
+                  ],
+                  "coverage_deg": 268.0,
+                  "faces": [],
+                  "depth_mm": 2.8,
+                  "through": true,
+                  "channel": false,
+                  "teardrop": true,
+                  "low_z_mm": 12.73
                 }
               ],
               "count": 8,
@@ -22668,8 +22776,8 @@
               "count": 0,
               "sealed_count": 0,
               "trapped_volume_mm3": 0.0,
-              "pitch_mm": 0.2965,
-              "ball_radius_mm": 3.558,
+              "pitch_mm": 0.324,
+              "ball_radius_mm": 3.888,
               "method": "sealed voids exactly, from their own shells; from a voxel field, air wider than its way out (a ball fits in it that cannot leave), whatever its shape; each opening's throat measured on the surface (exact: true), or read off the voxels to two voxels; escape holes the exact holes from a cavity to outside, every other opening's throat measured on the triangulation"
             },
             "build_volume": {
@@ -22678,7 +22786,7 @@
                 600.0,
                 900.0
               ],
-              "largest_fill_ratio": 0.050555556,
+              "largest_fill_ratio": 0.051444444,
               "fits_largest": true,
               "volume_mm": [
                 200.0,
@@ -22688,26 +22796,26 @@
               "volume_origin": "assumed (https://www.hubs.com/knowledge-base/3d-printing-geometry-restrictions/)",
               "bbox_mm": [
                 39.0,
-                45.5,
-                17.79
+                46.3,
+                19.44
               ],
               "tight_box_mm": [
-                45.5,
+                46.3,
                 39.0,
-                17.79
+                19.44
               ],
-              "fill_ratio": 0.206077556,
+              "fill_ratio": 0.211849162,
               "fits": true,
-              "as_placed_fill_ratio": 0.2275,
+              "as_placed_fill_ratio": 0.2315,
               "upright": "x",
-              "turn_deg": 36.1719,
+              "turn_deg": 34.7625,
               "volume_upright": "x",
-              "max_dimension_mm": 45.5,
+              "max_dimension_mm": 46.3,
               "location": "build_volume",
               "xyz": [
                 19.5,
-                22.75,
-                8.895
+                23.15,
+                9.72
               ]
             },
             "bed": {
@@ -22716,23 +22824,23 @@
                   "location": "Yoke/Yoke/face 19",
                   "xyz": [
                     19.5,
-                    22.75,
+                    23.15,
                     0.0
                   ],
-                  "area_mm2": 1243.151,
-                  "length_mm": 45.5
+                  "area_mm2": 1202.278,
+                  "length_mm": 46.3
                 }
               ],
               "count": 1,
-              "contact_area_mm2": 1243.151,
+              "contact_area_mm2": 1202.278,
               "footprint_mm": [
                 39.0,
-                45.5
+                46.3
               ],
-              "footprint_area_mm2": 1774.5,
-              "contact_ratio": 0.7006,
-              "contact_length_mm": 45.5,
-              "sharp_bottom_edges_mm": 277.033,
+              "footprint_area_mm2": 1805.7,
+              "contact_ratio": 0.6658,
+              "contact_length_mm": 46.3,
+              "sharp_bottom_edges_mm": 287.303,
               "holes_on_plate": 6
             },
             "knife_edges": {
@@ -22748,48 +22856,48 @@
                 {
                   "location": "Yoke/Yoke/face 1",
                   "xyz": [
-                    38.9525,
-                    13.6673,
-                    5.8101
+                    38.9274,
+                    17.5041,
+                    6.8669
                   ],
-                  "angle_deg": 11.456,
-                  "area_mm2": 317.181,
-                  "cusp_mm": 0.196,
-                  "step_width_mm": 0.9869,
+                  "angle_deg": 7.209,
+                  "area_mm2": 283.21,
+                  "cusp_mm": 0.1984,
+                  "step_width_mm": 1.5812,
                   "facing": "up"
                 },
                 {
                   "location": "Yoke/Yoke/face 3",
                   "xyz": [
-                    4.3333,
-                    10.5602,
-                    5.3066
+                    8.6667,
+                    11.0234,
+                    6.1964
                   ],
-                  "angle_deg": 8.589,
-                  "area_mm2": 72.676,
-                  "cusp_mm": 0.1978,
-                  "step_width_mm": 1.3241,
+                  "angle_deg": 8.716,
+                  "area_mm2": 63.454,
+                  "cusp_mm": 0.1977,
+                  "step_width_mm": 1.3045,
                   "facing": "up"
                 },
                 {
-                  "location": "Yoke/Yoke/face 58",
+                  "location": "Yoke/Yoke/face 57",
                   "xyz": [
-                    29.1537,
-                    6.4667,
-                    11.1156
+                    16.1733,
+                    6.9136,
+                    10.0306
                   ],
-                  "angle_deg": 11.754,
-                  "area_mm2": 5.566,
-                  "cusp_mm": 0.1958,
-                  "step_width_mm": 0.9612,
+                  "angle_deg": 12.482,
+                  "area_mm2": 5.719,
+                  "cusp_mm": 0.1953,
+                  "step_width_mm": 0.9035,
                   "facing": "up"
                 },
                 {
                   "location": "Yoke/Yoke/face 61",
                   "xyz": [
-                    9.1537,
-                    6.4667,
-                    11.1156
+                    29.1537,
+                    7.2667,
+                    12.7656
                   ],
                   "angle_deg": 11.754,
                   "area_mm2": 5.566,
@@ -22798,29 +22906,29 @@
                   "facing": "up"
                 },
                 {
-                  "location": "Yoke/Yoke/face 56",
+                  "location": "Yoke/Yoke/face 64",
                   "xyz": [
-                    22.117,
-                    4.8873,
-                    9.8927
+                    9.1537,
+                    7.2667,
+                    12.7656
                   ],
-                  "angle_deg": 7.453,
-                  "area_mm2": 3.622,
-                  "cusp_mm": 0.1983,
-                  "step_width_mm": 1.5289,
+                  "angle_deg": 11.754,
+                  "area_mm2": 5.566,
+                  "cusp_mm": 0.1958,
+                  "step_width_mm": 0.9612,
                   "facing": "up"
                 },
                 {
-                  "location": "Yoke/Yoke/face 54",
+                  "location": "Yoke/Yoke/face 59",
                   "xyz": [
-                    16.8575,
-                    4.884,
-                    9.8941
+                    22.117,
+                    5.6873,
+                    9.8927
                   ],
-                  "angle_deg": 3.268,
-                  "area_mm2": 2.12,
-                  "cusp_mm": 0.1997,
-                  "step_width_mm": 3.503,
+                  "angle_deg": 2.682,
+                  "area_mm2": 2.015,
+                  "cusp_mm": 0.1998,
+                  "step_width_mm": 4.2696,
                   "facing": "up"
                 }
               ],
@@ -22828,23 +22936,23 @@
               "layer_height_mm": 0.2,
               "shallow_below_deg": 20.0,
               "area_by_angle_mm2": {
-                "0.5-5deg": 23.51,
-                "5-10deg": 22.36,
-                "10-15deg": 349.68,
-                "15-20deg": 11.18
+                "0.5-5deg": 30.41,
+                "5-10deg": 297.63,
+                "10-15deg": 22.67,
+                "15-20deg": 14.82
               },
-              "area_mm2": 406.73
+              "area_mm2": 365.53
             },
             "support_volume": {
               "items": [],
               "count": 0,
               "angle_limit_used_deg": 45.0,
               "estimated_support_volume_mm3": 0.0,
-              "part_volume_mm3": 10635.83,
+              "part_volume_mm3": 11041.84,
               "support_to_part_ratio_pct": 0.0,
               "support_contact_mm2": 0.0,
               "support_contact_cosmetic_mm2": 0.0,
-              "pitch_mm": 0.1517,
+              "pitch_mm": 0.1543,
               "method": "column fill under every down-facing surface under the angle limit, down to the part or the plate, from a raster of the triangulation along Z"
             },
             "sections": {
@@ -22852,22 +22960,22 @@
                 {
                   "location": "Yoke/Yoke/face 19",
                   "xyz": [
-                    4.0028,
-                    4.0028,
-                    4.0028
+                    4.374,
+                    4.698,
+                    4.374
                   ],
-                  "thickness_mm": 8.00550009,
+                  "thickness_mm": 8.74800009,
                   "at_least": false,
-                  "pitch_mm": 0.2965
+                  "pitch_mm": 0.324
                 }
               ],
               "count": 1,
-              "max_thickness_mm": 8.00550009,
+              "max_thickness_mm": 8.74800009,
               "measured_up_to_mm": 12.0,
               "method": "the largest ball each part's material holds, from its voxel field (to a voxel); thicker than measured_up_to_mm reads at_least",
-              "max_cross_section_mm2": 1242.38,
-              "max_cross_section_z_mm": 0.1483,
-              "largest_section_change_mm2": 379.17
+              "max_cross_section_mm2": 1199.04,
+              "max_cross_section_z_mm": 0.162,
+              "largest_section_change_mm2": 414.55
             },
             "partial": false,
             "rules": {
@@ -22920,7 +23028,7 @@
                   "severity": "error",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 36,
+                  "evaluated": 37,
                   "unmeasured": 0,
                   "failures": []
                 },
@@ -22934,7 +23042,7 @@
                   "severity": "error",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 15,
+                  "evaluated": 17,
                   "unmeasured": 0,
                   "failures": []
                 },
@@ -22963,7 +23071,7 @@
                   "severity": "error",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 10,
+                  "evaluated": 12,
                   "unmeasured": 0,
                   "failures": []
                 },
@@ -22977,7 +23085,7 @@
                   "severity": "warning",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 10,
+                  "evaluated": 12,
                   "unmeasured": 0,
                   "failures": []
                 },

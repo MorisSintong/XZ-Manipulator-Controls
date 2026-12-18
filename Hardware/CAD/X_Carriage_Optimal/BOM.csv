@@ -1,0 +1,25 @@
+Category,Item,Specification,Qty,Usage,Notes
+Printed,Bridge,PLA/PETG (0.4mm nozzle 0.2mm layer >=4 walls),1,Main monoblock carriage & 6804 housing,Print bottom down (-Z); shared across all 3 ratios
+Printed,Yoke,PLA/PETG,1,Over-boom belt saddle & hose tie eyes,Print inverted (+Z); 19.44 mm tall; only reprint for 2.04 mm boom gap on all 3 ratios
+Printed,Rack,PLA/PETG,1,Symmetric 4-post GT2 toothed clamp plate,Reuse with 4 inserts for retrofit; print bottom down (-Z); shared across all 3 ratios; use Arachne
+Printed,Keeper,PLA/PETG,1,6804 outer-race retainer ring,Print bottom down (-Z); shared across all 3 ratios
+Printed,Collet,PLA/PETG,1,Spindle axial retention pinch clamp,Print inverted (+Z); shared across all 3 ratios
+Printed,Wheel,PLA/PETG (M1.0 involute spur + AF14 spindle),1,Spindle driven gear (46T / 36T / 32T),Print bottom down (-Z); match Pinion ratio; use Arachne
+Printed,Pinion,PLA/PETG (M1.0 involute spur + 5mm pinch hub),1,NEMA 11 drive gear (26T / 36T / 40T),Print inverted (+Z); match Wheel ratio; use Arachne
+Fastener,M3 x 8 mm SHCS,ISO 4762 Socket Head Cap Screw,5,2x Lower MGN12H + 3x Keeper->Bridge,Install 2 lower MGN screws before bearings
+Fastener,M3 x 10 mm BHCS,ISO 7380-1 Button Head Cap Screw,2,2x Upper MGN12H (Yoke+Bridge),Button head required for recessed Yoke seats
+Fastener,M3 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,5,4x GT2 belt clamp (Yoke->Rack) + 1x Collet,7.6 mm deck; 4.4 mm reach; tighten 4 belt screws in alternating diagonals
+Fastener,M2.5 x 8 mm SHCS,ISO 4762 Socket Head Cap Screw,4,4x NEMA 11 flange->Bridge,For 1:1/overdrive tighten before installing Pinion
+Fastener,M2.5 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,1,1x Pinion shaft pinch clamp,Pairs with M2.5 hex nut
+Fastener,M3 Short Heat-Set Insert,Brass OD 4.7 mm x L 4.3 mm,7,3x Bridge (Keeper) + 4x Rack (belt lock),Install flush into 4.1 mm pilot bores
+Fastener,M3 Hex Nut,DIN 934 / ISO 4032,1,Collet pinch clamp,Captive nut pocket
+Fastener,M2.5 Hex Nut,DIN 934 / ISO 4032,1,Pinion pinch clamp,Captive nut pocket
+COTS,Ball Bearing,6804-2RS (20 x 32 x 7 mm),2,Stacked spindle bearing pair in Bridge,Clearance fit seats; shim if needed
+COTS,Linear Carriage Block,MGN12H (20x20 mm M3 pattern 45.4x27x10 mm),1,X-axis linear guide block,Not MGN12C
+COTS,Stepper Motor,NEMA 11 (28x28x34 mm 5x15 mm shaft 23x23 M2.5),1,Theta rotation drive,SKR MOTOR2_1
+COTS,Pneumatic Fitting,MPCF 06-01 (Female G1/8 6 mm OD AF14 hex 28 mm H),1,Rotating vacuum union in Wheel hex,Drops into Wheel AF14.18 socket
+COTS,Suction Cup,FESTO VASB-15-1/8-PUR-B (1395671 G1/8 male),1,End-effector vacuum cup,Verify vacuum-tight seal against 1.6 mm Wheel web
+COTS,Pneumatic Tubing,6 mm OD Polyurethane (PU) hose,1,Vacuum line service loop,Leave loose vertical loop for +/-180 deg rotation
+COTS,Timing Belt,GT2 6 mm wide 2 mm pitch open-ended,1,Existing X-axis drive belt,7 pitches engaged per end teeth-down
+COTS,Zip Ties,Nylon <=2.5 mm width,2,PU hose strain relief at Yoke 3.4 mm eyes,Anchor fixed return leg only
+COTS,G1/8 Thread Sealant / Seal,PTFE tape or approved G1/8 vacuum-tight thread sealant,1,MPCF 06-01 to FESTO VASB-15 joint across 1.6 mm Wheel web,Leak-test and verify pull-out before lifting

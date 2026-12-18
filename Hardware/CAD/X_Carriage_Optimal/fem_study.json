@@ -5,7 +5,7 @@
     "density_kg_m3": 1240.0,
     "yield_MPa": 35.0
   },
-  "frame": "Installed X outward, Y travel, Z up; cases +Y then -Y, plus simultaneous opposed ends on Rack.",
+  "frame": "Installed X outward, Y travel, Z up; cases +Y then -Y, plus simultaneous opposed ends on Yoke and Rack.",
   "method": "Linear static, solid isotropic PLA, straight-sided C3D10. Larger of nodal extrapolated and integration-point maxima controls SF. Sharp edges and ideal fixed supports may give nonconvergent local peaks.",
   "constraints": "Fixed Bridge rear face within MGN12H height, Yoke leg within rounded Bridge contact, Rack pilots over insert engagement. No joint slip, fastener preload, layer anisotropy, creep or added gravity.",
   "rack_load": "40.0 N total normal reaction on 6 mm lands plus 40 N travel per active end and its flank-normal separating component. Rigid inserts and tongue reference. Prescribed tractions do not predict actual belt pressure.",
@@ -940,18 +940,18 @@
   "stiffened": {
     "Bridge": {
       "mesh_size_mm": 2.25,
-      "nodes": 35469,
-      "elements": 18634,
+      "nodes": 31594,
+      "elements": 15684,
       "fixed_nodes": 1276,
-      "mesh_volume_mm3": 18581.78563268777,
+      "mesh_volume_mm3": 18581.84490944922,
       "step_volume_mm3": 18576.781473149094,
       "patches": {
         "6804 shoulder": {
-          "area_mm2": 169.88779795027827,
+          "area_mm2": 169.8877979502783,
           "centroid_mm": [
-            137.00000000000003,
-            96.72999999999904,
-            12.000000000000002
+            136.99999999999997,
+            96.729999999999,
+            11.999999999999998
           ],
           "force_N_by_step": [
             [
@@ -967,11 +967,11 @@
           ]
         },
         "6804 cylindrical seat": {
-          "area_mm2": 1258.161595869458,
+          "area_mm2": 1258.1615959057958,
           "centroid_mm": [
-            137.5967130890922,
-            96.72929259750745,
-            19.03461092848448
+            137.59671308917945,
+            96.72929259674095,
+            19.034610928650444
           ],
           "force_N_by_step": [
             [
@@ -987,11 +987,11 @@
           ]
         },
         "NEMA 11 flange": {
-          "area_mm2": 333.61908633724914,
+          "area_mm2": 333.78507355945544,
           "centroid_mm": [
-            130.81709440971755,
-            61.24197552647027,
-            13.999999999999996
+            130.81132595297777,
+            61.24924462930664,
+            13.999999999999998
           ],
           "force_N_by_step": [
             [
@@ -1011,12 +1011,12 @@
         {
           "direction": "+Y",
           "reaction_N": [
-            4.939859997277196e-06,
-            -10.00000007243001,
-            17.999999476239974
+            2.0633000071615393e-06,
+            -10.000002203437003,
+            17.999993806139013
           ],
-          "peak_integration_MPa": 3.3761648388466936,
-          "peak_nodal_MPa": 4.06449371559058,
+          "peak_integration_MPa": 3.1082653893409344,
+          "peak_nodal_MPa": 3.6043243204867124,
           "peak_element_centroid_mm": [
             118.50109841433425,
             77.93768178246901,
@@ -1027,61 +1027,61 @@
             77.937681782469,
             19.5
           ],
-          "peak_von_mises_MPa": 4.06449371559058,
-          "max_displacement_mm": 0.045457305330716645,
-          "max_displacement_um": 45.45730533071664,
+          "peak_von_mises_MPa": 3.6043243204867124,
+          "max_displacement_mm": 0.045184908023254845,
+          "max_displacement_um": 45.18490802325485,
           "max_displacement_at_mm": [
             162.59991392953722,
             97.64143061742782,
             26.0
           ],
-          "safety_factor": 8.611158596640719,
-          "spindle_tilt_mrad": 0.8309060953034954
+          "safety_factor": 9.710557898761383,
+          "spindle_tilt_mrad": 0.8261897002743237
         },
         {
           "direction": "-Y",
           "reaction_N": [
-            -6.493546997526911e-06,
-            10.000001205489994,
-            18.000002508076005
+            1.1553469994905058e-05,
+            9.999998439119992,
+            18.000000814440973
           ],
-          "peak_integration_MPa": 2.190028340052626,
-          "peak_nodal_MPa": 1.5830769854140636,
+          "peak_integration_MPa": 2.2301343921337815,
+          "peak_nodal_MPa": 1.5406014367429628,
           "peak_element_centroid_mm": [
-            108.69106822380917,
-            76.51280040083606,
-            12.864485491824913
+            108.77083771177415,
+            76.58376001108803,
+            13.428812435873427
           ],
           "peak_node_mm": [
             120.77374402521,
             80.574730876703,
             25.65
           ],
-          "peak_von_mises_MPa": 2.190028340052626,
-          "max_displacement_mm": 0.03951455463262746,
-          "max_displacement_um": 39.51455463262746,
+          "peak_von_mises_MPa": 2.2301343921337815,
+          "max_displacement_mm": 0.039155984706555395,
+          "max_displacement_um": 39.155984706555394,
           "max_displacement_at_mm": [
             144.7185649804666,
             44.44741621779747,
             10.0
           ],
-          "safety_factor": 15.981528348239985,
-          "spindle_tilt_mrad": 0.6973326636680253
+          "safety_factor": 15.69412145001368,
+          "spindle_tilt_mrad": 0.6918116792376189
         }
       ],
       "coarse": {
         "mesh_size_mm": 3.2,
-        "nodes": 21761,
-        "elements": 11034,
+        "nodes": 20099,
+        "elements": 9757,
         "fixed_nodes": 760,
-        "mesh_volume_mm3": 18609.1640821258,
+        "mesh_volume_mm3": 18609.486370453866,
         "step_volume_mm3": 18576.781473149094,
         "patches": {
           "6804 shoulder": {
-            "area_mm2": 169.69090869490773,
+            "area_mm2": 169.69090869490776,
             "centroid_mm": [
-              137.00000000000003,
-              96.72999999999902,
+              136.99999999999997,
+              96.72999999999895,
               12.0
             ],
             "force_N_by_step": [
@@ -1098,11 +1098,11 @@
             ]
           },
           "6804 cylindrical seat": {
-            "area_mm2": 1257.499736427545,
+            "area_mm2": 1257.4997364275455,
             "centroid_mm": [
               137.59597501864607,
-              96.72906778157939,
-              19.034373264490636
+              96.72906778157929,
+              19.03437326449063
             ],
             "force_N_by_step": [
               [
@@ -1120,9 +1120,9 @@
           "NEMA 11 flange": {
             "area_mm2": 333.1298325614773,
             "centroid_mm": [
-              130.82820280849342,
-              61.14350301891353,
-              14.000000000000004
+              130.82820280849333,
+              61.14350301891356,
+              14.000000000000007
             ],
             "force_N_by_step": [
               [
@@ -1142,12 +1142,12 @@
           {
             "direction": "+Y",
             "reaction_N": [
-              7.2877999901192064e-06,
-              -10.000003588930012,
-              18.00000041821099
+              1.4648700001750059e-05,
+              -10.000004936420014,
+              18.000003471600003
             ],
-            "peak_integration_MPa": 4.057961008995957,
-            "peak_nodal_MPa": 4.996466846282481,
+            "peak_integration_MPa": 3.014061705319987,
+            "peak_nodal_MPa": 3.5204977690397588,
             "peak_element_centroid_mm": [
               118.50109841433425,
               77.93768178246901,
@@ -1158,71 +1158,71 @@
               77.937681782469,
               19.5
             ],
-            "peak_von_mises_MPa": 4.996466846282481,
-            "max_displacement_mm": 0.04457972287289816,
-            "max_displacement_um": 44.57972287289816,
+            "peak_von_mises_MPa": 3.5204977690397588,
+            "max_displacement_mm": 0.044195946999675204,
+            "max_displacement_um": 44.1959469996752,
             "max_displacement_at_mm": [
               162.59991392953722,
               97.64143061742782,
               26.0
             ],
-            "safety_factor": 7.0049499129652055,
-            "spindle_tilt_mrad": 0.8163774219452636
+            "safety_factor": 9.9417759351532,
+            "spindle_tilt_mrad": 0.8094530542485735
           },
           {
             "direction": "-Y",
             "reaction_N": [
-              -2.5280000034988426e-06,
-              10.000003274920008,
-              18.000003946849997
+              -3.8114710002416785e-05,
+              9.999999935319996,
+              18.00000270764
             ],
-            "peak_integration_MPa": 1.4931607273041319,
-            "peak_nodal_MPa": 1.869151189075758,
+            "peak_integration_MPa": 1.4910962471753255,
+            "peak_nodal_MPa": 1.604902245968626,
             "peak_element_centroid_mm": [
-              120.15220221399477,
-              80.68516384066808,
-              25.471943027734753
+              110.39655026817587,
+              76.80731520823018,
+              14.4567061175655
             ],
             "peak_node_mm": [
-              118.53768353871101,
-              77.937681782469,
-              19.5
+              120.77374402521,
+              80.574730876703,
+              25.65
             ],
-            "peak_von_mises_MPa": 1.869151189075758,
-            "max_displacement_mm": 0.03931626251835364,
-            "max_displacement_um": 39.31626251835364,
+            "peak_von_mises_MPa": 1.604902245968626,
+            "max_displacement_mm": 0.03880871264128842,
+            "max_displacement_um": 38.80871264128842,
             "max_displacement_at_mm": [
               144.7185649804666,
               44.44741621779747,
               10.0
             ],
-            "safety_factor": 18.72507703205459,
-            "spindle_tilt_mrad": 0.6903021064339686
+            "safety_factor": 21.80818183033698,
+            "spindle_tilt_mrad": 0.6824995740181872
           }
         ]
       },
-      "peak_von_mises_MPa": 4.06449371559058,
-      "peak_von_mises_MPa_change_pct": -18.652643144931837,
-      "max_displacement_mm": 0.045457305330716645,
-      "max_displacement_mm_change_pct": 1.9685686703808658,
-      "safety_factor": 8.611158596640719,
-      "max_displacement_um": 45.45730533071664,
+      "peak_von_mises_MPa": 3.6043243204867124,
+      "peak_von_mises_MPa_change_pct": 2.381099405434872,
+      "max_displacement_mm": 0.045184908023254845,
+      "max_displacement_mm_change_pct": 2.2376735667343217,
+      "safety_factor": 9.710557898761383,
+      "max_displacement_um": 45.18490802325485,
       "flags": []
     },
     "Yoke": {
       "mesh_size_mm": 1.45,
-      "nodes": 43931,
-      "elements": 25402,
-      "fixed_nodes": 790,
-      "mesh_volume_mm3": 10654.291655950856,
-      "step_volume_mm3": 10635.829729162944,
+      "nodes": 40104,
+      "elements": 22165,
+      "fixed_nodes": 742,
+      "mesh_volume_mm3": 11060.384722996443,
+      "step_volume_mm3": 11041.843318927633,
       "patches": {
         "+Y tongue": {
           "area_mm2": 84.0,
           "centroid_mm": [
-            84.99999999999997,
+            85.0,
             105.72999999999999,
-            40.84999999999998
+            42.49999999999996
           ],
           "force_N_by_step": [
             [
@@ -1234,20 +1234,30 @@
               0,
               0,
               0
+            ],
+            [
+              0,
+              40,
+              0
             ]
           ]
         },
         "-Y tongue": {
-          "area_mm2": 83.99999999999999,
+          "area_mm2": 84.0,
           "centroid_mm": [
-            85.00000000000007,
-            87.72999999999999,
-            40.84999999999998
+            85.0,
+            87.73000000000006,
+            42.5
           ],
           "force_N_by_step": [
             [
               0,
               0,
+              0
+            ],
+            [
+              0,
+              -40,
               0
             ],
             [
@@ -1262,76 +1272,105 @@
         {
           "direction": "+Y",
           "reaction_N": [
-            -7.4580999946533e-06,
-            -40.00000363110004,
-            -2.688620001262132e-05
+            5.708699994113123e-06,
+            -39.999999192899985,
+            -1.1504699997867684e-05
           ],
-          "peak_integration_MPa": 7.843095797111559,
-          "peak_nodal_MPa": 6.166767631487909,
+          "peak_integration_MPa": 8.73661218359301,
+          "peak_nodal_MPa": 7.40211713983236,
           "peak_element_centroid_mm": [
-            112.0004079887002,
-            114.2513270233626,
-            40.34834654626335
+            111.9735647132508,
+            113.53628772697465,
+            40.4067709221116
           ],
           "peak_node_mm": [
             111.6,
-            113.3411111111111,
-            40.551882522254
+            114.07617073829873,
+            40.27921833159864
           ],
-          "peak_von_mises_MPa": 7.843095797111559,
-          "max_displacement_mm": 0.07011185251054203,
-          "max_displacement_um": 70.11185251054202,
+          "peak_von_mises_MPa": 8.73661218359301,
+          "max_displacement_mm": 0.07687544806692187,
+          "max_displacement_um": 76.87544806692188,
           "max_displacement_at_mm": [
-            82.0,
-            112.73,
-            40.85
+            74.3615068377112,
+            109.85581889173201,
+            43.300000000000004
           ],
-          "safety_factor": 4.462523588311868
+          "safety_factor": 4.006129523035088
         },
         {
           "direction": "-Y",
           "reaction_N": [
-            1.1554000004847242e-05,
-            39.99998376390007,
-            1.7421999966710233e-06
+            -2.7059400011008976e-05,
+            39.99999331099999,
+            -5.475000003959951e-06
           ],
-          "peak_integration_MPa": 7.635139668363245,
-          "peak_nodal_MPa": 6.005751576210259,
+          "peak_integration_MPa": 8.621753581566857,
+          "peak_nodal_MPa": 7.197163008686132,
           "peak_element_centroid_mm": [
-            112.0004079887002,
-            114.2513270233626,
-            40.34834654626335
+            111.9735647132508,
+            113.53628772697465,
+            40.4067709221116
           ],
           "peak_node_mm": [
             111.6,
-            113.3411111111111,
-            40.551882522254
+            114.07617073829873,
+            40.27921833159864
           ],
-          "peak_von_mises_MPa": 7.635139668363245,
-          "max_displacement_mm": 0.07029675918710619,
-          "max_displacement_um": 70.29675918710619,
+          "peak_von_mises_MPa": 8.621753581566857,
+          "max_displacement_mm": 0.07774074950365477,
+          "max_displacement_um": 77.74074950365477,
           "max_displacement_at_mm": [
-            82.0,
-            80.73,
-            40.85
+            74.3615068377103,
+            83.60418110826093,
+            43.300000000000004
           ],
-          "safety_factor": 4.584068074749836
+          "safety_factor": 4.059498995057029
+        },
+        {
+          "direction": "both ends",
+          "reaction_N": [
+            7.561999999555931e-08,
+            1.0896000018543149e-07,
+            -5.003099999107362e-07
+          ],
+          "peak_integration_MPa": 2.3879334882469316,
+          "peak_nodal_MPa": 2.4835347278674513,
+          "peak_element_centroid_mm": [
+            82.6058821051229,
+            94.64533379032297,
+            42.7
+          ],
+          "peak_node_mm": [
+            82.0,
+            94.64304347826088,
+            42.5
+          ],
+          "peak_von_mises_MPa": 2.4835347278674513,
+          "max_displacement_mm": 0.007673656148284206,
+          "max_displacement_um": 7.6736561482842065,
+          "max_displacement_at_mm": [
+            73.5,
+            91.53,
+            43.300000000000004
+          ],
+          "safety_factor": 14.092816825659458
         }
       ],
       "coarse": {
         "mesh_size_mm": 2.1,
-        "nodes": 27521,
-        "elements": 15065,
-        "fixed_nodes": 562,
-        "mesh_volume_mm3": 10658.059797144304,
-        "step_volume_mm3": 10635.829729162944,
+        "nodes": 24300,
+        "elements": 12297,
+        "fixed_nodes": 487,
+        "mesh_volume_mm3": 11067.758604962353,
+        "step_volume_mm3": 11041.843318927633,
         "patches": {
           "+Y tongue": {
             "area_mm2": 84.0,
             "centroid_mm": [
-              85.00000000000004,
-              105.73000000000003,
-              40.849999999999994
+              85.00000000000001,
+              105.73,
+              42.50000000000001
             ],
             "force_N_by_step": [
               [
@@ -1343,20 +1382,30 @@
                 0,
                 0,
                 0
+              ],
+              [
+                0,
+                40,
+                0
               ]
             ]
           },
           "-Y tongue": {
             "area_mm2": 84.0,
             "centroid_mm": [
-              84.99999999999999,
-              87.72999999999999,
-              40.85000000000005
+              85.00000000000001,
+              87.72999999999995,
+              42.49999999999999
             ],
             "force_N_by_step": [
               [
                 0,
                 0,
+                0
+              ],
+              [
+                0,
+                -40,
                 0
               ],
               [
@@ -1371,85 +1420,114 @@
           {
             "direction": "+Y",
             "reaction_N": [
-              1.9999999986586303e-05,
-              -39.99998679215477,
-              -1.5507100018574693e-05
+              2.3558899997215554e-05,
+              -39.99999307449998,
+              -1.4231999999794742e-05
             ],
-            "peak_integration_MPa": 7.3676698824687445,
-            "peak_nodal_MPa": 6.046853191102893,
+            "peak_integration_MPa": 6.42844795415695,
+            "peak_nodal_MPa": 5.309618146813856,
             "peak_element_centroid_mm": [
-              112.16377992509163,
-              79.48,
-              40.18447864401507
+              112.31142438898158,
+              113.07459722590562,
+              40.26815113709544
             ],
             "peak_node_mm": [
               111.6,
-              80.23,
-              40.551882522254
+              113.5713637396821,
+              40.635171779977846
             ],
-            "peak_von_mises_MPa": 7.3676698824687445,
-            "max_displacement_mm": 0.06916346037749992,
-            "max_displacement_um": 69.16346037749992,
+            "peak_von_mises_MPa": 6.42844795415695,
+            "max_displacement_mm": 0.07660865482241547,
+            "max_displacement_um": 76.60865482241547,
             "max_displacement_at_mm": [
-              82.0,
-              112.73,
-              40.85
+              74.3615068377112,
+              109.85581889173201,
+              43.300000000000004
             ],
-            "safety_factor": 4.750484285850259
+            "safety_factor": 5.444549018611449
           },
           {
             "direction": "-Y",
             "reaction_N": [
-              -1.914299998539981e-05,
-              39.999989319599976,
-              -2.6270000019201767e-06
+              1.2330799999578368e-05,
+              39.99999883010001,
+              3.439099999266726e-06
             ],
-            "peak_integration_MPa": 7.538879055897435,
-            "peak_nodal_MPa": 6.262708982979053,
+            "peak_integration_MPa": 6.332296811869402,
+            "peak_nodal_MPa": 5.229863517065718,
             "peak_element_centroid_mm": [
-              112.16377992509163,
-              79.48,
-              40.18447864401507
+              112.31142438898158,
+              113.07459722590562,
+              40.26815113709544
             ],
             "peak_node_mm": [
               111.6,
-              80.23,
-              40.551882522254
+              92.46223304703364,
+              40.27776695296637
             ],
-            "peak_von_mises_MPa": 7.538879055897435,
-            "max_displacement_mm": 0.06983765153404001,
-            "max_displacement_um": 69.83765153404,
+            "peak_von_mises_MPa": 6.332296811869402,
+            "max_displacement_mm": 0.07742336529052454,
+            "max_displacement_um": 77.42336529052454,
             "max_displacement_at_mm": [
-              82.0,
-              80.73,
-              40.85
+              74.3615068377103,
+              83.60418110826093,
+              43.300000000000004
             ],
-            "safety_factor": 4.642600012613356
+            "safety_factor": 5.527220381457041
+          },
+          {
+            "direction": "both ends",
+            "reaction_N": [
+              -1.607000002122258e-08,
+              7.069999992848248e-08,
+              1.1868699993102493e-07
+            ],
+            "peak_integration_MPa": 2.3201042363012303,
+            "peak_nodal_MPa": 2.374463700078248,
+            "peak_element_centroid_mm": [
+              82.86602540378443,
+              94.73000000000002,
+              42.7
+            ],
+            "peak_node_mm": [
+              88.0,
+              98.73000000000002,
+              42.5
+            ],
+            "peak_von_mises_MPa": 2.374463700078248,
+            "max_displacement_mm": 0.007662684327740508,
+            "max_displacement_um": 7.662684327740508,
+            "max_displacement_at_mm": [
+              73.5,
+              91.53,
+              43.300000000000004
+            ],
+            "safety_factor": 14.740170590456538
           }
         ]
       },
-      "peak_von_mises_MPa": 7.843095797111559,
-      "peak_von_mises_MPa_change_pct": 4.03530470456539,
-      "max_displacement_mm": 0.07029675918710619,
-      "max_displacement_mm_change_pct": 0.657392742999674,
-      "safety_factor": 4.462523588311868,
-      "max_displacement_um": 70.29675918710619,
+      "peak_von_mises_MPa": 8.73661218359301,
+      "peak_von_mises_MPa_change_pct": 35.9054665433433,
+      "max_displacement_mm": 0.07774074950365477,
+      "max_displacement_mm_change_pct": 0.40993337339350067,
+      "safety_factor": 4.006129523035088,
+      "max_displacement_um": 77.74074950365477,
       "flags": []
     },
     "Rack": {
       "mesh_size_mm": 0.95,
-      "nodes": 26425,
-      "elements": 14580,
-      "fixed_nodes": 1260,
-      "mesh_volume_mm3": 1776.7494727798958,
-      "step_volume_mm3": 1773.3971365874668,
+      "nodes": 24264,
+      "elements": 12938,
+      "fixed_nodes": 1256,
+      "mesh_volume_mm3": 1776.7887703254332,
+      "step_volume_mm3": 1773.3971365874686,
       "patches": {
         "backing": {
           "area_mm2": 50.39999999999952,
           "centroid_mm": [
-            84.99999999999997,
-            96.73000000000025,
-            40.26999999999995
+            84.99999999999993,
+            96.73000000000032,
+            41.91999999999993
           ],
           "force_N_by_step": [
             [
@@ -1470,11 +1548,11 @@
           ]
         },
         "+Y flanks": {
-          "area_mm2": 36.005049645848295,
+          "area_mm2": 36.00504964584832,
           "centroid_mm": [
-            85.00000000000009,
-            106.30500000000013,
-            39.859999999999985
+            85.0000000000001,
+            106.30500000000004,
+            41.509999999999906
           ],
           "force_N_by_step": [
             [
@@ -1495,11 +1573,11 @@
           ]
         },
         "-Y flanks": {
-          "area_mm2": 36.005049645848295,
+          "area_mm2": 36.00504964584828,
           "centroid_mm": [
-            85.00000000000003,
-            87.15500000000003,
-            39.859999999999935
+            85.00000000000006,
+            87.15499999999997,
+            41.50999999999985
           ],
           "force_N_by_step": [
             [
@@ -1510,12 +1588,12 @@
             [
               0,
               -40,
-              -12.195121951219507
+              -12.195121951219505
             ],
             [
               0,
               -40,
-              -12.195121951219507
+              -12.195121951219505
             ]
           ]
         }
@@ -1524,132 +1602,132 @@
         {
           "direction": "+Y",
           "reaction_N": [
-            -1.1607400001841829e-05,
-            -40.00001000830001,
-            52.195121849820026
+            2.290858993114764e-06,
+            -40.0000005664,
+            52.19512577230013
           ],
-          "peak_integration_MPa": 7.656158220651015,
-          "peak_nodal_MPa": 7.122940001610501,
+          "peak_integration_MPa": 7.364353105518366,
+          "peak_nodal_MPa": 6.809914220810936,
           "peak_element_centroid_mm": [
-            87.85714285714285,
-            112.47375000000001,
-            40.167500000000004
+            88.08571428571429,
+            112.41125000000001,
+            41.612500000000004
           ],
           "peak_node_mm": [
-            79.3006783795161,
-            106.59716100421043,
-            41.3
+            90.6993216204839,
+            106.59716100421042,
+            42.949999999999996
           ],
-          "peak_von_mises_MPa": 7.656158220651015,
-          "max_displacement_mm": 0.018344210225412248,
-          "max_displacement_um": 18.344210225412247,
+          "peak_von_mises_MPa": 7.364353105518366,
+          "max_displacement_mm": 0.018095292156843804,
+          "max_displacement_um": 18.095292156843804,
           "max_displacement_at_mm": [
             85.0,
             112.73,
-            40.27
+            41.92
           ],
-          "safety_factor": 4.571483372116609,
+          "safety_factor": 4.7526238216053605,
           "land_samples": 16,
-          "min_remaining_squeeze_um": 36.1727,
-          "max_edge_difference_um": 0.02706697265607988,
-          "max_cross_width_range_um": 5.572115624999999,
+          "min_remaining_squeeze_um": 36.374900000000004,
+          "max_edge_difference_um": 0.033340175781007564,
+          "max_cross_width_range_um": 5.479403124999671,
           "outboard_inboard_N": [
-            26.0679852305,
-            26.127136619319998
+            26.0082464348,
+            26.186879337500002
           ],
-          "applied_roll_Nmm": -6.464273560879974e-14
+          "applied_roll_Nmm": -8.085199176832703e-14
         },
         {
           "direction": "-Y",
           "reaction_N": [
-            2.842720006460131e-06,
-            39.9999997105,
-            52.195118842699976
+            -5.533700000698305e-06,
+            40.00000423120006,
+            52.19511966990004
           ],
-          "peak_integration_MPa": 7.356679616918846,
-          "peak_nodal_MPa": 7.335945554580881,
+          "peak_integration_MPa": 7.556164222530172,
+          "peak_nodal_MPa": 6.764200987283199,
           "peak_element_centroid_mm": [
             88.08571428571429,
-            81.04875,
-            39.9625
+            81.04874999999998,
+            41.6125
           ],
           "peak_node_mm": [
-            90.6993216204839,
+            79.3006783795161,
             86.86283899578959,
-            41.3
+            42.949999999999996
           ],
-          "peak_von_mises_MPa": 7.356679616918846,
-          "max_displacement_mm": 0.018178916505571185,
-          "max_displacement_um": 18.178916505571184,
+          "peak_von_mises_MPa": 7.556164222530172,
+          "max_displacement_mm": 0.01808693339648194,
+          "max_displacement_um": 18.08693339648194,
           "max_displacement_at_mm": [
             85.0,
             80.73,
-            40.27
+            41.92
           ],
-          "safety_factor": 4.757581113021045,
+          "safety_factor": 4.6319797941448515,
           "land_samples": 16,
-          "min_remaining_squeeze_um": 36.276899999999415,
-          "max_edge_difference_um": 0.044726660156250986,
-          "max_cross_width_range_um": 5.537731738281836,
+          "min_remaining_squeeze_um": 36.378399999999424,
+          "max_edge_difference_um": 0.03522519531250212,
+          "max_cross_width_range_um": 5.5024369140630816,
           "outboard_inboard_N": [
-            26.110759226099997,
-            26.084359616599997
+            26.0522793741,
+            26.1428402958
           ],
-          "applied_roll_Nmm": -6.47953912746857e-14
+          "applied_roll_Nmm": -4.854450175173497e-14
         },
         {
           "direction": "both ends",
           "reaction_N": [
-            -5.677000080202277e-07,
-            2.0681000078232384e-06,
-            64.3902384851
+            -7.128999980898776e-07,
+            5.370499995407257e-06,
+            64.39024707737006
           ],
-          "peak_integration_MPa": 7.590250809098041,
-          "peak_nodal_MPa": 7.262999075002213,
+          "peak_integration_MPa": 7.486099228154724,
+          "peak_nodal_MPa": 6.755414614055898,
           "peak_element_centroid_mm": [
-            87.85714285714285,
-            112.47375000000001,
-            40.167500000000004
+            88.08571428571429,
+            81.04874999999998,
+            41.6125
           ],
           "peak_node_mm": [
-            90.6993216204839,
-            86.86283899578959,
-            41.3
+            91.25389189787477,
+            107.29257013650518,
+            42.949999999999996
           ],
-          "peak_von_mises_MPa": 7.590250809098041,
-          "max_displacement_mm": 0.01836647934386076,
-          "max_displacement_um": 18.36647934386076,
+          "peak_von_mises_MPa": 7.486099228154724,
+          "max_displacement_mm": 0.01811481116548128,
+          "max_displacement_um": 18.114811165481278,
           "max_displacement_at_mm": [
             85.0,
             112.73,
-            40.27
+            41.92
           ],
-          "safety_factor": 4.61117832338917,
+          "safety_factor": 4.675332096636833,
           "land_samples": 16,
-          "min_remaining_squeeze_um": 35.9909,
-          "max_edge_difference_um": 0.049085156250003315,
-          "max_cross_width_range_um": 5.564392089843745,
+          "min_remaining_squeeze_um": 36.1977,
+          "max_edge_difference_um": 0.037040136718749506,
+          "max_cross_width_range_um": 5.497007031250583,
           "outboard_inboard_N": [
-            32.187115285,
-            32.203123200099995
+            32.11311102312,
+            32.27713605425
           ],
-          "applied_roll_Nmm": -6.859790513402686e-14
+          "applied_roll_Nmm": -6.865341628525812e-14
         }
       ],
       "coarse": {
         "mesh_size_mm": 1.35,
-        "nodes": 16149,
-        "elements": 8531,
-        "fixed_nodes": 1259,
-        "mesh_volume_mm3": 1773.8715919513415,
-        "step_volume_mm3": 1773.3971365874668,
+        "nodes": 14345,
+        "elements": 7188,
+        "fixed_nodes": 1256,
+        "mesh_volume_mm3": 1773.8803098213752,
+        "step_volume_mm3": 1773.3971365874686,
         "patches": {
           "backing": {
-            "area_mm2": 50.3999999999995,
+            "area_mm2": 50.399999999999494,
             "centroid_mm": [
-              84.99999999999987,
-              96.73000000000013,
-              40.26999999999967
+              84.99999999999989,
+              96.73000000000015,
+              41.92000000000028
             ],
             "force_N_by_step": [
               [
@@ -1670,17 +1748,17 @@
             ]
           },
           "+Y flanks": {
-            "area_mm2": 36.0050496458483,
+            "area_mm2": 36.005049645848295,
             "centroid_mm": [
-              84.99999999999994,
-              106.30500000000002,
-              39.860000000000035
+              84.99999999999997,
+              106.30500000000009,
+              41.509999999999984
             ],
             "force_N_by_step": [
               [
                 0,
                 40,
-                -12.195121951219505
+                -12.195121951219507
               ],
               [
                 0,
@@ -1690,16 +1768,16 @@
               [
                 0,
                 40,
-                -12.195121951219505
+                -12.195121951219507
               ]
             ]
           },
           "-Y flanks": {
-            "area_mm2": 36.0050496458483,
+            "area_mm2": 36.005049645848295,
             "centroid_mm": [
-              85.0,
-              87.15499999999979,
-              39.85999999999996
+              85.00000000000007,
+              87.15499999999973,
+              41.509999999999984
             ],
             "force_N_by_step": [
               [
@@ -1724,125 +1802,125 @@
           {
             "direction": "+Y",
             "reaction_N": [
-              -3.5187999980635515e-06,
-              -40.00000494061919,
-              52.19512884729994
+              -1.254600083891444e-07,
+              -40.00000490600001,
+              52.195118651200076
             ],
-            "peak_integration_MPa": 6.06844673875109,
-            "peak_nodal_MPa": 7.797589401127441,
+            "peak_integration_MPa": 6.84797599548529,
+            "peak_nodal_MPa": 7.59165737573733,
             "peak_element_centroid_mm": [
-              79.353656926165,
-              106.62267412761784,
-              41.19294850837106
+              81.96,
+              112.41125,
+              41.612500000000004
             ],
             "peak_node_mm": [
-              90.6993216204839,
-              106.59716100421042,
-              41.3
+              79.3006783795161,
+              106.59716100421043,
+              42.949999999999996
             ],
-            "peak_von_mises_MPa": 7.797589401127441,
-            "max_displacement_mm": 0.017835950227884933,
-            "max_displacement_um": 17.835950227884933,
+            "peak_von_mises_MPa": 7.59165737573733,
+            "max_displacement_mm": 0.01716774898094508,
+            "max_displacement_um": 17.167748980945078,
             "max_displacement_at_mm": [
               85.0,
               112.73,
-              40.27
+              41.92
             ],
-            "safety_factor": 4.4885666838189,
+            "safety_factor": 4.610323973768728,
             "land_samples": 16,
-            "min_remaining_squeeze_um": 36.4998,
-            "max_edge_difference_um": 0.0333492773444688,
-            "max_cross_width_range_um": 5.427341113279679,
+            "min_remaining_squeeze_um": 36.844800000000006,
+            "max_edge_difference_um": 0.021371894532801194,
+            "max_cross_width_range_um": 5.184772656249996,
             "outboard_inboard_N": [
-              26.127710302400004,
-              26.0674185449
+              26.062557727,
+              26.1325609242
             ],
-            "applied_roll_Nmm": 2.1413426587457707e-13
+            "applied_roll_Nmm": 2.339239912885205e-13
           },
           {
             "direction": "-Y",
             "reaction_N": [
-              8.702000005925137e-07,
-              39.99999942162999,
-              52.19512250749997
+              -7.140841001396225e-06,
+              39.999995845800015,
+              52.19512496529998
             ],
-            "peak_integration_MPa": 6.287755579229402,
-            "peak_nodal_MPa": 7.936116268968595,
+            "peak_integration_MPa": 6.886588334638685,
+            "peak_nodal_MPa": 6.823489171324888,
             "peak_element_centroid_mm": [
-              90.646343073835,
-              86.83732587238215,
-              41.197253987809255
+              81.96000000000001,
+              81.04875,
+              41.6125
             ],
             "peak_node_mm": [
               90.6993216204839,
               86.86283899578959,
-              41.3
+              42.949999999999996
             ],
-            "peak_von_mises_MPa": 7.936116268968595,
-            "max_displacement_mm": 0.01764829386422817,
-            "max_displacement_um": 17.648293864228172,
+            "peak_von_mises_MPa": 6.886588334638685,
+            "max_displacement_mm": 0.017408637576966153,
+            "max_displacement_um": 17.408637576966154,
             "max_displacement_at_mm": [
               85.0,
               80.73,
-              40.27
+              41.92
             ],
-            "safety_factor": 4.4102176447257015,
+            "safety_factor": 5.082342416774695,
             "land_samples": 16,
-            "min_remaining_squeeze_um": 36.583600000000004,
-            "max_edge_difference_um": 0.028603730468562683,
-            "max_cross_width_range_um": 5.388217285156253,
+            "min_remaining_squeeze_um": 36.7854,
+            "max_edge_difference_um": 0.03726601562500237,
+            "max_cross_width_range_um": 5.362104707031253,
             "outboard_inboard_N": [
-              26.1601676948,
-              26.0349548127
+              26.1157728825,
+              26.0793520828
             ],
-            "applied_roll_Nmm": 1.9301227283108346e-13
+            "applied_roll_Nmm": 1.9384494009955233e-13
           },
           {
             "direction": "both ends",
             "reaction_N": [
-              -8.952000075512084e-07,
-              4.908800002719968e-06,
-              64.39024014280001
+              5.4243199928138974e-06,
+              -2.4720000080316606e-06,
+              64.39024279090002
             ],
-            "peak_integration_MPa": 6.186566391235798,
-            "peak_nodal_MPa": 7.872696080055866,
+            "peak_integration_MPa": 6.819087658075649,
+            "peak_nodal_MPa": 7.504026091117688,
             "peak_element_centroid_mm": [
-              90.646343073835,
-              86.83732587238215,
-              41.197253987809255
+              81.96000000000001,
+              81.04875,
+              41.6125
             ],
             "peak_node_mm": [
-              90.6993216204839,
-              86.86283899578959,
-              41.3
+              79.3006783795161,
+              106.59716100421043,
+              42.949999999999996
             ],
-            "peak_von_mises_MPa": 7.872696080055866,
-            "max_displacement_mm": 0.017858004084358232,
-            "max_displacement_um": 17.85800408435823,
+            "peak_von_mises_MPa": 7.504026091117688,
+            "max_displacement_mm": 0.017425384262208538,
+            "max_displacement_um": 17.42538426220854,
             "max_displacement_at_mm": [
               85.0,
-              112.73,
-              40.27
+              80.73,
+              41.92
             ],
-            "safety_factor": 4.445745097243946,
+            "safety_factor": 4.664162887363698,
             "land_samples": 16,
-            "min_remaining_squeeze_um": 36.3211,
-            "max_edge_difference_um": 0.03272878906323412,
-            "max_cross_width_range_um": 5.421545292967143,
+            "min_remaining_squeeze_um": 36.619,
+            "max_edge_difference_um": 0.036455390625002304,
+            "max_cross_width_range_um": 5.356566230468755,
             "outboard_inboard_N": [
-              32.2529767157,
-              32.137263427099995
+              32.182726548299996,
+              32.20751624260001
             ],
-            "applied_roll_Nmm": 2.1821433549007452e-13
+            "applied_roll_Nmm": 2.390310172017962e-13
           }
         ]
       },
-      "peak_von_mises_MPa": 7.656158220651015,
-      "peak_von_mises_MPa_change_pct": -3.527645498494747,
-      "max_displacement_mm": 0.01836647934386076,
-      "max_displacement_mm_change_pct": 2.8473241304043606,
-      "safety_factor": 4.571483372116609,
-      "max_displacement_um": 18.36647934386076,
+      "peak_von_mises_MPa": 7.556164222530172,
+      "peak_von_mises_MPa_change_pct": -0.4675283861017343,
+      "max_displacement_mm": 0.01811481116548128,
+      "max_displacement_mm_change_pct": 3.9564516506413128,
+      "safety_factor": 4.6319797941448515,
+      "max_displacement_um": 18.114811165481278,
       "flags": []
     }
   }

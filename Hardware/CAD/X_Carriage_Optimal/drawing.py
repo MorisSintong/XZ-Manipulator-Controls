@@ -215,7 +215,8 @@ def draw():
         f"{m.MOTOR_Y:.1f}",
     )
     dim(block, block + m.Y, bz - 13, bz - bb.min.Z, 261, f"{m.Y:.1f}")
-    leader(sy + belt, bz - boom, 40, 182, 17, f"{gap:.2f} gap")
+    # Centre the callout in the air, not on the boom's top edge.
+    leader(sy + belt, bz - boom - gap / 2, 40, 182, 17, f"{gap:.2f} gap")
     leader(
         sy + 99,
         bz - travel["bridge_soffit_z_mm"],
@@ -269,7 +270,7 @@ def draw():
     )
     label(314, 275, "Third angle", 3.8, INK, weight="bold")
     label(314, 285, "1:1   /   mm   /   A3", 3.6, GREY)
-    label(369, 275, "XC–GA–02", 4.0, INK, weight="bold")
+    label(369, 275, "XC–GA–03", 4.0, INK, weight="bold")
     label(369, 285, "Sheet 1 of 1", 3.6, GREY)
     ET.ElementTree(page).write(OUT, encoding="utf-8", xml_declaration=True)
     OUT.with_suffix(".png").write_bytes(

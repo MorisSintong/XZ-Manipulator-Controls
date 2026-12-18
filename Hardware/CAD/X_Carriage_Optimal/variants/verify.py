@@ -38,6 +38,7 @@ def shared_parts(
     folder: Path, records: dict[str, dict[str, object]]
 ) -> dict[str, object]:
     hashes = {}
+    mesh_hashes = {}
     for name in SHARED:
         source = m.ROOT / "parts" / (name + ".step")
         target = folder / "parts" / source.name
@@ -48,29 +49,38 @@ def shared_parts(
         assert v.dimensions(master) == v.dimensions(generated)
         assert abs(v.volume(master) - v.volume(generated)) < v.LIMIT
         assert abs(v.volume(master) - v.overlap(master, generated)) < v.LIMIT
-        shutil.copyfile(source, target)
+        staged = target.with_suffix(".tmp")
+        shutil.copyfile(source, staged)
+        staged.replace(target)
         hashes[name] = hashlib.sha256(target.read_bytes()).hexdigest()
         assert hashes[name] == hashlib.sha256(source.read_bytes()).hexdigest()
+        mesh_hashes[name] = hashlib.sha256(
+            target.with_suffix(".stl").read_bytes()
+        ).hexdigest()
+        assert (
+            mesh_hashes[name]
+            == hashlib.sha256(source.with_suffix(".stl").read_bytes()).hexdigest()
+        )
     study = json.loads((m.ROOT / "fem_study.json").read_text(encoding="utf8"))
-    bridge = study["stiffened"]["Bridge"]
-    assert round(bridge["step_volume_mm3"], 4) == records["Bridge"]["step_volume_mm3"]
-    assert (
-        not bridge["flags"]
-        and bridge["safety_factor"] >= 4
-        and bridge["max_displacement_um"] < 80
-    )
-    return {
+    shared: dict[str, object] = {
         "master_step_sha256": hashes,
-        "bridge_fem": {
-            "source": "../../fem_study.json#stiffened/Bridge",
+        "master_stl_sha256": mesh_hashes,
+    }
+    for name in ("Bridge", "Rack", "Yoke"):
+        result = study["stiffened"][name]
+        assert round(result["step_volume_mm3"], 4) == records[name]["step_volume_mm3"]
+        assert not result["flags"] and result["safety_factor"] >= 4
+        assert result["max_displacement_um"] < 80
+        shared[f"{name.lower()}_fem"] = {
+            "source": f"../../fem_study.json#stiffened/{name}",
             "solver": study["solver"],
             "rerun": False,
             **{
-                k: bridge[k]
+                k: result[k]
                 for k in ("safety_factor", "max_displacement_um", "step_volume_mm3")
             },
-        },
-    }
+        }
+    return shared
 
 
 def access(parts: dict[str, Shape]) -> dict[str, object]:

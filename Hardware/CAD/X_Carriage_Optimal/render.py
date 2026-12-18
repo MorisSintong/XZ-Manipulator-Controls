@@ -94,6 +94,21 @@ def section(parts: dict[str, Shape]) -> list[Shape]:
     return pieces
 
 
+def boom_section(parts: dict[str, Shape]) -> None:
+    # Thin transverse slice through a post pair and a belt tooth. Keep the
+    # upper 2020 wall in frame so the air gap is not hidden in projection.
+    cut = m.box(m.POST - 1, m.POST, m.BELT_Y - 12, 12, m.MGN_Z, m.YOKE_TOP + 4)
+    pieces = []
+    for name, part in parts.items():
+        if name.startswith(("Rack", "Yoke", "GT2", "2020", "MGN", "Bridge")):
+            for piece in part.intersect(cut).solids():
+                piece.color = part.color
+                pieces.append(piece)
+    view(
+        "boom_clearance", pieces, (m.POST, m.BELT_Y / 2, m.RACK_LOW + 2), (1, 0, 0), 38
+    )
+
+
 def explode(name: str) -> tuple[float, float, float]:
     if name.startswith(("NEMA", "Shaft")):
         return (45, 0, 22)
@@ -139,6 +154,7 @@ def main() -> None:
     ]
     view("print_plate", plate, (80, 56, 8), (0.06, -0.58, 1.35), 145)
     view("asm_section", section(parts), (-5, 24, 13), (0.01, 1, 0.025), 101)
+    boom_section(parts)
     view(
         "asm_exploded",
         [p.translate(explode(k)) for k, p in parts.items()],

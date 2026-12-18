@@ -40,6 +40,7 @@ def main(d: Drive) -> None:
     r.DEST = d.folder / "renders"
     r.DEST.mkdir(parents=True, exist_ok=True)
     parts = d.assembly()
+    r.boom_section(parts)
     r.view("asm_section", sections(parts), (16, m.Y, 12), (0, 1, 0.01), 80)
     r.view("asm_iso", list(parts.values()), (13, 6, 9), (0.33, 1, -0.94), 121)
 

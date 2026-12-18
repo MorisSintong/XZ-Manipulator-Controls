@@ -398,7 +398,13 @@ def clamp_geometry(parts: dict[str, Shape]) -> dict[str, object]:
         belt = parts["GT2 " + end]
         assert belt.distance_to(yoke) < 1e-5 and belt.distance_to(rack) < 1e-5
     assert rack.distance_to(yoke) < 1e-5
+    screw_tips = [parts[f"Rack screw {i}"].bounding_box().min.Z for i in range(4)]
+    assert min(screw_tips) > rack.bounding_box().min.Z
+    assert m.RACK_TOP - max(screw_tips) >= m.INSERT
     return {
+        "yoke_deck_mm": m.YOKE_DECK,
+        "screw_reach_mm": m.RACK_TOP - max(screw_tips),
+        "screw_tip_above_rack_bottom_mm": min(screw_tips) - rack.bounding_box().min.Z,
         "backing_mm": m.BACKING,
         "width_mm": 2 * m.BELT_HALF,
         "installed_squeeze_mm": m.SQUEEZE,
@@ -413,16 +419,16 @@ def clamp_geometry(parts: dict[str, Shape]) -> dict[str, object]:
 def keepout(stock: Shape, shift: float) -> dict[str, object]:
     center = m.WORLD[1] + shift
     lo, hi = center - m.LOCK_HALF, center + m.LOCK_HALF
-    band = m.box(60, 100, lo, hi, 36.85, 52)
+    bottom = m.WORLD[2] + m.RACK_LOW
+    guard_top = m.WORLD[2] + m.YOKE_TOP + 3  # M3 cap height
+    band = m.box(60, 100, lo, hi, bottom, guard_top)
     local = stock.intersect(band).solids()
     bounds = stock.bounding_box()
-    guard_top = max(52, m.WORLD[2] + m.YOKE_TOP + 3)
     posts = []
     for dx, dy in m.RACK_HOLES:
         x, y = m.WORLD[0] + dy, center - dx
-        # Include the full insert boss diameter and screw head, not just
-        # the axis. The installed cap extends slightly above the audit band.
-        guard = m.tube(2 * m.EAR_R, 36.85, guard_top, x, y)
+        # Include the full insert boss diameter and screw head, not just the axis.
+        guard = m.tube(2 * m.EAR_R, bottom, guard_top, x, y)
         gap = guard.distance_to(stock)
         assert gap > 0 and overlap(stock, guard) < LIMIT
         posts.append({"x_mm": x, "y_mm": y, "clearance_mm": round(gap, 6)})
@@ -444,6 +450,7 @@ def keepout(stock: Shape, shift: float) -> dict[str, object]:
 
 def travel(installed: dict[str, Shape]) -> dict[str, object]:
     from Hardware.CAD.Redesign.xcarriage_v2 import _mates, p
+    from Hardware.CAD.Redesign.xidler_v2 import Y as idler_y
 
     mates = _mates()
     tools = {
@@ -456,9 +463,7 @@ def travel(installed: dict[str, Shape]) -> dict[str, object]:
     bounds = installed["MGN12H"].bounding_box()
     assert dimensions(installed["MGN12H"]) == [10.0, 45.4, 27.0]
     envelope = Solid.make_box(10, 45.4, 27, Plane(origin=bounds.min))
-    envelope_hits = {
-        name: overlap(envelope, installed[name]) for name in ("Bridge", "Yoke")
-    }
+    envelope_hits = {name: overlap(envelope, installed[name]) for name in m.PRINT}
 
     def check(name: str, stock: Shape, shift: float, nominal: bool) -> None:
         results = {}
@@ -507,10 +512,28 @@ def travel(installed: dict[str, Shape]) -> dict[str, object]:
         )
         - lip
     )
-    assert (
-        abs(belt.center().X - p.BELT_X) < 1e-5
-        and low - boom.bounding_box().max.Z >= 0.35
-    )
+    gap = low - boom.bounding_box().max.Z
+    assert abs(belt.center().X - p.BELT_X) < 1e-5 and gap >= 2.0
+    assert installed["Rack"].distance_to(boom) >= 2.0
+    # Fixed upper-tangent references, not a routed belt. Measure from the
+    # outer edges of the seats, not the carriage centre or the screw axes.
+    rise = pitch - 32.99
+    entry = []
+    for shift in p.X_TRAVEL_Y:
+        center = m.WORLD[1] + shift
+        for end, run in (
+            ("motor", center - m.LOCK_HALF - p.X_AXIS_Y),
+            ("idler", idler_y - center - m.LOCK_HALF),
+        ):
+            assert run > 0
+            entry.append(
+                {
+                    "shift_y_mm": shift,
+                    "end": end,
+                    "run_mm": run,
+                    "angle_deg": degrees(atan2(rise, run)),
+                }
+            )
     assert m.RACK_TOP + m.WORLD[2] > p.X_BLOCK_TOP + p.FIT and lip_gap >= 10
     assert m.FLOOR + m.WORLD[2] >= 10 and m.TOP + m.WORLD[2] <= 36
     return {
@@ -522,10 +545,16 @@ def travel(installed: dict[str, Shape]) -> dict[str, object]:
         },
         "belt_x_mm": belt.center().X,
         "rack_bottom_z_mm": low,
-        "boom_gap_mm": low - boom.bounding_box().max.Z,
+        "boom_gap_mm": gap,
+        "rack_top_z_mm": installed["Rack"].bounding_box().max.Z,
+        "yoke_top_z_mm": installed["Yoke"].bounding_box().max.Z,
+        "soffit_above_block_top_mm": m.RACK_TOP + m.WORLD[2] - p.X_BLOCK_TOP,
+        "rack_to_solid_block_mm": installed["Rack"].distance_to(envelope),
+        "belt_back_z_mm": belt.max.Z,
         "belt_tooth_min_z_mm": belt.min.Z,
         "backing_mid_z_mm": pitch,
-        "offset_from_32_99_mm": pitch - 32.99,
+        "offset_from_32_99_mm": rise,
+        "entry_to_fixed_32_99_tangent": entry,
         "bridge_soffit_z_mm": m.RACK_TOP + m.WORLD[2],
         "lip_z_mm": lip,
         "lip_below_prints_mm": clear,

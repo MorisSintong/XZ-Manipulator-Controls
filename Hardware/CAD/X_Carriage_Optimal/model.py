@@ -50,7 +50,7 @@ MOTOR_H, HALF_PITCH, RANGE = 34.0, 11.5, 0.5
 MGN_Z, WEB_T = 21.46, 3.6
 WORLD = (108.0, 96.73, 26.46 - MGN_Z)
 MGN_HOLES = tuple(product((-10.0, 10.0), (MGN_Z - 10, MGN_Z + 10.01)))
-UPPER_GRIP, YOKE_T, YOKE_DECK = 6.4, 7.4, 7.6
+UPPER_GRIP, YOKE_T, YOKE_DECK = 6.4, 8.2, 7.6
 BLOCK_HALF_H = 13.5
 MAST_TOP = MGN_Z + 13.9
 PAD_HALF, PAD_CORNER, ROOT_R = 19.5, 4.0, 3.4
@@ -70,7 +70,8 @@ MOTOR_HOLES = tuple(
     for x, y in product((-HALF_PITCH, HALF_PITCH), repeat=2)
 )
 BELT_Y, PITCH, BACK, TOOTH = 85 - WORLD[0], 2.0, 0.63, 0.75
-RACK_LOW = 36.85 - WORLD[2]
+# Lift the complete clamp stack at the Yoke, preserving the existing Rack print.
+RACK_LOW = 38.50 - WORLD[2]
 BELT_HALF, CHANNEL, SQUEEZE = 3.0, 3.2, 0.05
 ROOT_CLEAR, BACKING = 0.07, 2.6
 BACK_Z = RACK_LOW + BACKING + ROOT_CLEAR + TOOTH + BACK - SQUEEZE
@@ -413,7 +414,7 @@ def yoke() -> Solid:
     nose = WEB_T + YOKE_T
     # The inclined soffit pushes the fillet's vertical tangent below the
     # theoretical square corner. Keep its spring above the Bridge pad.
-    crown = MAST_TOP + ROOT_R + 0.95
+    crown = MAST_TOP + ROOT_R + 1.45
     edge = BELT_Y - SPAN - EAR_R
     outline = [
         (edge, RACK_TOP),
@@ -436,10 +437,10 @@ def yoke() -> Solid:
                 (13.0, edge),
                 (16.0, -27.5),
                 (16.0, -17.5),
-                (PAD_HALF, -2.5),
+                (PAD_HALF, -5.5),
                 (PAD_HALF, nose),
                 (-PAD_HALF, nose),
-                (-PAD_HALF, -2.5),
+                (-PAD_HALF, -5.5),
                 (-16.0, -17.5),
                 (-16.0, -27.5),
             ],
@@ -463,7 +464,7 @@ def yoke() -> Solid:
             )
     # Relieve the middle of the leg, retaining continuous screw lands and
     # the full arch spring. With the crown on the bed this notch opens up.
-    notch = box(-5, 5, 0, nose + 1, MGN_Z, MAST_TOP - 1)
+    notch = box(-5, 5, 0, nose + 1, MGN_Z, MAST_TOP + 0.65)
     lips = [e for e in notch.edges().filter_by(Axis.Y) if e.center().Z > MGN_Z + 1]
     holes.append(one(notch.fillet(2.5, lips)))
     # Window between the two diagonal load paths doubles as a loop tie slot.
@@ -475,10 +476,10 @@ def yoke() -> Solid:
                     [
                         (-5.5, -18),
                         (5.5, -18),
-                        (5.5, -11),
-                        (6.0, -4),
-                        (-6.0, -4),
-                        (-5.5, -11),
+                        (7.2, -11),
+                        (6.0, -1.5),
+                        (-6.0, -1.5),
+                        (-7.2, -11),
                     ],
                     MGN_Z,
                     YOKE_TOP + 1,
@@ -489,6 +490,8 @@ def yoke() -> Solid:
         ]
     )
     holes.append(tube(2 * (SWING + 1.35), MGN_Z, YOKE_TOP + 1))
+    # Clearance for the straight Ø3 Keeper driver along the thickened heel.
+    holes.extend(tube(4, MGN_Z, YOKE_TOP + 1, x, y) for x, y in TABS if y < nose + 2)
     return one(saddle.fuse(tongue).cut(*holes).clean())
 
 
