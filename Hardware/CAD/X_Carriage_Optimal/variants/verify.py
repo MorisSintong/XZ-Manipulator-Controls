@@ -35,7 +35,7 @@ MOVING = (*SCREWS, "Shaft", "NEMA 0", "NEMA 1", "NEMA 2")
 
 
 def shared_parts(
-    folder: Path, records: dict[str, dict[str, object]]
+    folder: Path, records: dict[str, dict[str, object]], *, export: bool
 ) -> dict[str, object]:
     hashes = {}
     mesh_hashes = {}
@@ -49,9 +49,10 @@ def shared_parts(
         assert v.dimensions(master) == v.dimensions(generated)
         assert abs(v.volume(master) - v.volume(generated)) < v.LIMIT
         assert abs(v.volume(master) - v.overlap(master, generated)) < v.LIMIT
-        staged = target.with_suffix(".tmp")
-        shutil.copyfile(source, staged)
-        staged.replace(target)
+        if export:
+            staged = target.with_suffix(".tmp")
+            shutil.copyfile(source, staged)
+            staged.replace(target)
         hashes[name] = hashlib.sha256(target.read_bytes()).hexdigest()
         assert hashes[name] == hashlib.sha256(source.read_bytes()).hexdigest()
         mesh_hashes[name] = hashlib.sha256(
@@ -183,6 +184,7 @@ def motion(d: Drive, parts: dict[str, Shape]) -> dict[str, object]:
         "pinion_teeth": d.pinion,
         "module_mm": m.MOD,
         "ratio": d.wheel / d.pinion,
+        "pinion_clamp": v.pinion_clamp(parts, m.MOD * (d.wheel / 2 + ADDENDUM)),
         "speed_multiplier": d.pinion / d.wheel,
         "centre_mm": m.CD,
         "slot_half_travel_mm": m.RANGE,
@@ -205,8 +207,12 @@ def main(d: Drive) -> None:
     m.PARTS = d.folder / "parts"
     m.PARTS.mkdir(exist_ok=True, parents=True)
     parts = d.assembly()
-    records = {n: v.write_part(n, parts[n]) for n in m.PRINT}
-    shared = shared_parts(d.folder, records)
+    pinion_only = "--pinion-only" in sys.argv
+    records = {
+        n: v.write_part(n, parts[n], export=not pinion_only or n == "Pinion")
+        for n in m.PRINT
+    }
+    shared = shared_parts(d.folder, records, export=not pinion_only)
     installed = {k: m.world(p) for k, p in parts.items()}
     travel = v.travel(installed)
     # The unrelieved H envelope must also clear both larger rotating parts.

@@ -60,13 +60,13 @@
         41.563,
         9.6
       ],
-      "volume_mm3": 3977.5351,
-      "step_volume_mm3": 3977.5351,
+      "volume_mm3": 4006.3273,
+      "step_volume_mm3": 4006.3273,
       "watertight": true,
       "consistent_winding": true,
-      "mesh_volume_mm3": 3975.7188,
+      "mesh_volume_mm3": 4004.5036,
       "over_45_deg_mm2": 0.0,
-      "bed_contact_max_gap_deg": 2.393,
+      "bed_contact_max_gap_deg": 2.403,
       "bed": "+Z"
     },
     "Collet": {
@@ -169,8 +169,8 @@
       138.0,
       70.7
     ],
-    "volume_mm3": 139328.0223,
-    "step_volume_mm3": 139328.0223
+    "volume_mm3": 139417.6924,
+    "step_volume_mm3": 139417.6924
   },
   "clamp": {
     "keeper_screw_reach_mm": 5.6,
@@ -843,7 +843,7 @@
     ],
     "bridge_soffit_z_mm": 43.300000000000004,
     "lip_z_mm": -16.8,
-    "lip_below_prints_mm": 14.200000000000001,
+    "lip_below_prints_mm": 14.199999900000002,
     "lip_below_hardware_mm": 14.0,
     "stock_note": "mgn12c envelope excludes buried MGN screw threads only; MGN12H checks include threads.",
     "all_prints_vs_solid_MGN12H_mm3": {
@@ -1080,6 +1080,28 @@
     "pinion_teeth": 40,
     "module_mm": 1.0,
     "ratio": 0.8,
+    "pinion_clamp": {
+      "shaft_to_tunnel_ligament_mm": 2.02,
+      "axial_margins_mm": {
+        "head": 0.96,
+        "nut": 0.625574
+      },
+      "nut_thickness_mm": 2.4,
+      "bolt_beyond_nut_mm": 0.6,
+      "sweep_radius_mm": 12.398738,
+      "nominal_clearance_mm": {
+        "Bridge": 5.0,
+        "Wheel": 6.833721,
+        "Festo": 16.095708,
+        "Bellows": 16.102504
+      },
+      "inward_stop_clearance_mm": {
+        "Bridge": 5.0,
+        "Wheel": 6.343816,
+        "Festo": 15.603283,
+        "Bellows": 15.610118
+      }
+    },
     "speed_multiplier": 1.25,
     "centre_mm": 36.0,
     "slot_half_travel_mm": 0.5,
@@ -1088,24 +1110,24 @@
       4.0,
       7.0
     ],
-    "minimum_sweep_gap_mm": 1.0534963647642854,
+    "minimum_sweep_gap_mm": 1.0534963647642925,
     "sweep_gaps_nominal_mm": {
-      "Bridge": 4.953496364764286,
+      "Bridge": 4.953496364764293,
       "Keeper": 4.199999999999999,
-      "Rack": 20.936716214947197,
-      "Yoke": 1.349999997270906,
-      "2020": 21.553496364764285,
-      "MGN12": 13.554219406136182,
-      "MGN screw 0": 13.94476174626353,
-      "MGN screw 1": 2.2381277261067027,
-      "MGN screw 2": 13.94476174626353,
-      "MGN screw 3": 2.238127726106704,
-      "MGN12H": 8.553496364764285,
-      "GT2 left": 28.624747106415207,
-      "GT2 right": 28.624747106415207,
+      "Rack": 20.936716214947204,
+      "Yoke": 1.3499999972709054,
+      "2020": 21.553496364764293,
+      "MGN12": 13.55421940613619,
+      "MGN screw 0": 13.944761746263532,
+      "MGN screw 1": 2.2381277261067103,
+      "MGN screw 2": 13.944761746263532,
+      "MGN screw 3": 2.238127726106711,
+      "MGN12H": 8.553496364764293,
+      "GT2 left": 28.624747106415214,
+      "GT2 right": 28.624747106415214,
       "NEMA 0": 13.688438587192325,
-      "NEMA 1": 1.5534963647642777,
-      "NEMA 2": 2.8589073009343715,
+      "NEMA 1": 1.5534963647642857,
+      "NEMA 2": 2.858907300934376,
       "Keeper screw 0": 1.1999999999999993,
       "Keeper insert 0": 6.599999999999998,
       "Keeper screw 1": 1.1999999999999993,
@@ -1114,12 +1136,12 @@
       "Keeper insert 2": 6.599999999999998,
       "Rack screw 0": 38.3012486306466,
       "Rack insert 0": 37.480319145632336,
-      "Rack screw 1": 23.725120482054464,
-      "Rack insert 1": 22.70448754337183,
+      "Rack screw 1": 23.72512048205447,
+      "Rack insert 1": 22.704487543371837,
       "Rack screw 2": 38.3012486306466,
       "Rack insert 2": 37.480319145632336,
-      "Rack screw 3": 23.725120482054464,
-      "Rack insert 3": 22.70448754337183
+      "Rack screw 3": 23.72512048205447,
+      "Rack insert 3": 22.704487543371837
     },
     "motor_slot_interferences_mm3": {
       "Drive screw 0 / Bridge at -0.5": 0.0,
@@ -1275,9 +1297,9 @@
     },
     "optimal": {
       "count": 7,
-      "solid_pla_g": 57.911,
-      "volume_mm3": 46702.544,
-      "cg_from_face_mm": 13.14,
+      "solid_pla_g": 57.947,
+      "volume_mm3": 46731.336,
+      "cg_from_face_mm": 13.146,
       "spindle_from_face_mm": 29.0,
       "motor_from_face_mm": 22.8,
       "bbox_travel_normal_vertical_mm": [
@@ -1288,9 +1310,9 @@
     },
     "reduction_percent": {
       "count": 30.0,
-      "solid_pla_g": 28.47,
-      "volume_mm3": 28.47,
-      "cg_from_face_mm": 40.6,
+      "solid_pla_g": 28.43,
+      "volume_mm3": 28.43,
+      "cg_from_face_mm": 40.57,
       "spindle_from_face_mm": 33.18,
       "motor_from_face_mm": 3.88
     }
@@ -11530,12 +11552,12 @@
       "manifold3d": {
         "status": "No error",
         "watertight": true,
-        "vertices": 58363,
-        "edges": 175101,
-        "triangles": 116734,
+        "vertices": 58431,
+        "edges": 175305,
+        "triangles": 116870,
         "euler": -4,
         "genus": 3,
-        "volume_mm3": 3975.7187666063232
+        "volume_mm3": 4004.5035880908545
       },
       "cad_step_dfm": {
         "exit_code": 0,
@@ -11543,6 +11565,24 @@
           "ok": true,
           "path": "C:\\Users\\limbongmoris\\Documents\\kampus\\XZ-Manipulator-Controls\\Hardware\\CAD\\X_Carriage_Optimal\\variants\\ratio_overdrive\\parts\\Pinion.step",
           "findings": [
+            {
+              "severity": "warning",
+              "code": "printing.gap",
+              "message": "gap between faces 0.5946 mm is under the 0.762 mm recommended minimum",
+              "location": "Pinion/Pinion/face 249",
+              "hint": "open the gap to at least 0.762 mm or close it",
+              "items": [],
+              "rule": "printing.gap",
+              "value": 0.594635317,
+              "limit": 0.762,
+              "unit": "mm",
+              "op": "min",
+              "source": "Xometry, 3D printing service: general guidelines",
+              "refs": [
+                "Pinion/Pinion/face 249",
+                "Pinion/Pinion/face 243"
+              ]
+            },
             {
               "severity": "info",
               "code": "rules_general",
@@ -11559,7 +11599,7 @@
               "refs": []
             }
           ],
-          "summary": "OK Hardware/CAD/X_Carriage_Optimal/variants/ratio_overdrive/parts/Pinion.step: printing fdm: 3977.53 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.8474, p05 1.5166, median 3 mm; support ~0 mm3",
+          "summary": "OK Hardware/CAD/X_Carriage_Optimal/variants/ratio_overdrive/parts/Pinion.step: 1 warning(s); printing fdm: 4006.33 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.8474, p05 1.5166, median 3 mm; support ~0 mm3",
           "measurements": {
             "process": "printing",
             "source": {
@@ -11572,7 +11612,7 @@
               "part_count": 1,
               "occurrence_count": 1,
               "solid_count": 1,
-              "volume_mm3": 3977.5351,
+              "volume_mm3": 4006.3273,
               "units": "mm",
               "empty_parts": []
             },
@@ -11604,11 +11644,11 @@
                   0.0,
                   0.0
                 ],
-                "volume_mm3": 3977.5351,
-                "area_mm2": 3901.7812,
+                "volume_mm3": 4006.3273,
+                "area_mm2": 3936.9322,
                 "solid_count": 1,
-                "face_count": 264,
-                "edge_count": 782
+                "face_count": 266,
+                "edge_count": 788
               }
             ],
             "technology": "fdm",
@@ -11630,15 +11670,15 @@
                   "sound": true,
                   "issues": [],
                   "check": "boolean",
-                  "volume_mm3": 3977.535,
-                  "area_mm2": 3901.781,
+                  "volume_mm3": 4006.327,
+                  "area_mm2": 3936.932,
                   "occurrences": 1
                 }
               ],
               "part_count": 1,
               "body_count": 1,
               "sound_budget_faces": 1000,
-              "volume_mm3": 3977.535,
+              "volume_mm3": 4006.327,
               "watertight": true,
               "sound": true,
               "bbox_mm": [
@@ -11657,15 +11697,15 @@
                 {
                   "location": "Pinion/Pinion/face 260",
                   "xyz": [
-                    27.4507,
-                    17.5815,
-                    6.9873
+                    27.4272,
+                    16.9315,
+                    7.7656
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 5.856,
+                  "area_mm2": 6.664,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 6.987,
-                  "max_height_mm": 7.707,
+                  "height_mm": 7.151,
+                  "max_height_mm": 7.97,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
@@ -11674,51 +11714,68 @@
                 {
                   "location": "Pinion/Pinion/face 261",
                   "xyz": [
-                    26.4077,
+                    26.8337,
                     17.5815,
-                    7.7073
+                    7.9704
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 5.856,
+                  "area_mm2": 6.664,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 6.987,
-                  "max_height_mm": 7.707,
+                  "height_mm": 7.151,
+                  "max_height_mm": 7.97,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 263",
+                  "location": "Pinion/Pinion/face 265",
                   "xyz": [
-                    27.4507,
-                    22.6815,
-                    6.9873
+                    27.4272,
+                    22.0315,
+                    7.7656
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 5.856,
+                  "area_mm2": 6.664,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 6.987,
-                  "max_height_mm": 7.707,
+                  "height_mm": 7.151,
+                  "max_height_mm": 7.97,
                   "kind": "slope",
                   "surface": "plane",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 264",
+                  "location": "Pinion/Pinion/face 266",
                   "xyz": [
-                    26.4077,
+                    26.8337,
                     22.6815,
-                    7.7073
+                    7.9704
                   ],
                   "angle_deg": 46.0,
-                  "area_mm2": 5.856,
+                  "area_mm2": 6.664,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 6.987,
-                  "max_height_mm": 7.707,
+                  "height_mm": 7.151,
+                  "max_height_mm": 7.97,
                   "kind": "slope",
                   "surface": "plane",
+                  "reach_mm": null,
+                  "counted": false
+                },
+                {
+                  "location": "Pinion/Pinion/face 249",
+                  "xyz": [
+                    30.0075,
+                    13.7891,
+                    2.7515
+                  ],
+                  "angle_deg": 48.012787504,
+                  "area_mm2": 6.774,
+                  "area_below_limit_mm2": 0.0,
+                  "height_mm": 2.087,
+                  "max_height_mm": 3.183,
+                  "kind": "slope",
+                  "surface": "cone",
                   "reach_mm": null,
                   "counted": false
                 },
@@ -11740,49 +11797,68 @@
                   "counted": false
                 },
                 {
+                  "location": "Pinion/Pinion/face 255",
+                  "xyz": [
+                    31.5851,
+                    22.3647,
+                    2.0211
+                  ],
+                  "angle_deg": 48.012787504,
+                  "area_mm2": 1.172,
+                  "area_below_limit_mm2": 0.0,
+                  "height_mm": 2.021,
+                  "max_height_mm": 2.277,
+                  "kind": "slope",
+                  "surface": "cone",
+                  "reach_mm": null,
+                  "counted": false
+                },
+                {
                   "location": "Pinion/Pinion/face 259",
                   "xyz": [
-                    25.4594,
+                    25.7546,
                     17.5815,
-                    6.7184
+                    6.845
                   ],
                   "angle_deg": 50.701754386,
-                  "area_mm2": 7.557,
+                  "area_mm2": 12.04,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 6.308,
-                  "max_height_mm": 6.718,
+                  "height_mm": 5.984,
+                  "max_height_mm": 6.845,
                   "kind": "hole",
                   "surface": "cylinder",
                   "reach_mm": null,
                   "counted": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 262",
+                  "location": "Pinion/Pinion/face 264",
                   "xyz": [
-                    25.4594,
+                    25.7546,
                     22.6815,
-                    6.7184
+                    6.845
                   ],
                   "angle_deg": 50.701754386,
-                  "area_mm2": 7.557,
+                  "area_mm2": 12.04,
                   "area_below_limit_mm2": 0.0,
-                  "height_mm": 6.308,
-                  "max_height_mm": 6.718,
+                  "height_mm": 5.984,
+                  "max_height_mm": 6.845,
                   "kind": "hole",
                   "surface": "cylinder",
                   "reach_mm": null,
                   "counted": false
                 }
               ],
-              "count": 7,
+              "count": 9,
               "angle_limit_used_deg": 45.0,
               "down_facing_area_below_limit_mm2": 0.0,
               "down_facing_area_below_limit_pct": 0.0,
               "face_count_below_limit": 0,
               "down_facing_angle_histogram_mm2": {
-                "40-50deg": 29.11,
-                "50-60deg": 7.56,
-                "60-70deg": 7.56
+                "40-50deg": 40.29,
+                "50-60deg": 8.03,
+                "60-70deg": 8.03,
+                "70-80deg": 4.01,
+                "80-90deg": 4.01
               },
               "largest_faces_below_limit": [],
               "plate_band_mm": 1.0,
@@ -12600,40 +12676,40 @@
                   "lying": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 251",
+                  "location": "Pinion/Pinion/face 250",
                   "xyz": [
-                    29.2315,
-                    14.4926,
-                    8.7556
+                    29.9815,
+                    14.6553,
+                    4.9958
                   ],
-                  "thickness_mm": 1.277873559,
-                  "median_mm": 1.65,
-                  "opposite": "Pinion/Pinion/face 249",
+                  "thickness_mm": 1.554660847,
+                  "median_mm": 1.6254,
+                  "opposite": "Pinion/Pinion/face 262",
                   "faces": [
-                    "Pinion/Pinion/face 249"
+                    "Pinion/Pinion/face 262"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 7,
+                  "samples": 6,
                   "sampled": true,
                   "lying": false
                 },
                 {
                   "location": "Pinion/Pinion/face 248",
                   "xyz": [
-                    30.8815,
-                    16.2648,
-                    8.9667
+                    31.6315,
+                    15.9128,
+                    8.8383
                   ],
                   "thickness_mm": 1.65,
-                  "median_mm": 2.9956,
-                  "opposite": "Pinion/Pinion/face 251",
+                  "median_mm": 3.1319,
+                  "opposite": "Pinion/Pinion/face 250",
                   "faces": [
-                    "Pinion/Pinion/face 251"
+                    "Pinion/Pinion/face 250"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 14,
+                  "samples": 15,
                   "sampled": true,
                   "lying": false
                 },
@@ -12652,61 +12728,41 @@
                   ],
                   "supported": true,
                   "joined_sides": 12,
-                  "samples": 399,
+                  "samples": 398,
                   "sampled": true,
                   "lying": true
                 },
                 {
-                  "location": "Pinion/Pinion/face 262",
+                  "location": "Pinion/Pinion/face 246",
                   "xyz": [
-                    28.0295,
-                    23.9815,
-                    5.7237
+                    20.3748,
+                    18.2338,
+                    8.0417
                   ],
-                  "thickness_mm": 2.842558667,
-                  "median_mm": 4.2307,
-                  "opposite": "Pinion/Pinion/face 255",
+                  "thickness_mm": 2.92,
+                  "median_mm": 2.92,
+                  "opposite": "Pinion/Pinion/face 252",
                   "faces": [
-                    "Pinion/Pinion/face 255"
+                    "Pinion/Pinion/face 252"
                   ],
-                  "supported": false,
-                  "joined_sides": 1,
-                  "samples": 10,
+                  "supported": true,
+                  "joined_sides": 3,
+                  "samples": 53,
                   "sampled": true,
                   "lying": false
                 },
                 {
                   "location": "Pinion/Pinion/face 256",
                   "xyz": [
-                    30.8815,
-                    21.3823,
+                    31.6315,
+                    21.3815,
                     5.8
                   ],
-                  "thickness_mm": 2.85,
-                  "median_mm": 7.7261,
-                  "opposite": "Pinion/Pinion/face 262",
+                  "thickness_mm": 2.95,
+                  "median_mm": 3.5396,
+                  "opposite": "Pinion/Pinion/face 264",
                   "faces": [
-                    "Pinion/Pinion/face 262"
-                  ],
-                  "supported": false,
-                  "joined_sides": 1,
-                  "samples": 6,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Pinion/Pinion/face 259",
-                  "xyz": [
-                    28.0315,
-                    20.1804,
-                    5.8
-                  ],
-                  "thickness_mm": 2.85,
-                  "median_mm": 4.1066,
-                  "opposite": "Pinion/Pinion/face 248",
-                  "faces": [
-                    "Pinion/Pinion/face 248"
+                    "Pinion/Pinion/face 264"
                   ],
                   "supported": false,
                   "joined_sides": 1,
@@ -12716,22 +12772,23 @@
                   "lying": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 246",
+                  "location": "Pinion/Pinion/face 259",
                   "xyz": [
-                    18.4516,
-                    21.8896,
-                    8.0417
+                    28.6815,
+                    20.1815,
+                    5.8
                   ],
-                  "thickness_mm": 2.92,
-                  "median_mm": 2.92,
-                  "opposite": "Pinion/Pinion/face 253",
+                  "thickness_mm": 2.95,
+                  "median_mm": 4.2146,
+                  "opposite": "Pinion/Pinion/face 248",
                   "faces": [
-                    "Pinion/Pinion/face 253"
+                    "Pinion/Pinion/face 248"
                   ],
-                  "supported": true,
-                  "joined_sides": 3,
-                  "samples": 52,
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 12,
                   "sampled": true,
+                  "refined": true,
                   "lying": false
                 },
                 {
@@ -12749,9 +12806,28 @@
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 376,
+                  "samples": 372,
                   "sampled": true,
                   "lying": true
+                },
+                {
+                  "location": "Pinion/Pinion/face 254",
+                  "xyz": [
+                    31.6286,
+                    23.8746,
+                    4.8172
+                  ],
+                  "thickness_mm": 3.278020008,
+                  "median_mm": 3.9667,
+                  "opposite": "Pinion/Pinion/face 264",
+                  "faces": [
+                    "Pinion/Pinion/face 264"
+                  ],
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 6,
+                  "sampled": true,
+                  "lying": false
                 },
                 {
                   "location": "Pinion/Pinion/face 244",
@@ -12762,9 +12838,9 @@
                   ],
                   "thickness_mm": 3.356043057,
                   "median_mm": 3.8276,
-                  "opposite": "Pinion/Pinion/face 253",
+                  "opposite": "Pinion/Pinion/face 252",
                   "faces": [
-                    "Pinion/Pinion/face 253"
+                    "Pinion/Pinion/face 252"
                   ],
                   "supported": true,
                   "joined_sides": 3,
@@ -12776,47 +12852,67 @@
                 {
                   "location": "Pinion/Pinion/face 257",
                   "xyz": [
-                    30.248,
+                    30.9758,
                     21.3815,
-                    4.5428
+                    4.5441
                   ],
-                  "thickness_mm": 3.624389705,
+                  "thickness_mm": 3.639831068,
                   "median_mm": 3.9,
-                  "opposite": "Pinion/Pinion/face 255",
+                  "opposite": "Pinion/Pinion/face 254",
                   "faces": [
-                    "Pinion/Pinion/face 255"
+                    "Pinion/Pinion/face 254"
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 24,
+                  "samples": 26,
                   "sampled": true,
                   "lying": false
+                },
+                {
+                  "location": "Pinion/Pinion/face 255",
+                  "xyz": [
+                    30.7734,
+                    25.1372,
+                    2.0
+                  ],
+                  "thickness_mm": 3.683072597,
+                  "median_mm": 4.1224,
+                  "opposite": "Pinion/Pinion/face 264",
+                  "faces": [
+                    "Pinion/Pinion/face 264"
+                  ],
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 4,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": true
                 },
                 {
                   "location": "Pinion/Pinion/face 247",
                   "xyz": [
-                    24.2138,
+                    24.3399,
                     20.1815,
-                    8.8491
+                    8.9202
                   ],
                   "thickness_mm": 3.9,
                   "median_mm": 3.9,
-                  "opposite": "Pinion/Pinion/face 252",
+                  "opposite": "Pinion/Pinion/face 251",
                   "faces": [
-                    "Pinion/Pinion/face 252"
+                    "Pinion/Pinion/face 251"
                   ],
                   "supported": true,
                   "joined_sides": 3,
-                  "samples": 24,
+                  "samples": 26,
                   "sampled": true,
                   "lying": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 254",
+                  "location": "Pinion/Pinion/face 253",
                   "xyz": [
-                    24.6492,
+                    24.7752,
                     25.2815,
-                    8.8491
+                    8.9202
                   ],
                   "thickness_mm": 3.9,
                   "median_mm": 3.9,
@@ -12826,7 +12922,26 @@
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 18,
+                  "samples": 19,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Pinion/Pinion/face 249",
+                  "xyz": [
+                    31.5588,
+                    18.6881,
+                    2.0875
+                  ],
+                  "thickness_mm": 4.270963627,
+                  "median_mm": 4.271,
+                  "opposite": "Pinion/Pinion/face 259",
+                  "faces": [
+                    "Pinion/Pinion/face 259"
+                  ],
+                  "supported": false,
+                  "joined_sides": 1,
+                  "samples": 1,
                   "sampled": true,
                   "lying": false
                 },
@@ -13591,14 +13706,14 @@
                   "lying": false
                 },
                 {
-                  "location": "Pinion/Pinion/face 250",
+                  "location": "Pinion/Pinion/face 263",
                   "xyz": [
-                    29.2815,
-                    13.9815,
-                    4.5333
+                    29.994,
+                    13.6815,
+                    3.9453
                   ],
-                  "thickness_mm": 6.2,
-                  "median_mm": 6.2,
+                  "thickness_mm": 6.5,
+                  "median_mm": 6.5,
                   "opposite": "Pinion/Pinion/face 247",
                   "faces": [
                     "Pinion/Pinion/face 247"
@@ -14410,8 +14525,8 @@
                 {
                   "location": "Pinion/Pinion/face 258",
                   "xyz": [
-                    16.3336,
-                    21.4282,
+                    17.2533,
+                    20.9878,
                     9.6
                   ],
                   "thickness_mm": 9.6,
@@ -14422,7 +14537,7 @@
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 52,
+                  "samples": 46,
                   "sampled": true,
                   "lying": true
                 },
@@ -15909,8 +16024,8 @@
                   "lying": false
                 }
               ],
-              "count": 214,
-              "samples_valid": 2211,
+              "count": 216,
+              "samples_valid": 2215,
               "min_mm": 0.8474,
               "p05_mm": 1.5166,
               "p25_mm": 2.0,
@@ -15918,14 +16033,6 @@
               "max_mm": 35.495,
               "method": "exact rays into the material from samples on every face, each to the first face it crosses that looks back along it (within 45 deg); none within a knife edge's thin depth that starts or lands on its flanks. Sampled (each item sampled: true): a face's thinnest sample; the listed items under 5 mm refined to the exact least distance to the face across (refined: true) where it runs within 45 deg of both faces' normals and nothing lies between; the field's figures are the samples'",
               "thinnest_samples": [
-                {
-                  "location_xyz": [
-                    29.2315,
-                    14.4926,
-                    8.7556
-                  ],
-                  "thickness_mm": 1.2779
-                },
                 {
                   "location_xyz": [
                     40.4785,
@@ -15981,21 +16088,29 @@
                     2.6667
                   ],
                   "thickness_mm": 1.5166
+                },
+                {
+                  "location_xyz": [
+                    33.7588,
+                    5.1327,
+                    0.3333
+                  ],
+                  "thickness_mm": 1.5166
                 }
               ]
             },
             "gaps": {
               "items": [
                 {
-                  "location": "Pinion/Pinion/face 243",
+                  "location": "Pinion/Pinion/face 249",
                   "xyz": [
-                    31.5081,
-                    14.1709,
-                    2.0011
+                    30.7437,
+                    13.8121,
+                    3.3978
                   ],
-                  "gap_mm": 0.998019996,
+                  "gap_mm": 0.594635317,
                   "faces": [
-                    "Pinion/Pinion/face 249"
+                    "Pinion/Pinion/face 243"
                   ],
                   "refined": true
                 },
@@ -17048,19 +17163,6 @@
                   ]
                 },
                 {
-                  "location": "Pinion/Pinion/face 248",
-                  "xyz": [
-                    30.8815,
-                    15.4815,
-                    2.0
-                  ],
-                  "gap_mm": 1.193861302,
-                  "faces": [
-                    "Pinion/Pinion/face 243"
-                  ],
-                  "refined": true
-                },
-                {
                   "location": "Pinion/Pinion/face 3",
                   "xyz": [
                     39.4725,
@@ -17495,9 +17597,9 @@
                 {
                   "location": "Pinion/Pinion/face 247",
                   "xyz": [
-                    24.2138,
+                    24.3399,
                     20.1815,
-                    8.8491
+                    8.9202
                   ],
                   "gap_mm": 1.2,
                   "faces": [
@@ -17505,13 +17607,26 @@
                   ]
                 },
                 {
+                  "location": "Pinion/Pinion/face 243",
+                  "xyz": [
+                    32.7791,
+                    24.631,
+                    3.0
+                  ],
+                  "gap_mm": 1.280504086,
+                  "faces": [
+                    "Pinion/Pinion/face 254"
+                  ],
+                  "refined": true
+                },
+                {
                   "location": "Pinion/Pinion/face 256",
                   "xyz": [
-                    30.8815,
+                    31.6315,
                     23.7815,
-                    2.0
+                    2.3968
                   ],
-                  "gap_mm": 2.063871679,
+                  "gap_mm": 1.342891135,
                   "faces": [
                     "Pinion/Pinion/face 243"
                   ],
@@ -17520,7 +17635,7 @@
               ],
               "count": 124,
               "reported_below_mm": 3.0,
-              "min_mm": 0.998019996,
+              "min_mm": 0.594635317,
               "method": "exact rays out of the material from samples on every face, to another face of the same part (not a neighbour, not the same hole), each face's narrowest refined to the exact least distance to the face across (refined: true) where it runs within 45 deg of both faces' normals and nothing lies between"
             },
             "holes": {
@@ -17528,11 +17643,11 @@
                 {
                   "location": "Pinion/Pinion/face 259",
                   "xyz": [
-                    26.5815,
+                    27.0315,
                     20.7815,
                     5.8
                   ],
-                  "diameter_mm": 2.9,
+                  "diameter_mm": 3.3,
                   "orientation": "horizontal",
                   "axis": [
                     0.0,
@@ -17541,13 +17656,13 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [
-                    "Pinion/Pinion/face 262"
+                    "Pinion/Pinion/face 264"
                   ],
                   "depth_mm": 9.0,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
-                  "low_z_mm": 4.35
+                  "low_z_mm": 4.15
                 },
                 {
                   "location": "Pinion/Pinion/face 246",
@@ -17601,7 +17716,7 @@
             "pins": {
               "items": [
                 {
-                  "location": "Pinion/Pinion/face 253",
+                  "location": "Pinion/Pinion/face 252",
                   "xyz": [
                     20.7815,
                     20.7815,
@@ -17662,7 +17777,7 @@
                 600.0,
                 900.0
               ],
-              "largest_fill_ratio": 0.044149261,
+              "largest_fill_ratio": 0.043836064,
               "fits_largest": true,
               "volume_mm": [
                 200.0,
@@ -17680,11 +17795,11 @@
                 41.5296,
                 9.6
               ],
-              "fill_ratio": 0.198671676,
+              "fill_ratio": 0.197262289,
               "fits": true,
               "as_placed_fill_ratio": 0.2078,
               "upright": "a side of its hull",
-              "turn_deg": 45.0037,
+              "turn_deg": 45.0225,
               "volume_upright": "x",
               "max_dimension_mm": 41.529642418,
               "location": "build_volume",
@@ -17732,27 +17847,27 @@
                 {
                   "location": "Pinion/Pinion/face 259",
                   "xyz": [
-                    26.1708,
-                    17.5815,
-                    4.4094
+                    26.6954,
+                    18.8815,
+                    4.1846
                   ],
-                  "angle_deg": 9.404,
-                  "area_mm2": 3.779,
-                  "cusp_mm": 0.1973,
-                  "step_width_mm": 1.2076,
+                  "angle_deg": 8.62,
+                  "area_mm2": 6.02,
+                  "cusp_mm": 0.1977,
+                  "step_width_mm": 1.3193,
                   "facing": "up"
                 },
                 {
-                  "location": "Pinion/Pinion/face 262",
+                  "location": "Pinion/Pinion/face 264",
                   "xyz": [
-                    26.1708,
-                    22.6815,
-                    4.4094
+                    26.6954,
+                    23.9815,
+                    4.1846
                   ],
-                  "angle_deg": 9.404,
-                  "area_mm2": 3.779,
-                  "cusp_mm": 0.1973,
-                  "step_width_mm": 1.2076,
+                  "angle_deg": 14.889,
+                  "area_mm2": 6.02,
+                  "cusp_mm": 0.1933,
+                  "step_width_mm": 0.7522,
                   "facing": "up"
                 }
               ],
@@ -17760,19 +17875,19 @@
               "layer_height_mm": 0.2,
               "shallow_below_deg": 20.0,
               "area_by_angle_mm2": {
-                "0.5-5deg": 3.78,
+                "0.5-5deg": 2.01,
                 "5-10deg": 0.0,
-                "10-15deg": 0.0,
-                "15-20deg": 3.78
+                "10-15deg": 6.02,
+                "15-20deg": 4.01
               },
-              "area_mm2": 7.56
+              "area_mm2": 12.04
             },
             "support_volume": {
               "items": [],
               "count": 0,
               "angle_limit_used_deg": 45.0,
               "estimated_support_volume_mm3": 0.0,
-              "part_volume_mm3": 3977.54,
+              "part_volume_mm3": 4006.33,
               "support_to_part_ratio_pct": 0.0,
               "support_contact_mm2": 0.0,
               "support_contact_cosmetic_mm2": 0.0,
@@ -17799,7 +17914,7 @@
               "method": "the largest ball each part's material holds, from its voxel field (to a voxel); thicker than measured_up_to_mm reads at_least",
               "max_cross_section_mm2": 1210.39,
               "max_cross_section_z_mm": 1.0025,
-              "largest_section_change_mm2": 732.91
+              "largest_section_change_mm2": 732.17
             },
             "partial": false,
             "rules": {
@@ -17831,10 +17946,14 @@
                 "printing.knife_edge"
               ],
               "partial": [],
-              "failed": [],
+              "failed": [
+                "printing.gap"
+              ],
               "failing": {
                 "error": {},
-                "warning": {}
+                "warning": {
+                  "printing.gap": 1
+                }
               },
               "not_measured": {},
               "absent": {},
@@ -17863,7 +17982,7 @@
                   "severity": "error",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 125,
+                  "evaluated": 126,
                   "unmeasured": 0,
                   "failures": []
                 },
@@ -17892,7 +18011,7 @@
                   "severity": "error",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 3,
+                  "evaluated": 4,
                   "unmeasured": 0,
                   "failures": []
                 },
@@ -17906,7 +18025,7 @@
                   "severity": "warning",
                   "source": "cad",
                   "status": "passed",
-                  "evaluated": 3,
+                  "evaluated": 4,
                   "unmeasured": 0,
                   "failures": []
                 },
@@ -18039,10 +18158,25 @@
                   "unit": "mm",
                   "severity": "warning",
                   "source": "xometry-3dp",
-                  "status": "passed",
+                  "status": "failed",
                   "evaluated": 124,
                   "unmeasured": 0,
-                  "failures": []
+                  "failures": [
+                    {
+                      "value": 0.594635317,
+                      "location": "Pinion/Pinion/face 249",
+                      "xyz": [
+                        30.7437,
+                        13.8121,
+                        3.3978
+                      ],
+                      "refs": [
+                        "Pinion/Pinion/face 249",
+                        "Pinion/Pinion/face 243"
+                      ],
+                      "item": 0
+                    }
+                  ]
                 },
                 {
                   "rule": "printing.escape_holes",

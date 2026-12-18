@@ -8,12 +8,10 @@ Printed,Wheel,PLA/PETG (M1.0 involute spur + AF14 spindle),1,Spindle driven gear
 Printed,Pinion,PLA/PETG (M1.0 involute spur + 5mm pinch hub),1,NEMA 11 drive gear (26T / 36T / 40T),Print inverted (+Z); match Wheel ratio; use Arachne
 Fastener,M3 x 8 mm SHCS,ISO 4762 Socket Head Cap Screw,5,2x Lower MGN12H + 3x Keeper->Bridge,Install 2 lower MGN screws before bearings
 Fastener,M3 x 10 mm BHCS,ISO 7380-1 Button Head Cap Screw,2,2x Upper MGN12H (Yoke+Bridge),Button head required for recessed Yoke seats
-Fastener,M3 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,5,4x GT2 belt clamp (Yoke->Rack) + 1x Collet,7.6 mm deck; 4.4 mm reach; tighten 4 belt screws in alternating diagonals
+Fastener,M3 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,6,4x GT2 belt clamp (Yoke->Rack) + 1x Collet + 1x Pinion,7.6 mm deck; 4.4 mm reach; tighten 4 belt screws in alternating diagonals
 Fastener,M2.5 x 8 mm SHCS,ISO 4762 Socket Head Cap Screw,4,4x NEMA 11 flange->Bridge,For 1:1/overdrive tighten before installing Pinion
-Fastener,M2.5 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,1,1x Pinion shaft pinch clamp,Pairs with M2.5 hex nut
 Fastener,M3 Brass Heat-Set Insert,M3 × 3.0 mm L × 4.5 mm OD,7,3x Bridge (Keeper) + 4x Rack (belt lock),Set flush in Ø3.80 mm pilot bores; 0.15 mm lead-in to Ø4.07 mm; reprint only Bridge.stl and Rack.stl for loose inserts
-Fastener,M3 Hex Nut,DIN 934 / ISO 4032,1,Collet pinch clamp,Captive nut pocket
-Fastener,M2.5 Hex Nut,DIN 934 / ISO 4032,1,Pinion pinch clamp,Captive nut pocket
+Fastener,M3 Hex Nut,DIN 934 / ISO 4032,2,1x Collet + 1x Pinion pinch clamps,Seat one flat against each anti-rotation fence
 COTS,Ball Bearing,6804-2RS (20 x 32 x 7 mm),2,Stacked spindle bearing pair in Bridge,Clearance fit seats; shim if needed
 COTS,Linear Carriage Block,MGN12H (20x20 mm M3 pattern 45.4x27x10 mm),1,X-axis linear guide block,Not MGN12C
 COTS,Stepper Motor,NEMA 11 (28x28x34 mm 5x15 mm shaft 23x23 M2.5),1,Theta rotation drive,SKR MOTOR2_1

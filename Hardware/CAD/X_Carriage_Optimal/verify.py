@@ -28,9 +28,11 @@ def volume(s: Shape) -> float:
     return sum(v.volume for v in s.solids())
 
 
-def check_step(shape: Shape, path: Path) -> dict[str, object]:
+def check_step(shape: Shape, path: Path, *, export: bool = True) -> dict[str, object]:
     v = volume(shape)
-    assert shape.is_valid and v > 0 and export_step(shape, path), path
+    assert shape.is_valid and v > 0, path
+    if export:
+        assert export_step(shape, path), path
     loaded = import_step(path)
     assert loaded.is_valid and len(loaded.solids()) == len(shape.solids()), path
     assert isclose(v, volume(loaded), rel_tol=2e-5), (path, v, volume(loaded))
@@ -46,13 +48,14 @@ def check_step(shape: Shape, path: Path) -> dict[str, object]:
     }
 
 
-def write_part(name: str, shape: Shape) -> dict[str, object]:
+def write_part(name: str, shape: Shape, *, export: bool = True) -> dict[str, object]:
     solid = m.bed(name, shape)
     assert len(solid.solids()) == 1 and abs(solid.bounding_box().min.Z) < 1e-5
     stem = m.PARTS / name
-    record = check_step(solid, stem.with_suffix(".step"))
+    record = check_step(solid, stem.with_suffix(".step"), export=export)
     stl = stem.with_suffix(".stl")
-    assert export_stl(solid, stl, tolerance=0.03, angular_tolerance=0.1)
+    if export:
+        assert export_stl(solid, stl, tolerance=0.03, angular_tolerance=0.1)
     g = trimesh.load_mesh(stl)
     assert (
         g.is_watertight
@@ -196,21 +199,14 @@ def access(parts: dict[str, Shape]) -> dict[str, object]:
     for i, (x, y) in enumerate(m.TABS):
         paths[f"Keeper screw {i}"] = m.tube(3, m.CAP + 3, 75, x, y)
     paths["Release"] = m.ring(11.8, 6.3, m.RELEASE, 80)
-    for tag, x, y, z, r in [
-        ("Clamp", -m.EAR, m.Y, (m.CLAMP_LOW + m.END) / 2, 1.5),
-        ("Pin", m.MX + m.PIN_EAR, m.MOTOR_Y, m.PIN_BASE / 2, 1.2),
-    ]:
-        direction = 1 if tag == "Clamp" else -1
-        paths[tag + " bolt"] = Solid.make_cylinder(
-            r,
+    for tag, direction in (("Clamp bolt", 1), ("Pin bolt", -1)):
+        bolt = parts[tag].bounding_box()
+        y = bolt.max.Y if direction > 0 else bolt.min.Y
+        paths[tag] = Solid.make_cylinder(
+            1.5,
             65,
             Plane(
-                origin=(
-                    x,
-                    y + direction * (m.GRIP + 3 if tag == "Clamp" else m.GRIP + 2.5),
-                    z,
-                ),
-                z_dir=(0, direction, 0),
+                origin=(bolt.center().X, y, bolt.center().Z), z_dir=(0, direction, 0)
             ),
         )
     blocked = {}
@@ -293,6 +289,58 @@ def compare(parts: dict[str, Shape]) -> dict[str, object]:
     return {"legacy": before, "optimal": now, "reduction_percent": changes}
 
 
+def pinion_clamp(parts: dict[str, Shape], wheel_radius: float) -> dict[str, object]:
+    bolt, nut = (parts[k].bounding_box() for k in ("Pin bolt", "Pin nut"))
+    wall = m.PIN_EAR - m.PIN_BORE / 2 - m.TUNNEL_R
+    protrusion = bolt.max.Y - nut.max.Y
+    margins = {
+        name: min(-bb.max.Z, bb.min.Z - m.PIN_BASE)
+        for name, bb in (("head", bolt), ("nut", nut))
+    }
+    assert wall >= 1.5 and min(margins.values()) >= 0.6
+    assert 0.5 <= protrusion <= 1 and m.FENCE_DEPTH >= nut.size.Y
+    # The furthest lug point is on the outside corner of the rounded fence.
+    # Intersect its cylinder with the taper that keeps the web clear of the Wheel.
+    radius = (
+        sqrt(
+            (m.PIN_EAR + m.NUT_FLAT + m.FENCE_W - m.LUG_R) ** 2
+            + (m.GRIP + m.FENCE_DEPTH - m.LUG_R) ** 2
+        )
+        + m.LUG_R
+    )
+    (sweep,) = m.pin_envelope().intersect(m.tube(2 * radius, m.PIN_BASE, 0)).solids()
+    sweep = sweep.translate((m.MX, m.MOTOR_Y - m.Y, 0))
+    for key in ("Pin bolt", "Pin nut"):
+        assert abs(overlap(sweep, parts[key]) - volume(parts[key])) < LIMIT, key
+
+    # Full tip/hex/bellows cylinders cover every spindle phase. Minimum centre
+    # distance is at the inward slot stop; Bridge stays above the whole sweep.
+    def gaps(dx: float) -> dict[str, float]:
+        moved = sweep.translate((dx, 0, 0))
+        result = {
+            "Bridge": parts["Bridge"].bounding_box().min.Z - moved.bounding_box().max.Z
+        }
+        for key, r in (
+            ("Wheel", wheel_radius),
+            ("Festo", 13 / sqrt(3)),
+            ("Bellows", 7.5),
+        ):
+            bounds = parts[key].bounding_box()
+            result[key] = moved.distance_to(m.tube(2 * r, bounds.min.Z, bounds.max.Z))
+        assert min(result.values()) > 0, result
+        return {k: round(gap, 6) for k, gap in result.items()}
+
+    return {
+        "shaft_to_tunnel_ligament_mm": round(wall, 6),
+        "axial_margins_mm": {k: round(h, 6) for k, h in margins.items()},
+        "nut_thickness_mm": round(nut.size.Y, 6),
+        "bolt_beyond_nut_mm": round(protrusion, 6),
+        "sweep_radius_mm": round(radius, 6),
+        "nominal_clearance_mm": gaps(0),
+        "inward_stop_clearance_mm": gaps(-m.RANGE),
+    }
+
+
 def motion(parts: dict[str, Shape]) -> dict[str, object]:
     # One tooth pitch is the repeat period for the mesh. Check the full
     # non-axisymmetric clamp envelope independently of the tooth phase.
@@ -345,6 +393,7 @@ def motion(parts: dict[str, Shape]) -> dict[str, object]:
     assert m.PCD / 2 - m.SEAT / 2 - 2.35 > 1.6
     return {
         "ratio": m.WHEEL / m.PINION,
+        "pinion_clamp": pinion_clamp(parts, m.MOD * (m.WHEEL / 2 + 1)),
         "centre_mm": m.CD,
         "slot_half_travel_mm": m.RANGE,
         "clamp_sweep_radius_bound_mm": round(swing, 3),
@@ -423,7 +472,8 @@ def clamp_geometry(parts: dict[str, Shape]) -> dict[str, object]:
         "equal_force_eccentricity_mm": [round(value, 6) for value in offsets],
         "post_spacing_across_mm": 2 * m.SPAN,
         "post_spacing_along_mm": 2 * m.POST,
-        "minimum_insert_ligament_mm": min(m.EAR_R, m.SPAN - m.CHANNEL) - m.INSERT_OD / 2,
+        "minimum_insert_ligament_mm": min(m.EAR_R, m.SPAN - m.CHANNEL)
+        - m.INSERT_OD / 2,
     }
 
 
@@ -577,7 +627,11 @@ def travel(installed: dict[str, Shape]) -> dict[str, object]:
 def main() -> None:
     m.PARTS.mkdir(exist_ok=True)
     parts = m.assembly()
-    records = {n: write_part(n, parts[n]) for n in m.PRINT}
+    pinion_only = "--pinion-only" in sys.argv
+    records = {
+        n: write_part(n, parts[n], export=not pinion_only or n == "Pinion")
+        for n in m.PRINT
+    }
     installed = {name: m.world(part) for name, part in parts.items()}
     external = travel(installed)
     assembly = check_step(Compound(children=list(installed.values())), m.ASM)

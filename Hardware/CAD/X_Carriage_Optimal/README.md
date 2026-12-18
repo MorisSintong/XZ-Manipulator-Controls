@@ -6,6 +6,12 @@
 
 The bearing barrel spans Z10–26 and the motor mounts at Z14. The MGN bolts remain at Z16.46 and Z36.47. This puts the lower pair **through the barrel's height** rather than above a suspended deck. The cup lip is at Z−15.80. Set the machine's pickup datum for this new height; the lip is 26.54 mm higher than in the previous reinforced design.
 
+## M3 Pinion pinch clamp
+
+**Reprint only the motor Pinion for this retrofit:** [26T reduction](parts/Pinion.stl), [36T 1:1](variants/ratio_1_to_1/parts/Pinion.stl) or [40T overdrive](variants/ratio_overdrive/parts/Pinion.stl). Keep the existing Wheel and the other five prints. Fit an **M3×12 socket head screw and standard M3 hex nut** as on the Collet. Seat one nut flat against the fence. The 9.0 mm grip leaves 3.0 mm of screw for the 2.4 mm nut and 0.6 mm of projection before tightening. Check that the split remains open and the shaft grips without cracking the hub.
+
+The Ø3.30 mm tunnel is 6.25 mm off the Ø5.16 mm bore axis, leaving a 2.02 mm ligament. The hub still extends 7.60 mm below the web. A taper at the web keeps the lug clear of the Wheel. The full rotating envelope includes the screw and nut; its radius reaches 12.399 mm. At the inward motor slot stop it clears the Bridge by at least 5.00 mm and the cup and its hex fitting by at least 15.60 mm for every ratio. The Wheel clearances below are for the **lug and hardware**, not the meshing teeth.
+
 ## Loose heat-set inserts
 
 **Reprint only [Bridge.stl](parts/Bridge.stl) and [Rack.stl](parts/Rack.stl)** for this fix, on any drive ratio. Reuse the Yoke, Keeper, Collet, Wheel, Pinion and all screws. The separate Yoke retrofit below is only for boom clearance.
@@ -28,8 +34,9 @@ Counts are **spindle Wheel : motor Pinion**. All three use module 1, the same mo
 | [Shared parts](parts/) / reprint from reduction | 7 / none | 5 / [Wheel + Pinion](variants/ratio_1_to_1/parts/) | 5 / [Wheel + Pinion](variants/ratio_overdrive/parts/) |
 | Pinion to M2.5 caps (mm) | 0.223 radial | 0.500 axial | 0.500 axial |
 | Wheel to M2.5 caps at slot limit (mm, radial bound) | 0.225 | 5.443 | 7.443 |
+| Pinion clamp to Wheel, nominal / inward stop (mm) | 0.818 / 0.452 | 4.847 / 4.360 | 6.834 / 6.344 |
 | Cup lip below lowest print / all other hardware (mm) | 13.2 / 13.2 | 14.2 / 14.0 | 14.2 / 14.0 |
-| Solid PLA, seven prints (g) | 60.033 | 57.818 | 57.911 |
+| Solid PLA, seven prints (g) | 60.069 | 57.853 | 57.947 |
 | Evidence | [Report](verification_report.json) · [Views](renders/) | [Report](variants/ratio_1_to_1/verification_report.json) · [Views](variants/ratio_1_to_1/renders/) | [Report](variants/ratio_overdrive/verification_report.json) · [Views](variants/ratio_overdrive/renders/) |
 
 For firmware, multiply motor steps per degree (including microstepping) by Wheel teeth / Pinion teeth to get steps per **spindle** degree. If the existing setting already includes the 46:26 reduction, multiply it by **0.565217** for 1:1 or **0.452174** for overdrive. Check rotation sign, home and travel calibration before operation.
@@ -84,8 +91,10 @@ OrcaSlicer with the 0.4 mm / 0.2 mm PLA profiles, four walls and Arachne produce
 
 - MGN12H on MGN12 and 2020, 6 mm GT2. Lower pair **M3×8 socket heads** (3.6 mm grip, 4.4 mm thread). Upper pair **M3×10 ISO 7380-1 button heads** in recessed Yoke seats (6.4 mm grip, 3.6 mm thread). Four **M3×12** belt screws through the unchanged 7.6 mm Yoke deck reach 4.4 mm into the Rack, ending 0.40 mm above its underside. Check actual tips for protrusion.
 - Two 6804-2RS (20 × 32 × 7); three M3×8 Keeper screws. Seven [M3 brass heat-set inserts](#loose-heat-set-inserts), 3.0 mm long × 4.5 mm OD in Ø3.80 mm pilots.
-- NEMA 11 (28 square, 34 long, Ø5 × 15 shaft, Ø22 × 2 pilot, 23 square pitch), four M2.5×8. M2.5×12 + nut for Pinion, M3×12 + nut for Collet. Socket heads except for the two upper MGN screws.
+- NEMA 11 (28 square, 34 long, Ø5 × 15 shaft, Ø22 × 2 pilot, 23 square pitch), four M2.5×8. One M3×12 + M3 hex nut each for Pinion and Collet. Including the belt screws, buy **six M3×12 socket heads** and **two M3 hex nuts**. [BOM](BOM.md): 17 screws, 2 nuts and 7 inserts in total.
 - MPCF 06-01, Festo VASB-15-1/8-PUR-B 1395671, Ø6 PU tube, loose loop tie. Stock parts in the STEP are dimensional stand-ins.
+
+The 26T, 36T and 40T Pinions sliced in OrcaSlicer with four Arachne walls, 100% infill and supports off at 0.4 mm nozzle / 0.2 mm layers: **60 layers / 3.70 g**, **48 / 4.04 g** and **48 / 4.93 g** respectively. Every layer has inner and outer walls. No support or overhang-wall moves were generated. Each Pinion has two 5.35 mm bridge moves across the teardrop roof at print Z10.8 (26T) or Z8.4 (36T and 40T). Check the bore for sag before fitting the bolt.
 
 ## Assembly
 
@@ -123,20 +132,22 @@ For PETG with the same Poisson ratio, multiply displacement and tilt by 3,000 di
 
 Run `verify.py`, `mesh_study.py`, `fem_study.py`, `render.py` and `drawing.py` in that order with `C:/Users/limbongmoris/Tools/build123d/Scripts/python.exe -B`. Keep `fem_study.json`: `baseline_*` and `reinforced` are archived results. The `stiffened` records are regenerated from the inline geometry using isolated Gmsh, FreeCADCmd and CalculiX 2.23. The A3 sheet is 1:1 when printed without scaling.
 
+For a Pinion-only rebuild, append `--pinion-only` to `verify.py` or after the ratio argument to `variants/verify.py`, then run the corresponding `mesh_study.py`. Verification uses the existing STEP/STL pairs for the six other prints without overwriting them.
+
 The report includes the real boom, rail and C-block envelope at nominal (excludes buried MGN screw threads against the incorrect C pattern only), ZGantry and X-StepperMount at −75 mm, and both idler parts at +125 mm. The H-block pairwise checks include all screws. A separate solid 10 × 45.4 × 27 mm block tests all seven prints and four endpoint obstacles without rail relief or screw holes. This is discrete endpoint verification, not a continuous dynamic simulation.
 
 | Metric | Legacy | Reinforced | Inline |
 |---|---:|---:|---:|
 | Installed prints | 10 | 7 | 7 |
-| Solid PLA mass | 80.961 g | 78.863 g | **60.033 g** |
-| Printed CG from face | 22.122 mm | 10.992 mm | 13.828 mm |
+| Solid PLA mass | 80.961 g | 78.863 g | **60.069 g** |
+| Printed CG from face | 22.122 mm | 10.992 mm | 13.833 mm |
 | Travel × outward × vertical (mm) | 62.48 × 97.20 × 91.41 | 83.10 × 79.27 × 76.59 | 78.36 × 89.20 × 53.50 |
 | Spindle from face | 43.4 mm | 25.8 mm | 29.0 mm |
 | Motor from face | 23.72 mm | 20.4 mm | 22.8 mm |
 | Cup lip below lowest print | — | 13.2 mm | 13.2 mm |
 | Clamp sweep to Bridge | — | 0.363 mm | 4.953 mm |
 
-The tighter pilots retain 0.094 g more solid PLA, bringing the reduction to 60.033 g against a 60.1 g limit. The inline design saves 18.830 g over the reinforced one, at the cost of 3.2 mm more spindle offset to clear the Yoke and screw heads. The radius bound of 20.447 mm includes the clamp lug and fasteners. Clearance is 1.350 mm to the Yoke, 1.200 mm to Keeper screws and at least **1.053 mm** to the motor including the full slot allowance. Both motor slot endpoints were tested against Bridge and Keeper. All 18 staged tool paths and both lower bolt loading envelopes are clear.
+The M3 Pinion adds 0.036 g of solid PLA, bringing the reduction to 60.069 g against a 60.1 g limit. The inline design saves 18.794 g over the reinforced one, at the cost of 3.2 mm more spindle offset to clear the Yoke and screw heads. The Collet radius bound of 20.447 mm includes its lug and fasteners. Clearance is 1.350 mm to the Yoke, 1.200 mm to Keeper screws and at least **1.053 mm** to the motor including the full slot allowance. Both motor slot endpoints were tested against Bridge and Keeper. All 18 staged tool paths and both lower bolt loading envelopes are clear.
 
 All seven printed solids round-trip through STEP with watertight STL meshes and no measured surface exceeding 45° unsupported. The assembly has 53 solids, 1,378 pairs, seven intentional knurl fits and zero other overlap. All seven nominal/endpoint reference checks returned 0 mm³. The audit rejects a Rack-to-imported-boom gap below 2.00 mm.
 

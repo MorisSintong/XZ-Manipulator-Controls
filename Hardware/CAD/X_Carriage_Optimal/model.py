@@ -41,9 +41,15 @@ CAP = TOP + 2.4
 CLAMP_LOW, CLAMP_H = CAP + 4.2, 8.0
 END = CLAMP_LOW + CLAMP_H
 BODY_R, PAD_R, PCD = 18.6, 4.2, 43.0
-HALF_GAP, EAR, PIN_EAR, GRIP = 0.6, 15.0, 5.8, 4.5
-SWING = sqrt((EAR + 4.6 - 1.5) ** 2 + (GRIP + 2.6 - 1.5) ** 2) + 1.5
-PIN_BASE = -7.6
+HALF_GAP, EAR, PIN_EAR, GRIP = 0.6, 15.0, 6.25, 4.5
+TUNNEL_R, NUT_FLAT, FENCE_DEPTH, FENCE_W = 1.65, 2.95, 2.6, 1.65
+LUG_R = 1.5
+SWING = (
+    sqrt((EAR + NUT_FLAT + FENCE_W - LUG_R) ** 2 + (GRIP + FENCE_DEPTH - LUG_R) ** 2)
+    + LUG_R
+)
+PIN_BASE, PIN_BORE = -7.6, 5.16
+PIN_ROOT_R, PIN_SLOPE = 10.9, 0.9
 # COTS and mounting interfaces
 MOTOR_H, HALF_PITCH, RANGE = 34.0, 11.5, 0.5
 MGN_Z, WEB_T = 21.46, 3.6
@@ -337,25 +343,36 @@ def wheel() -> Solid:
     )
 
 
+def pin_envelope() -> Solid:
+    # Keep the nut fence inside the 26T tooth roots at the web. Flare it
+    # towards the free end with a printable slope on the inverted part.
+    return Solid.make_cone(
+        PIN_ROOT_R,
+        PIN_ROOT_R - PIN_BASE * PIN_SLOPE,
+        -PIN_BASE,
+        Plane(origin=(0, Y, 0), z_dir=(0, 0, -1)),
+    )
+
+
 def clamp(pin: bool = False) -> Solid:
     """Both clamps print inverted. The pinion slit stops at the gear web."""
     lo, hi, x, d, bore = (
-        (PIN_BASE, 0, PIN_EAR, 11.0, 5.16)
+        (PIN_BASE, 0, PIN_EAR, 11.0, PIN_BORE)
         if pin
         else (CLAMP_LOW, END, EAR, 25.6, 20.16)
     )
-    flat = 2.65 if pin else 2.95
-    lug = box(x - 5.4, x + flat + 1.65, Y - GRIP, Y + GRIP, lo, hi)
-    fence = box(
-        x + flat, x + flat + 1.65, Y + GRIP, Y + GRIP + (2.3 if pin else 2.6), lo, hi
-    )
+    outer = x + NUT_FLAT + FENCE_W
+    lug = box(x - 5.4, outer, Y - GRIP, Y + GRIP, lo, hi)
+    fence = box(x + NUT_FLAT, outer, Y + GRIP, Y + GRIP + FENCE_DEPTH, lo, hi)
     hub = one(tube(d, lo, hi).fuse(lug, fence).clean())
     edges = [e for e in hub.edges().filter_by(Axis.Z) if e.center().X > x + 4]
-    hub = one(hub.fillet(1.5, edges))
+    hub = one(hub.fillet(LUG_R, edges))
+    if pin:
+        (hub,) = hub.intersect(pin_envelope()).solids()
     blank = one(hub.fuse(gear(PINION) if pin else tube(LAND, TOP, lo)).clean())
     low, high = (lo, FACE) if pin else (TOP, hi)
     slit = box(0, x + 5, Y - HALF_GAP, Y + HALF_GAP, low - 1, hi if pin else high + 1)
-    tunnel = drop(x, Y - 10, (lo + hi) / 2, 1.45 if pin else 1.65, 20, -1)
+    tunnel = drop(x, Y - 10, (lo + hi) / 2, TUNNEL_R, 20, -1)
     return one(
         blank.cut(
             tube(bore, low - 1, high + 1), lead(bore, high, h=0.25), slit, tunnel
@@ -634,12 +651,12 @@ def hardware() -> dict[str, Shape]:
                 insert.translate((x, y - Y, seat - INSERT)),
                 GOLD,
             )
-    for label, x, y, z, size in (
-        ("Pin", MX + PIN_EAR, MOTOR_Y, PIN_BASE / 2, "M2.5-0.45"),
-        ("Clamp", EAR, Y, (CLAMP_LOW + END) / 2, M3),
+    bolt = SocketHeadCapScrew(M3, 12).rotate(Axis.X, 90)
+    nut = HexNut(M3).rotate(Axis.Z, 90).rotate(Axis.X, -90)
+    for label, x, y, z in (
+        ("Pin", MX + PIN_EAR, MOTOR_Y, PIN_BASE / 2),
+        ("Clamp", EAR, Y, (CLAMP_LOW + END) / 2),
     ):
-        bolt = SocketHeadCapScrew(size, 12).rotate(Axis.X, 90)
-        nut = HexNut(size).rotate(Axis.Z, 90).rotate(Axis.X, -90)
         add(label + " bolt", bolt.translate((x, y - GRIP, z)), SILVER)
         add(label + " nut", nut.translate((x, y + GRIP, z)), STEEL)
     return parts

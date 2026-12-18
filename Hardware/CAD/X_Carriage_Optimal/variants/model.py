@@ -70,8 +70,8 @@ class Drive:
         hub = parts["Pinion"].cut(m.tube(2 * m.CD, 0, m.FACE + 1, m.MX, m.MOTOR_Y))
         disc = self.gear(True).cut(
             m.tube(RELIEF_D, LOW - 1, 0, m.MX, m.MOTOR_Y),
-            m.tube(5.16, LOW - 1, TOP + 1, m.MX, m.MOTOR_Y),
-            m.lead(5.16, TOP, m.MX, m.MOTOR_Y, h=0.25),
+            m.tube(m.PIN_BORE, LOW - 1, TOP + 1, m.MX, m.MOTOR_Y),
+            m.lead(m.PIN_BORE, TOP, m.MX, m.MOTOR_Y, h=0.25),
         )
         pinion = m.one(disc.fuse(hub).clean())
         # Reuse the complete journal and its chamfer. The smaller root diameters
