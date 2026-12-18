@@ -5,7 +5,7 @@
 ## 3D-Printed Parts (PLA+, 0 Supports)
 | Check | Part | STL / Print STEP | Qty | `BED_FACE` | Mass Each (g) | Notes |
 |---|---|---|---:|:---:|---:|---|
-| ☐ | `X-Carriage` | `parts/X-Carriage.stl` | 1 | `−Y` | 37.06 | MGN12H `20×20` pattern + integral GT2 rack with raised stop lands (`−Y` down prints teeth in XY) |
+| ☐ | `X-Carriage` | `parts/X-Carriage.stl` | 1 | `−Y` | 36.91 | MGN12H `20×20` pattern + integral GT2 rack with raised stop lands (`−Y` down prints teeth in XY) |
 | ☐ | `tabs` | `parts/tabs.stl` | 2 | `+Z` | 1.93 | `5.0 mm` grip hard-stop keeper caps for `M3×8 or M3×10 SHCS` |
 
 ## Fasteners & Inserts

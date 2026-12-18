@@ -43,7 +43,7 @@ Stage 3,COTS,Ø6x2.5 diametric magnet,1,,,,Centered on X motor rear shaft
 Stage 3,COTS,2020 aluminium 90 deg elbow bracket,2,,,,Indexed feet seated in ZGantry grooves (Y=+/-21.5)
 Stage 3,COTS,20x20 V-slot aluminium boom,1,,,,300 mm long (Y=-30..+270)
 Stage 3,COTS,GT2 20T drive pulley,1,,,,Align belt centerline to X=85.0 mm
-Stage 4,Print,X-Carriage,1,-Y,37.06,parts/X-Carriage.stl,MGN12H 20x20 pattern + integral GT2 rack with raised stop lands
+Stage 4,Print,X-Carriage,1,-Y,36.91,parts/X-Carriage.stl,MGN12H 20x20 pattern + integral GT2 rack with raised stop lands
 Stage 4,Print,tabs,2,+Z,1.93,parts/tabs.stl,5.0 mm grip hard-stop keeper caps for M3x8 or M3x10 SHCS
 Stage 4,Screw,M3x6 SHCS,4,,,,X-Carriage to MGN12H linear block
 Stage 4,Screw,M3x8 or M3x10 SHCS,4,,,,2x tabs keepers to X-Carriage belt shelf

@@ -15,7 +15,7 @@ All BOMs are reconciled **1:1** to `Hardware/CAD/Redesign/ASSEMBLY_GUIDE.md` and
 | **Master Total** | [Master_BOM.csv](Master_BOM.csv) | — | **18** *(+1 bench coupon)* | **58** | **10** | **6** | **18** | **27** |
 
 ## Summary Notes
-- **Total installed 3D-printed PLA+ mass (solid CAD @ 1.24 g/cm³):** **`284.75 g`** across `17` designs / `18` installed pieces (plus `4.00 g` `Theta-FitCoupon.stl` bench-only test piece).
+- **Total installed 3D-printed PLA+ mass (solid CAD @ 1.24 g/cm³):** **`284.60 g`** across `17` designs / `18` installed pieces (plus `4.00 g` `Theta-FitCoupon.stl` bench-only test piece).
 - **M3×8 or M3×10 SHCS:** choose six screws total for the Stage 3 T8 flange (2) and Stage 4 keepers (4), not six of each. The motor and cartridge screws retain their specified lengths.
 - **Print settings (all parts):** PLA+, `0.4 mm` nozzle, `0.2 mm` layer height, `4` walls, **0 supports** using the pre-oriented STLs in `Hardware/CAD/Redesign/parts/`.
 - **Hardware exclusions:** Rail mounting screws, pulley set-screws, coupler grub screws, magnet adhesive, and wiring harnesses belong to their respective purchased kits.

@@ -80,8 +80,8 @@
       "step": "X-Carriage.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 29891.1,
-      "mass_pla_plus_g": 37.06,
+      "vol_mm3": 29769.0,
+      "mass_pla_plus_g": 36.91,
       "bbox_min": [
         73.2,
         74.53,
@@ -93,7 +93,7 @@
         44.57
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 29894.0
+      "stl_vol_mm3": 29771.7
     },
     "tabs.stp": {
       "step": "tabs.step",

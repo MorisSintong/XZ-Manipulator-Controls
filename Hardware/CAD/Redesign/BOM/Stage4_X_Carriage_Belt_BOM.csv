@@ -1,5 +1,5 @@
 Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
-Stage 4,Print,X-Carriage,1,-Y,37.06,parts/X-Carriage.stl,MGN12H 20x20 pattern + integral GT2 rack with raised stop lands
+Stage 4,Print,X-Carriage,1,-Y,36.91,parts/X-Carriage.stl,MGN12H 20x20 pattern + integral GT2 rack with raised stop lands
 Stage 4,Print,tabs,2,+Z,1.93,parts/tabs.stl,5.0 mm grip hard-stop keeper caps for M3x8 or M3x10 SHCS
 Stage 4,Screw,M3x6 SHCS,4,,,,X-Carriage to MGN12H linear block
 Stage 4,Screw,M3x8 or M3x10 SHCS,4,,,,2x tabs keepers to X-Carriage belt shelf

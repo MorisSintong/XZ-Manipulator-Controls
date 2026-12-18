@@ -6,9 +6,13 @@ Run as Hardware.CAD.Redesign.xcarriage_v2 with the build123d interpreter.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from itertools import combinations, product
-from math import isclose
+from math import isclose, sqrt
+from pathlib import Path
+from typing import TypedDict, cast
 
+import build123d as bd
 import numpy as np
 from build123d import (
     Axis,
@@ -20,8 +24,6 @@ from build123d import (
     Plane,
     Solid,
     Wire,
-    export_step,
-    import_step,
 )
 from build123d.topology.shape_core import Shape
 
@@ -101,6 +103,22 @@ def _web(y: float, width: float, toe: float, high: float) -> Solid:
                          (0, width, 0))
 
 
+def _motor_lip() -> Solid:
+    # The nose chamfer wraps around to the motor end. Taper it to one nozzle
+    # width only over the apex, blending back into the full break on both sides.
+    shoulder = p.WALL + BREAK - p.NOZZLE
+    overlap = 2 * BREAK
+    sections: list[Wire] = []
+    for dx, bevel in ((-shoulder, BREAK), (-p.WALL, p.NOZZLE),
+                      (p.WALL, p.NOZZLE), (shoulder, BREAK)):
+        x = p.NEMA11[0] + dx
+        sections.append(Wire.make_polygon([
+            (x, TAIL - overlap, DECK - overlap), (x, TAIL, DECK - overlap),
+            (x, TAIL, DECK - bevel), (x, TAIL - bevel, DECK), (x, TAIL - overlap, DECK),
+        ]))
+    return Solid.loft(sections, ruled=True)
+
+
 def _chassis() -> Solid:
     # Second rib grows diagonally from the plate, not from thin air. Stop
     # short of both the MGN head-access corridor and the NEMA11 body.
@@ -108,7 +126,7 @@ def _chassis() -> Solid:
     run, width = 10.5, 4.0
     mask = xy(DECK, 35, (FRONT, start), (FRONT + run, start + run),
               (FRONT + run, start + run + width), (FRONT, start + width))
-    diagonal, = _web(start, run + width, FRONT + run, 34).intersect(mask).solids()
+    diagonal, = (_web(start, run + width, FRONT + run, 34) & mask).solids()
     main = _web(BED, RIB_T, RIB_END, 39.5)
     body, = _shelf().fuse(_deck(), main, diagonal).clean().solids()
     heel = [e for e in body.edges().filter_by(Axis.Y)
@@ -121,7 +139,7 @@ def _chassis() -> Solid:
     body = body.chamfer(BREAK, None, [e for e in bed.edges() if RAMP - 2 < e.center().X
                                      < TIP - 15.0 - p.FIT])
     rim = [e for e in body.edges().filter_by(Axis.Y) if _near(e.center().X, TIP)]
-    body, = body.chamfer(BREAK, None, rim).solids()
+    body, = body.chamfer(BREAK, None, rim).fuse(_motor_lip()).clean().solids()
     return body
 
 
@@ -148,12 +166,24 @@ def _lead(x: float, y: float, end: float, diameter: float, up: bool = True) -> S
                            Plane(origin=(x, y, end - sign * LEAD), z_dir=(0, 0, sign)))
 
 
+def _pocket(x: float, y: float, floor: float, diameter: float) -> Solid:
+    # Keep the lower 270° register; the tangents meet at 45° to build +Y.
+    radius = diameter / 2
+    offset = radius / sqrt(2)
+    left = (x - offset, y + offset, floor)
+    right = (x + offset, y + offset, floor)
+    apex = (x, y + 2 * offset, floor)
+    arc = Edge.make_three_point_arc(left, (x, y - radius, floor), right)
+    profile = Wire([arc, Edge.make_line(right, apex), Edge.make_line(apex, left)])
+    return Solid.extrude(Face(profile), (0, 0, DECK + 1 - floor))
+
+
 def _payload() -> list[Solid]:
     motor, cup = p.PAYLOAD, p.CUP
     holes = [zhole(*p.NEMA11, LOW - 1, DECK + 1, p.NEMA11_BORE),
-             zhole(*p.NEMA11, LOW + motor.grip, DECK + 1, p.NEMA11_D),
+             _pocket(*p.NEMA11, LOW + motor.grip, p.NEMA11_D),
              zhole(*p.SPINDLE, LOW - 1, DECK + 1, p.SPINDLE_BORE),
-             zhole(*p.SPINDLE, LOW + cup.grip, DECK + 1, p.SPINDLE_D)]
+             _pocket(*p.SPINDLE, LOW + cup.grip, p.SPINDLE_D)]
     for u, v in product(p.SIGNS, repeat=2):
         x, y = p.NEMA11[0] + u * p.NEMA11_R, p.NEMA11[1] + v * p.NEMA11_R
         holes.extend([zhole(x, y, LOW - 1, DECK + 1, motor.diameter),
@@ -200,16 +230,28 @@ def tab() -> Solid:
     return cap
 
 
+# Narrow build123d's generic PathLike arguments to the paths used here.
+_read_step = cast(Callable[[Path], Compound], bd.import_step)
+_write_step = cast(Callable[[Compound, Path], bool], bd.export_step)
+
+
+class _Occurrence(TypedDict):
+    file: str
+    solids: int
+    matrix: list[list[float]]
+
+
 def _mates() -> list[Shape]:
     colors = {'20x20_': (0.58, 0.65, 0.73), 'MGN12 ': (0.30, 0.37, 0.43),
               'mgn12c': (0.83, 0.86, 0.89)}
     mates: list[Shape] = []
-    for item in json.loads(p.AUDIT.read_text(encoding='utf-8'))['parts']:
+    entries = cast(list[_Occurrence], json.loads(p.AUDIT.read_text(encoding='utf-8'))['parts'])
+    for item in entries:
         name = item['file']
         key = next((k for k in colors if name.startswith(k)), None)
         if not key or not item['solids']:
             continue
-        mate = transform_shape(import_step(p.CAD / name), np.array(item['matrix']))
+        mate = transform_shape(_read_step(p.CAD / name), np.array(item['matrix']))
         mate.label, mate.color = name, Color(*colors[key])
         mates.append(mate)
     assert len(mates) == 3
@@ -217,13 +259,16 @@ def _mates() -> list[Shape]:
 
 
 def _clear(a: Shape, b: Shape) -> None:
-    intersection = a.intersect(b)
-    volume = sum(s.volume for s in intersection.solids()) if intersection else 0.0
+    volume = sum(s.volume for s in (a & b).solids())
     print(f'{a.label} / {b.label}: {volume:.9f} mm³')
     assert volume <= p.INTERFERENCE_MM3
 
 
 def _gauge(body: Solid, cap: Solid) -> None:
+    deck = max((f for f in body.faces().filter_by(Axis.Z) if _near(f.center().Z, DECK)),
+               key=lambda f: f.area)
+    apex = (p.NEMA11[0], p.NEMA11[1] + p.NEMA11_D / sqrt(2), DECK)
+    assert deck.outer_wire().distance_to(apex) >= p.WALL
     assert LAND - INSERT_OD / 2 - p.FIT >= 1.8
     assert PILOT_DEPTH - INSERT_LEN >= 0.8 and STOP - PILOT_DEPTH - FLOOR >= p.WALL
     assert ROOF - VALLEY >= BACKING + TOOTH_H and ROOF - VALLEY - HEIGHT >= BACKING
@@ -242,7 +287,7 @@ def _gauge(body: Solid, cap: Solid) -> None:
                  and _near(f.bounding_box().center().Y, y)]
         assert _near(bore.max.Z, STOP - LEAD) and _near(bore.min.Z, STOP - PILOT_DEPTH)
         iron = zhole(x, y, STOP + 0.01, STOP + 60, 8)
-        assert not body.intersect(iron)
+        assert not (body & iron)
     for part in (body, cap):
         assert part.is_valid and len(part.solids()) == 1
     assert 28 <= body.volume * p.PLA_G_CM3 / 1000 <= 38
@@ -263,12 +308,12 @@ def main() -> None:
     for part, mate in product(moving, mates):
         _clear(part, mate)
     for name in ('ZGantry', 'X-StepperMount'):
-        neighbor = import_step(p.PARTS / f'{name}.step')
+        neighbor = _read_step(p.PARTS / f'{name}.step')
         neighbor.label = name
         for part in moving:
             _clear(part.translate((0, min(p.X_TRAVEL_Y), 0)), neighbor)
     preview = Compound(children=[*moving, *mates], label='X carriage and belt locks')
-    if not export_step(preview, p.ROOT / 'xcarriage_v2_mated.step'):
+    if not _write_step(preview, p.ROOT / 'xcarriage_v2_mated.step'):
         raise OSError('Mated STEP export failed')
 
 

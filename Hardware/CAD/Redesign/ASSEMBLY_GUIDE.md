@@ -20,7 +20,7 @@ Use PLA+, **0.4 mm nozzle, 0.2 mm layers, 4 walls, 0 supports**. Use the bed-ori
 | ☐ | `ZGantry` | 1 | −X | 27.74 | 2–3 |
 | ☐ | `X-StepperMount` | 1 | +Z | 17.86 | 3 |
 | ☐ | `Encoder-Housing-x` | 1 | −X | 17.12 | 3 |
-| ☐ | `X-Carriage` | 1 | −Y | 37.06 | 4 |
+| ☐ | `X-Carriage` | 1 | −Y | 36.91 | 4 |
 | ☐ | `tabs` | 2 | +Z | 1.93 | 4 |
 | ☐ | `X-Idler-Housing` | 1 | +Y | 24.37 | 5 |
 | ☐ | `X-Idler-Slider` | 1 | +Y | 7.60 | 5 |
@@ -31,7 +31,7 @@ Use PLA+, **0.4 mm nozzle, 0.2 mm layers, 4 walls, 0 supports**. Use the bed-ori
 | ☐ | `Theta-SpindleGear` | 1 | +Z | 9.21 | 6 |
 | ☐ | `Theta-HexClamp` | 1 | −Z | 3.28 | 6 |
 | ☐ | `Theta-Pinion` | 1 | −Z | 4.88 | 6 |
-| | **Installed (unrounded volumes)** | **18** | | **284.75** | |
+| | **Installed (unrounded volumes)** | **18** | | **284.60** | |
 | ☐ | `Theta-FitCoupon` | 1 | −Z | 4.00 | 6 · bench only |
 
 Deburr the slot keys, teardrop entrances, nut pockets and belt teeth. Check the printed parts for warping and layer separation. Keep the small lands beneath the keeper feet flat. Never open a blind insert pilot all the way through.
