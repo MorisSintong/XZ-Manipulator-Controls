@@ -8,13 +8,13 @@
         54.7,
         30.36
       ],
-      "volume_mm3": 18576.7815,
-      "step_volume_mm3": 18576.7815,
+      "volume_mm3": 18614.3882,
+      "step_volume_mm3": 18614.3882,
       "watertight": true,
       "consistent_winding": true,
-      "mesh_volume_mm3": 18578.0631,
+      "mesh_volume_mm3": 18615.6477,
       "over_45_deg_mm2": 0.0,
-      "bed_contact_max_gap_deg": 36.881,
+      "bed_contact_max_gap_deg": 36.817,
       "bed": "-Z"
     },
     "Keeper": {
@@ -93,11 +93,11 @@
         23.0,
         4.8
       ],
-      "volume_mm3": 1773.3971,
-      "step_volume_mm3": 1773.3971,
+      "volume_mm3": 1811.6266,
+      "step_volume_mm3": 1811.6266,
       "watertight": true,
       "consistent_winding": true,
-      "mesh_volume_mm3": 1773.3281,
+      "mesh_volume_mm3": 1811.5328,
       "over_45_deg_mm2": 0.0,
       "bed_contact_max_gap_deg": 60.084,
       "bed": "-Z"
@@ -128,10 +128,13 @@
       138.0,
       69.7
     ],
-    "volume_mm3": 140938.7956,
-    "step_volume_mm3": 140938.7934
+    "volume_mm3": 141039.2341,
+    "step_volume_mm3": 141039.234
   },
   "clamp": {
+    "keeper_screw_reach_mm": 5.6,
+    "keeper_tip_clearance_mm": 0.8,
+    "insert_engagement_mm": 3.0,
     "yoke_deck_mm": 7.6,
     "screw_reach_mm": 4.399999999999999,
     "screw_tip_above_rack_bottom_mm": 0.4000000000000057,
@@ -145,7 +148,7 @@
     ],
     "post_spacing_across_mm": 15.0,
     "post_spacing_along_mm": 18.0,
-    "minimum_insert_ligament_mm": 1.65
+    "minimum_insert_ligament_mm": 1.75
   },
   "world_travel": {
     "mates": {
@@ -805,7 +808,7 @@
   },
   "interference": {
     "total_pairs": 1378,
-    "disjoint_bounds": 1223,
+    "disjoint_bounds": 1227,
     "boolean_mm3": {
       "Bridge / Keeper": 0.0,
       "Bridge / Wheel": 0.0,
@@ -841,11 +844,8 @@
       "Keeper / MPCF": 0.0,
       "Keeper / PU": 0.0,
       "Keeper / Keeper screw 0": 0.0,
-      "Keeper / Keeper insert 0": 0.0,
       "Keeper / Keeper screw 1": 0.0,
-      "Keeper / Keeper insert 1": 0.0,
       "Keeper / Keeper screw 2": 0.0,
-      "Keeper / Keeper insert 2": 0.0,
       "Wheel / Pinion": 0.0,
       "Wheel / Collet": 0.0,
       "Wheel / Yoke": 0.0,
@@ -886,7 +886,6 @@
       "Collet / Release": 0.0,
       "Collet / PU": 0.0,
       "Collet / Keeper screw 1": 0.0,
-      "Collet / Keeper insert 1": 0.0,
       "Collet / Clamp bolt": 0.0,
       "Collet / Clamp nut": 0.0,
       "Rack / Yoke": 0.0,
@@ -957,13 +956,13 @@
       "Clamp bolt / Clamp nut": 0.0
     },
     "heat_set_displacement_mm3": {
-      "Bridge / Keeper insert 0": 2.814804,
-      "Bridge / Keeper insert 1": 2.814804,
-      "Bridge / Keeper insert 2": 2.814804,
-      "Rack / Rack insert 0": 2.814804,
-      "Rack / Rack insert 1": 2.814804,
-      "Rack / Rack insert 2": 2.814804,
-      "Rack / Rack insert 3": 2.814804
+      "Bridge / Keeper insert 0": 13.565754,
+      "Bridge / Keeper insert 1": 13.565754,
+      "Bridge / Keeper insert 2": 13.565754,
+      "Rack / Rack insert 0": 13.565754,
+      "Rack / Rack insert 1": 13.565754,
+      "Rack / Rack insert 2": 13.565754,
+      "Rack / Rack insert 3": 13.565754
     },
     "unintended": {},
     "limit_mm3": 0.001,
@@ -1056,13 +1055,13 @@
       "Keeper screw 2": 1.2,
       "Keeper insert 2": 6.6,
       "Rack screw 0": 38.301,
-      "Rack insert 0": 37.38,
+      "Rack insert 0": 37.48,
       "Rack screw 1": 23.725,
-      "Rack insert 1": 22.604,
+      "Rack insert 1": 22.704,
       "Rack screw 2": 38.301,
-      "Rack insert 2": 37.38,
+      "Rack insert 2": 37.48,
       "Rack screw 3": 23.725,
-      "Rack insert 3": 22.604
+      "Rack insert 3": 22.704
     },
     "pinion_head_gap_mm": 0.223,
     "wheel_head_gap_at_slot_limit_mm": 0.225,
@@ -1097,9 +1096,9 @@
     },
     "optimal": {
       "count": 7,
-      "solid_pla_g": 59.939,
-      "volume_mm3": 48337.919,
-      "cg_from_face_mm": 13.848,
+      "solid_pla_g": 60.033,
+      "volume_mm3": 48413.756,
+      "cg_from_face_mm": 13.828,
       "spindle_from_face_mm": 29.0,
       "motor_from_face_mm": 22.8,
       "bbox_travel_normal_vertical_mm": [
@@ -1110,9 +1109,9 @@
     },
     "reduction_percent": {
       "count": 30.0,
-      "solid_pla_g": 25.97,
-      "volume_mm3": 25.97,
-      "cg_from_face_mm": 37.4,
+      "solid_pla_g": 25.85,
+      "volume_mm3": 25.85,
+      "cg_from_face_mm": 37.49,
       "spindle_from_face_mm": 33.18,
       "motor_from_face_mm": 3.88
     }
@@ -1167,7 +1166,7 @@
         {
           "kind": "thin_wall",
           "severity": "warning",
-          "message": "Wall as thin as 0.22 mm; below 2 perimeters at a 0.4 mm nozzle (0.8 mm)",
+          "message": "Wall as thin as 0.44 mm; below 2 perimeters at a 0.4 mm nozzle (0.8 mm)",
           "area": null,
           "location": null
         }
@@ -1183,12 +1182,12 @@
       "manifold3d": {
         "status": "No error",
         "watertight": true,
-        "vertices": 5656,
-        "edges": 17058,
-        "triangles": 11372,
+        "vertices": 5467,
+        "edges": 16491,
+        "triangles": 10994,
         "euler": -30,
         "genus": 16,
-        "volume_mm3": 18578.063121265302
+        "volume_mm3": 18615.64766850589
       },
       "cad_step_dfm": {
         "exit_code": 0,
@@ -1246,7 +1245,7 @@
               "refs": []
             }
           ],
-          "summary": "OK Hardware/CAD/X_Carriage_Optimal/parts/Bridge.step: 1 warning(s); printing fdm: 18576.8 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.4884, p05 2, median 4 mm; support ~0 mm3",
+          "summary": "OK Hardware/CAD/X_Carriage_Optimal/parts/Bridge.step: 1 warning(s); printing fdm: 18614.4 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.5963, p05 2, median 4 mm; support ~0 mm3",
           "measurements": {
             "process": "printing",
             "source": {
@@ -1259,7 +1258,7 @@
               "part_count": 1,
               "occurrence_count": 1,
               "solid_count": 1,
-              "volume_mm3": 18576.7815,
+              "volume_mm3": 18614.3882,
               "units": "mm",
               "empty_parts": []
             },
@@ -1291,8 +1290,8 @@
                   0.0,
                   0.0
                 ],
-                "volume_mm3": 18576.7815,
-                "area_mm2": 12395.3814,
+                "volume_mm3": 18614.3882,
+                "area_mm2": 12381.4297,
                 "solid_count": 1,
                 "face_count": 129,
                 "edge_count": 376
@@ -1317,15 +1316,15 @@
                   "sound": true,
                   "issues": [],
                   "check": "boolean",
-                  "volume_mm3": 18576.781,
-                  "area_mm2": 12395.381,
+                  "volume_mm3": 18614.388,
+                  "area_mm2": 12381.43,
                   "occurrences": 1
                 }
               ],
               "part_count": 1,
               "body_count": 1,
               "sound_budget_faces": 1000,
-              "volume_mm3": 18576.781,
+              "volume_mm3": 18614.388,
               "watertight": true,
               "sound": true,
               "bbox_mm": [
@@ -1709,11 +1708,11 @@
                 {
                   "location": "Bridge/Bridge/face 33",
                   "xyz": [
-                    7.3206,
+                    7.2482,
                     14.0648,
-                    8.5661
+                    8.4911
                   ],
-                  "thickness_mm": 1.488352279,
+                  "thickness_mm": 1.596253249,
                   "median_mm": 8.6456,
                   "opposite": "Bridge/Bridge/face 14",
                   "faces": [
@@ -1727,81 +1726,21 @@
                   "lying": false
                 },
                 {
-                  "location": "Bridge/Bridge/face 10",
-                  "xyz": [
-                    22.0308,
-                    50.5,
-                    16.0
-                  ],
-                  "thickness_mm": 1.835,
-                  "median_mm": 2.61,
-                  "opposite": "Bridge/Bridge/face 117",
-                  "faces": [
-                    "Bridge/Bridge/face 117"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 3,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Bridge/Bridge/face 13",
-                  "xyz": [
-                    6.565,
-                    14.0648,
-                    16.0
-                  ],
-                  "thickness_mm": 1.835,
-                  "median_mm": 2.61,
-                  "opposite": "Bridge/Bridge/face 55",
-                  "faces": [
-                    "Bridge/Bridge/face 55"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 1,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Bridge/Bridge/face 49",
-                  "xyz": [
-                    33.0661,
-                    10.5163,
-                    16.0
-                  ],
-                  "thickness_mm": 1.835,
-                  "median_mm": 3.0915,
-                  "opposite": "Bridge/Bridge/face 52",
-                  "faces": [
-                    "Bridge/Bridge/face 52"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 4,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
                   "location": "Bridge/Bridge/face 1",
                   "xyz": [
-                    10.5883,
-                    17.1074,
+                    9.2981,
+                    18.2504,
                     0.0
                   ],
                   "thickness_mm": 2.0,
-                  "median_mm": 4.1278,
+                  "median_mm": 4.6641,
                   "opposite": "Bridge/Bridge/face 48",
                   "faces": [
                     "Bridge/Bridge/face 48"
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 270,
+                  "samples": 273,
                   "sampled": true,
                   "lying": true
                 },
@@ -1940,79 +1879,63 @@
                   "lying": false
                 },
                 {
-                  "location": "Bridge/Bridge/face 11",
+                  "location": "Bridge/Bridge/face 10",
                   "xyz": [
-                    21.6893,
-                    50.1712,
-                    13.6333
+                    21.7008,
+                    50.5,
+                    16.0
                   ],
-                  "thickness_mm": 2.15,
-                  "median_mm": 2.15,
+                  "thickness_mm": 2.165,
+                  "median_mm": 2.9733,
                   "opposite": "Bridge/Bridge/face 117",
                   "faces": [
                     "Bridge/Bridge/face 117"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 13,
+                  "samples": 3,
                   "sampled": true,
+                  "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Bridge/Bridge/face 14",
+                  "location": "Bridge/Bridge/face 13",
                   "xyz": [
-                    2.1566,
-                    13.8999,
-                    13.6333
+                    6.235,
+                    14.0648,
+                    16.0
                   ],
-                  "thickness_mm": 2.15,
-                  "median_mm": 2.15,
-                  "opposite": "Bridge/Bridge/face 123",
+                  "thickness_mm": 2.165,
+                  "median_mm": 2.9733,
+                  "opposite": "Bridge/Bridge/face 55",
                   "faces": [
-                    "Bridge/Bridge/face 123"
+                    "Bridge/Bridge/face 55"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 9,
+                  "samples": 1,
                   "sampled": true,
+                  "refined": true,
                   "lying": false
                 },
                 {
-                  "location": "Bridge/Bridge/face 50",
+                  "location": "Bridge/Bridge/face 49",
                   "xyz": [
-                    31.7277,
-                    12.6088,
-                    13.6333
+                    33.1644,
+                    10.8313,
+                    16.0
                   ],
-                  "thickness_mm": 2.15,
-                  "median_mm": 2.8246,
+                  "thickness_mm": 2.165,
+                  "median_mm": 3.3387,
                   "opposite": "Bridge/Bridge/face 52",
                   "faces": [
                     "Bridge/Bridge/face 52"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 10,
+                  "samples": 3,
                   "sampled": true,
-                  "lying": false
-                },
-                {
-                  "location": "Bridge/Bridge/face 55",
-                  "xyz": [
-                    6.9607,
-                    10.8996,
-                    10.8459
-                  ],
-                  "thickness_mm": 2.15,
-                  "median_mm": 2.15,
-                  "opposite": "Bridge/Bridge/face 14",
-                  "faces": [
-                    "Bridge/Bridge/face 14"
-                  ],
-                  "supported": true,
-                  "joined_sides": 2,
-                  "samples": 4,
-                  "sampled": true,
+                  "refined": true,
                   "lying": false
                 },
                 {
@@ -2036,6 +1959,82 @@
                   "lying": false
                 },
                 {
+                  "location": "Bridge/Bridge/face 11",
+                  "xyz": [
+                    17.8636,
+                    51.1017,
+                    11.6833
+                  ],
+                  "thickness_mm": 2.3,
+                  "median_mm": 2.3,
+                  "opposite": "Bridge/Bridge/face 117",
+                  "faces": [
+                    "Bridge/Bridge/face 117"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 12,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Bridge/Bridge/face 14",
+                  "xyz": [
+                    6.0938,
+                    13.912,
+                    11.6833
+                  ],
+                  "thickness_mm": 2.3,
+                  "median_mm": 2.3,
+                  "opposite": "Bridge/Bridge/face 55",
+                  "faces": [
+                    "Bridge/Bridge/face 55"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 8,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Bridge/Bridge/face 50",
+                  "xyz": [
+                    32.4549,
+                    11.4035,
+                    13.7667
+                  ],
+                  "thickness_mm": 2.3,
+                  "median_mm": 3.0417,
+                  "opposite": "Bridge/Bridge/face 52",
+                  "faces": [
+                    "Bridge/Bridge/face 52"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 9,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
+                  "location": "Bridge/Bridge/face 123",
+                  "xyz": [
+                    0.0088,
+                    14.337,
+                    13.3333
+                  ],
+                  "thickness_mm": 2.3,
+                  "median_mm": 2.3,
+                  "opposite": "Bridge/Bridge/face 14",
+                  "faces": [
+                    "Bridge/Bridge/face 14"
+                  ],
+                  "supported": true,
+                  "joined_sides": 2,
+                  "samples": 15,
+                  "sampled": true,
+                  "lying": false
+                },
+                {
                   "location": "Bridge/Bridge/face 34",
                   "xyz": [
                     7.8658,
@@ -2055,26 +2054,6 @@
                   "lying": false
                 },
                 {
-                  "location": "Bridge/Bridge/face 66",
-                  "xyz": [
-                    38.1733,
-                    13.2276,
-                    15.348
-                  ],
-                  "thickness_mm": 2.375528697,
-                  "median_mm": 4.8253,
-                  "opposite": "Bridge/Bridge/face 50",
-                  "faces": [
-                    "Bridge/Bridge/face 50"
-                  ],
-                  "supported": true,
-                  "joined_sides": 5,
-                  "samples": 18,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
                   "location": "Bridge/Bridge/face 17",
                   "xyz": [
                     8.5,
@@ -2089,7 +2068,7 @@
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 184,
+                  "samples": 185,
                   "sampled": true,
                   "lying": false
                 },
@@ -2166,6 +2145,26 @@
                   "supported": true,
                   "joined_sides": 2,
                   "samples": 9,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Bridge/Bridge/face 66",
+                  "xyz": [
+                    38.1733,
+                    13.2276,
+                    15.85
+                  ],
+                  "thickness_mm": 2.525528697,
+                  "median_mm": 4.8957,
+                  "opposite": "Bridge/Bridge/face 50",
+                  "faces": [
+                    "Bridge/Bridge/face 50"
+                  ],
+                  "supported": true,
+                  "joined_sides": 5,
+                  "samples": 16,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -3144,8 +3143,8 @@
                 {
                   "location": "Bridge/Bridge/face 12",
                   "xyz": [
-                    19.5834,
-                    48.5438,
+                    18.6074,
+                    48.9666,
                     9.6
                   ],
                   "thickness_mm": 9.6,
@@ -3163,8 +3162,8 @@
                 {
                   "location": "Bridge/Bridge/face 15",
                   "xyz": [
-                    3.058,
-                    12.4104,
+                    3.1416,
+                    12.5315,
                     9.6
                   ],
                   "thickness_mm": 9.6,
@@ -3182,8 +3181,8 @@
                 {
                   "location": "Bridge/Bridge/face 51",
                   "xyz": [
-                    33.5288,
-                    10.7781,
+                    33.5465,
+                    10.9241,
                     9.6
                   ],
                   "thickness_mm": 9.6,
@@ -3194,7 +3193,7 @@
                   ],
                   "supported": false,
                   "joined_sides": 1,
-                  "samples": 4,
+                  "samples": 3,
                   "sampled": true,
                   "lying": true
                 },
@@ -3308,7 +3307,7 @@
                   ],
                   "supported": true,
                   "joined_sides": 4,
-                  "samples": 64,
+                  "samples": 67,
                   "sampled": true,
                   "lying": true
                 },
@@ -3466,8 +3465,8 @@
                 }
               ],
               "count": 91,
-              "samples_valid": 1884,
-              "min_mm": 1.4884,
+              "samples_valid": 1883,
+              "min_mm": 1.5963,
               "p05_mm": 2.0,
               "p25_mm": 2.52,
               "median_mm": 4.0,
@@ -3743,9 +3742,9 @@
                   "xyz": [
                     19.6658,
                     50.5,
-                    12.625
+                    12.725
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -3754,7 +3753,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 6.05,
+                  "depth_mm": 6.25,
                   "through": false,
                   "channel": false,
                   "teardrop": false,
@@ -3765,9 +3764,9 @@
                   "xyz": [
                     4.2,
                     14.0648,
-                    12.625
+                    12.725
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -3776,7 +3775,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 6.05,
+                  "depth_mm": 6.25,
                   "through": false,
                   "channel": false,
                   "teardrop": false,
@@ -3787,9 +3786,9 @@
                   "xyz": [
                     33.7711,
                     12.7737,
-                    12.625
+                    12.725
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -3798,7 +3797,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 6.05,
+                  "depth_mm": 6.25,
                   "through": false,
                   "channel": false,
                   "teardrop": false,
@@ -4121,7 +4120,7 @@
               "count": 0,
               "angle_limit_used_deg": 45.0,
               "estimated_support_volume_mm3": 0.0,
-              "part_volume_mm3": 18576.78,
+              "part_volume_mm3": 18614.39,
               "support_to_part_ratio_pct": 0.0,
               "support_contact_mm2": 0.0,
               "support_contact_cosmetic_mm2": 0.0,
@@ -17604,12 +17603,12 @@
       "manifold3d": {
         "status": "No error",
         "watertight": true,
-        "vertices": 2452,
-        "edges": 7374,
-        "triangles": 4916,
+        "vertices": 2200,
+        "edges": 6618,
+        "triangles": 4412,
         "euler": -6,
         "genus": 4,
-        "volume_mm3": 1773.3281044132111
+        "volume_mm3": 1811.5328488271023
       },
       "cad_step_dfm": {
         "exit_code": 1,
@@ -17880,7 +17879,7 @@
               "refs": []
             }
           ],
-          "summary": "FAILED Hardware/CAD/X_Carriage_Optimal/parts/Rack.step: 17 error(s); printing fdm: 1773.4 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.3, p05 0.8836, median 2.6 mm; support ~0 mm3; failed: printing.wall_supported x17",
+          "summary": "FAILED Hardware/CAD/X_Carriage_Optimal/parts/Rack.step: 17 error(s); printing fdm: 1811.63 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.3, p05 0.8836, median 3.42 mm; support ~0 mm3; failed: printing.wall_supported x17",
           "measurements": {
             "process": "printing",
             "source": {
@@ -17893,7 +17892,7 @@
               "part_count": 1,
               "occurrence_count": 1,
               "solid_count": 1,
-              "volume_mm3": 1773.3971,
+              "volume_mm3": 1811.6266,
               "units": "mm",
               "empty_parts": []
             },
@@ -17925,8 +17924,8 @@
                   -0.0,
                   0.0
                 ],
-                "volume_mm3": 1773.3971,
-                "area_mm2": 1949.7977,
+                "volume_mm3": 1811.6266,
+                "area_mm2": 1952.1184,
                 "solid_count": 1,
                 "face_count": 106,
                 "edge_count": 308
@@ -17951,15 +17950,15 @@
                   "sound": true,
                   "issues": [],
                   "check": "boolean",
-                  "volume_mm3": 1773.397,
-                  "area_mm2": 1949.798,
+                  "volume_mm3": 1811.627,
+                  "area_mm2": 1952.118,
                   "occurrences": 1
                 }
               ],
               "part_count": 1,
               "body_count": 1,
               "sound_budget_faces": 1000,
-              "volume_mm3": 1773.397,
+              "volume_mm3": 1811.627,
               "watertight": true,
               "sound": true,
               "bbox_mm": [
@@ -18337,86 +18336,6 @@
                   "lying": false
                 },
                 {
-                  "location": "Rack/Rack/face 102",
-                  "xyz": [
-                    22.635,
-                    19.0,
-                    4.8
-                  ],
-                  "thickness_mm": 1.635,
-                  "median_mm": 2.4115,
-                  "opposite": "Rack/Rack/face 95",
-                  "faces": [
-                    "Rack/Rack/face 95"
-                  ],
-                  "supported": false,
-                  "joined_sides": 1,
-                  "samples": 5,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Rack/Rack/face 23",
-                  "xyz": [
-                    7.0591,
-                    1.6357,
-                    4.8
-                  ],
-                  "thickness_mm": 1.636249805,
-                  "median_mm": 2.4997,
-                  "opposite": "Rack/Rack/face 19",
-                  "faces": [
-                    "Rack/Rack/face 19"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 5,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Rack/Rack/face 24",
-                  "xyz": [
-                    27.3643,
-                    3.9409,
-                    4.8
-                  ],
-                  "thickness_mm": 1.636249805,
-                  "median_mm": 2.3899,
-                  "opposite": "Rack/Rack/face 13",
-                  "faces": [
-                    "Rack/Rack/face 13"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 5,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
-                  "location": "Rack/Rack/face 101",
-                  "xyz": [
-                    6.9409,
-                    21.3643,
-                    4.8
-                  ],
-                  "thickness_mm": 1.636249805,
-                  "median_mm": 2.4911,
-                  "opposite": "Rack/Rack/face 90",
-                  "faces": [
-                    "Rack/Rack/face 90"
-                  ],
-                  "supported": false,
-                  "joined_sides": 0,
-                  "samples": 5,
-                  "sampled": true,
-                  "refined": true,
-                  "lying": false
-                },
-                {
                   "location": "Rack/Rack/face 3",
                   "xyz": [
                     0.1,
@@ -18531,21 +18450,101 @@
                   "lying": false
                 },
                 {
+                  "location": "Rack/Rack/face 23",
+                  "xyz": [
+                    9.0344,
+                    3.9491,
+                    4.8
+                  ],
+                  "thickness_mm": 1.966249805,
+                  "median_mm": 2.7532,
+                  "opposite": "Rack/Rack/face 19",
+                  "faces": [
+                    "Rack/Rack/face 19"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 3,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Rack/Rack/face 24",
+                  "xyz": [
+                    27.0344,
+                    3.9491,
+                    4.8
+                  ],
+                  "thickness_mm": 1.966249805,
+                  "median_mm": 2.7822,
+                  "opposite": "Rack/Rack/face 13",
+                  "faces": [
+                    "Rack/Rack/face 13"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 3,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Rack/Rack/face 101",
+                  "xyz": [
+                    6.9491,
+                    21.0344,
+                    4.8
+                  ],
+                  "thickness_mm": 1.966249805,
+                  "median_mm": 2.7737,
+                  "opposite": "Rack/Rack/face 90",
+                  "faces": [
+                    "Rack/Rack/face 90"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 3,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
+                  "location": "Rack/Rack/face 102",
+                  "xyz": [
+                    22.9656,
+                    19.0509,
+                    4.8
+                  ],
+                  "thickness_mm": 1.966249805,
+                  "median_mm": 2.7737,
+                  "opposite": "Rack/Rack/face 96",
+                  "faces": [
+                    "Rack/Rack/face 96"
+                  ],
+                  "supported": false,
+                  "joined_sides": 0,
+                  "samples": 3,
+                  "sampled": true,
+                  "refined": true,
+                  "lying": false
+                },
+                {
                   "location": "Rack/Rack/face 12",
                   "xyz": [
                     29.0,
                     4.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.0065,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1611,
                   "opposite": "Rack/Rack/face 104",
                   "faces": [
                     "Rack/Rack/face 104"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 11,
+                  "samples": 10,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18557,8 +18556,8 @@
                     0.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 1.9503,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1003,
                   "opposite": "Rack/Rack/face 104",
                   "faces": [
                     "Rack/Rack/face 104"
@@ -18577,15 +18576,15 @@
                     4.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.0065,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1611,
                   "opposite": "Rack/Rack/face 104",
                   "faces": [
                     "Rack/Rack/face 104"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 11,
+                  "samples": 10,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18597,15 +18596,15 @@
                     4.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.0065,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1611,
                   "opposite": "Rack/Rack/face 103",
                   "faces": [
                     "Rack/Rack/face 103"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 11,
+                  "samples": 10,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18617,8 +18616,8 @@
                     0.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 1.9503,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1003,
                   "opposite": "Rack/Rack/face 103",
                   "faces": [
                     "Rack/Rack/face 103"
@@ -18635,17 +18634,17 @@
                   "xyz": [
                     3.0,
                     4.0,
-                    0.0012
+                    0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.0065,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1611,
                   "opposite": "Rack/Rack/face 103",
                   "faces": [
                     "Rack/Rack/face 103"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 11,
+                  "samples": 10,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18655,17 +18654,17 @@
                   "xyz": [
                     3.0,
                     19.0,
-                    0.0012
+                    0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.2426,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.4202,
                   "opposite": "Rack/Rack/face 105",
                   "faces": [
                     "Rack/Rack/face 105"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 10,
+                  "samples": 13,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18677,8 +18676,8 @@
                     23.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 1.9503,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1003,
                   "opposite": "Rack/Rack/face 105",
                   "faces": [
                     "Rack/Rack/face 105"
@@ -18697,15 +18696,15 @@
                     19.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.2426,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.4202,
                   "opposite": "Rack/Rack/face 105",
                   "faces": [
                     "Rack/Rack/face 105"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 10,
+                  "samples": 13,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18717,15 +18716,15 @@
                     19.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.2426,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.4202,
                   "opposite": "Rack/Rack/face 106",
                   "faces": [
                     "Rack/Rack/face 106"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 10,
+                  "samples": 13,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18737,8 +18736,8 @@
                     23.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 1.9503,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.1003,
                   "opposite": "Rack/Rack/face 106",
                   "faces": [
                     "Rack/Rack/face 106"
@@ -18757,15 +18756,15 @@
                     19.0,
                     0.0
                   ],
-                  "thickness_mm": 1.95,
-                  "median_mm": 2.2426,
+                  "thickness_mm": 2.1,
+                  "median_mm": 2.4202,
                   "opposite": "Rack/Rack/face 106",
                   "faces": [
                     "Rack/Rack/face 106"
                   ],
                   "supported": true,
                   "joined_sides": 2,
-                  "samples": 10,
+                  "samples": 13,
                   "sampled": true,
                   "refined": true,
                   "lying": false
@@ -18773,12 +18772,12 @@
                 {
                   "location": "Rack/Rack/face 13",
                   "xyz": [
-                    25.1,
-                    0.0,
+                    29.0,
+                    3.9,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9804,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1323,
                   "opposite": "Rack/Rack/face 104",
                   "faces": [
                     "Rack/Rack/face 104"
@@ -18793,12 +18792,12 @@
                 {
                   "location": "Rack/Rack/face 15",
                   "xyz": [
-                    24.9,
-                    0.0,
+                    21.0,
+                    3.9,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9823,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1323,
                   "opposite": "Rack/Rack/face 104",
                   "faces": [
                     "Rack/Rack/face 104"
@@ -18817,8 +18816,8 @@
                     0.0,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9804,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1323,
                   "opposite": "Rack/Rack/face 103",
                   "faces": [
                     "Rack/Rack/face 103"
@@ -18837,8 +18836,8 @@
                     3.9,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9823,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1323,
                   "opposite": "Rack/Rack/face 103",
                   "faces": [
                     "Rack/Rack/face 103"
@@ -18853,12 +18852,12 @@
                 {
                   "location": "Rack/Rack/face 90",
                   "xyz": [
-                    3.0,
-                    19.1,
+                    6.9,
+                    23.0,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9804,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1305,
                   "opposite": "Rack/Rack/face 105",
                   "faces": [
                     "Rack/Rack/face 105"
@@ -18873,12 +18872,12 @@
                 {
                   "location": "Rack/Rack/face 92",
                   "xyz": [
-                    11.0,
-                    19.1,
+                    7.1,
+                    23.0,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9823,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1323,
                   "opposite": "Rack/Rack/face 105",
                   "faces": [
                     "Rack/Rack/face 105"
@@ -18897,8 +18896,8 @@
                     19.1,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9804,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1305,
                   "opposite": "Rack/Rack/face 106",
                   "faces": [
                     "Rack/Rack/face 106"
@@ -18917,8 +18916,8 @@
                     19.1,
                     0.0
                   ],
-                  "thickness_mm": 1.951249805,
-                  "median_mm": 1.9823,
+                  "thickness_mm": 2.101249805,
+                  "median_mm": 2.1323,
                   "opposite": "Rack/Rack/face 106",
                   "faces": [
                     "Rack/Rack/face 106"
@@ -19560,8 +19559,8 @@
                 {
                   "location": "Rack/Rack/face 2",
                   "xyz": [
-                    4.5163,
-                    1.5837,
+                    4.5987,
+                    1.6566,
                     4.8
                   ],
                   "thickness_mm": 4.8,
@@ -19572,7 +19571,7 @@
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 116,
+                  "samples": 126,
                   "sampled": true,
                   "lying": true
                 },
@@ -19591,17 +19590,17 @@
                   ],
                   "supported": false,
                   "joined_sides": 0,
-                  "samples": 116,
+                  "samples": 126,
                   "sampled": true,
                   "lying": true
                 }
               ],
               "count": 82,
-              "samples_valid": 1773,
+              "samples_valid": 1788,
               "min_mm": 0.3,
               "p05_mm": 0.8836,
-              "p25_mm": 1.9808,
-              "median_mm": 2.6,
+              "p25_mm": 2.1323,
+              "median_mm": 3.42,
               "max_mm": 32.0,
               "method": "exact rays into the material from samples on every face, each to the first face it crosses that looks back along it (within 45 deg); none within a knife edge's thin depth that starts or lands on its flanks. Sampled (each item sampled: true): a face's thinnest sample; the listed items under 5 mm refined to the exact least distance to the face across (refined: true) where it runs within 45 deg of both faces' normals and nothing lies between; the field's figures are the samples'",
               "thinnest_samples": [
@@ -19894,9 +19893,9 @@
                   "xyz": [
                     7.0,
                     4.0,
-                    2.225
+                    2.325
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -19905,7 +19904,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 4.45,
+                  "depth_mm": 4.65,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
@@ -19916,9 +19915,9 @@
                   "xyz": [
                     25.0,
                     4.0,
-                    2.225
+                    2.325
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -19927,7 +19926,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 4.45,
+                  "depth_mm": 4.65,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
@@ -19938,9 +19937,9 @@
                   "xyz": [
                     7.0,
                     19.0,
-                    2.225
+                    2.325
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -19949,7 +19948,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 4.45,
+                  "depth_mm": 4.65,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
@@ -19960,9 +19959,9 @@
                   "xyz": [
                     25.0,
                     19.0,
-                    2.225
+                    2.325
                   ],
-                  "diameter_mm": 4.1,
+                  "diameter_mm": 3.8,
                   "orientation": "vertical",
                   "axis": [
                     0.0,
@@ -19971,7 +19970,7 @@
                   ],
                   "coverage_deg": 360.0,
                   "faces": [],
-                  "depth_mm": 4.45,
+                  "depth_mm": 4.65,
                   "through": true,
                   "channel": false,
                   "teardrop": false,
@@ -20067,20 +20066,20 @@
                     11.5,
                     0.0
                   ],
-                  "area_mm2": 449.077,
+                  "area_mm2": 456.523,
                   "length_mm": 32.0
                 }
               ],
               "count": 1,
-              "contact_area_mm2": 449.077,
+              "contact_area_mm2": 456.523,
               "footprint_mm": [
                 32.0,
                 23.0
               ],
               "footprint_area_mm2": 736.0,
-              "contact_ratio": 0.6102,
+              "contact_ratio": 0.6203,
               "contact_length_mm": 32.0,
-              "sharp_bottom_edges_mm": 174.131,
+              "sharp_bottom_edges_mm": 170.361,
               "holes_on_plate": 4
             },
             "knife_edges": {
@@ -20109,7 +20108,7 @@
               "count": 0,
               "angle_limit_used_deg": 45.0,
               "estimated_support_volume_mm3": 0.0,
-              "part_volume_mm3": 1773.4,
+              "part_volume_mm3": 1811.63,
               "support_to_part_ratio_pct": 0.0,
               "support_contact_mm2": 0.0,
               "support_contact_cosmetic_mm2": 0.0,
@@ -20119,22 +20118,22 @@
             "sections": {
               "items": [
                 {
-                  "location": "Rack/Rack/face 3",
+                  "location": "Rack/Rack/face 17",
                   "xyz": [
-                    4.4,
-                    7.28,
-                    1.52
+                    9.36,
+                    6.8,
+                    1.68
                   ],
-                  "thickness_mm": 3.040000019,
+                  "thickness_mm": 3.360000021,
                   "at_least": false,
                   "pitch_mm": 0.16
                 }
               ],
               "count": 1,
-              "max_thickness_mm": 3.040000019,
+              "max_thickness_mm": 3.360000021,
               "measured_up_to_mm": 12.0,
               "method": "the largest ball each part's material holds, from its voxel field (to a voxel); thicker than measured_up_to_mm reads at_least",
-              "max_cross_section_mm2": 448.05,
+              "max_cross_section_mm2": 455.42,
               "max_cross_section_z_mm": 0.08,
               "largest_section_change_mm2": 98.3
             },

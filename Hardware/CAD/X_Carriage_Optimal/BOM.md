@@ -4,7 +4,9 @@ Exact hardware list verified against [`model.py`](model.py) and [`README.md`](RE
 
 ## 1. 3D-Printed Parts (7 parts per build)
 
-**Boom-clearance retrofit, any ratio:** print one [Yoke.stl](parts/Yoke.stl) (19.44 mm print height). Reuse the Rack with its four installed inserts and all other parts. The assembled Rack sits 1.65 mm higher for a nominal 2.04 mm gap above the 2020. No new hardware is needed.
+**Loose insert retrofit, any ratio:** reprint only [Bridge.stl](parts/Bridge.stl) and [Rack.stl](parts/Rack.stl). Fit three inserts in the Bridge and four in the Rack. Reuse the Yoke, Keeper, Collet, both gears and all screws.
+
+**Separate boom-clearance retrofit:** if the Rack rubs the 2020 but the inserts are secure, print only [Yoke.stl](parts/Yoke.stl) (19.44 mm print height). This raises the Rack 1.65 mm for a nominal 2.04 mm gap.
 
 Print in **PLA or PETG** (PETG/ASA recommended if the NEMA 11 runs warm), `0.4 mm` nozzle, `0.2 mm` layers, `≥ 4` perimeters, solid hubs/teeth, **0 supports**, **Arachne / variable-width perimeters** enabled for gear & GT2 teeth.
 
@@ -18,7 +20,7 @@ Print in **PLA or PETG** (PETG/ASA recommended if the NEMA 11 runs warm), `0.4 m
 | 6 | **Wheel** *(spindle gear)* | 1 | Bottom down (`-Z`) | Pick 1 ratio | `parts/Wheel.stl` (`46T`) · `variants/ratio_1_to_1/parts/Wheel.stl` (`36T`) · `variants/ratio_overdrive/parts/Wheel.stl` (`32T`) |
 | 7 | **Pinion** *(motor gear)* | 1 | Inverted (`+Z`) | Pick matching ratio | `parts/Pinion.stl` (`26T`) · `variants/ratio_1_to_1/parts/Pinion.stl` (`36T`) · `variants/ratio_overdrive/parts/Pinion.stl` (`40T`) |
 
-- **Total printed solid PLA mass:** `59.94 g` (`46:26` reduction) · `57.72 g` (`36:36` `1:1`) · `57.82 g` (`32:40` overdrive).
+- **Total printed solid PLA mass:** `60.03 g` (`46:26` reduction) · `57.82 g` (`36:36` `1:1`) · `57.91 g` (`32:40` overdrive).
 - **Swapping ratios later:** Reprint **only `Wheel.stl` and `Pinion.stl`** (2 parts).
 
 ## 2. Fasteners (17 screws, 7 heat-set inserts, 2 hex nuts)
@@ -30,7 +32,7 @@ Print in **PLA or PETG** (PETG/ASA recommended if the NEMA 11 runs warm), `0.4 m
 | 3 | **M3 × 12 mm SHCS** | ISO 4762 Socket Head Cap | **5** | 4× GT2 belt lock (`Yoke` → `Rack`), 1× `Collet` clamp | 7.6 mm deck, 4.4 mm reach; tighten the 4 belt screws in alternating diagonals |
 | 4 | **M2.5 × 8 mm SHCS** | ISO 4762 Socket Head Cap | **4** | 4× NEMA 11 motor → `Bridge` flange | For `1:1` / overdrive, tighten before sliding `Pinion` onto the shaft |
 | 5 | **M2.5 × 12 mm SHCS** | ISO 4762 Socket Head Cap | **1** | 1× `Pinion` shaft pinch clamp | — |
-| 6 | **M3 Short Heat-Set Insert** | Brass, `Ø4.7 mm OD × 4.3 mm L` | **7** | 3× `Bridge` (`Keeper`), 4× `Rack` (belt lock) | Fits `Ø4.1 mm` printed pilot holes; set flush |
+| 6 | **Brass heat-set insert** | `M3 × 3.0 mm L × 4.5 mm OD` | **7** | 3× `Bridge` (`Keeper`), 4× `Rack` (belt lock) | Set flush in `Ø3.80 mm` pilot bores; 0.15 mm lead-in to Ø4.07 mm |
 | 7 | **M3 Hex Nut** | DIN 934 / ISO 4032 | **1** | `Collet` pinch clamp | Captive pocket |
 | 8 | **M2.5 Hex Nut** | DIN 934 / ISO 4032 | **1** | `Pinion` pinch clamp | Captive pocket |
 

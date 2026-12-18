@@ -9,7 +9,6 @@ from pathlib import Path
 
 from bd_warehouse.fastener import (
     ButtonHeadScrew,
-    HeatSetNut,
     HexNut,
     SocketHeadCapScrew,
 )
@@ -79,7 +78,8 @@ RACK_TOP = BACK_Z + 0.8
 YOKE_TOP = RACK_TOP + YOKE_DECK
 POST, SPAN, LOCK_HALF, EAR_R = 9.0, 7.5, 16, 4.0
 RACK_HOLES = tuple(product((-POST, POST), (BELT_Y - SPAN, BELT_Y + SPAN)))
-INSERT, PILOT, CLEAR = 4.3, 4.1, 3.4
+INSERT, INSERT_OD, PILOT, CLEAR = 3.0, 4.5, 3.80, 3.4
+INSERT_LEAD, KEEPER_DEPTH = 0.15, 6.4
 MPCF_H, HEX_H, HOSE, LIP = 28.0, 10.0, 6.0, 20.8
 RELEASE = WEB + MPCF_H
 M3 = "M3-0.5"
@@ -287,7 +287,12 @@ def bridge() -> Solid:
         *[stadium(x, y, 2.9) for x, y in MOTOR_HOLES],
     ]
     for x, y in TABS:
-        cuts.extend([tube(PILOT, TOP - 6.4, TOP + 1, x, y), lead(PILOT, TOP, x, y)])
+        cuts.extend(
+            [
+                tube(PILOT, TOP - KEEPER_DEPTH, TOP + 1, x, y),
+                lead(PILOT, TOP, x, y, h=INSERT_LEAD),
+            ]
+        )
     for x, z in MGN_HOLES:
         cuts.append(drop(x, -1, z, CLEAR / 2, WEB_T + 2))
         if z < MGN_Z:
@@ -403,7 +408,7 @@ def rack() -> Solid:
         base.cut(
             profile(-18, 18, CHANNEL, True),
             *holes,
-            *[lead(PILOT, RACK_TOP, x, y) for x, y in RACK_HOLES],
+            *[lead(PILOT, RACK_TOP, x, y, h=INSERT_LEAD) for x, y in RACK_HOLES],
         ).clean()
     )
 
@@ -615,20 +620,18 @@ def hardware() -> dict[str, Shape]:
     )
     add("Bellows", cup.translate((0, Y, 0)), BLUE)
 
-    insert = HeatSetNut("M3-0.5-Short")
-    for label, holes, length, head in (
-        ("Keeper", TABS, 8, CAP),
-        ("Rack", RACK_HOLES, 12, YOKE_TOP),
+    # Maximum knurl envelope with an M3 major-diameter bore, flush with each seat.
+    insert = ring(INSERT_OD, 3.0, 0, INSERT)
+    for label, holes, length, head, seat in (
+        ("Keeper", TABS, 8, CAP, TOP),
+        ("Rack", RACK_HOLES, 12, YOKE_TOP, RACK_TOP),
     ):
         bolt = SocketHeadCapScrew(M3, length)
-        nut = insert
         for i, (x, y) in enumerate(holes):
             add(f"{label} screw {i}", bolt.translate((x, y, head)), SILVER)
             add(
                 f"{label} insert {i}",
-                nut.translate(
-                    (x, y, TOP - INSERT if label == "Keeper" else RACK_TOP - INSERT)
-                ),
+                insert.translate((x, y - Y, seat - INSERT)),
                 GOLD,
             )
     for label, x, y, z, size in (

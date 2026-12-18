@@ -284,7 +284,8 @@ def compare(parts: dict[str, Shape]) -> dict[str, object]:
     current = [m.one(parts[n]) for n in m.PRINT]
     before = metrics([m.one(p) for p in previous], 108.0, 43.4, 23.72)
     now = metrics(current, 0.0, m.Y, m.MOTOR_Y)
-    assert now["solid_pla_g"] <= 60
+    # The tighter seven insert pilots retain about 0.1 g more solid PLA.
+    assert now["solid_pla_g"] <= 60.1
     changes = {key: round(100 * (1 - now[key] / before[key]), 2) for key in before}
     x, y, z = dimensions(Compound(previous))
     before = {**before, "bbox_travel_normal_vertical_mm": [y, x, z]}
@@ -401,7 +402,17 @@ def clamp_geometry(parts: dict[str, Shape]) -> dict[str, object]:
     screw_tips = [parts[f"Rack screw {i}"].bounding_box().min.Z for i in range(4)]
     assert min(screw_tips) > rack.bounding_box().min.Z
     assert m.RACK_TOP - max(screw_tips) >= m.INSERT
+    keeper_reach = [
+        m.TOP - parts[f"Keeper screw {i}"].bounding_box().min.Z
+        for i in range(len(m.TABS))
+    ]
+    assert min(keeper_reach) >= m.INSERT
+    tip_gap = m.KEEPER_DEPTH - max(keeper_reach)
+    assert tip_gap >= 0.8 - 1e-5
     return {
+        "keeper_screw_reach_mm": round(min(keeper_reach), 6),
+        "keeper_tip_clearance_mm": round(tip_gap, 6),
+        "insert_engagement_mm": m.INSERT,
         "yoke_deck_mm": m.YOKE_DECK,
         "screw_reach_mm": m.RACK_TOP - max(screw_tips),
         "screw_tip_above_rack_bottom_mm": min(screw_tips) - rack.bounding_box().min.Z,
@@ -412,7 +423,7 @@ def clamp_geometry(parts: dict[str, Shape]) -> dict[str, object]:
         "equal_force_eccentricity_mm": [round(value, 6) for value in offsets],
         "post_spacing_across_mm": 2 * m.SPAN,
         "post_spacing_along_mm": 2 * m.POST,
-        "minimum_insert_ligament_mm": min(m.EAR_R, m.SPAN - m.CHANNEL) - 2.35,
+        "minimum_insert_ligament_mm": min(m.EAR_R, m.SPAN - m.CHANNEL) - m.INSERT_OD / 2,
     }
 
 

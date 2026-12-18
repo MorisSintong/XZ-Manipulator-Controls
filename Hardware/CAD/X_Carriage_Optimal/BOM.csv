@@ -1,7 +1,7 @@
 Category,Item,Specification,Qty,Usage,Notes
-Printed,Bridge,PLA/PETG (0.4mm nozzle 0.2mm layer >=4 walls),1,Main monoblock carriage & 6804 housing,Print bottom down (-Z); shared across all 3 ratios
+Printed,Bridge,PLA/PETG (0.4mm nozzle 0.2mm layer >=4 walls),1,Main monoblock carriage & 6804 housing,Print bottom down (-Z); shared across all 3 ratios; reprint for insert retrofit
 Printed,Yoke,PLA/PETG,1,Over-boom belt saddle & hose tie eyes,Print inverted (+Z); 19.44 mm tall; only reprint for 2.04 mm boom gap on all 3 ratios
-Printed,Rack,PLA/PETG,1,Symmetric 4-post GT2 toothed clamp plate,Reuse with 4 inserts for retrofit; print bottom down (-Z); shared across all 3 ratios; use Arachne
+Printed,Rack,PLA/PETG,1,Symmetric 4-post GT2 toothed clamp plate,Print bottom down (-Z); shared across all 3 ratios; use Arachne; reprint for insert retrofit
 Printed,Keeper,PLA/PETG,1,6804 outer-race retainer ring,Print bottom down (-Z); shared across all 3 ratios
 Printed,Collet,PLA/PETG,1,Spindle axial retention pinch clamp,Print inverted (+Z); shared across all 3 ratios
 Printed,Wheel,PLA/PETG (M1.0 involute spur + AF14 spindle),1,Spindle driven gear (46T / 36T / 32T),Print bottom down (-Z); match Pinion ratio; use Arachne
@@ -11,7 +11,7 @@ Fastener,M3 x 10 mm BHCS,ISO 7380-1 Button Head Cap Screw,2,2x Upper MGN12H (Yok
 Fastener,M3 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,5,4x GT2 belt clamp (Yoke->Rack) + 1x Collet,7.6 mm deck; 4.4 mm reach; tighten 4 belt screws in alternating diagonals
 Fastener,M2.5 x 8 mm SHCS,ISO 4762 Socket Head Cap Screw,4,4x NEMA 11 flange->Bridge,For 1:1/overdrive tighten before installing Pinion
 Fastener,M2.5 x 12 mm SHCS,ISO 4762 Socket Head Cap Screw,1,1x Pinion shaft pinch clamp,Pairs with M2.5 hex nut
-Fastener,M3 Short Heat-Set Insert,Brass OD 4.7 mm x L 4.3 mm,7,3x Bridge (Keeper) + 4x Rack (belt lock),Install flush into 4.1 mm pilot bores
+Fastener,M3 Brass Heat-Set Insert,M3 × 3.0 mm L × 4.5 mm OD,7,3x Bridge (Keeper) + 4x Rack (belt lock),Set flush in Ø3.80 mm pilot bores; 0.15 mm lead-in to Ø4.07 mm; reprint only Bridge.stl and Rack.stl for loose inserts
 Fastener,M3 Hex Nut,DIN 934 / ISO 4032,1,Collet pinch clamp,Captive nut pocket
 Fastener,M2.5 Hex Nut,DIN 934 / ISO 4032,1,Pinion pinch clamp,Captive nut pocket
 COTS,Ball Bearing,6804-2RS (20 x 32 x 7 mm),2,Stacked spindle bearing pair in Bridge,Clearance fit seats; shim if needed

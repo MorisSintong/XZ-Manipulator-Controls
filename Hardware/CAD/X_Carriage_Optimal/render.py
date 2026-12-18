@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterator
 from math import atan, degrees, hypot
 from pathlib import Path
 from shutil import which
 from subprocess import run
 from tempfile import TemporaryDirectory
 
-from build123d import Axis, Compound, export_gltf
+from build123d import Axis, Color, Compound, export_gltf
 from build123d.topology.shape_core import Shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -60,6 +61,17 @@ def view(name: str, solids: list[Shape], target, eye, height: float) -> None:
         )
 
 
+def _transverse(parts: dict[str, Shape], name: str, cut: Shape) -> Iterator[Shape]:
+    part = parts[name]
+    color = Color("#FFE084") if name.startswith("Rack insert") else part.color
+    if name == "Rack":
+        # Show displaced plastic after heat setting, not two coplanar cut faces.
+        part = part.cut(*(p for k, p in parts.items() if k.startswith("Rack insert")))
+    for piece in part.intersect(cut).solids():
+        piece.color = color
+        yield piece
+
+
 def section(parts: dict[str, Shape]) -> list[Shape]:
     half = m.box(-100, 100, -80, m.Y, -80, 100)
     pieces = []
@@ -83,8 +95,7 @@ def section(parts: dict[str, Shape]) -> list[Shape]:
     for name, part in parts.items():
         if not name.startswith(("Rack", "Yoke", "GT2")):
             continue
-        for piece in part.intersect(across).solids():
-            piece.color = part.color
+        for piece in _transverse(parts, name, across):
             pieces.append(
                 piece.rotate(Axis.Z, 90).translate((-46 + m.BELT_Y, m.Y - m.POST, -10))
             )
@@ -99,11 +110,9 @@ def boom_section(parts: dict[str, Shape]) -> None:
     # upper 2020 wall in frame so the air gap is not hidden in projection.
     cut = m.box(m.POST - 1, m.POST, m.BELT_Y - 12, 12, m.MGN_Z, m.YOKE_TOP + 4)
     pieces = []
-    for name, part in parts.items():
+    for name in parts:
         if name.startswith(("Rack", "Yoke", "GT2", "2020", "MGN", "Bridge")):
-            for piece in part.intersect(cut).solids():
-                piece.color = part.color
-                pieces.append(piece)
+            pieces.extend(_transverse(parts, name, cut))
     view(
         "boom_clearance", pieces, (m.POST, m.BELT_Y / 2, m.RACK_LOW + 2), (1, 0, 0), 38
     )

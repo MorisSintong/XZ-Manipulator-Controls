@@ -6,6 +6,14 @@
 
 The bearing barrel spans Z10–26 and the motor mounts at Z14. The MGN bolts remain at Z16.46 and Z36.47. This puts the lower pair **through the barrel's height** rather than above a suspended deck. The cup lip is at Z−15.80. Set the machine's pickup datum for this new height; the lip is 26.54 mm higher than in the previous reinforced design.
 
+## Loose heat-set inserts
+
+**Reprint only [Bridge.stl](parts/Bridge.stl) and [Rack.stl](parts/Rack.stl)** for this fix, on any drive ratio. Reuse the Yoke, Keeper, Collet, Wheel, Pinion and all screws. The separate Yoke retrofit below is only for boom clearance.
+
+Set seven **M3 × 3.0 mm L × 4.5 mm OD brass heat-set inserts** flush from the top: three in the Bridge for the Keeper and four in the Rack for the belt clamp. The **Ø3.80 mm** pilots give 0.70 mm nominal diametral interference. The 0.15 mm lead-in opens to Ø4.07 mm, still smaller than the knurls. Check that the first cooled insert is secure, sits square and accepts the screw freely before fitting the others. Do not drill the pilots out to the old Ø4.1 mm size.
+
+The M3×8 Keeper screws pass through 2.4 mm of Keeper and reach 5.6 mm into the 6.4 mm blind holes, leaving **0.8 mm** tip clearance. The M3×12 belt screws reach 4.4 mm into the Rack, stopping 0.4 mm above its underside. Both sets span the full **3.0 mm** insert length. Check for displaced plastic below each insert before tightening.
+
 ## Choosing a drive
 
 Counts are **spindle Wheel : motor Pinion**. All three use module 1, the same motor and spindle locations, and the same five structural prints: Bridge, Keeper, Collet, Rack and Yoke. Swap **both gears together**. The stock list and load cases below apply to all three; the original drawings and assembly dimensions describe the reduction.
@@ -21,7 +29,7 @@ Counts are **spindle Wheel : motor Pinion**. All three use module 1, the same mo
 | Pinion to M2.5 caps (mm) | 0.223 radial | 0.500 axial | 0.500 axial |
 | Wheel to M2.5 caps at slot limit (mm, radial bound) | 0.225 | 5.443 | 7.443 |
 | Cup lip below lowest print / all other hardware (mm) | 13.2 / 13.2 | 14.2 / 14.0 | 14.2 / 14.0 |
-| Solid PLA, seven prints (g) | 59.939 | 57.724 | 57.817 |
+| Solid PLA, seven prints (g) | 60.033 | 57.818 | 57.911 |
 | Evidence | [Report](verification_report.json) · [Views](renders/) | [Report](variants/ratio_1_to_1/verification_report.json) · [Views](variants/ratio_1_to_1/renders/) | [Report](variants/ratio_overdrive/verification_report.json) · [Views](variants/ratio_overdrive/renders/) |
 
 For firmware, multiply motor steps per degree (including microstepping) by Wheel teeth / Pinion teeth to get steps per **spindle** degree. If the existing setting already includes the 46:26 reduction, multiply it by **0.565217** for 1:1 or **0.452174** for overdrive. Check rotation sign, home and travel calibration before operation.
@@ -46,7 +54,7 @@ To regenerate from this directory, run `variants/verify.py`, `variants/mesh_stud
 
 The new **Yoke** raises the entire clamp by 1.65 mm without moving the two upper MGN screws. The **Rack** underside moves from Z36.85 to Z38.50. Clearance to the imported 2020 top (Z36.460206) increases from **0.389794 to 2.039794 mm**. Thinning the Rack alone by the same amount would leave only 0.95 mm of tooth backing. The Rack top and Yoke soffit start at Z43.30, 3.33 above the specified Z39.97 block top. The Rack itself stops at X96.50, 1.50 short of the solid block envelope. The Yoke top is Z50.90. The local belt ends face teeth down and engage seven 2 mm pitches each, with a 4 mm centre gap.
 
-**Four M3 screws straddle X85.** At each end (Y87.73 and Y105.73), the bolt axes are at X77.50 and X92.50. A single ribbed rack ties each pair together under the full 6 mm belt width. Equal screw loads cancel about the belt axis: the net lever arm is 0 mm, not 7.5 mm. The plate has 2.60 mm of uninterrupted material below the tooth valleys and at least 1.65 mm outside the nominal insert OD. A 6.0 mm tongue fits a 6.4 mm channel. With both shoulders seated, the gap between the lands and tongue is 0.58 mm for a nominal 0.63 mm backing. This **0.05 mm squeeze is a fit target**, not a guaranteed pressure or a torque specification. Verify the actual belt, print dimensions and contact witness across both edges before powered travel.
+**Four M3 screws straddle X85.** At each end (Y87.73 and Y105.73), the bolt axes are at X77.50 and X92.50. A single ribbed rack ties each pair together under the full 6 mm belt width. Equal screw loads cancel about the belt axis: the net lever arm is 0 mm, not 7.5 mm. The plate has 2.60 mm of uninterrupted material below the tooth valleys and at least 1.75 mm outside the nominal insert OD. A 6.0 mm tongue fits a 6.4 mm channel. With both shoulders seated, the gap between the lands and tongue is 0.58 mm for a nominal 0.63 mm backing. This **0.05 mm squeeze is a fit target**, not a guaranteed pressure or a torque specification. Verify the actual belt, print dimensions and contact witness across both edges before powered travel.
 
 Belt tooth tips reach Z41.17; the valley floor is Z41.10. The compressed backing spans Z41.92–42.50. Its midpoint Z42.21 is **9.22 mm above** the specified Z32.99 pulley tangent, up from 7.57 mm. This midpoint is not a measured cord depth.
 
@@ -72,10 +80,10 @@ The audit intersects each unmodified STEP with X60–100, Z38.50–53.90 and the
 
 Print one of each STL as exported: PLA/PETG, 0.4 mm nozzle, 0.2 mm layers, ≥4 perimeters, solid hubs and teeth, supports off. Bridge, Wheel, Keeper and Rack print bottom down; Pinion, Collet and Yoke print inverted. Horizontal bores have 44° roofs measured from vertical. The 1.6 mm structural-wall target excludes tooth tips and edge breaks. Inspect the GT2 profile in the slicer.
 
-OrcaSlicer with the 0.4 mm / 0.2 mm PLA profiles, four walls and Arachne produced 97 layers (9.65 g) for the replacement Yoke and 24 layers (2.01 g) for the unchanged Rack. Neither G-code file had overhang-wall or support moves. The Yoke had 38 external bridge moves only at print Z19.0, across the two button-head recess roofs (longest 5.79 mm); inspect those short bridges before fitting. The Rack had no external bridges. These estimates use the slicer profile, not the solid PLA assumption used for mass and FEM.
+OrcaSlicer with the 0.4 mm / 0.2 mm PLA profiles, four walls and Arachne produced 152 layers (19.73 g) for the Bridge and 24 layers (2.06 g) for the Rack. Neither had external bridge or support moves. The only overhang-wall moves were 32 short segments on the Bridge at print Z9 and Z29 (longest 0.019 mm), away from the inserts. The unchanged Yoke had 97 layers (9.65 g) and 38 external bridge moves at Z19.0 across the two button-head recess roofs (longest 5.79 mm); inspect those short bridges before fitting. These estimates use the slicer profile, not the solid PLA assumption used for mass and FEM.
 
 - MGN12H on MGN12 and 2020, 6 mm GT2. Lower pair **M3×8 socket heads** (3.6 mm grip, 4.4 mm thread). Upper pair **M3×10 ISO 7380-1 button heads** in recessed Yoke seats (6.4 mm grip, 3.6 mm thread). Four **M3×12** belt screws through the unchanged 7.6 mm Yoke deck reach 4.4 mm into the Rack, ending 0.40 mm above its underside. Check actual tips for protrusion.
-- Two 6804-2RS (20 × 32 × 7); three M3×8 Keeper screws. Seven M3 short inserts total, Ø4.7 × 4.3 long in Ø4.1 pilots.
+- Two 6804-2RS (20 × 32 × 7); three M3×8 Keeper screws. Seven [M3 brass heat-set inserts](#loose-heat-set-inserts), 3.0 mm long × 4.5 mm OD in Ø3.80 mm pilots.
 - NEMA 11 (28 square, 34 long, Ø5 × 15 shaft, Ø22 × 2 pilot, 23 square pitch), four M2.5×8. M2.5×12 + nut for Pinion, M3×12 + nut for Collet. Socket heads except for the two upper MGN screws.
 - MPCF 06-01, Festo VASB-15-1/8-PUR-B 1395671, Ø6 PU tube, loose loop tie. Stock parts in the STEP are dimensional stand-ins.
 
@@ -96,18 +104,18 @@ Two splayed webs and a central rib carry the bearing wall into the MGN contact p
 |---|---:|---:|---:|---:|---:|
 | Bridge, original | 31,193 / 16,600 | 9.425 | 3.71 | 0.77928 | 14.169 |
 | Bridge, reinforced | 51,146 / 26,972 | 5.760 | 6.08 | 0.10952 | 1.692 |
-| **Bridge, inline** | 31,594 / 15,684 | 3.6043 | 9.711 | **0.04518** | 0.826 |
+| **Bridge, inline** | 31,401 / 15,576 | 3.6011 | 9.719 | **0.04478** | 0.817 |
 | Yoke, original | 21,796 / 12,118 | 14.859 | 2.36 | 0.11131 | — |
 | Yoke, reinforced | 31,263 / 18,347 | 10.765 | 3.25 | 0.06118 | — |
 | Yoke, prior one-sided | 38,329 / 22,833 | 8.2776 | 4.228 | 0.06016 | — |
 | **Yoke, raised** | 40,104 / 22,165 | 8.7366 | 4.006 | **0.07774** | — |
-| **Rack, four posts** | 24,264 / 12,938 | 7.5562 | 4.632 | **0.01811** | — |
+| **Rack, four posts** | 24,830 / 13,297 | 7.3662 | 4.751 | **0.01913** | — |
 
-Both meshes meet the 80 µm and SF 4 screening limits for all three parts. The raised Yoke uses an 8.2 mm heel, wider shoulders and a Keeper driver relief. Its volume is 11,041.84 mm³. With both belt ends pulling in opposition the Yoke reaches 7.674 µm (SF 14.093) and Rack 18.115 µm (SF 4.675). Single-end loading governs Yoke stiffness and strength. Coarse-to-fine displacement changes (Bridge, Yoke, Rack) were +2.24%, +0.41%, +3.96%; peak stress changes +2.38%, +35.91%, −0.47%. The larger of extrapolated nodal and raw integration-point stress controls. **The Yoke’s SF 4.006 is marginal and the peak stress is mesh sensitive.** Do not treat this screening result as a printed strength rating.
+The table shows the fine mesh. Both meshes meet the 80 µm and SF 4 screening limits for all three parts. The raised Yoke uses an 8.2 mm heel, wider shoulders and a Keeper driver relief. Its volume is 11,041.84 mm³. With both belt ends pulling in opposition the Yoke reaches 7.674 µm (SF 14.093) and Rack 19.133 µm (SF 4.805). Single-end loading governs Yoke stiffness and strength. Coarse-to-fine displacement changes (Bridge, Yoke, Rack) were +2.21%, +0.41%, +5.39%; peak stress changes +2.56%, +35.91%, −12.68%. The larger of extrapolated nodal and raw integration-point stress controls. **The Yoke’s SF 4.006 is marginal and the peak stress is mesh sensitive.** The Rack's lowest coarse-mesh SF was 4.149. Do not treat these screening results as printed strength ratings.
 
 CalculiX 2.23 uses solid isotropic PLA (3,000 MPa modulus, ν = 0.35, 35 MPa yield). The Bridge is fixed where its rear face contacts the 45.4 × 27 mm block. Loads are 15 N down on the shoulder, ±10 N along travel on the bearing wall and 3 N down on the motor flange. The Yoke is fixed on its rounded Bridge contact; 40 N acts on each active 6 × 14 mm end separately and then on both ends in opposition, not across the centre gap.
 
-Rack pilots are fixed over the insert depth. A screening reaction of 40 N total acts on the backing lands; 40 N shear on seven active flanks adds 12.195 N separation per loaded end. Cases are +Y, −Y and both opposed together. The applied transverse prying moment is numerically zero; opposed loads give 32.113 and 32.277 N support reactions. Against a rigid tongue, 16 land sections retain at least **36.198 µm** of the nominal 50 µm squeeze. Maximum edge mismatch was 0.0371 µm; edge-to-centre bow reached 5.503 µm. These results support no edge lift under the stated tractions, **not perfectly uniform pressure**. Belt stiffness, fastener preload, creep and coupled contact need physical verification.
+The Rack model fixes the Ø3.80 mm pilot walls only within the 3.0 mm insert depth (Z40.30–43.30). A screening reaction of 40 N total acts on the backing lands; 40 N shear on seven active flanks adds 12.195 N separation per loaded end. Cases are +Y, −Y and both opposed together. The applied transverse prying moment is numerically zero; opposed loads give 32.098 and 32.293 N support reactions. Against a rigid tongue, all 16 land sections retain at least **35.108 µm** of the nominal 50 µm squeeze. Maximum edge mismatch was 0.0630 µm; cross-width variation reached 5.643 µm. These results show no edge lift under the stated tractions but do not establish insert pull-out strength or uniform pressure. Verify insert retention, belt stiffness, fastener preload and creep on the printed parts.
 
 For PETG with the same Poisson ratio, multiply displacement and tilt by 3,000 divided by the printed modulus in MPa. Scale the safety factor by the printed yield strength divided by 35 MPa. These are estimates, not material qualification: verify printed stiffness, interlayer strength, bolt/clamp slip and creep under sustained belt load before operation.
 
@@ -120,15 +128,15 @@ The report includes the real boom, rail and C-block envelope at nominal (exclude
 | Metric | Legacy | Reinforced | Inline |
 |---|---:|---:|---:|
 | Installed prints | 10 | 7 | 7 |
-| Solid PLA mass | 80.961 g | 78.863 g | **59.939 g** |
-| Printed CG from face | 22.122 mm | 10.992 mm | 13.848 mm |
+| Solid PLA mass | 80.961 g | 78.863 g | **60.033 g** |
+| Printed CG from face | 22.122 mm | 10.992 mm | 13.828 mm |
 | Travel × outward × vertical (mm) | 62.48 × 97.20 × 91.41 | 83.10 × 79.27 × 76.59 | 78.36 × 89.20 × 53.50 |
 | Spindle from face | 43.4 mm | 25.8 mm | 29.0 mm |
 | Motor from face | 23.72 mm | 20.4 mm | 22.8 mm |
 | Cup lip below lowest print | — | 13.2 mm | 13.2 mm |
 | Clamp sweep to Bridge | — | 0.363 mm | 4.953 mm |
 
-The inline design saves 18.924 g over the reinforced one, at the cost of 3.2 mm more spindle offset to clear the Yoke and screw heads. The radius bound of 20.447 mm includes the clamp lug and fasteners. Clearance is 1.350 mm to the Yoke, 1.200 mm to Keeper screws and at least **1.053 mm** to the motor including the full slot allowance. Both motor slot endpoints were tested against Bridge and Keeper. All 18 staged tool paths and both lower bolt loading envelopes are clear.
+The tighter pilots retain 0.094 g more solid PLA, bringing the reduction to 60.033 g against a 60.1 g limit. The inline design saves 18.830 g over the reinforced one, at the cost of 3.2 mm more spindle offset to clear the Yoke and screw heads. The radius bound of 20.447 mm includes the clamp lug and fasteners. Clearance is 1.350 mm to the Yoke, 1.200 mm to Keeper screws and at least **1.053 mm** to the motor including the full slot allowance. Both motor slot endpoints were tested against Bridge and Keeper. All 18 staged tool paths and both lower bolt loading envelopes are clear.
 
 All seven printed solids round-trip through STEP with watertight STL meshes and no measured surface exceeding 45° unsupported. The assembly has 53 solids, 1,378 pairs, seven intentional knurl fits and zero other overlap. All seven nominal/endpoint reference checks returned 0 mm³. The audit rejects a Rack-to-imported-boom gap below 2.00 mm.
 
