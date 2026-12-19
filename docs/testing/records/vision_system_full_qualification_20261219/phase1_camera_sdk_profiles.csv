@@ -1,0 +1,7 @@
+profile_id,label,width,height,offset_x,offset_y,pixel_format,payload_mb,exposure_us,gain_db,resulting_fps,measured_fps,dt_p50_ms,dt_p99_ms,capture_decode_ms,frames_captured,dropped_frames,lost_packets,mean_brightness,std_brightness,sat_pct,laplacian_sharpness
+M1_5MP_BayerGR8,Full 5 MP BayerGR8,2592,1944,0,0,BayerGR8,5.039,10000.0,0.0,7.44,7.44,134.0,135.0,135.59,15,0,0,28.6,33.4,1.51,52.88
+M2_5MP_BGR8,Full 5 MP BGR8Packed,2592,1944,0,0,BGR8Packed,15.117,10000.0,0.0,2.48,2.48,402.0,403.94,401.19,8,0,0,28.21,33.65,1.51,207.75
+M3_Decim2x2,Decimation 2x2 (1296x972),1296,972,0,0,BayerGR8,1.26,8000.0,0.0,29.77,29.74,34.0,35.54,34.18,25,0,0,23.44,31.3,0.93,49.15
+M4_ROI_1280x960,Center ROI 1280x960,1280,960,656,492,BayerGR8,1.229,8000.0,0.0,30.52,30.5,33.0,34.77,33.28,25,0,0,25.06,5.25,0.0,61.6
+M5_Bin2_720p,Binning 2x2 + 1280x720,1280,720,0,126,BayerGR8,0.922,8000.0,0.0,40.03,39.8,25.0,29.08,25.73,25,0,0,89.71,40.57,3.68,231.16
+M6_Prod_Bin2x2,Production Binning 2x2 (Full FOV),1296,972,0,0,BayerGR8,1.26,8000.0,0.0,29.77,29.68,33.0,37.88,34.35,30,0,0,81.97,40.33,3.15,194.34

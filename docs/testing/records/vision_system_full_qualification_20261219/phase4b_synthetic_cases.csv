@@ -1,0 +1,7 @@
+image,detected,class_id,class_name,conf_pct,angle_deg,koreksi_cw_deg,status_qc
+tc01_elco_benar_0deg.png,1,0,Bukan_Kapasitor,80.98,0.0,0.0,BUKAN ELCO (REJECT)
+tc02_elco_salah_45deg.png,1,2,Kapasitor_Orientasi_Salah,63.94,45.37,134.63,SALAH (PERLU REORIENTASI)
+tc03_elco_salah_90deg.png,1,2,Kapasitor_Orientasi_Salah,68.52,88.52,91.48,SALAH (PERLU REORIENTASI)
+tc04_elco_salah_180deg.png,1,1,Kapasitor_Elco_Orientas_Benar,48.92,178.49,1.51,BENAR (SESUAI REFERENSI)
+tc05_elco_salah_270deg.png,1,2,Kapasitor_Orientasi_Salah,75.87,104.9,75.1,SALAH (PERLU REORIENTASI)
+tc06_bukan_elco_reject.png,1,0,Bukan_Kapasitor,55.02,0.0,0.0,BUKAN ELCO (REJECT)
