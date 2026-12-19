@@ -15,6 +15,7 @@ import argparse
 import atexit
 import ctypes
 import importlib
+import json
 import logging
 import math
 import os
@@ -417,6 +418,8 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         height: int | None = None,
         offset_x: int | None = None,
         offset_y: int | None = None,
+        binning_x: int | None = None,
+        binning_y: int | None = None,
         fps: float | None = None,
         exposure_us: float | None = None,
         gain_db: float | None = None,
@@ -431,6 +434,10 @@ class HikrobotMVSCameraSource(BaseCameraSource):
             raise ValueError(f"offset_x harus >= 0, diterima: {offset_x}")
         if offset_y is not None and offset_y < 0:
             raise ValueError(f"offset_y harus >= 0, diterima: {offset_y}")
+        if binning_x is not None and (isinstance(binning_x, bool) or binning_x < 1):
+            raise ValueError(f"binning_x harus integer >= 1, diterima: {binning_x!r}")
+        if binning_y is not None and (isinstance(binning_y, bool) or binning_y < 1):
+            raise ValueError(f"binning_y harus integer >= 1, diterima: {binning_y!r}")
         if (
             grab_strategy is not None
             and grab_strategy.strip().lower() not in _GRAB_STRATEGIES
@@ -472,6 +479,8 @@ class HikrobotMVSCameraSource(BaseCameraSource):
                 height=height,
                 offset_x=offset_x,
                 offset_y=offset_y,
+                binning_x=binning_x,
+                binning_y=binning_y,
                 fps=fps,
                 exposure_us=exposure_us,
                 gain_db=gain_db,
@@ -518,6 +527,8 @@ class HikrobotMVSCameraSource(BaseCameraSource):
         height: int | None,
         offset_x: int | None,
         offset_y: int | None,
+        binning_x: int | None,
+        binning_y: int | None,
         fps: float | None,
         exposure_us: float | None,
         gain_db: float | None,
@@ -654,12 +665,34 @@ class HikrobotMVSCameraSource(BaseCameraSource):
                 if self._try_set_enum_by_string("PixelFormat", fmt):
                     break
 
-        # Sesuai panduan GenICam/MVS, reset OffsetX/OffsetY ke 0 sebelum mengubah Width/Height,
-        # lalu terapkan OffsetX/OffsetY target setelah dimensi ROI baru disetel.
-        if width is not None or offset_x is not None:
+        # Sesuai panduan GenICam/MVS, reset OffsetX/OffsetY ke 0 sebelum mengubah binning
+        # atau Width/Height, lalu terapkan OffsetX/OffsetY target setelah dimensi ROI baru disetel.
+        if (
+            binning_x is not None
+            or binning_y is not None
+            or width is not None
+            or offset_x is not None
+        ):
             self._check_set(cam.MV_CC_SetIntValue("OffsetX", 0), "OffsetX", 0)
-        if height is not None or offset_y is not None:
+        if (
+            binning_x is not None
+            or binning_y is not None
+            or height is not None
+            or offset_y is not None
+        ):
             self._check_set(cam.MV_CC_SetIntValue("OffsetY", 0), "OffsetY", 0)
+        if binning_x is not None:
+            self._check_set(
+                cam.MV_CC_SetEnumValue("BinningHorizontal", int(binning_x)),
+                "BinningHorizontal",
+                int(binning_x),
+            )
+        if binning_y is not None:
+            self._check_set(
+                cam.MV_CC_SetEnumValue("BinningVertical", int(binning_y)),
+                "BinningVertical",
+                int(binning_y),
+            )
         if width is not None:
             self._check_set(
                 cam.MV_CC_SetIntValue("Width", int(width)), "Width", int(width)
@@ -972,7 +1005,11 @@ class HikrobotMVSCameraSource(BaseCameraSource):
             float_cls = getattr(header_mod, "MVCC_FLOATVALUE", None)
             get_float = getattr(self._cam, "MV_CC_GetFloatValue", None)
             if float_cls is not None and get_float is not None:
-                for node in ("AcquisitionResultingFrameRate", "AcquisitionFrameRate"):
+                for node in (
+                    "ResultingFrameRate",
+                    "AcquisitionResultingFrameRate",
+                    "AcquisitionFrameRate",
+                ):
                     try:
                         st_val = float_cls()
                         ctypes.memset(ctypes.byref(st_val), 0, ctypes.sizeof(st_val))
@@ -1011,6 +1048,8 @@ def create_camera_source(
     height: int | None = None,
     offset_x: int | None = None,
     offset_y: int | None = None,
+    binning_x: int | None = None,
+    binning_y: int | None = None,
     fps: float | None = None,
     exposure_us: float | None = None,
     gain_db: float | None = None,
@@ -1038,6 +1077,8 @@ def create_camera_source(
             height=height,
             offset_x=offset_x,
             offset_y=offset_y,
+            binning_x=binning_x,
+            binning_y=binning_y,
             fps=fps,
             exposure_us=exposure_us,
             gain_db=gain_db,
@@ -1063,6 +1104,8 @@ def create_camera_source(
                 height=height,
                 offset_x=offset_x,
                 offset_y=offset_y,
+                binning_x=binning_x,
+                binning_y=binning_y,
                 fps=fps,
                 exposure_us=exposure_us,
                 gain_db=gain_db,
@@ -1092,6 +1135,8 @@ def create_camera_source(
                 height=height,
                 offset_x=offset_x,
                 offset_y=offset_y,
+                binning_x=binning_x,
+                binning_y=binning_y,
                 fps=fps,
                 exposure_us=exposure_us,
                 gain_db=gain_db,
@@ -1166,6 +1211,24 @@ def add_camera_args(
         help="OffsetY ROI hardware kamera SDK dalam piksel (opsional)",
     )
     parser.add_argument(
+        "--binning-x",
+        type=int,
+        default=None,
+        help="Faktor hardware BinningHorizontal kamera SDK, mis. 1/2/4 (opsional)",
+    )
+    parser.add_argument(
+        "--binning-y",
+        type=int,
+        default=None,
+        help="Faktor hardware BinningVertical kamera SDK, mis. 1/2/4 (opsional)",
+    )
+    parser.add_argument(
+        "--camera-config",
+        type=str,
+        default=None,
+        help="Path file preset JSON konfigurasi kamera SDK (mis. VisionSystem/camera_config.json)",
+    )
+    parser.add_argument(
         "--exposure",
         type=float,
         default=None,
@@ -1210,25 +1273,63 @@ def add_camera_args(
     )
 
 
+def load_camera_config(config_path: str | Path) -> dict[str, Any]:
+    """Muat preset parameter kamera SDK dari file JSON."""
+    path = Path(config_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"File konfigurasi kamera tidak ditemukan: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Format JSON konfigurasi kamera harus berupa object: {path}")
+    return data
+
+
+def _resolve_camera_params(args: argparse.Namespace) -> dict[str, Any]:
+    """Gabungkan file --camera-config (default) dengan argumen CLI (override)."""
+    cfg: dict[str, Any] = {}
+    cfg_path = getattr(args, "camera_config", None)
+    if cfg_path and str(cfg_path).strip().lower() != "none":
+        cfg = load_camera_config(cfg_path)
+
+    def _pick(arg_name: str, cfg_key: str, default: Any = None) -> Any:
+        val = getattr(args, arg_name, None)
+        if val is not None:
+            return val
+        return cfg.get(cfg_key, default)
+
+    source = getattr(args, "source", "0")
+    backend = getattr(args, "camera_backend", "auto")
+    if backend == "auto" and cfg.get("camera_backend") and str(source).isdigit():
+        backend = str(cfg["camera_backend"])
+
+    grab_strategy = getattr(args, "grab_strategy", None)
+    if grab_strategy is None:
+        grab_strategy = cfg.get("grab_strategy", "latest")
+
+    return {
+        "backend": backend,
+        "source": source,
+        "serial_number": _pick("camera_serial", "camera_serial"),
+        "width": _pick("width", "width"),
+        "height": _pick("height", "height"),
+        "offset_x": _pick("offset_x", "offset_x"),
+        "offset_y": _pick("offset_y", "offset_y"),
+        "binning_x": _pick("binning_x", "binning_x"),
+        "binning_y": _pick("binning_y", "binning_y"),
+        "fps": _pick("fps", "fps"),
+        "exposure_us": _pick("exposure", "exposure_us"),
+        "gain_db": _pick("gain", "gain_db"),
+        "pixel_format": _pick("pixel_format", "pixel_format"),
+        "grab_strategy": grab_strategy,
+        "balance_white_auto": _pick("wb_auto", "balance_white_auto"),
+        "user_set": _pick("user_set", "user_set"),
+        "sdk_path": _pick("sdk_path", "sdk_path"),
+    }
+
+
 def create_camera_from_args(args: argparse.Namespace) -> BaseCameraSource:
     """Bangun BaseCameraSource dari Namespace argparse yang didaftarkan oleh add_camera_args."""
-    return create_camera_source(
-        backend=getattr(args, "camera_backend", "auto"),
-        source=getattr(args, "source", "0"),
-        serial_number=getattr(args, "camera_serial", None),
-        width=getattr(args, "width", None),
-        height=getattr(args, "height", None),
-        offset_x=getattr(args, "offset_x", None),
-        offset_y=getattr(args, "offset_y", None),
-        fps=getattr(args, "fps", None),
-        exposure_us=getattr(args, "exposure", None),
-        gain_db=getattr(args, "gain", None),
-        pixel_format=getattr(args, "pixel_format", None),
-        grab_strategy=getattr(args, "grab_strategy", "latest"),
-        balance_white_auto=getattr(args, "wb_auto", None),
-        user_set=getattr(args, "user_set", None),
-        sdk_path=getattr(args, "sdk_path", None),
-    )
+    return create_camera_source(**_resolve_camera_params(args))
 
 
 def print_available_cameras(sdk_path: str | None = None) -> None:

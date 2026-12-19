@@ -358,6 +358,35 @@ class TestContinuousAngle(unittest.TestCase):
                 f"Dark-on-dark capacitor failed at {target_angle}°: got {measured}° (err={err:.2f}°)",
             )
 
+    def test_tight_vertical_dark_roi_and_padded_extract_no_flip(self):
+        """
+        Tight vertical YOLO bbox on dark capacitor over dark belt (border touch ~0.58)
+        must stay on BG_DIFF (not flip 180 deg via inverted Otsu BINARY), and
+        extract_padded_roi must preserve clean background margin.
+        """
+        from utils.angle_calculator import analisis_sudut_kontur, extract_padded_roi
+
+        frame = np.full((320, 240, 3), 75, dtype=np.uint8)
+        # Vertical black capacitor centered at x=120, body y=50..160 (width 56), bright leads y=160..255
+        cv2.rectangle(frame, (92, 50), (148, 160), (16, 16, 18), -1)
+        cv2.line(frame, (112, 160), (112, 255), (210, 212, 215), 2)
+        cv2.line(frame, (128, 160), (128, 250), (210, 212, 215), 2)
+
+        bbox = (90, 48, 150, 258)
+        tight_roi = frame[bbox[1] : bbox[3], bbox[0] : bbox[2]]
+        d_tight = analisis_sudut_kontur(tight_roi)
+        err_tight = abs(((d_tight["angle_deg"] - 0.0 + 180.0) % 360.0) - 180.0)
+        self.assertEqual(d_tight["mask_name"], "BG_DIFF")
+        self.assertLessEqual(err_tight, 2.5, f"Tight vertical ROI flipped: {d_tight}")
+
+        padded_roi = extract_padded_roi(frame, bbox, min_pad=8)
+        self.assertGreater(padded_roi.shape[0], tight_roi.shape[0])
+        self.assertGreater(padded_roi.shape[1], tight_roi.shape[1])
+        d_pad = analisis_sudut_kontur(padded_roi)
+        err_pad = abs(((d_pad["angle_deg"] - 0.0 + 180.0) % 360.0) - 180.0)
+        self.assertEqual(d_pad["mask_name"], "BG_DIFF")
+        self.assertLessEqual(err_pad, 2.5, f"Padded vertical ROI error too high: {d_pad}")
+
 
 # =============================================================================
 # TEST 2: UART Protocol Serialization & CRC16
@@ -1720,6 +1749,89 @@ class TestCameraSource(unittest.TestCase):
             self.assertAlmostEqual(cam_default.get_fps(default=24.0), 24.0, places=3)
         finally:
             cam_default.release()
+
+    def test_binning_config_order_and_validation(self):
+        """Hardware binning resets ROI offsets first, applies BinningHorizontal/Vertical before Width/Height."""
+        lifecycle, _, _ = self._install_mock_mvs_modules([])
+        cam = create_camera_source(
+            backend="sdk",
+            binning_x=2,
+            binning_y=2,
+            width=1280,
+            height=960,
+        )
+        try:
+            ops = lifecycle["config_ops"]
+            self.assertIn(("enum_int", "BinningHorizontal", 2), ops)
+            self.assertIn(("enum_int", "BinningVertical", 2), ops)
+            self.assertLess(
+                ops.index(("int", "OffsetX", 0)),
+                ops.index(("enum_int", "BinningHorizontal", 2)),
+            )
+            self.assertLess(
+                ops.index(("enum_int", "BinningHorizontal", 2)),
+                ops.index(("int", "Width", 1280)),
+            )
+            self.assertLess(
+                ops.index(("enum_int", "BinningVertical", 2)),
+                ops.index(("int", "Height", 960)),
+            )
+        finally:
+            cam.release()
+
+        for bad in (0, -2, True):
+            with self.assertRaises(ValueError):
+                create_camera_source(backend="sdk", binning_x=bad)
+
+    def test_camera_config_json_load_and_cli_override(self):
+        """JSON camera_config preset applies SDK defaults while explicit CLI args override them."""
+        import argparse
+        import json
+        import tempfile
+
+        from utils.camera_source import (
+            add_camera_args,
+            create_camera_from_args,
+            load_camera_config,
+        )
+
+        lifecycle, _, _ = self._install_mock_mvs_modules([])
+        cfg_data = {
+            "camera_backend": "sdk",
+            "pixel_format": "BayerGR8",
+            "binning_x": 2,
+            "binning_y": 2,
+            "exposure_us": 8000.0,
+            "gain_db": 0.0,
+            "fps": 60.0,
+            "balance_white_auto": "Once",
+            "grab_strategy": "latest",
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = Path(tmpdir) / "camera_config.json"
+            cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
+
+            loaded = load_camera_config(cfg_path)
+            self.assertEqual(loaded["binning_x"], 2)
+            self.assertEqual(loaded["exposure_us"], 8000.0)
+
+            parser = argparse.ArgumentParser()
+            add_camera_args(parser, default_backend="auto", include_source=True)
+            args = parser.parse_args(
+                ["--camera-config", str(cfg_path), "--exposure", "12000"]
+            )
+            cam = create_camera_from_args(args)
+            try:
+                ops = lifecycle["config_ops"]
+                self.assertIn(("enum_int", "BinningHorizontal", 2), ops)
+                self.assertIn(("enum_int", "BinningVertical", 2), ops)
+                # Explicit CLI --exposure 12000 must override JSON 8000.0
+                self.assertIn(("float", "ExposureTime", 12000.0), ops)
+                self.assertNotIn(("float", "ExposureTime", 8000.0), ops)
+                self.assertIn(("float", "Gain", 0.0), ops)
+                self.assertIn(("enum_str", "BalanceWhiteAuto", "Once"), ops)
+            finally:
+                cam.release()
 
 
 # =============================================================================

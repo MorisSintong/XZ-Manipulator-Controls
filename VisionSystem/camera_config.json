@@ -1,0 +1,28 @@
+{
+  "profile_name": "MV-CE050-30UC High-FPS Balanced (Hardware Binning 2x2)",
+  "camera_model": "MV-CE050-30UC",
+  "camera_backend": "sdk",
+  "camera_serial": null,
+  "pixel_format": "BayerGR8",
+  "binning_x": 2,
+  "binning_y": 2,
+  "width": null,
+  "height": null,
+  "offset_x": null,
+  "offset_y": null,
+  "exposure_us": 8000.0,
+  "gain_db": 0.0,
+  "fps": 60.0,
+  "balance_white_auto": "Once",
+  "grab_strategy": "latest",
+  "user_set": null,
+  "hardware_notes": {
+    "tested_serial": "00DA4430036",
+    "effective_resolution": "1296x972 (100% full FOV via 2x2 hardware pixel binning)",
+    "baseline_5mp_fps": 7.44,
+    "optimized_fps_usb2_link": 29.77,
+    "mvs_feature_file": "mv_ce050_30uc_high_fps.mfs",
+    "camera_flash_userset": "UserSet1",
+    "usb3_note": "Saat terhubung ke port/kabel USB 3.0 SuperSpeed (~380 MB/s), profil ini otomatis naik melampaui 30 FPS (target fps=60.0), atau ubah binning_x=1, binning_y=1 untuk 5 MP penuh @ ~31 FPS."
+  }
+}

@@ -34,6 +34,9 @@ if not defined PYTHON_CMD (
     exit /b 1
 )
 
-%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 --uart-port AUTO
+set "CAM_CFG_ARG="
+if exist "camera_config.json" if /i not "%CAM_BACKEND%"=="opencv" set "CAM_CFG_ARG=--camera-config camera_config.json"
+
+%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 %CAM_CFG_ARG% --uart-port AUTO
 echo.
 pause

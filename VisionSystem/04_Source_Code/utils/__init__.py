@@ -4,6 +4,7 @@ from .angle_calculator import (
     analisis_sudut_kontur,
     circular_median_deg,
     evaluasi_qc_dan_servo,
+    extract_padded_roi,
     gambar_anotasi,
     hitung_koreksi_terpendek,
     hitung_sudut_kontur,
@@ -20,6 +21,7 @@ from .camera_source import (
     create_camera_source,
     is_live_camera_source,
     list_hikrobot_devices,
+    load_camera_config,
     print_available_cameras,
 )
 from .conveyor_tracker import ConveyorTracker
@@ -53,12 +55,14 @@ __all__ = [
     "encode_detection_packet",
     "encode_heartbeat_packet",
     "evaluasi_qc_dan_servo",
+    "extract_padded_roi",
     "format_ascii_debug",
     "gambar_anotasi",
     "hitung_koreksi_terpendek",
     "hitung_sudut_kontur",
     "is_live_camera_source",
     "list_hikrobot_devices",
+    "load_camera_config",
     "normalisasi_sudut_360",
     "print_available_cameras",
 ]

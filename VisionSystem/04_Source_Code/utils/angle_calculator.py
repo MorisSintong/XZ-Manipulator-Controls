@@ -230,6 +230,30 @@ def _filter_small_components(mask: np.ndarray, min_area: int) -> np.ndarray:
     return keep[labels]
 
 
+def extract_padded_roi(
+    frame: np.ndarray,
+    bbox: tuple[int, int, int, int],
+    *,
+    min_pad: int = 8,
+    pad_ratio: float = 0.06,
+) -> np.ndarray:
+    """
+    Potong ROI dari frame dengan margin latar kecil di sekeliling bounding box YOLO.
+
+    Margin 8 px+ memastikan tepi ROI berisi sabuk konveyor murni sehingga
+    `_fit_robust_border_diff` (BG_DIFF) tidak terganggu oleh bodi kapasitor yang
+    menempel ketat pada 3 sisi bounding box vertikal/horizontal.
+    """
+    fh, fw = frame.shape[:2]
+    x1, y1, x2, y2 = bbox
+    pad = max(min_pad, round(pad_ratio * min(max(x2 - x1, 1), max(y2 - y1, 1))))
+    px1 = max(0, x1 - pad)
+    py1 = max(0, y1 - pad)
+    px2 = min(fw, x2 + pad)
+    py2 = min(fh, y2 + pad)
+    return frame[py1:py2, px1:px2]
+
+
 def _border_touch_fraction(mask: np.ndarray) -> float:
     border = np.concatenate((mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]))
     return float(np.count_nonzero(border)) / max(border.size, 1)
@@ -330,7 +354,7 @@ def analisis_sudut_kontur(
     mask_name = "NONE"
     debug_masks: dict[str, np.ndarray] = {"BG_DIFF": bg_mask} if collect_debug else {}
 
-    if 0.015 <= bg_fg <= 0.85 and bg_border_frac < 0.55:
+    if 0.015 <= bg_fg <= 0.85 and bg_border_frac < 0.72:
         mask = bg_mask
         mask_name = "BG_DIFF"
         if collect_debug:

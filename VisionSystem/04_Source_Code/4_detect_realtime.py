@@ -17,6 +17,7 @@
 import argparse
 import io
 import sys
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -25,12 +26,20 @@ if sys.stdout.encoding != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 import cv2
+import torch
 from ultralytics import YOLO
 
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 
-from utils.angle_calculator import evaluasi_qc_dan_servo, gambar_anotasi
-from utils.camera_source import create_camera_source, list_hikrobot_devices
+from utils.angle_calculator import (
+    evaluasi_qc_dan_servo,
+    extract_padded_roi,
+    gambar_anotasi,
+)
+from utils.camera_source import (
+    create_camera_from_args,
+    list_hikrobot_devices,
+)
 from utils.conveyor_tracker import ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import (
@@ -39,7 +48,248 @@ from utils.uart_protocol import (
 )
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
+DEFAULT_CAMERA_CONFIG = ROOT_DIR / "camera_config.json"
 MAX_CONSECUTIVE_TIMEOUTS = 10
+PREVIEW_MAX_W = 960
+PREVIEW_MAX_H = 720
+
+
+def _letterbox_fast(im, imgsz: int = 640, stride: int = 32):
+    """Letterbox cepat identik dengan Ultralytics LetterBox (tanpa padding bila rasio pas)."""
+    h, w = im.shape[:2]
+    r = min(imgsz / h, imgsz / w)
+    nw, nh = round(w * r), round(h * r)
+    dw = ((nw + stride - 1) // stride) * stride - nw
+    dh = ((nh + stride - 1) // stride) * stride - nh
+    resized = (
+        cv2.resize(im, (nw, nh), interpolation=cv2.INTER_LINEAR)
+        if (w, h) != (nw, nh)
+        else im
+    )
+    if dw == 0 and dh == 0:
+        return resized
+    top = dh // 2
+    bottom = dh - top
+    left = dw // 2
+    right = dw - left
+    return cv2.copyMakeBorder(
+        resized,
+        top,
+        bottom,
+        left,
+        right,
+        cv2.BORDER_CONSTANT,
+        value=(114, 114, 114),
+    )
+
+
+class _FastYOLODetector:
+    """Wrapper inferensi YOLO dengan FP32 CUDA Graph (presisi bit-identik, bebas overhead WDDM)."""
+
+    def __init__(self, model: YOLO, imgsz: int = 640):
+        self.model = model
+        self.imgsz = int(imgsz)
+        self.using_cuda_graph = False
+        self._disabled = not torch.cuda.is_available()
+        self._nn_mod = None
+        self._stride = 32
+        self._is_end2end = False
+        self._nms_mod = None
+        self._ops_mod = None
+        self._graph = None
+        self._shape = None
+        self._pinned_host = None
+        self._static_u8 = None
+        self._static_in = None
+        self._static_out = None
+
+    def _init_cuda_graph(self, frame, conf: float, iou: float) -> bool:
+        try:
+            from ultralytics.utils import nms, ops
+
+            self.model.predict(
+                frame,
+                device=0,
+                imgsz=self.imgsz,
+                conf=conf,
+                iou=iou,
+                verbose=False,
+            )
+            ab = getattr(getattr(self.model, "predictor", None), "model", None)
+            if ab is None:
+                return False
+            nn_mod = getattr(getattr(ab, "backend", None), "model", None)
+            if nn_mod is None or not isinstance(nn_mod, torch.nn.Module):
+                return False
+            self._nn_mod = nn_mod.eval().cuda()
+            self._stride = int(getattr(ab, "stride", 32))
+            self._is_end2end = bool(
+                getattr(ab, "end2end", getattr(self._nn_mod, "end2end", False))
+            )
+            self._nms_mod = nms
+            self._ops_mod = ops
+            return self._capture_for_shape(frame)
+        except (RuntimeError, ImportError, AttributeError, ValueError, TypeError) as exc:
+            print(f"[WARN] Akselerasi CUDA Graph dilewati ({exc}); fallback model.predict().")
+            self._disabled = True
+            return False
+
+    def _capture_for_shape(self, frame) -> bool:
+        try:
+            lb = _letterbox_fast(frame, self.imgsz, self._stride)
+            lb_h, lb_w = lb.shape[:2]
+            with torch.inference_mode():
+                self._pinned_host = torch.empty(
+                    (lb_h, lb_w, 3), dtype=torch.uint8, pin_memory=True
+                )
+                self._pinned_host.copy_(torch.from_numpy(lb))
+                self._static_u8 = torch.empty(
+                    (lb_h, lb_w, 3), dtype=torch.uint8, device="cuda"
+                )
+                self._static_u8.copy_(self._pinned_host, non_blocking=True)
+                self._static_in = (
+                    self._static_u8.permute(2, 0, 1)
+                    .flip(0)
+                    .unsqueeze(0)
+                    .float()
+                    .mul_(1.0 / 255.0)
+                    .contiguous()
+                )
+                stream = torch.cuda.Stream()
+                stream.wait_stream(torch.cuda.current_stream())
+                with torch.cuda.stream(stream):
+                    for _ in range(3):
+                        _ = self._nn_mod(self._static_in)
+                torch.cuda.current_stream().wait_stream(stream)
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph):
+                    inp = (
+                        self._static_u8.permute(2, 0, 1)
+                        .flip(0)
+                        .unsqueeze(0)
+                        .float()
+                        .mul_(1.0 / 255.0)
+                    )
+                    self._static_out = self._nn_mod(inp)
+                torch.cuda.synchronize()
+                self._graph = graph
+                self._shape = (lb_h, lb_w)
+                self.using_cuda_graph = True
+                return True
+        except (RuntimeError, AttributeError, ValueError, TypeError) as exc:
+            print(f"[WARN] Capture CUDA Graph gagal ({exc}); fallback model.predict().")
+            self._disabled = True
+            self.using_cuda_graph = False
+            return False
+
+    def predict_boxes(
+        self, frame, conf: float, iou: float
+    ) -> list[tuple[tuple[int, int, int, int], int, float]]:
+        frame_h, frame_w = frame.shape[:2]
+        if not self._disabled:
+            if self._graph is None:
+                self._init_cuda_graph(frame, conf, iou)
+            if self._graph is not None:
+                lb = _letterbox_fast(frame, self.imgsz, self._stride)
+                if lb.shape[:2] != self._shape:
+                    self._capture_for_shape(frame)
+            if self._graph is not None:
+                with torch.inference_mode():
+                    self._pinned_host.copy_(torch.from_numpy(lb))
+                    self._static_u8.copy_(self._pinned_host, non_blocking=True)
+                    self._graph.replay()
+                    preds = self._nms_mod.non_max_suppression(
+                        self._static_out,
+                        conf,
+                        iou,
+                        max_det=300,
+                        end2end=self._is_end2end,
+                    )[0]
+                    if len(preds) == 0:
+                        return []
+                    preds = preds.clone()
+                    preds[:, :4] = self._ops_mod.scale_boxes(
+                        self._shape, preds[:, :4], frame.shape
+                    )
+                    arr = preds.cpu().numpy()
+                detections: list[tuple[tuple[int, int, int, int], int, float]] = []
+                for row in arr:
+                    x1 = min(max(int(row[0]), 0), frame_w)
+                    y1 = min(max(int(row[1]), 0), frame_h)
+                    x2 = min(max(int(row[2]), 0), frame_w)
+                    y2 = min(max(int(row[3]), 0), frame_h)
+                    detections.append(((x1, y1, x2, y2), int(row[5]), float(row[4])))
+                return detections
+
+        results = self.model.predict(
+            frame, imgsz=self.imgsz, conf=conf, iou=iou, verbose=False
+        )
+        detections = []
+        for r in results:
+            b = r.boxes
+            if b is None or len(b) == 0:
+                continue
+            xyxy_all = b.xyxy.cpu().numpy().astype(int)
+            cls_all = b.cls.int().tolist()
+            conf_all = b.conf.tolist()
+            for xyxy, cls_id, conf_val in zip(xyxy_all, cls_all, conf_all):
+                x1 = min(max(int(xyxy[0]), 0), frame_w)
+                y1 = min(max(int(xyxy[1]), 0), frame_h)
+                x2 = min(max(int(xyxy[2]), 0), frame_w)
+                y2 = min(max(int(xyxy[3]), 0), frame_h)
+                detections.append(((x1, y1, x2, y2), cls_id, conf_val))
+        return detections
+
+
+class _LatestFrameGrabber:
+    """Thread pembaca frame terbaru agar cap.read() berjalan paralel dengan inferensi GPU."""
+
+    def __init__(self, cap):
+        self._cap = cap
+        self._cond = threading.Condition()
+        self._stop = threading.Event()
+        self._latest_frame = None
+        self._seq = 0
+        self._failed_reads = 0
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            ok, frame = self._cap.read()
+            with self._cond:
+                if ok and frame is not None:
+                    self._latest_frame = frame
+                    self._seq += 1
+                    self._failed_reads = 0
+                    self._cond.notify_all()
+                else:
+                    self._failed_reads += 1
+                    self._cond.notify_all()
+            if not ok and getattr(self._cap, "backend_name", "") != "sdk":
+                time.sleep(0.01)
+
+    def read_next(self, last_seq: int, timeout_s: float = 1.0):
+        with self._cond:
+            if not self._cond.wait_for(
+                lambda: self._seq > last_seq
+                or self._failed_reads > 0
+                or self._stop.is_set(),
+                timeout=timeout_s,
+            ):
+                return False, None, last_seq
+            if self._seq > last_seq and self._latest_frame is not None:
+                return True, self._latest_frame, self._seq
+            self._failed_reads = 0
+            return False, None, last_seq
+
+    def stop(self) -> None:
+        self._stop.set()
+        with self._cond:
+            self._cond.notify_all()
+        self._thread.join(timeout=1.5)
 
 
 def print_available_cameras(sdk_path: str | None = None) -> None:
@@ -75,12 +325,24 @@ def detect_realtime(args):
         print(f"[ERROR] Bobot model tidak ditemukan: {model_path}")
         sys.exit(1)
 
+    # Otomatis muat VisionSystem/camera_config.json bila ada & tidak dinonaktifkan
+    if (
+        args.camera_config is None
+        and args.camera_backend != "opencv"
+        and str(args.source).isdigit()
+        and DEFAULT_CAMERA_CONFIG.is_file()
+    ):
+        args.camera_config = str(DEFAULT_CAMERA_CONFIG)
+
     print("=" * 70)
     print("  DETEKSI REAL-TIME QC KAPASITOR v2.0 — HUSEIN ALHAMID")
     print("=" * 70)
     print(f"  Model Weights : {model_path.name}")
     print(f"  Camera Backend: {args.camera_backend.upper()}")
     print(f"  Camera Source : {args.camera_serial or args.source}")
+    print(
+        f"  Camera Config : {args.camera_config if (args.camera_config and args.camera_config.lower() != 'none') else 'Default (tanpa preset)'}"
+    )
     print(f"  UART Port     : {args.uart_port if not args.no_uart else 'DISABLED'}")
     print("  Protocol      : Binary Framed (CRC16); debug display is local only")
     print(
@@ -90,26 +352,11 @@ def detect_realtime(args):
 
     model = YOLO(str(model_path))
     class_names = model.names
+    detector = _FastYOLODetector(model, imgsz=args.imgsz)
 
     # Buka Kamera (OpenCV atau Hikrobot MVS SDK)
     try:
-        cap = create_camera_source(
-            backend=args.camera_backend,
-            source=args.source,
-            serial_number=args.camera_serial,
-            width=args.width,
-            height=args.height,
-            offset_x=args.offset_x,
-            offset_y=args.offset_y,
-            fps=args.fps,
-            exposure_us=args.exposure,
-            gain_db=args.gain,
-            pixel_format=args.pixel_format,
-            grab_strategy=args.grab_strategy,
-            balance_white_auto=args.wb_auto,
-            user_set=args.user_set,
-            sdk_path=args.sdk_path,
-        )
+        cap = create_camera_from_args(args)
     except (RuntimeError, OSError, ImportError, ValueError) as exc:
         print(f"[ERROR] Gagal inisialisasi kamera ({args.camera_backend}): {exc}")
         sys.exit(1)
@@ -122,7 +369,7 @@ def detect_realtime(args):
                 f"{args.camera_serial or args.source}"
             )
             sys.exit(1)
-        print(f"  Active Camera : {cap.device_label}")
+        print(f"  Active Camera : {cap.device_label} (Sensor FPS: {cap.get_fps():.2f})")
 
         if cap.backend_name == "opencv" and any(
             v is not None
@@ -132,13 +379,15 @@ def detect_realtime(args):
                 args.pixel_format,
                 args.offset_x,
                 args.offset_y,
+                args.binning_x,
+                args.binning_y,
                 args.wb_auto,
                 args.user_set,
             )
         ):
             print(
                 "[WARN] Parameter khusus SDK (--exposure/--gain/--pixel-format/--offset-x/"
-                "--offset-y/--wb-auto/--user-set) diabaikan pada OpenCV."
+                "--offset-y/--binning-x/--binning-y/--wb-auto/--user-set) diabaikan pada OpenCV."
             )
 
         # Inisialisasi UART ke STM32
@@ -167,6 +416,8 @@ def detect_realtime(args):
         )
 
         print("\n[✓] Kamera aktif! Tekan 'Q' untuk keluar, 'S' untuk screenshot.")
+        window_name = "QC Kapasitor Real-Time v2.0 (Husein TA)"
+        window_initialized = False
         fps_history = deque(maxlen=30)
         cam_src = getattr(cap, "source", None)
         is_live_camera = (
@@ -177,51 +428,57 @@ def detect_realtime(args):
                 and cam_src.lower().startswith(("rtsp://", "http://", "https://"))
             )
         )
+        grabber = _LatestFrameGrabber(cap) if is_live_camera else None
+        if grabber is not None:
+            grabber.start()
+        last_frame_seq = 0
         consecutive_timeouts = 0
+        prev_loop_t = time.perf_counter()
+        cg_announced = False
 
-        while True:
-            t0 = time.perf_counter()
-            ret, frame = cap.read()
-            if not ret or frame is None:
-                if is_live_camera:
-                    consecutive_timeouts += 1
-                    print(
-                        f"[WARN] Frame timeout ({consecutive_timeouts}/{MAX_CONSECUTIVE_TIMEOUTS}) "
-                        f"dari {cap.device_label}"
+        try:
+            while True:
+                if grabber is not None:
+                    ret, frame, last_frame_seq = grabber.read_next(
+                        last_frame_seq, timeout_s=1.0
                     )
-                    if consecutive_timeouts >= MAX_CONSECUTIVE_TIMEOUTS:
+                else:
+                    ret, frame = cap.read()
+                if not ret or frame is None:
+                    if is_live_camera:
+                        consecutive_timeouts += 1
                         print(
-                            "[ERROR] Terlalu banyak frame timeout berturut-turut; menghentikan loop."
+                            f"[WARN] Frame timeout ({consecutive_timeouts}/{MAX_CONSECUTIVE_TIMEOUTS}) "
+                            f"dari {cap.device_label}"
                         )
-                        break
-                    if cap.backend_name != "sdk":
-                        time.sleep(0.05)
-                    if cv2.waitKey(1) & 0xFF == ord("q"):
-                        break
-                    continue
-                break
-            consecutive_timeouts = 0
-            frame_h, frame_w = frame.shape[:2]
-            results = model.predict(frame, conf=args.conf, iou=args.iou, verbose=False)
-            annotated_frame = frame.copy()
+                        if consecutive_timeouts >= MAX_CONSECUTIVE_TIMEOUTS:
+                            print(
+                                "[ERROR] Terlalu banyak frame timeout berturut-turut; menghentikan loop."
+                            )
+                            break
+                        if cap.backend_name != "sdk":
+                            time.sleep(0.05)
+                        if cv2.waitKey(1) & 0xFF == ord("q"):
+                            break
+                        continue
+                    break
+                consecutive_timeouts = 0
+                frame_h, frame_w = frame.shape[:2]
+                raw_boxes = detector.predict_boxes(frame, conf=args.conf, iou=args.iou)
+                if not cg_announced:
+                    accel_mode = (
+                        "CUDA Graph FP32 (pipelined)"
+                        if detector.using_cuda_graph
+                        else "Standard YOLO predict"
+                    )
+                    print(f"  Inference Mode: {accel_mode}")
+                    cg_announced = True
 
-            # ─── Collect all detections this frame ───
-            frame_detections = []
-            for r in results:
-                b = r.boxes
-                if b is None or len(b) == 0:
-                    continue
-                xyxy_all = b.xyxy.cpu().numpy().astype(int)
-                cls_all = b.cls.int().tolist()
-                conf_all = b.conf.tolist()
-                for xyxy, cls_id, conf_val in zip(xyxy_all, cls_all, conf_all):
+                # ─── Collect all detections & evaluate ROIs BEFORE in-place annotation ───
+                frame_detections = []
+                for (x1, y1, x2, y2), cls_id, conf_val in raw_boxes:
                     cls_name = class_names.get(cls_id, str(cls_id))
-                    x1 = min(max(int(xyxy[0]), 0), frame_w)
-                    y1 = min(max(int(xyxy[1]), 0), frame_h)
-                    x2 = min(max(int(xyxy[2]), 0), frame_w)
-                    y2 = min(max(int(xyxy[3]), 0), frame_h)
-
-                    roi = frame[y1:y2, x1:x2]
+                    roi = extract_padded_roi(frame, (x1, y1, x2, y2))
                     (
                         sudut_act,
                         s_ref,
@@ -249,136 +506,167 @@ def detect_realtime(args):
                         }
                     )
 
-                    # Draw annotation for ALL detections (visual feedback)
+                annotated_frame = frame
+                for det in frame_detections:
                     gambar_anotasi(
                         annotated_frame,
-                        (x1, y1, x2, y2),
-                        cls_name,
-                        conf_val,
-                        sudut_act,
-                        dev,
-                        kor_servo,
-                        st_qc,
-                        aksi,
-                        sudut_ref=s_ref,
+                        det["bbox"],
+                        det["class_name"],
+                        det["conf"],
+                        det["angle"],
+                        det["deviasi"],
+                        det["correction"],
+                        det["status_qc"],
+                        det["aksi"],
+                        sudut_ref=det["sudut_ref"],
                         inplace=True,
                     )
 
-            # ─── Update tracker and send UART only for newly triggered objects ───
-            triggered = tracker.update(frame_detections, frame_h)
+                # ─── Update tracker and send UART only for newly triggered objects ───
+                triggered = tracker.update(frame_detections, frame_h)
 
-            for obj in triggered:
-                # Convert pixel centroid to conveyor mm coordinates
-                cx, cy = obj["centroid"]
-                try:
-                    x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
-                except ValueError as exc:
-                    print(
-                        f"[WARN] Track #{obj['track_id']} dilewati, pemetaan gagal: {exc}"
-                    )
-                    continue
-
-                if uart:
-                    # Send binary framed packet with CRC16
-                    wire_id = obj["track_id"] % 65536
-                    berhasil = uart.kirim_deteksi(
-                        obj_id=wire_id,
-                        class_id=obj["class_id"],
-                        x_mm=x_mm,
-                        y_mm=y_mm,
-                        angle_deg=obj["angle"],
-                        servo_correction_deg=obj["correction"],
-                        force=True,
-                    )
-                    if berhasil:
-                        debug_str = format_ascii_debug(
-                            wire_id,
-                            obj["class_id"],
-                            x_mm,
-                            y_mm,
-                            obj["angle"],
-                            obj["correction"],
-                        )
+                for obj in triggered:
+                    # Convert pixel centroid to conveyor mm coordinates
+                    cx, cy = obj["centroid"]
+                    try:
+                        x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
+                    except ValueError as exc:
                         print(
-                            f"[UART → STM32] Track #{obj['track_id']}: {debug_str.strip()}"
+                            f"[WARN] Track #{obj['track_id']} dilewati, pemetaan gagal: {exc}"
                         )
+                        continue
 
-                    else:
-                        if tracker.untrigger(obj["track_id"]):
-                            print(
-                                f"[UART] Track #{obj['track_id']} NOT queued (re-armed): {uart.diagnostic_health}"
+                    if uart:
+                        # Send binary framed packet with CRC16
+                        wire_id = obj["track_id"] % 65536
+                        berhasil = uart.kirim_deteksi(
+                            obj_id=wire_id,
+                            class_id=obj["class_id"],
+                            x_mm=x_mm,
+                            y_mm=y_mm,
+                            angle_deg=obj["angle"],
+                            servo_correction_deg=obj["correction"],
+                            force=True,
+                        )
+                        if berhasil:
+                            debug_str = format_ascii_debug(
+                                wire_id,
+                                obj["class_id"],
+                                x_mm,
+                                y_mm,
+                                obj["angle"],
+                                obj["correction"],
                             )
+                            print(
+                                f"[UART → STM32] Track #{obj['track_id']}: {debug_str.strip()}"
+                            )
+
                         else:
-                            print(
-                                f"[UART] Track #{obj['track_id']} dropped after max retries: {uart.diagnostic_health}"
-                            )
+                            if tracker.untrigger(obj["track_id"]):
+                                print(
+                                    f"[UART] Track #{obj['track_id']} NOT queued (re-armed): {uart.diagnostic_health}"
+                                )
+                            else:
+                                print(
+                                    f"[UART] Track #{obj['track_id']} dropped after max retries: {uart.diagnostic_health}"
+                                )
 
-            # ─── Draw inspection line on frame ───
-            insp_y = int(args.inspection_line * frame_h)
-            cv2.line(
-                annotated_frame,
-                (0, insp_y),
-                (frame_w, insp_y),
-                (0, 255, 255),
-                1,
-                cv2.LINE_AA,
-            )
-            cv2.putText(
-                annotated_frame,
-                "INSPECTION LINE",
-                (10, insp_y - 8),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.4,
-                (0, 255, 255),
-                1,
-                cv2.LINE_AA,
-            )
+                # ─── Draw inspection line on frame ───
+                insp_y = int(args.inspection_line * frame_h)
+                cv2.line(
+                    annotated_frame,
+                    (0, insp_y),
+                    (frame_w, insp_y),
+                    (0, 255, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
+                cv2.putText(
+                    annotated_frame,
+                    "INSPECTION LINE",
+                    (10, insp_y - 8),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.4,
+                    (0, 255, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
 
-            fps = 1.0 / (time.perf_counter() - t0 + 1e-9)
-            fps_history.append(fps)
-            avg_fps = sum(fps_history) / len(fps_history)
+                now_t = time.perf_counter()
+                fps = 1.0 / (now_t - prev_loop_t + 1e-9)
+                prev_loop_t = now_t
+                fps_history.append(fps)
+                avg_fps = sum(fps_history) / len(fps_history)
 
-            # Status Header Bar
-            cv2.rectangle(annotated_frame, (0, 0), (frame_w, 35), (15, 15, 15), -1)
+                # Status Header Bar (skala adaptif agar tetap terbaca pada sensor resolusi tinggi)
+                ui_scale = max(1.0, frame_w / 1000.0)
+                bar_h = int(35 * ui_scale)
+                cv2.rectangle(
+                    annotated_frame, (0, 0), (frame_w, bar_h), (15, 15, 15), -1
+                )
 
-            uart_status = "UART: OFF"
-            c_uart = (120, 120, 120)
-            if uart:
-                if uart.is_ready:
-                    uart_status = f"STM32: READY ({uart.port})"
-                    c_uart = (34, 197, 94)  # Hijau
-                elif uart.is_connected:
-                    uart_status = f"STM32: WAIT ({uart.port})"
-                    c_uart = (0, 165, 255)  # Oranye
+                uart_status = "UART: OFF"
+                c_uart = (120, 120, 120)
+                if uart:
+                    if uart.is_ready:
+                        uart_status = f"STM32: READY ({uart.port})"
+                        c_uart = (34, 197, 94)  # Hijau
+                    elif uart.is_connected:
+                        uart_status = f"STM32: WAIT ({uart.port})"
+                        c_uart = (0, 165, 255)  # Oranye
+                    else:
+                        uart_status = "STM32: OFF"
+                        c_uart = (120, 120, 120)
+
+                track_count = len(tracker.tracks)
+                header_text = f"QC Kapasitor v2.0 | {cap.backend_name.upper()} | FPS: {avg_fps:.1f} | {uart_status} | Tracks: {track_count} | [Q] Quit [S] SS"
+                cv2.putText(
+                    annotated_frame,
+                    header_text,
+                    (int(10 * ui_scale), int(24 * ui_scale)),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.48 * ui_scale,
+                    c_uart,
+                    max(1, round(ui_scale)),
+                    cv2.LINE_AA,
+                )
+
+                if frame_w > PREVIEW_MAX_W or frame_h > PREVIEW_MAX_H:
+                    fit_scale = min(
+                        PREVIEW_MAX_W / max(frame_w, 1),
+                        PREVIEW_MAX_H / max(frame_h, 1),
+                    )
+                    disp_w = max(320, int(frame_w * fit_scale))
+                    disp_h = max(240, int(frame_h * fit_scale))
+                    display_frame = cv2.resize(
+                        annotated_frame,
+                        (disp_w, disp_h),
+                        interpolation=cv2.INTER_NEAREST,
+                    )
                 else:
-                    uart_status = "STM32: OFF"
-                    c_uart = (120, 120, 120)
+                    disp_w, disp_h = frame_w, frame_h
+                    display_frame = annotated_frame
 
-            track_count = len(tracker.tracks)
-            header_text = f"QC Kapasitor v2.0 | {cap.backend_name.upper()} | FPS: {avg_fps:.1f} | {uart_status} | Tracks: {track_count} | [Q] Quit [S] SS"
-            cv2.putText(
-                annotated_frame,
-                header_text,
-                (10, 24),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.48,
-                c_uart,
-                1,
-                cv2.LINE_AA,
-            )
+                if not window_initialized:
+                    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+                    cv2.resizeWindow(window_name, disp_w, disp_h)
+                    window_initialized = True
 
-            cv2.imshow("QC Kapasitor Real-Time v2.0 (Husein TA)", annotated_frame)
-            key = cv2.waitKey(1) & 0xFF
-            if key == ord("q"):
-                break
-            elif key == ord("s"):
-                ss_dir = ROOT_DIR / "05_Hasil_Pengujian"
-                ss_dir.mkdir(parents=True, exist_ok=True)
-                ss_path = ss_dir / f"screenshot_{int(time.time())}.jpg"
-                if cv2.imwrite(str(ss_path), annotated_frame):
-                    print(f"[✓] Screenshot tersimpan: {ss_path}")
-                else:
-                    print(f"[ERROR] Gagal menyimpan screenshot: {ss_path}")
+                cv2.imshow(window_name, display_frame)
+                key = cv2.waitKey(1) & 0xFF
+                if key == ord("q"):
+                    break
+                elif key == ord("s"):
+                    ss_dir = ROOT_DIR / "05_Hasil_Pengujian"
+                    ss_dir.mkdir(parents=True, exist_ok=True)
+                    ss_path = ss_dir / f"screenshot_{int(time.time())}.jpg"
+                    if cv2.imwrite(str(ss_path), annotated_frame):
+                        print(f"[✓] Screenshot tersimpan: {ss_path}")
+                    else:
+                        print(f"[ERROR] Gagal menyimpan screenshot: {ss_path}")
+        finally:
+            if grabber is not None:
+                grabber.stop()
 
     finally:
         cap.release()
@@ -435,6 +723,24 @@ if __name__ == "__main__":
         help="OffsetY ROI hardware kamera SDK dalam piksel (opsional)",
     )
     parser.add_argument(
+        "--binning-x",
+        type=int,
+        default=None,
+        help="Faktor hardware BinningHorizontal kamera SDK, mis. 1/2/4 (opsional)",
+    )
+    parser.add_argument(
+        "--binning-y",
+        type=int,
+        default=None,
+        help="Faktor hardware BinningVertical kamera SDK, mis. 1/2/4 (opsional)",
+    )
+    parser.add_argument(
+        "--camera-config",
+        type=str,
+        default=None,
+        help="Path file preset JSON kamera SDK (otomatis memuat camera_config.json jika ada; isi 'none' untuk menonaktifkan)",
+    )
+    parser.add_argument(
         "--fps", type=float, default=None, help="Target FPS kamera (opsional)"
     )
     parser.add_argument(
@@ -482,6 +788,12 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--weights", type=str, default=str(DEFAULT_MODEL), help="Path model .pt"
+    )
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        default=640,
+        help="Ukuran input inferensi YOLO (default: 640, sesuai training)",
     )
     parser.add_argument("--conf", type=float, default=0.40, help="Confidence threshold")
     parser.add_argument("--iou", type=float, default=0.45, help="NMS IoU threshold")
