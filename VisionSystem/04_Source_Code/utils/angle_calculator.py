@@ -17,9 +17,9 @@ COLOR_SALAH   = (38, 38, 239)    # Merah (Polaritas Terbalik / Reorientasi)
 COLOR_NONELCO = (0, 165, 255)    # Oranye (Bukan Elco / Reject)
 
 # Sudut referensi orientasi BENAR mengikuti hasil training model terbaru
-# (Kapasitor_Elco_Orientas_Benar = kaki menghadap ke atas = 180.0°).
-# Sistem koordinat sudut fisik tetap: 0° = Bawah, 90° = Kanan, 180° = Atas, 270° = Kiri.
-DEFAULT_SUDUT_REF = 180.0
+# (Kapasitor_Elco_Orientas_Benar = kaki menghadap ke atas = 0.0°).
+# Konvensi sudut kompas (searah jarum jam / CW): 0° = Atas, 90° = Kanan, 180° = Bawah, 270° = Kiri.
+DEFAULT_SUDUT_REF = 0.0
 
 # Kernel morfologi dipakai ulang di hot-path analisis_sudut_kontur
 _MORPH_KERNEL = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
@@ -86,11 +86,11 @@ def _label_arah_sudut(sudut_deg: float) -> str:
     """Kembalikan label arah kardinal singkat untuk sudut referensi pada overlay."""
     norm = normalisasi_sudut_360(sudut_deg)
     if abs(norm) < 1e-2 or abs(norm - 360.0) < 1e-2:
-        return "Bawah"
+        return "Atas"
     if abs(norm - 90.0) < 1e-2:
         return "Kanan"
     if abs(norm - 180.0) < 1e-2:
-        return "Atas"
+        return "Bawah"
     if abs(norm - 270.0) < 1e-2:
         return "Kiri"
     return ""
@@ -387,7 +387,7 @@ def analisis_sudut_kontur(
         p85 = float(np.percentile(diff_u8, 85))
         ys, xs = np.where(diff_u8 > max(p85, 1.0))
         if xs.size < 4:
-            sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, uy)))
+            sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, -uy)))
             return {
                 "angle_deg": sudut_norm,
                 "method": "weight_pca_only",
@@ -455,7 +455,7 @@ def analisis_sudut_kontur(
         n_lead, n_body = n_pos, n_neg
         s_lead, s_body = s_max, s_min
 
-    sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, uy)))
+    sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, -uy)))
 
     result: dict[str, Any] = {
         "angle_deg": sudut_norm,
@@ -523,10 +523,10 @@ def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
     """
     Menghitung sudut orientasi polaritas kapasitor dalam range [0°, 360°).
 
-    Konvensi sudut fisik (sesuai tampilan layar):
-        0°   = Kaki di bawah (terbalik terhadap referensi terbaru)
+    Konvensi sudut kompas / searah jarum jam (sesuai tampilan layar):
+        0°   = Kaki di atas (polaritas BENAR / referensi model terbaru)
         90°  = Kaki di kanan
-        180° = Kaki di atas (polaritas BENAR / referensi model terbaru)
+        180° = Kaki di bawah (terbalik terhadap referensi terbaru)
         270° = Kaki di kiri
     """
     if roi_bgr.size == 0 or roi_bgr.shape[0] < 5 or roi_bgr.shape[1] < 5:
@@ -605,7 +605,7 @@ def gambar_anotasi(
     inplace: bool = False,
 ) -> np.ndarray:
     """
-    Menggambar bounding box, panah referensi (default 180° / kaki di atas),
+    Menggambar bounding box, panah referensi (default 0° / kaki di atas),
     panah polaritas aktual, serta overlay informasi Quality Control.
     """
     img = image if inplace else image.copy()
@@ -628,19 +628,19 @@ def gambar_anotasi(
         cv2.line(img, (px, py), (px + dx * corner_len, py), warna, 3)
         cv2.line(img, (px, py), (px, py + dy * corner_len), warna, 3)
 
-    # Proyeksi Trigonometri Vektor Panah (0° = Bawah, 90° = Kanan, 180° = Atas, 270° = Kiri)
+    # Proyeksi Trigonometri Vektor Panah Kompas (0° = Atas, 90° = Kanan, 180° = Bawah, 270° = Kiri)
     h_box = y2 - y1
     w_box = x2 - x1
     panjang_vektor = int(max(24, min(w_box, h_box) * 0.55))
 
-    # 1. Panah Referensi Target (default 180.0° = Mengarah ke Atas)
+    # 1. Panah Referensi Target (default 0.0° = Mengarah ke Atas)
     ref_norm = normalisasi_sudut_360(sudut_ref)
     arah_ref = _label_arah_sudut(ref_norm)
     ref_suffix = f" ({arah_ref})" if arah_ref else ""
     if "salah" in nama_lower or abs(deviasi) >= 15.0:
         rad_ref = math.radians(ref_norm)
         dx_ref = math.sin(rad_ref)
-        dy_ref = math.cos(rad_ref)
+        dy_ref = -math.cos(rad_ref)
         end_ref = (int(cx + dx_ref * panjang_vektor), int(cy + dy_ref * panjang_vektor))
         color_ref = (255, 230, 0)  # Cyan/Kuning cerah (BGR)
         cv2.arrowedLine(img, (cx, cy), end_ref, color_ref, 2, tipLength=0.3, line_type=cv2.LINE_AA)
@@ -653,7 +653,7 @@ def gambar_anotasi(
     if sudut_aktual is not None:
         rad_act = math.radians(normalisasi_sudut_360(sudut_aktual))
         dx_act = math.sin(rad_act)
-        dy_act = math.cos(rad_act)
+        dy_act = -math.cos(rad_act)
         end_pt = (int(cx + dx_act * panjang_vektor), int(cy + dy_act * panjang_vektor))
         cv2.arrowedLine(img, (cx, cy), end_pt, warna, 3, tipLength=0.35, line_type=cv2.LINE_AA)
         sudut_line = f"Sudut/R : {sudut_aktual:.1f} deg | Kor CW: {koreksi_servo:.1f} deg"

@@ -218,7 +218,7 @@ def test_slow_disk_does_not_block_admission_and_overflow_fault(tmp_path):
 @pytest.mark.parametrize("class_id", [1, 2])
 def test_full_runtime_angle_sweep_signed_correction(class_id):
     ref_units = round(DEFAULT_SUDUT_REF * 10) % 3600
-    assert DEFAULT_SUDUT_REF == 180.0
+    assert DEFAULT_SUDUT_REF == 0.0
     for units in range(3600):
         angle, sudut_ref, _, correction, *_ = evaluasi_qc_dan_servo(
             class_id, "Kapasitor_Elco_Orientas_Benar", sudut_manual=units / 10

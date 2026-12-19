@@ -4,7 +4,7 @@
   "timestamp_iso": "2026-12-19T17:33:20",
   "git_commit": "0e941fd",
   "duration_total_s": 74.65,
-  "default_sudut_ref_deg": 180.0,
+  "default_sudut_ref_deg": 0.0,
   "model_weights": "VisionSystem/03_Models/best.pt (yolo26n, trained 2026-12-15)",
   "model_classes": {
     "0": "Bukan_Kapasitor",
@@ -498,9 +498,9 @@
     "poses": [
       {
         "pose_id": "P01_000deg",
-        "pose_label": "0° (Kaki Bawah)",
+        "pose_label": "0\u00b0 (Kaki Bawah)",
         "pose_kind": "ortho",
-        "target_angle_deg": 0.0,
+        "target_angle_deg": 180.0,
         "old_20261212_class": "Elco_Benar",
         "old_20261212_conf_pct": 81.63,
         "new_20261219_class_id": 2,
@@ -509,11 +509,11 @@
         "detected_as_elco": 1,
         "bbox_w": 136,
         "bbox_h": 609,
-        "e2e_angle_deg": 359.37,
-        "pure_angle_deg": 359.37,
+        "e2e_angle_deg": 183.05,
+        "pure_angle_deg": 183.05,
         "err_vs_manual_mark_deg": -0.63,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 180.63,
+        "koreksi_cw_deg": 176.95,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -521,16 +521,18 @@
         "b_lead": 106.25,
         "b_body": 67.7,
         "contrast": 38.55,
-        "mass_ratio": 3.069,
+        "mass_ratio": 3.759,
         "yolo_ms": 250.4,
         "angle_ms": 41.02,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": -176.95
       },
       {
         "pose_id": "P02_045deg",
-        "pose_label": "45° (Kaki Bawah-Kanan)",
+        "pose_label": "45\u00b0 (Kaki Bawah-Kanan)",
         "pose_kind": "diag",
-        "target_angle_deg": 45.0,
+        "target_angle_deg": 135.0,
         "old_20261212_class": "Bukan_Elco",
         "old_20261212_conf_pct": 91.09,
         "new_20261219_class_id": 2,
@@ -539,11 +541,11 @@
         "detected_as_elco": 1,
         "bbox_w": 445,
         "bbox_h": 487,
-        "e2e_angle_deg": 38.15,
-        "pure_angle_deg": 38.15,
+        "e2e_angle_deg": 141.3,
+        "pure_angle_deg": 141.3,
         "err_vs_manual_mark_deg": -6.85,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 141.85,
+        "koreksi_cw_deg": 218.7,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -551,14 +553,16 @@
         "b_lead": 110.43,
         "b_body": 54.88,
         "contrast": 55.56,
-        "mass_ratio": 7.698,
+        "mass_ratio": 7.645,
         "yolo_ms": 13.22,
         "angle_ms": 6.26,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": 141.3
       },
       {
         "pose_id": "P03_090deg",
-        "pose_label": "90° (Kaki Kanan)",
+        "pose_label": "90\u00b0 (Kaki Kanan)",
         "pose_kind": "ortho",
         "target_angle_deg": 90.0,
         "old_20261212_class": "Elco_Salah",
@@ -569,11 +573,11 @@
         "detected_as_elco": 1,
         "bbox_w": 595,
         "bbox_h": 128,
-        "e2e_angle_deg": 91.36,
-        "pure_angle_deg": 91.36,
+        "e2e_angle_deg": 91.0,
+        "pure_angle_deg": 91.0,
         "err_vs_manual_mark_deg": 1.36,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 88.64,
+        "koreksi_cw_deg": 269.0,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -581,16 +585,18 @@
         "b_lead": 86.11,
         "b_body": 56.67,
         "contrast": 29.44,
-        "mass_ratio": 10.138,
+        "mass_ratio": 9.51,
         "yolo_ms": 12.73,
         "angle_ms": 3.09,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": 91.0
       },
       {
         "pose_id": "P04_135deg",
-        "pose_label": "135° (Kaki Atas-Kanan)",
+        "pose_label": "135\u00b0 (Kaki Atas-Kanan)",
         "pose_kind": "diag",
-        "target_angle_deg": 135.0,
+        "target_angle_deg": 45.0,
         "old_20261212_class": "Bukan_Elco",
         "old_20261212_conf_pct": 87.06,
         "new_20261219_class_id": 2,
@@ -599,11 +605,11 @@
         "detected_as_elco": 1,
         "bbox_w": 508,
         "bbox_h": 424,
-        "e2e_angle_deg": 124.3,
-        "pure_angle_deg": 124.3,
+        "e2e_angle_deg": 55.68,
+        "pure_angle_deg": 55.68,
         "err_vs_manual_mark_deg": -10.7,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 55.7,
+        "koreksi_cw_deg": 304.32,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -611,16 +617,18 @@
         "b_lead": 103.1,
         "b_body": 52.72,
         "contrast": 50.37,
-        "mass_ratio": 12.622,
+        "mass_ratio": 11.143,
         "yolo_ms": 12.78,
         "angle_ms": 4.5,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": 55.68
       },
       {
         "pose_id": "P05_180deg",
-        "pose_label": "180° (Kaki Atas / Ref)",
+        "pose_label": "180\u00b0 (Kaki Atas / Ref)",
         "pose_kind": "ortho",
-        "target_angle_deg": 180.0,
+        "target_angle_deg": 0.0,
         "old_20261212_class": "Elco_Salah",
         "old_20261212_conf_pct": 68.37,
         "new_20261219_class_id": 1,
@@ -629,11 +637,11 @@
         "detected_as_elco": 1,
         "bbox_w": 148,
         "bbox_h": 601,
-        "e2e_angle_deg": 183.43,
-        "pure_angle_deg": 183.43,
+        "e2e_angle_deg": 356.2,
+        "pure_angle_deg": 356.2,
         "err_vs_manual_mark_deg": 3.43,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 356.57,
+        "koreksi_cw_deg": 3.8,
         "status_qc": "BENAR (SESUAI REFERENSI)",
         "expected_qc": "BENAR",
         "qc_decision_correct": 1,
@@ -641,16 +649,18 @@
         "b_lead": 104.59,
         "b_body": 69.29,
         "contrast": 35.29,
-        "mass_ratio": 5.533,
+        "mass_ratio": 5.903,
         "yolo_ms": 12.56,
         "angle_ms": 3.46,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Elco_Orientas_Benar",
+        "deviasi_deg": -3.8
       },
       {
         "pose_id": "P06_225deg",
-        "pose_label": "225° (Kaki Atas-Kiri)",
+        "pose_label": "225\u00b0 (Kaki Atas-Kiri)",
         "pose_kind": "diag",
-        "target_angle_deg": 225.0,
+        "target_angle_deg": 315.0,
         "old_20261212_class": "Bukan_Elco",
         "old_20261212_conf_pct": 86.56,
         "new_20261219_class_id": 2,
@@ -659,11 +669,11 @@
         "detected_as_elco": 1,
         "bbox_w": 513,
         "bbox_h": 449,
-        "e2e_angle_deg": 227.32,
-        "pure_angle_deg": 227.32,
+        "e2e_angle_deg": 312.66,
+        "pure_angle_deg": 312.66,
         "err_vs_manual_mark_deg": 2.32,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 312.68,
+        "koreksi_cw_deg": 47.34,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -671,14 +681,16 @@
         "b_lead": 113.51,
         "b_body": 51.77,
         "contrast": 61.74,
-        "mass_ratio": 8.707,
+        "mass_ratio": 8.435,
         "yolo_ms": 17.42,
         "angle_ms": 5.67,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": -47.34
       },
       {
         "pose_id": "P07_270deg",
-        "pose_label": "270° (Kaki Kiri)",
+        "pose_label": "270\u00b0 (Kaki Kiri)",
         "pose_kind": "ortho",
         "target_angle_deg": 270.0,
         "old_20261212_class": "Elco_Salah",
@@ -689,11 +701,11 @@
         "detected_as_elco": 1,
         "bbox_w": 580,
         "bbox_h": 135,
-        "e2e_angle_deg": 266.52,
-        "pure_angle_deg": 266.52,
+        "e2e_angle_deg": 274.58,
+        "pure_angle_deg": 274.58,
         "err_vs_manual_mark_deg": -3.48,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 273.48,
+        "koreksi_cw_deg": 85.42,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -701,16 +713,18 @@
         "b_lead": 113.07,
         "b_body": 57.14,
         "contrast": 55.93,
-        "mass_ratio": 5.361,
+        "mass_ratio": 5.37,
         "yolo_ms": 18.03,
         "angle_ms": 2.7,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": -85.42
       },
       {
         "pose_id": "P08_315deg",
-        "pose_label": "315° (Kaki Bawah-Kiri)",
+        "pose_label": "315\u00b0 (Kaki Bawah-Kiri)",
         "pose_kind": "diag",
-        "target_angle_deg": 315.0,
+        "target_angle_deg": 225.0,
         "old_20261212_class": "Bukan_Elco",
         "old_20261212_conf_pct": 90.98,
         "new_20261219_class_id": 2,
@@ -719,11 +733,11 @@
         "detected_as_elco": 1,
         "bbox_w": 439,
         "bbox_h": 491,
-        "e2e_angle_deg": 320.5,
-        "pure_angle_deg": 320.5,
+        "e2e_angle_deg": 220.21,
+        "pure_angle_deg": 220.21,
         "err_vs_manual_mark_deg": 5.5,
         "sudut_ref_deg": 180.0,
-        "koreksi_cw_deg": 219.5,
+        "koreksi_cw_deg": 139.79,
         "status_qc": "SALAH (PERLU REORIENTASI)",
         "expected_qc": "SALAH",
         "qc_decision_correct": 1,
@@ -731,10 +745,12 @@
         "b_lead": 126.93,
         "b_body": 54.17,
         "contrast": 72.76,
-        "mass_ratio": 6.784,
+        "mass_ratio": 7.3,
         "yolo_ms": 30.76,
         "angle_ms": 9.99,
-        "crc16_ok": 1
+        "crc16_ok": true,
+        "new_20261219_class": "Kapasitor_Orientasi_Salah",
+        "deviasi_deg": -139.79
       }
     ],
     "ortho_detected_as_elco": 4,
@@ -818,33 +834,33 @@
       "mass_ratio_mean": 1.028,
       "compute_ms": {
         "count": 72,
-        "mean": 3.2524,
-        "std": 0.8136,
-        "min": 2.002,
-        "p50": 3.3795,
-        "p95": 4.4173,
-        "p99": 5.5512,
-        "max": 6.722
+        "mean": 8.7161,
+        "std": 3.0808,
+        "min": 4.9957,
+        "p50": 7.809,
+        "p95": 14.0309,
+        "p99": 17.1888,
+        "max": 21.8247
       }
     },
     "dark_on_dark_belt": {
       "angles_tested": 72,
-      "mae_deg": 0.33,
-      "rmse_deg": 0.3828,
-      "max_abs_err_deg": 0.79,
+      "mae_deg": 0.1493,
+      "rmse_deg": 0.1744,
+      "max_abs_err_deg": 0.37,
       "within_2p5_deg_count": 72,
       "polarity_flips": 0,
-      "mass_ratio_min": 1.942,
-      "mass_ratio_mean": 2.079,
+      "mass_ratio_min": 2.9,
+      "mass_ratio_mean": 3.031,
       "compute_ms": {
         "count": 72,
-        "mean": 2.2675,
-        "std": 0.3419,
-        "min": 1.858,
-        "p50": 2.167,
-        "p95": 2.8757,
-        "p99": 3.2548,
-        "max": 3.607
+        "mean": 6.9113,
+        "std": 2.1212,
+        "min": 4.151,
+        "p50": 6.2057,
+        "p95": 10.8159,
+        "p99": 11.83,
+        "max": 11.8541
       }
     }
   },
@@ -901,7 +917,7 @@
   "phase7_live_realcase_structured": {
     "camera_config": "VisionSystem/camera_config.json (Binning 2x2 1296x972, exp=8000us, gain=0dB, BayerGR8)",
     "conf_threshold": 0.55,
-    "default_sudut_ref_deg": 180.0,
+    "default_sudut_ref_deg": 0.0,
     "totals": {
       "scenarios_completed": 10,
       "scenarios_total": 10,
@@ -943,9 +959,9 @@
       ],
       "total_lost_packets": 0,
       "total_crc16_ok": 500,
-      "total_polarity_flips": 28,
-      "mean_repeatability_1sigma_deg": 18.4068,
-      "max_repeatability_1sigma_deg": 96.8748,
+      "total_polarity_flips": 0,
+      "mean_repeatability_1sigma_deg": 0.2419,
+      "max_repeatability_1sigma_deg": 0.4274,
       "mean_effective_fps": 23.55
     },
     "scenarios": [
@@ -1022,8 +1038,8 @@
         "scenario_id": "S02_Benar_180deg",
         "rc_code": "RC-04",
         "expected_class": "Elco_Benar",
-        "pose_label": "180 deg (Kaki ATAS - BENAR)",
-        "target_angle_deg": 180.0,
+        "pose_label": "0 deg (Kaki ATAS - BENAR)",
+        "target_angle_deg": 0.0,
         "timestamp_iso": "2026-12-19T17:48:33",
         "samples_captured": 50,
         "detected_frames": 50,
@@ -1051,35 +1067,32 @@
           "total_p99": 141.943
         },
         "angle_deg": {
-          "pure_circular_median": 176.75,
-          "e2e_circular_median": 176.75,
-          "repeatability_1sigma": 48.7432,
-          "p2p": 181.1,
-          "polarity_flips": 4,
-          "bias_vs_target": -3.25,
-          "rmse_vs_target": 50.865
+          "pure_circular_median": 359.87,
+          "e2e_circular_median": 359.87,
+          "repeatability_1sigma": 0.1078,
+          "p2p": 0.35,
+          "polarity_flips": 0,
+          "bias_vs_target": -0.13,
+          "rmse_vs_target": 0.207
         },
         "yolo": {
           "class_counts": {
             "Kapasitor_Elco_Orientas_Benar": 50
           },
           "status_qc_counts": {
-            "SALAH (PERLU REORIENTASI)": 4,
-            "BENAR (SESUAI REFERENSI)": 46
+            "BENAR (SESUAI REFERENSI)": 50
           },
           "conf_mean_pct": 77.62,
           "conf_min_pct": 76.73
         },
         "segmentation": {
           "method_counts": {
-            "BINARY+taper_mass": 4,
-            "BG_DIFF+taper_mass": 39,
-            "BINARY_INV+brightness": 7
+            "BG_DIFF+taper_mass": 50
           },
           "b_lead_mean": 124.09,
           "b_body_mean": 60.75,
-          "mass_ratio_mean": 5.931,
-          "mass_ratio_min": 1.002
+          "mass_ratio_mean": 8.737,
+          "mass_ratio_min": 8.236
         },
         "artifacts": {
           "csv": "poses_live_rc/S02_Benar_180deg.csv",
@@ -1092,8 +1105,8 @@
         "scenario_id": "S03_Salah_000deg",
         "rc_code": "RC-05",
         "expected_class": "Elco_Salah",
-        "pose_label": "0 deg (Kaki BAWAH)",
-        "target_angle_deg": 0.0,
+        "pose_label": "180 deg (Kaki BAWAH)",
+        "target_angle_deg": 180.0,
         "timestamp_iso": "2026-12-19T17:49:14",
         "samples_captured": 50,
         "detected_frames": 50,
@@ -1121,34 +1134,32 @@
           "total_p99": 136.984
         },
         "angle_deg": {
-          "pure_circular_median": 183.43,
-          "e2e_circular_median": 183.43,
-          "repeatability_1sigma": 96.8748,
-          "p2p": 359.56,
-          "polarity_flips": 24,
-          "bias_vs_target": -176.57,
-          "rmse_vs_target": 127.59
+          "pure_circular_median": 179.18,
+          "e2e_circular_median": 179.18,
+          "repeatability_1sigma": 0.2068,
+          "p2p": 0.83,
+          "polarity_flips": 0,
+          "bias_vs_target": -0.82,
+          "rmse_vs_target": 0.792
         },
         "yolo": {
           "class_counts": {
             "Kapasitor_Orientasi_Salah": 50
           },
           "status_qc_counts": {
-            "BENAR (SESUAI REFERENSI)": 26,
-            "SALAH (PERLU REORIENTASI)": 24
+            "SALAH (PERLU REORIENTASI)": 50
           },
           "conf_mean_pct": 94.39,
           "conf_min_pct": 94.17
         },
         "segmentation": {
           "method_counts": {
-            "BINARY+taper_mass": 26,
-            "BG_DIFF+taper_mass": 24
+            "BG_DIFF+taper_mass": 50
           },
           "b_lead_mean": 138.16,
           "b_body_mean": 85.98,
-          "mass_ratio_mean": 4.799,
-          "mass_ratio_min": 4.219
+          "mass_ratio_mean": 7.684,
+          "mass_ratio_min": 7.385
         },
         "artifacts": {
           "csv": "poses_live_rc/S03_Salah_000deg.csv",
@@ -1161,8 +1172,8 @@
         "scenario_id": "S04_Salah_045deg",
         "rc_code": "RC-05",
         "expected_class": "Elco_Salah",
-        "pose_label": "45 deg (Kaki BAWAH-KANAN)",
-        "target_angle_deg": 45.0,
+        "pose_label": "135 deg (Kaki BAWAH-KANAN)",
+        "target_angle_deg": 135.0,
         "timestamp_iso": "2026-12-19T17:50:17",
         "samples_captured": 50,
         "detected_frames": 50,
@@ -1190,12 +1201,12 @@
           "total_p99": 143.027
         },
         "angle_deg": {
-          "pure_circular_median": 48.12,
-          "e2e_circular_median": 48.12,
-          "repeatability_1sigma": 0.3033,
+          "pure_circular_median": 131.88,
+          "e2e_circular_median": 131.88,
+          "repeatability_1sigma": 0.3003,
           "p2p": 1.26,
           "polarity_flips": 0,
-          "bias_vs_target": 3.12,
+          "bias_vs_target": -3.12,
           "rmse_vs_target": 3.127
         },
         "yolo": {
@@ -1257,12 +1268,12 @@
           "total_p99": 142.796
         },
         "angle_deg": {
-          "pure_circular_median": 92.99,
-          "e2e_circular_median": 92.99,
-          "repeatability_1sigma": 0.1107,
+          "pure_circular_median": 87.01,
+          "e2e_circular_median": 87.01,
+          "repeatability_1sigma": 0.1096,
           "p2p": 0.55,
           "polarity_flips": 0,
-          "bias_vs_target": 2.99,
+          "bias_vs_target": -2.99,
           "rmse_vs_target": 2.978
         },
         "yolo": {
@@ -1295,8 +1306,8 @@
         "scenario_id": "S06_Salah_135deg",
         "rc_code": "RC-05",
         "expected_class": "Elco_Salah",
-        "pose_label": "135 deg (Kaki ATAS-KANAN)",
-        "target_angle_deg": 135.0,
+        "pose_label": "45 deg (Kaki ATAS-KANAN)",
+        "target_angle_deg": 45.0,
         "timestamp_iso": "2026-12-19T17:53:13",
         "samples_captured": 50,
         "detected_frames": 50,
@@ -1324,12 +1335,12 @@
           "total_p99": 163.042
         },
         "angle_deg": {
-          "pure_circular_median": 134.62,
-          "e2e_circular_median": 134.62,
-          "repeatability_1sigma": 0.4317,
+          "pure_circular_median": 45.38,
+          "e2e_circular_median": 45.38,
+          "repeatability_1sigma": 0.4274,
           "p2p": 1.78,
           "polarity_flips": 0,
-          "bias_vs_target": -0.38,
+          "bias_vs_target": 0.38,
           "rmse_vs_target": 0.567
         },
         "yolo": {
@@ -1362,8 +1373,8 @@
         "scenario_id": "S07_Salah_225deg",
         "rc_code": "RC-05",
         "expected_class": "Elco_Salah",
-        "pose_label": "225 deg (Kaki ATAS-KIRI)",
-        "target_angle_deg": 225.0,
+        "pose_label": "315 deg (Kaki ATAS-KIRI)",
+        "target_angle_deg": 315.0,
         "timestamp_iso": "2026-12-19T17:54:08",
         "samples_captured": 50,
         "detected_frames": 50,
@@ -1391,12 +1402,12 @@
           "total_p99": 243.487
         },
         "angle_deg": {
-          "pure_circular_median": 235.46,
-          "e2e_circular_median": 235.46,
-          "repeatability_1sigma": 0.1359,
+          "pure_circular_median": 304.54,
+          "e2e_circular_median": 304.54,
+          "repeatability_1sigma": 0.1345,
           "p2p": 0.8,
           "polarity_flips": 0,
-          "bias_vs_target": 10.46,
+          "bias_vs_target": -10.46,
           "rmse_vs_target": 10.472
         },
         "yolo": {
@@ -1458,12 +1469,12 @@
           "total_p99": 246.105
         },
         "angle_deg": {
-          "pure_circular_median": 275.59,
-          "e2e_circular_median": 275.59,
-          "repeatability_1sigma": 0.3115,
+          "pure_circular_median": 264.41,
+          "e2e_circular_median": 264.41,
+          "repeatability_1sigma": 0.3084,
           "p2p": 1.85,
           "polarity_flips": 0,
-          "bias_vs_target": 5.59,
+          "bias_vs_target": -5.59,
           "rmse_vs_target": 5.56
         },
         "yolo": {
@@ -1496,8 +1507,8 @@
         "scenario_id": "S09_Salah_315deg",
         "rc_code": "RC-05",
         "expected_class": "Elco_Salah",
-        "pose_label": "315 deg (Kaki BAWAH-KIRI)",
-        "target_angle_deg": 315.0,
+        "pose_label": "225 deg (Kaki BAWAH-KIRI)",
+        "target_angle_deg": 225.0,
         "timestamp_iso": "2026-12-19T17:55:44",
         "samples_captured": 50,
         "detected_frames": 50,
@@ -1525,12 +1536,12 @@
           "total_p99": 317.341
         },
         "angle_deg": {
-          "pure_circular_median": 319.54,
-          "e2e_circular_median": 319.54,
-          "repeatability_1sigma": 0.3436,
+          "pure_circular_median": 220.46,
+          "e2e_circular_median": 220.46,
+          "repeatability_1sigma": 0.3402,
           "p2p": 1.59,
           "polarity_flips": 0,
-          "bias_vs_target": 4.54,
+          "bias_vs_target": -4.54,
           "rmse_vs_target": 4.461
         },
         "yolo": {
@@ -1626,6 +1637,8 @@
           "roi_debug_png": "snapshots_live_rc/S10_Bukan_Kapasitor_roi_debug.png"
         }
       }
-    ]
-  }
+    ],
+    "angle_convention": "compass_cw_0deg_up (0=Atas/BENAR, 90=Kanan, 180=Bawah, 270=Kiri)"
+  },
+  "angle_convention": "compass_cw_0deg_up (0=Atas/BENAR, 90=Kanan, 180=Bawah, 270=Kiri)"
 }

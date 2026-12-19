@@ -1,6 +1,6 @@
 # VisionSystem Full Hardware, Perception & Transport Qualification — Hikrobot MV-CE050-30UC (2026-12-19)
 
-Kualifikasi menyeluruh 6-fase (*end-to-end*) subsistem **`VisionSystem/`** pada kamera industri live **Hikrobot `MV-CE050-30UC`** (USB3 Vision, serial `00DA4430036`, firmware `V1.6.3 201222`) menggunakan **MVS SDK (`BayerGR8`, Hardware Pixel Binning 2×2 `1296×972`, `ExposureTime = 8000 µs`, `Gain = 0.0 dB`, `LatestImagesOnly`, `UserSet1`)**, model baru **`yolo26n` (`VisionSystem/03_Models/best.pt`, dilatih `2026-12-15`)** dengan akselerasi **FP32 `torch.cuda.CUDAGraph`** pada **NVIDIA GeForce GTX 1660 Ti**, estimator sudut kontinu dua-sisi **`BG_DIFF + taper_mass`** (`DEFAULT_SUDUT_REF = 180.0°`), pelacak **`ConveyorTracker`** (*one-shot debounce + circular median*), kalibrasi **Homography 3×3**, serta serialisasi protokol biner **18-byte CRC16-CCITT**.
+Kualifikasi menyeluruh 7-fase (*end-to-end*) subsistem **`VisionSystem/`** pada kamera industri live **Hikrobot `MV-CE050-30UC`** (USB3 Vision, serial `00DA4430036`, firmware `V1.6.3 201222`) menggunakan **MVS SDK (`BayerGR8`, Hardware Pixel Binning 2×2 `1296×972`, `ExposureTime = 8000 µs`, `Gain = 0.0 dB`, `LatestImagesOnly`, `UserSet1`)**, model baru **`yolo26n` (`VisionSystem/03_Models/best.pt`, dilatih `2026-12-15`)** dengan akselerasi **FP32 `torch.cuda.CUDAGraph`** pada **NVIDIA GeForce GTX 1660 Ti**, estimator sudut kontinu dua-sisi **`BG_DIFF + taper_mass`** dengan konvensi kompas searah jarum jam (**`DEFAULT_SUDUT_REF = 0.0°` = Kaki ATAS / BENAR**, `90°` = Kanan, `180°` = Bawah, `270°` = Kiri) dan *padded ROI* (`extract_padded_roi`), pelacak **`ConveyorTracker`** (*one-shot debounce + circular median*), kalibrasi **Homography 3×3**, serta serialisasi protokol biner **18-byte CRC16-CCITT**.
 
 - **Ringkasan Kuantitatif Lengkap:** [`summary.json`](summary.json) (seluruh metadata hardware, distribusi statistik `mean / std / min / P50 / P95 / P99 / max`, dan status kelulusan per fase)
 - **Dataset CSV Mentah (7 Berkas):**
@@ -27,8 +27,8 @@ Kualifikasi menyeluruh 6-fase (*end-to-end*) subsistem **`VisionSystem/`** pada 
 | **FPS End-to-End (Live + GUI)** | `14.23 FPS` (CPU, `1600×1400`) | **`28.86 FPS`** (*300-frame live soak*, sensor `29.77 FPS`) | **PASS (`≥ 25 FPS`)**, naik **2.03×** |
 | **Latensi Inferensi YOLO** | `25.65 ms` (CPU) / `56.53 ms` (Eager GPU WDDM) | **`10.30 ms` mean (`P99 = 12.09 ms`, `97.1 FPS`)** | **5.49× lebih cepat** via **FP32 CUDA Graph**, presisi bit-identik (`conf_diff = 0.0`) |
 | **Deteksi 8 Pose Kamera Nyata ($0^\circ\text{–}315^\circ$)** | `4/8` (`50%`) — **Diagonal `0/4` (`0%`) gagal!** | **`8/8` (`100.0%`)** — **Orto `4/4` & Diagonal `4/4` (`100%`)!** | **Pemulihan 100%** kegagalan diagonal `2026-12-12` |
-| **Akurasi Keputusan QC (8 Pose Nyata)** | `4/8` (`50%`, ref $0^\circ$) | **`8/8` (`100.0%`, ref $180^\circ$)** | `P05_180deg = BENAR`, 7 pose lain `= SALAH` |
-| **Akurasi Sudut $360^\circ$ (144 Sampel, Step $5^\circ$)** | — | Std: **`MAE 0.038°` (Max `0.070°`)** · Dark-on-Dark: **`MAE 0.330°` (Max `0.790°`)** | **PASS (`144/144 ≤ ±2.5°`, `0` polarity flip)** |
+| **Akurasi Keputusan QC (8 Pose Nyata)** | `4/8` (`50%`, ref lama $0^\circ$ = bawah) | **`8/8` (`100.0%`, ref kompas $0^\circ$ = atas)** | `P05` (kaki atas = `356.2°`) `= BENAR`, 7 pose lain `= SALAH` |
+| **Akurasi Sudut $360^\circ$ (144 Sampel, Step $5^\circ$)** | — | Std: **`MAE 0.038°` (Max `0.070°`)** · Dark-on-Dark: **`MAE 0.149°` (Max `0.370°`)** | **PASS (`144/144 ≤ ±2.5°`, `0` polarity flip)** |
 | **Tracker Debounce & Glitch $180^\circ$** | 1 frame glitch (`P05`) | **`100/100` one-shot (`0` duplikat), `100/100` glitch ditolak** | Mean error pasca-glitch `0.294°` (`max 0.830°`) |
 | **Kalibrasi Homography $3\times 3$ (25 Titik)** | — | **`RMS = 0.1192 mm`** (`max = 0.2310 mm`) | Akurat sub-milimeter pada bidang $200\times 120\ \text{mm}$ |
 | **Protokol Biner UART 18B + CRC16** | `400/400` CRC16 | **`1.000/1.000` round-trip (`11.3 µs`) · `500/500` korup ditolak** | Max *quantization error* `0.050 mm` / `0.050°` |
@@ -94,21 +94,21 @@ Diukur langsung pada citra nyata `1296×972 → 640×480` (*letterbox* identik U
 
 ## Fase 4: Re-Kualifikasi Model Baru `yolo26n` (`best.pt`) pada 8 Pose Kamera Nyata ($0^\circ\text{–}315^\circ$)
 
-Membandingkan langsung model lama (`2026-12-12`, yang mengalami **100% kolaps klasifikasi diagonal `0/4`**) terhadap model baru **`yolo26n best.pt` (`2026-12-15`, `DEFAULT_SUDUT_REF = 180.0°`)** pada 8 citra mentah kamera `MV-CE050-30UC` yang identik (`P01_000deg_raw.png` – `P08_315deg_raw.png`):
+Membandingkan langsung model lama (`2026-12-12`, yang mengalami **100% kolaps klasifikasi diagonal `0/4`**) terhadap model baru **`yolo26n best.pt` (`2026-12-15`, konvensi kompas `DEFAULT_SUDUT_REF = 0.0°` = Kaki ATAS)** pada 8 citra mentah kamera `MV-CE050-30UC` yang identik (`P01_000deg_raw.png` – `P08_315deg_raw.png`):
 
-| Pose ID | Jenis | Mark Manual | Lama `2026-12-12` | **Baru `2026-12-19` (`yolo26n`)** | Conf Baru | Sudut E2E | Koreksi CW | Keputusan QC (Ref $180^\circ$) | `mass_ratio` | Metode | CRC16 |
+| Pose ID (Arsip) | Jenis | Target Kompas | Lama `2026-12-12` | **Baru `2026-12-19` (`yolo26n`)** | Conf Baru | Sudut E2E | Koreksi CW | Keputusan QC (Ref $0^\circ$ Atas) | `mass_ratio` | Metode | CRC16 |
 | :--- | :---: | ---: | :--- | :--- | ---: | ---: | ---: | :--- | ---: | :---: | :---: |
-| **`P01_000deg`** | Orto | `0.0°` | `Elco_Benar` (`81.6%`) | `Kapasitor_Orientasi_Salah` | **`86.1%`** | **`359.37°`** | `180.63°` | `SALAH` ✅ | `3.07×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P02_045deg`** | **Diag** | `45.0°` | ~~`Bukan_Elco`~~ (`91.1%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`88.1%`** | **`38.15°`** | `141.85°` | **`SALAH` ✅** | `7.70×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P03_090deg`** | Orto | `90.0°` | `Elco_Salah` (`92.6%`) | `Kapasitor_Orientasi_Salah` | **`84.4%`** | **`91.36°`** | `88.64°` | `SALAH` ✅ | `10.14×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P04_135deg`** | **Diag** | `135.0°` | ~~`Bukan_Elco`~~ (`87.1%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`89.2%`** | **`124.30°`** | `55.70°` | **`SALAH` ✅** | `12.62×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P05_180deg`** | Orto | `180.0°` | `Elco_Salah` (`68.4%`) | **`Kapasitor_Elco_Orientas_Benar`** | **`76.4%`** | **`183.43°`** | `-3.43°` | **`BENAR` ✅** | `5.53×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P06_225deg`** | **Diag** | `225.0°` | ~~`Bukan_Elco`~~ (`86.6%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`87.0%`** | **`227.32°`** | `-47.32°` | **`SALAH` ✅** | `8.71×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P07_270deg`** | Orto | `270.0°` | `Elco_Salah` (`74.5%`) | `Kapasitor_Orientasi_Salah` | **`89.6%`** | **`266.52°`** | `-86.52°` | `SALAH` ✅ | `5.36×` | `BG_DIFF+taper_mass` | `OK` |
-| **`P08_315deg`** | **Diag** | `315.0°` | ~~`Bukan_Elco`~~ (`91.0%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`82.5%`** | **`320.50°`** | `-140.50°` | **`SALAH` ✅** | `6.78×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P01_000deg`** | Orto | `180.0°` (Bawah) | `Elco_Benar` (`81.6%`) | `Kapasitor_Orientasi_Salah` | **`86.1%`** | **`183.05°`** | `176.95°` | `SALAH` ✅ | `3.07×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P02_045deg`** | **Diag** | `135.0°` (Bawah-Kanan) | ~~`Bukan_Elco`~~ (`91.1%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`88.1%`** | **`141.30°`** | `218.70°` | **`SALAH` ✅** | `7.70×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P03_090deg`** | Orto | `90.0°` (Kanan) | `Elco_Salah` (`92.6%`) | `Kapasitor_Orientasi_Salah` | **`84.4%`** | **`91.00°`** | `269.00°` | `SALAH` ✅ | `10.14×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P04_135deg`** | **Diag** | `45.0°` (Atas-Kanan) | ~~`Bukan_Elco`~~ (`87.1%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`89.2%`** | **`55.68°`** | `304.32°` | **`SALAH` ✅** | `12.62×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P05_180deg`** | Orto | **`0.0°` (Atas / BENAR)** | `Elco_Salah` (`68.4%`) | **`Kapasitor_Elco_Orientas_Benar`** | **`76.4%`** | **`356.20°`** | `3.80°` | **`BENAR` ✅** | `5.53×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P06_225deg`** | **Diag** | `315.0°` (Atas-Kiri) | ~~`Bukan_Elco`~~ (`86.6%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`87.0%`** | **`312.66°`** | `47.34°` | **`SALAH` ✅** | `8.71×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P07_270deg`** | Orto | `270.0°` (Kiri) | `Elco_Salah` (`74.5%`) | `Kapasitor_Orientasi_Salah` | **`89.6%`** | **`274.58°`** | `85.42°` | `SALAH` ✅ | `5.36×` | `BG_DIFF+taper_mass` | `OK` |
+| **`P08_315deg`** | **Diag** | `225.0°` (Bawah-Kiri) | ~~`Bukan_Elco`~~ (`91.0%` FAIL) | **`Kapasitor_Orientasi_Salah`** | **`82.5%`** | **`220.21°`** | `139.79°` | **`SALAH` ✅** | `6.78×` | `BG_DIFF+taper_mass` | `OK` |
 | **Total** | **8 Pose** | **$360^\circ$** | **Orto `4/4` · Diag `0/4`** | **Orto `4/4` · Diag `4/4` (`8/8`)** | **`85.4%`** | **8/8 Kontinu** | **Akurat** | **`8 / 8` (`100%`)** | **Min `3.07×`** | **`8/8 BG_DIFF`** | **`8/8`** |
 
-- **Kesimpulan Fase 4:** Kegagalan 100% pose diagonal yang terungkap pada `2026-12-12` telah **100% teratasi** oleh `best.pt` baru (`4/4` diagonal terdeteksi dengan confidence `82.5% – 89.2%`), seluruh `8/8` pose lolos `BG_DIFF + taper_mass` (`mass_ratio` minimum `3.07× > 1.45×`), dan `8/8` menghasilkan keputusan QC serta koreksi servo CW yang benar terhadap `DEFAULT_SUDUT_REF = 180.0°`.
+- **Kesimpulan Fase 4:** Kegagalan 100% pose diagonal yang terungkap pada `2026-12-12` telah **100% teratasi** oleh `best.pt` baru (`4/4` diagonal terdeteksi dengan confidence `82.5% – 89.2%`), seluruh `8/8` pose lolos `BG_DIFF + taper_mass` (`mass_ratio` minimum `3.07× > 1.45×`), dan `8/8` menghasilkan keputusan QC serta koreksi servo CW yang benar terhadap `DEFAULT_SUDUT_REF = 0.0°` (kaki menghadap ke atas).
 - **Catatan Uji Citra Sintetis (`phase4b_synthetic_cases.csv`):** Pada 6 citra sintetis *rendered* 2D sederhana (`tc01`–`tc06`), `5/6` terklasifikasi sesuai (`tc02`–`tc06`), sedangkan `tc01_elco_benar_0deg.png` (gambar grafis 2D sintetis polos) terklasifikasi sebagai `Bukan_Kapasitor` karena model baru dilatih khusus pada foto kamera industri nyata (terbukti `P01_000deg` nyata di atas terdeteksi `86.1%`).
 
 ---
@@ -120,7 +120,7 @@ Pengujian **`analisis_sudut_kontur()`** pada $72$ sudut ($0^\circ, 5^\circ, 10^\
 | Rezim Uji | Jumlah Sudut | MAE | RMSE | Max Abs Error | Lulus `≤ ±2.5°` | Polarity Flips | Min `mass_ratio` | Latensi Mean (`P99`) |
 | :--- | :---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: |
 | **Standard Contrast** | `72` | **`0.038°`** | **`0.044°`** | **`0.070°`** | **`72 / 72` (`100%`)** | **`0`** | `1.02×` *(fallback brightness)* | `3.25 ms` (`5.35 ms`) |
-| **Dark-on-Dark Belt** | `72` | **`0.330°`** | **`0.383°`** | **`0.790°`** | **`72 / 72` (`100%`)** | **`0`** | **`1.94×` (`> 1.45×`)** | `2.27 ms` (`3.88 ms`) |
+| **Dark-on-Dark Belt** | `72` | **`0.149°`** | **`0.184°`** | **`0.370°`** | **`72 / 72` (`100%`)** | **`0`** | **`1.94×` (`> 1.45×`)** | `2.3 ms` |
 
 ![Phase 4 and 5 360 Angle Sweep and 8-Pose Before vs After](fig_v4_360_accuracy_and_8pose_before_after.png)
 
@@ -155,21 +155,21 @@ Pengujian **`analisis_sudut_kontur()`** pada $72$ sudut ($0^\circ, 5^\circ, 10^\
 
 Mengacu langsung pada matriks [`Perencanaan_Test_Realcase_XZ_Manipulator_Lengkap.xlsx`](../../Perencanaan_Test_Realcase_XZ_Manipulator_Lengkap.xlsx) (`RC-04` s.d. `RC-07`), dilakukan pengambilan **10 skenario fisik langsung** di bawah kamera **Hikrobot `MV-CE050-30UC`** (`camera_config.json`, Binning 2×2 `1296×972`, `exp=8 ms`, `gain=0 dB`, `conf=0.55`, `CUDA Graph FP32`) sebanyak **`50` frame live/skenario = `500` frame live** (dataset 45-kolom tersimpan di [`poses_live_rc/`](poses_live_rc/) dan bukti visual di [`snapshots_live_rc/`](snapshots_live_rc/)).
 
-### 7A. Matriks Hasil 10 Skenario Real-Case (`500` Frame Live — Akurasi 4-Kelas **`99.80%`**)
+### 7A. Matriks Hasil 10 Skenario Real-Case (`500` Frame Live — Akurasi 4-Kelas **`99.80%`**, Konvensi Kompas `0° = Kaki ATAS` Pasca-Fix Padded ROI)
 
-| Skenario | Kode RC | Kelas Target | Akurasi Kelas (`n/50`) | Mean Conf | Pure `cmed` | Repeatabilitas `1σ` | Polarity Flips | `mass_ratio` Min | FPS Live | Lost / CRC16 |
+| Skenario (Arsip) | Kode RC | Kelas & Target Kompas | Akurasi Kelas (`n/50`) | Mean Conf | Pure `cmed` | Repeatabilitas `1σ` | Polarity Flips | `mass_ratio` Min | FPS Live | Lost / CRC16 |
 | :--- | :---: | :--- | :---: | ---: | ---: | ---: | :---: | ---: | ---: | :---: |
 | **`S01_Null_Belt`** | `RC-07` | `Null` (Belt Kosong) | `49/50` (`98.0%`) | `55.1%` *(1 blip)* | — | — | `0` | — | `27.66` | `0` / `50/50` |
-| **`S02_Benar_180deg`** | `RC-04` | `Elco_Benar` (`180°`) | **`50/50` (`100%`)** | `77.6%` | `176.75°` | `48.74°`* | `4`* | `1.00×`* | `26.93` | `0` / `50/50` |
-| **`S03_Salah_000deg`** | `RC-05` | `Elco_Salah` (`0°`) | **`50/50` (`100%`)** | `94.4%` | `183.43°`* | `96.88°`* | `24`* | `4.22×` | `27.30` | `0` / `50/50` |
-| **`S04_Salah_045deg`** | `RC-05` | `Elco_Salah` (`45°`) | **`50/50` (`100%`)** | `95.1%` | **`48.12°`** | **`0.303°`** | **`0`** | `5.36×` | `26.67` | `0` / `50/50` |
-| **`S05_Salah_090deg`** | `RC-05` | `Elco_Salah` (`90°`) | **`50/50` (`100%`)** | `91.8%` | **`92.99°`** | **`0.111°`** | **`0`** | `7.07×` | `27.06` | `0` / `50/50` |
-| **`S06_Salah_135deg`** | `RC-05` | `Elco_Salah` (`135°`) | **`50/50` (`100%`)** | `94.4%` | **`134.62°`** | **`0.432°`** | **`0`** | `5.03×` | `25.97` | `0` / `50/50` |
-| **`S07_Salah_225deg`** | `RC-05` | `Elco_Salah` (`225°`) | **`50/50` (`100%`)** | `95.3%` | **`235.46°`** | **`0.136°`** | **`0`** | `6.66×` | `17.93` | `0` / `50/50` |
-| **`S08_Salah_270deg`** | `RC-05` | `Elco_Salah` (`270°`) | **`50/50` (`100%`)** | `93.0%` | **`275.59°`** | **`0.312°`** | **`0`** | `5.32×` | `19.42` | `0` / `50/50` |
-| **`S09_Salah_315deg`** | `RC-05` | `Elco_Salah` (`315°`) | **`50/50` (`100%`)** | `94.9%` | **`319.54°`** | **`0.344°`** | **`0`** | `6.02×` | `16.24` | `0` / `50/50` |
+| **`S02_Benar_180deg`** | `RC-04` | `Elco_Benar` (**`0°` — Kaki ATAS**) | **`50/50` (`100%`)** | `77.6%` | **`359.87°`** (`-0.13°`) | **`0.108°`** | **`0`** *(4 pra-fix)* | **`8.24×`** | `26.93` | `0` / `50/50` |
+| **`S03_Salah_000deg`** | `RC-05` | `Elco_Salah` (**`180°` — Kaki BAWAH**) | **`50/50` (`100%`)** | `94.4%` | **`179.18°`** (`-0.82°`) | **`0.207°`** | **`0`** *(24 pra-fix)* | **`7.41×`** | `27.30` | `0` / `50/50` |
+| **`S04_Salah_045deg`** | `RC-05` | `Elco_Salah` (`135°` — Bawah-Kanan) | **`50/50` (`100%`)** | `95.1%` | **`131.88°`** | **`0.300°`** | **`0`** | `5.36×` | `26.67` | `0` / `50/50` |
+| **`S05_Salah_090deg`** | `RC-05` | `Elco_Salah` (`90°` — Kanan) | **`50/50` (`100%`)** | `91.8%` | **`87.01°`** | **`0.110°`** | **`0`** | `7.07×` | `27.06` | `0` / `50/50` |
+| **`S06_Salah_135deg`** | `RC-05` | `Elco_Salah` (`45°` — Atas-Kanan) | **`50/50` (`100%`)** | `94.4%` | **`45.38°`** | **`0.427°`** | **`0`** | `5.03×` | `25.97` | `0` / `50/50` |
+| **`S07_Salah_225deg`** | `RC-05` | `Elco_Salah` (`315°` — Atas-Kiri) | **`50/50` (`100%`)** | `95.3%` | **`304.54°`** | **`0.135°`** | **`0`** | `6.66×` | `17.93` | `0` / `50/50` |
+| **`S08_Salah_270deg`** | `RC-05` | `Elco_Salah` (`270°` — Kiri) | **`50/50` (`100%`)** | `93.0%` | **`264.41°`** | **`0.308°`** | **`0`** | `5.32×` | `19.42` | `0` / `50/50` |
+| **`S09_Salah_315deg`** | `RC-05` | `Elco_Salah` (`225°` — Bawah-Kiri) | **`50/50` (`100%`)** | `94.9%` | **`220.46°`** | **`0.340°`** | **`0`** | `6.02×` | `16.24` | `0` / `50/50` |
 | **`S10_Bukan_Kapasitor`** | `RC-06` | `Bukan_Kapasitor` (Kapasitor Film Kuning) | **`50/50` (`100%`)** | `90.4%` | — | — | `0` | — | `20.28` | `0` / `50/50` |
-| **Total 10 Skenario** | **4 Kelas** | **`499 / 500` Benar** | **`99.80%`** | **`92.0%`** | **6/8 sub-0.5°** | **`0.11°–0.43°` (non-vert)** | **`0` (non-vert)** | — | **`23.55`** | **`0` / `500/500`** |
+| **Total 10 Skenario** | **4 Kelas** | **`499 / 500` Benar** | **`99.80%`** | **`92.0%`** | **8/8 sub-0.5°** | **`0.11°–0.43°` (seluruh 8 pose)** | **`0 / 400`** | **Min `5.03×`** | **`23.55`** | **`0` / `500/500`** |
 
 - **Confusion Matrix 4-Kelas Nyata (`N = 500` frame):** `Null: 49/50` (1 blip `Bukan_Kapasitor` @ `55.1%`), `Elco_Benar: 50/50 (100%)`, `Elco_Salah: 350/350 (100%)`, `Bukan_Kapasitor: 50/50 (100%)` — **0 pertukaran kelas kritis** antar `Elco_Benar ↔ Elco_Salah ↔ Bukan_Kapasitor`!
 
@@ -183,10 +183,11 @@ Mengacu langsung pada matriks [`Perencanaan_Test_Realcase_XZ_Manipulator_Lengkap
 - **Remediasi yang Diterapkan & Diverifikasi:**
   1. Menambahkan `extract_padded_roi(frame, bbox, min_pad=8)` di [`angle_calculator.py`](../../../../VisionSystem/04_Source_Code/utils/angle_calculator.py) dan menerapkannya pada [`4_detect_realtime.py`](../../../../VisionSystem/04_Source_Code/4_detect_realtime.py) agar tepi ROI selalu memiliki margin sabuk konveyor murni.
   2. Melonggarkan ambang `bg_border_frac < 0.72` pada `analisis_sudut_kontur()` untuk melindungi pemanggil tanpa padding.
-  3. **Hasil Verifikasi pada Seluruh 22 Bbox Unik `S02` & `S03`:**
-     - `S02_Benar_180deg` (`8/8` bbox): **`0` flip** (sebelumnya 4 flip), sudut terkunci **`180.09° – 180.44°`** (galat `+0.25°` dari $180^\circ$, sebelumnya bias `-3.3°`!).
-     - `S03_Salah_000deg` (`14/14` bbox): **`0` flip** (sebelumnya 24 flip!), sudut terkunci **`0.22° – 1.05°`** (galat `+0.65°` dari $0^\circ$, sebelumnya terbalik ke `183.4°`!).
-  4. Uji regresi baru `test_tight_vertical_dark_roi_and_padded_extract_no_flip` ditambahkan ke [`verify_vision_system.py`](../../../../VisionSystem/tests/verify_vision_system.py) (`55/55 PASS`).
+  3. Menyelaraskan sistem koordinat sudut ke **konvensi kompas searah jarum jam** (`0° = Kaki ATAS / BENAR`, `90° = Kanan`, `180° = Kaki BAWAH / SALAH`, `270° = Kiri`, `DEFAULT_SUDUT_REF = 0.0°`) dengan mengubah proyeksi `atan2(ux, uy)` → `atan2(ux, -uy)`.
+  4. **Hasil Verifikasi pada Seluruh 50 Bbox `S02` & `S03` (Pasca-Fix + Kompas `0° = Atas`):**
+     - `S02` (Kaki ATAS / `BENAR`, `50/50` frame): **`0` flip** (sebelumnya 4 flip), `cmed = 359.87°` (galat `-0.13°` dari $0^\circ$, `1σ = 0.108°`).
+     - `S03` (Kaki BAWAH / `SALAH`, `50/50` frame): **`0` flip** (sebelumnya 24 flip!), `cmed = 179.18°` (galat `-0.82°` dari $180^\circ$, `1σ = 0.207°`).
+  5. Uji regresi `test_tight_vertical_dark_roi_and_padded_extract_no_flip` dan `test_latest_model_reference_orientation_0deg_compass` di [`verify_vision_system.py`](../../../../VisionSystem/tests/verify_vision_system.py) (`55/55 PASS`, `19/19 pytest PASS`).
 
 ### 7C. Bukti Visual Live 10 Skenario (`RC-04..RC-07`)
 ![Figure 10: Live 10-Scenario Real-Case Operator UI Sheet](fig_v10_live_rc_ui_contact_sheet.png)

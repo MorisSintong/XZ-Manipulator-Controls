@@ -32,8 +32,8 @@ def _make_synthetic_capacitor(angle_deg: float = 45.0, size: int = 140) -> np.nd
     img = np.full((size, size, 3), 255, dtype=np.uint8)
     cx, cy = size // 2, size // 2
     rad = np.radians(angle_deg)
-    # System convention: 0° = down (+Y), 90° = right (+X)
-    dx, dy = np.sin(rad), np.cos(rad)
+    # Compass convention: 0° = up (-Y), 90° = right (+X), 180° = down (+Y), 270° = left (-X)
+    dx, dy = np.sin(rad), -np.cos(rad)
     p_pin = (int(cx + dx * 36), int(cy + dy * 36))
     p_tail = (int(cx - dx * 36), int(cy - dy * 36))
     cv2.line(img, p_tail, p_pin, (30, 30, 30), thickness=24)

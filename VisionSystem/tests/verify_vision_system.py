@@ -77,9 +77,9 @@ def make_capacitor_roi(angle_deg: float, size: int = 120) -> np.ndarray:
     - DARKER markings (~30 gray) on the body base end
 
     The angle uses the system convention:
-        0°   = lead at bottom  →  pin end points downward
+        0°   = lead at top     →  pin end points up (BENAR / reference)
         90°  = lead at right   →  pin end points right
-        180° = lead at top     →  pin end points up
+        180° = lead at bottom  →  pin end points downward
         270° = lead at left    →  pin end points left
     """
     # Bright background (simulates conveyor belt surface)
@@ -91,23 +91,21 @@ def make_capacitor_roi(angle_deg: float, size: int = 120) -> np.ndarray:
     body_length = int(size * 0.65)
     body_width = int(size * 0.22)
 
-    # We draw the capacitor HORIZONTALLY first (pin on RIGHT side),
-    # then rotate. The rotation maps system angle to screen orientation.
-    # 
-    # System angle convention:
-    #   0°   = pin DOWN   → body vertical, pin at bottom
-    #   90°  = pin RIGHT  → body horizontal, pin at right  
-    #   180° = pin UP     → body vertical, pin at top
+    # We draw the capacitor HORIZONTALLY first (pin on RIGHT side = 90°),
+    # then rotate. The rotation maps compass angle to screen orientation.
+    #
+    # Compass angle convention (CW from UP):
+    #   0°   = pin UP     → body vertical, pin at top
+    #   90°  = pin RIGHT  → body horizontal, pin at right
+    #   180° = pin DOWN   → body vertical, pin at bottom
     #   270° = pin LEFT   → body horizontal, pin at left
     #
-    # OpenCV rotation: positive angle = counter-clockwise
-    # At 0° (pin down), the body was drawn horizontal with pin right,
-    # so we need to rotate -90° (or +270°) to get pin pointing down.
-    # General: rotate_deg = angle_deg - 90
-    # cv2.getRotationMatrix2D uses positive = CCW in screen coordinates.
-    # Pin starts on RIGHT. For angle=0 (pin down), need CW 90 = CCW -90.
-    
-    rotate_deg = angle_deg - 90.0
+    # OpenCV rotation: positive angle = counter-clockwise in screen coordinates.
+    # Pin starts on RIGHT (90°). For angle=0° (pin up), need CCW +90°.
+    # For angle=180° (pin down), need CW 90° = CCW -90°.
+    # General: rotate_deg = 90.0 - angle_deg
+
+    rotate_deg = 90.0 - angle_deg
 
     # Canvas for the unrotated body (horizontal orientation)
     body_img = np.full((size, size, 3), 200, dtype=np.uint8)
@@ -269,55 +267,55 @@ class TestContinuousAngle(unittest.TestCase):
             msg=f"Class name is affecting angle! Benar={angle_benar}, Salah={angle_salah}"
         )
 
-    def test_latest_model_reference_orientation_180deg(self):
+    def test_latest_model_reference_orientation_0deg_compass(self):
         """
-        Verify DEFAULT_SUDUT_REF == 180.0° (leads pointing UP, matching latest trained model
-        Kapasitor_Elco_Orientas_Benar):
-          - 180° (leads UP)   -> PASS (dev=0°, corr=0°, DIAM)
-          - 0°   (leads DOWN) -> REORIENTASI (dev=-180°, corr=180°)
-          - 90°  (leads RIGHT)-> REORIENTASI (dev=-90°, corr=90°)
-          - 270° (leads LEFT) -> REORIENTASI (dev=+90°, corr=270°)
+        Verify DEFAULT_SUDUT_REF == 0.0° (compass convention, leads pointing UP,
+        matching latest trained model Kapasitor_Elco_Orientas_Benar):
+          - 0°   (leads UP)   -> PASS (dev=0°, corr=0°, DIAM)
+          - 180° (leads DOWN) -> REORIENTASI (dev=-180°, corr=180° CW)
+          - 90°  (leads RIGHT)-> REORIENTASI (dev=+90°, corr=270° CW)
+          - 270° (leads LEFT) -> REORIENTASI (dev=-90°, corr=90° CW)
         """
-        self.assertEqual(DEFAULT_SUDUT_REF, 180.0)
+        self.assertEqual(DEFAULT_SUDUT_REF, 0.0)
 
-        roi_up = make_capacitor_roi(180.0, size=150)
+        roi_up = make_capacitor_roi(0.0, size=150)
         ang, ref, dev, _kor, _arah, st_qc, aksi, _ = evaluasi_qc_dan_servo(
             1, "Kapasitor_Elco_Orientas_Benar", roi_up
         )
-        self.assertEqual(ref, 180.0)
-        self.assertLessEqual(self._angle_error(ang, 180.0), 2.5)
+        self.assertEqual(ref, 0.0)
+        self.assertLessEqual(self._angle_error(ang, 0.0), 2.5)
         self.assertLess(abs(dev), 15.0)
         self.assertEqual(st_qc, "BENAR (SESUAI REFERENSI)")
         self.assertEqual(aksi, "LANJUT KE JIG (PASS)")
 
         # Exact manual angle checks across cardinal orientations
-        ang_180, ref_180, dev_180, kor_180, arah_180, st_180, aksi_180, _ = evaluasi_qc_dan_servo(
-            1, "Kapasitor_Elco_Orientas_Benar", sudut_manual=180.0
+        ang_0, ref_0, dev_0, kor_0, arah_0, st_0, aksi_0, _ = evaluasi_qc_dan_servo(
+            1, "Kapasitor_Elco_Orientas_Benar", sudut_manual=0.0
         )
-        self.assertEqual((ang_180, ref_180, dev_180, kor_180, arah_180), (180.0, 180.0, 0.0, 0.0, "DIAM"))
-        self.assertEqual(st_180, "BENAR (SESUAI REFERENSI)")
-        self.assertEqual(aksi_180, "LANJUT KE JIG (PASS)")
+        self.assertEqual((ang_0, ref_0, dev_0, kor_0, arah_0), (0.0, 0.0, 0.0, 0.0, "DIAM"))
+        self.assertEqual(st_0, "BENAR (SESUAI REFERENSI)")
+        self.assertEqual(aksi_0, "LANJUT KE JIG (PASS)")
 
-        _, _, dev_0, kor_0, _, st_0, aksi_0, _ = evaluasi_qc_dan_servo(
-            2, "Kapasitor_Orientasi_Salah", sudut_manual=0.0
+        _, _, dev_180, kor_180, _, st_180, aksi_180, _ = evaluasi_qc_dan_servo(
+            2, "Kapasitor_Orientasi_Salah", sudut_manual=180.0
         )
-        self.assertAlmostEqual(abs(dev_0), 180.0, places=2)
-        self.assertAlmostEqual(kor_0, 180.0, places=2)
-        self.assertEqual(st_0, "SALAH (PERLU REORIENTASI)")
-        self.assertEqual(aksi_0, "PUTAR SERVO CW 180.0°")
+        self.assertAlmostEqual(abs(dev_180), 180.0, places=2)
+        self.assertAlmostEqual(kor_180, 180.0, places=2)
+        self.assertEqual(st_180, "SALAH (PERLU REORIENTASI)")
+        self.assertEqual(aksi_180, "PUTAR SERVO CW 180.0°")
 
         _, _, dev_90, kor_90, _, st_90, _, _ = evaluasi_qc_dan_servo(
             2, "Kapasitor_Orientasi_Salah", sudut_manual=90.0
         )
-        self.assertAlmostEqual(dev_90, -90.0, places=2)
-        self.assertAlmostEqual(kor_90, 90.0, places=2)
+        self.assertAlmostEqual(dev_90, 90.0, places=2)
+        self.assertAlmostEqual(kor_90, 270.0, places=2)
         self.assertEqual(st_90, "SALAH (PERLU REORIENTASI)")
 
         _, _, dev_270, kor_270, _, st_270, _, _ = evaluasi_qc_dan_servo(
             2, "Kapasitor_Orientasi_Salah", sudut_manual=270.0
         )
-        self.assertAlmostEqual(dev_270, 90.0, places=2)
-        self.assertAlmostEqual(kor_270, 270.0, places=2)
+        self.assertAlmostEqual(dev_270, -90.0, places=2)
+        self.assertAlmostEqual(kor_270, 90.0, places=2)
         self.assertEqual(st_270, "SALAH (PERLU REORIENTASI)")
 
     def test_dark_capacitor_on_dark_conveyor_with_metallic_lead(self):
@@ -328,11 +326,11 @@ class TestContinuousAngle(unittest.TestCase):
         """
         size = 220
         cx, cy = size // 2, size // 2
-        for target_angle in [15.0, 45.0, 135.0, 168.0, 225.0, 315.0]:
+        for target_angle in [0.0, 15.0, 45.0, 135.0, 168.0, 180.0, 225.0, 315.0]:
             img = np.full((size, size, 3), 29, dtype=np.uint8)
             rad = float(np.radians(target_angle))
-            # System convention: 0° = Down (+Y), 90° = Right (+X)
-            ux, uy = float(np.sin(rad)), float(np.cos(rad))
+            # Compass convention: 0° = Up (-Y), 90° = Right (+X), 180° = Down (+Y), 270° = Left (-X)
+            ux, uy = float(np.sin(rad)), -float(np.cos(rad))
 
             # Black cylindrical body extending toward -u (opposite to lead)
             body_start = (round(cx - ux * 5), round(cy - uy * 5))
@@ -367,7 +365,7 @@ class TestContinuousAngle(unittest.TestCase):
         from utils.angle_calculator import analisis_sudut_kontur, extract_padded_roi
 
         frame = np.full((320, 240, 3), 75, dtype=np.uint8)
-        # Vertical black capacitor centered at x=120, body y=50..160 (width 56), bright leads y=160..255
+        # Vertical black capacitor centered at x=120, body y=50..160 (width 56), bright leads DOWN y=160..255 -> 180°
         cv2.rectangle(frame, (92, 50), (148, 160), (16, 16, 18), -1)
         cv2.line(frame, (112, 160), (112, 255), (210, 212, 215), 2)
         cv2.line(frame, (128, 160), (128, 250), (210, 212, 215), 2)
@@ -375,17 +373,25 @@ class TestContinuousAngle(unittest.TestCase):
         bbox = (90, 48, 150, 258)
         tight_roi = frame[bbox[1] : bbox[3], bbox[0] : bbox[2]]
         d_tight = analisis_sudut_kontur(tight_roi)
-        err_tight = abs(((d_tight["angle_deg"] - 0.0 + 180.0) % 360.0) - 180.0)
+        err_tight = abs(((d_tight["angle_deg"] - 180.0 + 180.0) % 360.0) - 180.0)
         self.assertEqual(d_tight["mask_name"], "BG_DIFF")
-        self.assertLessEqual(err_tight, 2.5, f"Tight vertical ROI flipped: {d_tight}")
+        self.assertLessEqual(err_tight, 2.5, f"Tight vertical ROI (DOWN) flipped: {d_tight}")
 
         padded_roi = extract_padded_roi(frame, bbox, min_pad=8)
         self.assertGreater(padded_roi.shape[0], tight_roi.shape[0])
         self.assertGreater(padded_roi.shape[1], tight_roi.shape[1])
         d_pad = analisis_sudut_kontur(padded_roi)
-        err_pad = abs(((d_pad["angle_deg"] - 0.0 + 180.0) % 360.0) - 180.0)
+        err_pad = abs(((d_pad["angle_deg"] - 180.0 + 180.0) % 360.0) - 180.0)
         self.assertEqual(d_pad["mask_name"], "BG_DIFF")
-        self.assertLessEqual(err_pad, 2.5, f"Padded vertical ROI error too high: {d_pad}")
+        self.assertLessEqual(err_pad, 2.5, f"Padded vertical ROI (DOWN) error too high: {d_pad}")
+
+        # Flip vertically: leads pointing UP -> 0° (BENAR / reference)
+        frame_up = cv2.flip(frame, 0)
+        bbox_up = (90, 320 - 258, 150, 320 - 48)
+        d_up = analisis_sudut_kontur(extract_padded_roi(frame_up, bbox_up, min_pad=8))
+        err_up = abs(((d_up["angle_deg"] - 0.0 + 180.0) % 360.0) - 180.0)
+        self.assertEqual(d_up["mask_name"], "BG_DIFF")
+        self.assertLessEqual(err_up, 2.5, f"Padded vertical ROI (UP) error too high: {d_up}")
 
 
 # =============================================================================
@@ -731,10 +737,10 @@ class TestTrackerDebounce(unittest.TestCase):
         # Wide 2-sample tie (>45 deg apart) must return most recent instead of phantom midpoint
         self.assertAlmostEqual(circular_median_deg([20.0, 190.0]), 190.0, places=2)
 
-        # Default target_ref when 'sudut_ref' is omitted must follow DEFAULT_SUDUT_REF (180.0°)
+        # Default target_ref when 'sudut_ref' is omitted must follow DEFAULT_SUDUT_REF (0.0°)
         tracker_default_ref = ConveyorTracker(inspection_line_y=0.5, angle_window=3)
         default_trigs = []
-        for y, ang in [(210, 179.0), (225, 181.0), (245, 180.0)]:
+        for y, ang in [(210, 359.0), (225, 1.0), (245, 0.0)]:
             default_trigs.extend(
                 tracker_default_ref.update(
                     [
@@ -744,8 +750,8 @@ class TestTrackerDebounce(unittest.TestCase):
                             "class_name": "Kapasitor_Elco_Orientas_Benar",
                             "conf": 0.92,
                             "angle": ang,
-                            "correction": (180.0 - ang) % 360.0,
-                            "deviasi": ang - 180.0,
+                            "correction": (0.0 - ang) % 360.0,
+                            "deviasi": ((ang + 180.0) % 360.0) - 180.0,
                             "arah": "DIAM",
                             "status_qc": "BENAR (SESUAI REFERENSI)",
                             "aksi": "LANJUT KE JIG (PASS)",
@@ -755,7 +761,7 @@ class TestTrackerDebounce(unittest.TestCase):
                 )
             )
         self.assertEqual(len(default_trigs), 1)
-        self.assertAlmostEqual(default_trigs[0]["angle"], 180.0, places=2)
+        self.assertAlmostEqual(default_trigs[0]["angle"], 0.0, places=2)
         self.assertAlmostEqual(default_trigs[0]["correction"], 0.0, places=2)
         self.assertEqual(default_trigs[0]["arah"], "DIAM")
         self.assertEqual(default_trigs[0]["status_qc"], "BENAR (SESUAI REFERENSI)")
