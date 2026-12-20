@@ -68,8 +68,8 @@ def make_capacitor_roi(angle_deg: float, size: int = 120) -> np.ndarray:
     """
     Generate a synthetic capacitor-like ROI image rotated to `angle_deg`.
 
-    Convention: 0° = pin/lead pointing DOWN (bottom of image).
-    
+    Convention: 0° = pin/lead pointing UP (top of image, BENAR / reference).
+
     The image has:
     - BRIGHT background (simulating white/light conveyor belt, ~200 gray)
     - DARK elongated capacitor body (~50 gray)
@@ -82,9 +82,6 @@ def make_capacitor_roi(angle_deg: float, size: int = 120) -> np.ndarray:
         180° = lead at bottom  →  pin end points downward
         270° = lead at left    →  pin end points left
     """
-    # Bright background (simulates conveyor belt surface)
-    np.full((size, size, 3), 200, dtype=np.uint8)
-
     cx, cy = size // 2, size // 2
 
     # Capsule body dimensions
@@ -1838,6 +1835,68 @@ class TestCameraSource(unittest.TestCase):
                 self.assertIn(("enum_str", "BalanceWhiteAuto", "Once"), ops)
             finally:
                 cam.release()
+
+    def test_camera_config_auto_preserves_opencv_fallback_when_no_mvs_devices(self):
+        """camera_config.json with camera_backend=sdk must not break --camera-backend auto OpenCV fallback."""
+        import argparse
+        import json
+        import tempfile
+        from unittest import mock
+
+        from utils.camera_source import (
+            add_camera_args,
+            create_camera_from_args,
+        )
+
+        cfg_data = {
+            "camera_backend": "sdk",
+            "binning_x": 2,
+            "binning_y": 2,
+            "exposure_us": 8000.0,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = Path(tmpdir) / "camera_config.json"
+            cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
+
+            parser = argparse.ArgumentParser()
+            add_camera_args(parser, default_backend="auto", include_source=True)
+            args = parser.parse_args(["--camera-config", str(cfg_path)])
+
+            with (
+                mock.patch("utils.camera_source.list_hikrobot_devices", return_value=[]),
+                mock.patch("utils.camera_source.OpenCVCameraSource") as mock_cv,
+            ):
+                sentinel = object()
+                mock_cv.return_value = sentinel
+                cam = create_camera_from_args(args)
+                self.assertIs(cam, sentinel)
+                mock_cv.assert_called_once()
+
+    def test_degenerate_bbox_and_flat_roi_never_pass_as_zero_deg_benar(self):
+        """Degenerate bboxes and flat ROIs must return UKUR GAGAL (angle=None), never 0.0 deg BENAR."""
+        from utils.angle_calculator import evaluasi_qc_dan_servo, extract_padded_roi
+
+        frame = np.full((120, 120, 3), 80, dtype=np.uint8)
+        for bad_bbox in [(50, 50, 50, 70), (0, 0, 3, 3), (95, 95, 98, 98), (10, 10, 5, 5)]:
+            roi = extract_padded_roi(frame, bad_bbox)
+            self.assertEqual(roi.size, 0, f"Expected empty ROI for degenerate bbox {bad_bbox}")
+            angle, _, _, _, arah, status, _, uart = evaluasi_qc_dan_servo(
+                0, "Kapasitor_Elco_Orientas_Benar", roi
+            )
+            self.assertIsNone(angle)
+            self.assertEqual(arah, "INVALID")
+            self.assertEqual(status, "UKUR GAGAL")
+            self.assertEqual(uart, "")
+
+        # Uniform/flat valid-sized ROI must also fail cleanly, not return 0.0° BENAR/PASS
+        flat_roi = np.full((60, 60, 3), 90, dtype=np.uint8)
+        angle, _, _, _, arah, status, _, uart = evaluasi_qc_dan_servo(
+            0, "Kapasitor_Elco_Orientas_Benar", flat_roi
+        )
+        self.assertIsNone(angle)
+        self.assertEqual(arah, "INVALID")
+        self.assertEqual(status, "UKUR GAGAL")
+        self.assertEqual(uart, "")
 
 
 # =============================================================================

@@ -21,7 +21,11 @@ from ultralytics import YOLO
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 sys.path.append(str(ROOT_DIR / "04_Source_Code"))
 
-from utils.angle_calculator import evaluasi_qc_dan_servo, gambar_anotasi
+from utils.angle_calculator import (
+    evaluasi_qc_dan_servo,
+    extract_padded_roi,
+    gambar_anotasi,
+)
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import PixelToConveyorMapper
 
@@ -93,13 +97,14 @@ def test_single(args):
             conf_val = float(box.conf[0].item())
             xyxy = box.xyxy[0].cpu().numpy().astype(int)
 
-            roi = img_bgr[xyxy[1]:xyxy[3], xyxy[0]:xyxy[2]]
+            roi = extract_padded_roi(img_bgr, (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])))
             sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
                 cls_id, cls_name, roi, sudut_manual=args.angle
             )
 
+            sudut_str = f"{sudut_act:.1f}°" if sudut_act is not None else "N/A"
             print(f"  [{idx}] Kelas       : {cls_name} ({conf_val*100:.1f}%)")
-            print(f"      Sudut Aktual: {sudut_act:.1f}° (Input: {args.angle if args.angle is not None else sudut_act}°)")
+            print(f"      Sudut Aktual: {sudut_str} (Input: {args.angle if args.angle is not None else sudut_str})")
             print(f"      Status QC   : {st_qc}")
             print(f"      Deviasi     : {dev:+.1f}°")
             print(f"      Koreksi     : {kor_servo:+.1f}° ({arah})")
@@ -113,7 +118,7 @@ def test_single(args):
                 inplace=True
             )
 
-            if uart and uart.is_connected:
+            if uart and uart.is_connected and sudut_act is not None:
                 cx = (xyxy[0] + xyxy[2]) / 2.0
                 cy = (xyxy[1] + xyxy[3]) / 2.0
                 try:

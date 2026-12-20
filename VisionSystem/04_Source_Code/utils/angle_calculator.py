@@ -246,7 +246,11 @@ def extract_padded_roi(
     """
     fh, fw = frame.shape[:2]
     x1, y1, x2, y2 = bbox
-    pad = max(min_pad, round(pad_ratio * min(max(x2 - x1, 1), max(y2 - y1, 1))))
+    bw = x2 - x1
+    bh = y2 - y1
+    if bw < 5 or bh < 5 or x2 <= 0 or y2 <= 0 or x1 >= fw or y1 >= fh:
+        return frame[0:0, 0:0]
+    pad = max(min_pad, round(pad_ratio * min(bw, bh)))
     px1 = max(0, x1 - pad)
     py1 = max(0, y1 - pad)
     px2 = min(fw, x2 + pad)
@@ -564,7 +568,19 @@ def evaluasi_qc_dan_servo(
     if sudut_manual is not None:
         sudut_deteksi = sudut_manual
     elif roi_bgr is not None and roi_bgr.size > 0 and roi_bgr.shape[0] >= 5 and roi_bgr.shape[1] >= 5:
-        sudut_deteksi = hitung_sudut_kontur(roi_bgr)
+        diag = analisis_sudut_kontur(roi_bgr)
+        if diag.get("method") in {"invalid", "flat_fallback", "empty_mask", "degenerate_span"}:
+            return (
+                None,
+                sudut_ref,
+                0.0,
+                0.0,
+                "INVALID",
+                "UKUR GAGAL",
+                "ABAIKAN (ROI TIDAK VALID)",
+                "",
+            )
+        sudut_deteksi = float(diag["angle_deg"])
     else:
         return (
             None,

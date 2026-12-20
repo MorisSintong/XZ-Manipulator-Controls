@@ -39,7 +39,11 @@ from ultralytics import YOLO
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 sys.path.append(str(ROOT_DIR / "04_Source_Code"))
 
-from utils.angle_calculator import evaluasi_qc_dan_servo, gambar_anotasi
+from utils.angle_calculator import (
+    evaluasi_qc_dan_servo,
+    extract_padded_roi,
+    gambar_anotasi,
+)
 from utils.conveyor_tracker import ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import PixelToConveyorMapper, format_ascii_debug
@@ -223,7 +227,7 @@ def run_video_test(args):
                     conf_val = float(box.conf[0].item())
                     xyxy = box.xyxy[0].cpu().numpy().astype(int)
 
-                    roi = frame[xyxy[1]:xyxy[3], xyxy[0]:xyxy[2]]
+                    roi = extract_padded_roi(frame, (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])))
                     sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
                         cls_id, cls_name, roi
                     )

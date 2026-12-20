@@ -1298,9 +1298,9 @@ def _resolve_camera_params(args: argparse.Namespace) -> dict[str, Any]:
         return cfg.get(cfg_key, default)
 
     source = getattr(args, "source", "0")
-    backend = getattr(args, "camera_backend", "auto")
-    if backend == "auto" and cfg.get("camera_backend") and str(source).isdigit():
-        backend = str(cfg["camera_backend"])
+    backend = getattr(args, "camera_backend", None)
+    if backend is None:
+        backend = str(cfg.get("camera_backend", "auto"))
 
     grab_strategy = getattr(args, "grab_strategy", None)
     if grab_strategy is None:

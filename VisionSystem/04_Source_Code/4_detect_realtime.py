@@ -117,9 +117,13 @@ class _FastYOLODetector:
             )
             ab = getattr(getattr(self.model, "predictor", None), "model", None)
             if ab is None:
+                print("[WARN] Akselerasi CUDA Graph dilewati (AutoBackend tidak tersedia); fallback model.predict().")
+                self._disabled = True
                 return False
             nn_mod = getattr(getattr(ab, "backend", None), "model", None)
             if nn_mod is None or not isinstance(nn_mod, torch.nn.Module):
+                print("[WARN] Akselerasi CUDA Graph dilewati (backend bukan PyTorch nn.Module); fallback model.predict().")
+                self._disabled = True
                 return False
             self._nn_mod = nn_mod.eval().cuda()
             self._stride = int(getattr(ab, "stride", 32))
@@ -179,6 +183,7 @@ class _FastYOLODetector:
         except (RuntimeError, AttributeError, ValueError, TypeError) as exc:
             print(f"[WARN] Capture CUDA Graph gagal ({exc}); fallback model.predict().")
             self._disabled = True
+            self._graph = None
             self.using_cuda_graph = False
             return False
 
@@ -189,37 +194,43 @@ class _FastYOLODetector:
         if not self._disabled:
             if self._graph is None:
                 self._init_cuda_graph(frame, conf, iou)
-            if self._graph is not None:
+            if not self._disabled and self._graph is not None:
                 lb = _letterbox_fast(frame, self.imgsz, self._stride)
                 if lb.shape[:2] != self._shape:
                     self._capture_for_shape(frame)
-            if self._graph is not None:
-                with torch.inference_mode():
-                    self._pinned_host.copy_(torch.from_numpy(lb))
-                    self._static_u8.copy_(self._pinned_host, non_blocking=True)
-                    self._graph.replay()
-                    preds = self._nms_mod.non_max_suppression(
-                        self._static_out,
-                        conf,
-                        iou,
-                        max_det=300,
-                        end2end=self._is_end2end,
-                    )[0]
-                    if len(preds) == 0:
-                        return []
-                    preds = preds.clone()
-                    preds[:, :4] = self._ops_mod.scale_boxes(
-                        self._shape, preds[:, :4], frame.shape
-                    )
-                    arr = preds.cpu().numpy()
-                detections: list[tuple[tuple[int, int, int, int], int, float]] = []
-                for row in arr:
-                    x1 = min(max(int(row[0]), 0), frame_w)
-                    y1 = min(max(int(row[1]), 0), frame_h)
-                    x2 = min(max(int(row[2]), 0), frame_w)
-                    y2 = min(max(int(row[3]), 0), frame_h)
-                    detections.append(((x1, y1, x2, y2), int(row[5]), float(row[4])))
-                return detections
+            if not self._disabled and self._graph is not None:
+                try:
+                    with torch.inference_mode():
+                        self._pinned_host.copy_(torch.from_numpy(lb))
+                        self._static_u8.copy_(self._pinned_host, non_blocking=True)
+                        self._graph.replay()
+                        preds = self._nms_mod.non_max_suppression(
+                            self._static_out,
+                            conf,
+                            iou,
+                            max_det=300,
+                            end2end=self._is_end2end,
+                        )[0]
+                        if len(preds) == 0:
+                            return []
+                        preds = preds.clone()
+                        preds[:, :4] = self._ops_mod.scale_boxes(
+                            self._shape, preds[:, :4], frame.shape
+                        )
+                        arr = preds.cpu().numpy()
+                    detections: list[tuple[tuple[int, int, int, int], int, float]] = []
+                    for row in arr:
+                        x1 = min(max(int(row[0]), 0), frame_w)
+                        y1 = min(max(int(row[1]), 0), frame_h)
+                        x2 = min(max(int(row[2]), 0), frame_w)
+                        y2 = min(max(int(row[3]), 0), frame_h)
+                        detections.append(((x1, y1, x2, y2), int(row[5]), float(row[4])))
+                    return detections
+                except (RuntimeError, AttributeError, ValueError, TypeError) as exc:
+                    print(f"[WARN] Replay CUDA Graph gagal ({exc}); fallback model.predict().")
+                    self._disabled = True
+                    self._graph = None
+                    self.using_cuda_graph = False
 
         results = self.model.predict(
             frame, imgsz=self.imgsz, conf=conf, iou=iou, verbose=False
