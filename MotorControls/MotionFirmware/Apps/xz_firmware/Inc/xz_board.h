@@ -34,41 +34,43 @@
 
 /* ---- Discrete safety I/O (Octopus Pro V1.1 wiring) ------------------------ */
 
-/** OMRON PLC "part ready" input: J40 PROBE (PC5), EL357C opto, pull-down. */
+/** OMRON PLC "part ready" input: J33 STOP3 (PG11), isolated panel relay dry contact,
+ *  on-board 10 kΩ pull-up (R27) + RC filter (R31/C15), active-LOW (closed to GND = ready). */
 #ifndef XZ_PLC_IN_GPIO_Port
-#define XZ_PLC_IN_GPIO_Port         GPIOC
+#define XZ_PLC_IN_GPIO_Port         GPIOG
 #endif
 #ifndef XZ_PLC_IN_Pin
-#define XZ_PLC_IN_Pin               GPIO_PIN_5
+#define XZ_PLC_IN_Pin               GPIO_PIN_11
 #endif
 #ifndef XZ_PLC_IN_GPIO_CLK_ENABLE
-#define XZ_PLC_IN_GPIO_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
+#define XZ_PLC_IN_GPIO_CLK_ENABLE() __HAL_RCC_GPIOG_CLK_ENABLE()
 #endif
-/** 1: input HIGH means "part ready" (opto pulls PC5 up against the pull-down). */
+/** 0: input LOW means "part ready" (relay dry contact shorts PG11 to GND). */
 #ifndef XZ_PLC_IN_ACTIVE_HIGH
-#define XZ_PLC_IN_ACTIVE_HIGH       1
+#define XZ_PLC_IN_ACTIVE_HIGH       0
 #endif
 
-/** PLC Ready output: J50 FAN0 (PA8), ES3400 low-side MOSFET. HIGH = Ready. */
+/** PLC Ready output: J64 HE0- (PA0), HY1904C low-side MOSFET via CD4504B (V_FUSED). HIGH = Ready. */
 #ifndef XZ_PLC_READY_GPIO_Port
 #define XZ_PLC_READY_GPIO_Port         GPIOA
 #endif
 #ifndef XZ_PLC_READY_Pin
-#define XZ_PLC_READY_Pin               GPIO_PIN_8
+#define XZ_PLC_READY_Pin               GPIO_PIN_0
 #endif
 #ifndef XZ_PLC_READY_GPIO_CLK_ENABLE
 #define XZ_PLC_READY_GPIO_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
 #endif
 
-/** Vacuum solenoid output: J51 FAN1 (PE5), ES3400 + SS2FH flyback. HIGH = ON. */
+/** Vacuum solenoid output: J64 HE1- (PA3), HY1904C + SS54 flyback (V_FUSED). HIGH = ON.
+ *  (J64 HE2-/PB0 and HE3-/PB11 are reserved on the same screw terminal block for CH3/CH4.) */
 #ifndef XZ_VACUUM_GPIO_Port
-#define XZ_VACUUM_GPIO_Port         GPIOE
+#define XZ_VACUUM_GPIO_Port         GPIOA
 #endif
 #ifndef XZ_VACUUM_Pin
-#define XZ_VACUUM_Pin               GPIO_PIN_5
+#define XZ_VACUUM_Pin               GPIO_PIN_3
 #endif
 #ifndef XZ_VACUUM_GPIO_CLK_ENABLE
-#define XZ_VACUUM_GPIO_CLK_ENABLE() __HAL_RCC_GPIOE_CLK_ENABLE()
+#define XZ_VACUUM_GPIO_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
 #endif
 
 /* ---- Drive train ------------------------------------------------------------ */

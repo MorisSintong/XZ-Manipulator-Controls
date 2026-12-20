@@ -67,7 +67,7 @@ The AS5600 modules share the fixed I2C address `0x36`, so X and Z are connected 
 - The board's X (`Driver 0`) and Z (`Driver 1`) endstop inputs are `PG6` (`STOP0`) and `PG9` (`STOP1`), respectively. These are also the corresponding driver `DIAG` signals. Configure sensorless homing or mechanical endstops deliberately; do not connect both to the same input without checking the board jumper arrangement.
 - **E-Stop / User Button (`B1`)**: Mapped to `PG15` (`STOP7` header `J34`). `STOP7` has an on-board 10 kΩ pull-up (`R28`) to 3.3 V and a 100 Ω / 0.1 µF hardware RC filter (`R32`/`C16`, `BIGTREETECH Octopus Pro V1.1-sch.pdf`, Sheet 2), so it idles safely HIGH (`GPIO_PIN_SET`) even with nothing plugged in and triggers `EXTI15_10_IRQn` when shorted to `GND`. *(Note: `B1` is a software-polled/EXTI firmware stop, separate from the industrial OMRON PLC E-Stop chain in `Program_Ladder/README.md`.)*
 - **Status / Heartbeat LED (`LD2`)**: Mapped to `PD15` (`FAN5` gate indicator LED `D27`). Note that the board's `PA13` (`WORK_LED`) is intentionally left on `JTMS-SWDIO` so SEGGER J-Link SWD debugging and RTT telemetry are never interrupted.
-- **PLC interlock & inductive probe (`XZ-Firmware`):** The 4-channel SKR → PLC `24 V` outputs (`J50`–`J53` / `FAN0`–`FAN3` via an active-LOW `24 V` relay module), the isolated PLC → SKR part-detected trigger (`J33` / `STOP3` / `PG11` via a spare panel relay dry contact), and the `5–36 V` PNP inductive Z probe (`J40` / `PROBE` / `PC5`) are detailed in [§7](#7-plc-interlock-4-channel-24-v-relay-module-and-inductive-probe). *(Note: `XZ-Firmware` [`xz_board.h`](../../MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_board.h) still defaults `XZ_PLC_IN` to `PC5` active-HIGH and only drives `PA8`/`PE5`; update `xz_board.h` to `PG11` active-LOW and add `PD12`/`PD13` before running with this harness.)*
+- **PLC interlock & inductive probe (`XZ-Firmware`):** The 4-channel SKR → PLC `24 V` outputs (`J64` / `HE0`–`HE3` screw terminal block via an active-LOW `24 V` relay module), the isolated PLC → SKR part-detected trigger (`J33` / `STOP3` / `PG11` via a spare panel relay dry contact), and the `5–36 V` PNP inductive Z probe (`J40` / `PROBE` / `PC5`) are detailed in [§7](#7-plc-interlock-4-channel-24-v-relay-module-and-inductive-probe). *(Aligned in [`xz_board.h`](../../MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_board.h): `XZ_PLC_IN` = `PG11` active-LOW with `GPIO_PULLUP`, `XZ_PLC_READY` = `PA0` (`HE0-`), `XZ_VACUUM` = `PA3` (`HE1-`); `PB0`/`PB11` (`HE2-`/`HE3-`) CH3/CH4 firmware logic remains pending.)*
 
 ## 5. Host serial connection (`USART2` / Native USB-C CDC)
 
@@ -139,46 +139,46 @@ If you use the ST-LINK/V2-1 section of a **NUCLEO-F446RE (`MB1136`)** reflashed 
 
 ## 7. PLC Interlock, 4-Channel 24 V Relay Module, and Inductive Probe
 
-All discrete I/O below is verified against [`BIGTREETECH Octopus Pro V1.1-sch.pdf`](../../Hardware/BIGTREETECH-OCTOPUS-Pro/Hardware/BIGTREETECH%20Octopus%20Pro%20V1.1-sch.pdf) (Sheets 2 & 3) and [`BIGTREETECH Octopus Pro V1.1-Pin.jpg`](../../Hardware/BIGTREETECH-OCTOPUS-Pro/Hardware/BIGTREETECH%20Octopus%20Pro%20V1.1-Pin.jpg).
+All discrete I/O below is verified against [`BIGTREETECH Octopus Pro V1.1-sch.pdf`](../../Hardware/BIGTREETECH-OCTOPUS-Pro/Hardware/BIGTREETECH%20Octopus%20Pro%20V1.1-sch.pdf) (Sheets 2, 3, 5) and [`BIGTREETECH Octopus Pro V1.1-Pin.jpg`](../../Hardware/BIGTREETECH-OCTOPUS-Pro/Hardware/BIGTREETECH%20Octopus%20Pro%20V1.1-Pin.jpg).
 
-### 7.1 SKR → OMRON PLC Outputs (`J50`–`J53` / `FAN0`–`FAN3` via 4-Ch `24 V` Relay Module)
+### 7.1 SKR → OMRON PLC Outputs (`J64` / `HE0`–`HE3` via 4-Ch `24 V` Relay Module)
 
-On the SKR Octopus Pro V1.1 (Sheet 3 — `MOSFET_Output V1.0`), `FAN0`–`FAN3` are **low-side N-channel MOSFETs (`ES3400`)**, not `+24 V` sourcing pins: **Pin 2 (`VF0`–`VF3`)** is constant voltage from jumpers `J58`–`J61`, and **Pin 1 (`FAN0-`–`FAN3-`)** pulls to `GND` (`0 V`) when the MCU pin is `HIGH`. Driving an active-LOW 4-channel `24 V DC` relay block provides galvanic isolation and true `+24 V` sourcing into a `COM = 0 V` OMRON PLC input bank.
+On the SKR Octopus Pro V1.1 (Sheet 3 — `MOSFET_Output V1.0`), `HE0`–`HE3` (`J64`, `KF128-8P` 8-pin screw terminal block) are **low-side N-channel power MOSFETs (`HY1904C`)** driven via a `CD4504B` (`U3`) 3.3 V → 12 V gate-driver level shifter with `10 kΩ` input pull-downs (`R75`–`R78`, fail-safe OFF at boot/reset). Each channel's `+` terminal and flyback Schottky (`SS54`) are **hard-wired to `V_FUSED` (`24 V` `MAIN POWER`)** — eliminating the `J58`–`J61` voltage-jumper back-feed hazard present on `FAN0`–`FAN3`, while providing screw-terminal clamping for ferrule-crimped industrial wires. Driving an active-LOW 4-channel `24 V DC` relay block provides galvanic isolation and true `+24 V` sourcing into a `COM = 0 V` OMRON PLC input bank.
 
-| Channel | Function | SKR Header & Pin | MCU Pin | SKR Jumper | On-Board Stage | Firmware Status (`xz_board.h`) |
+| Channel | Function | SKR Terminal & Pin | MCU Pin | Supply Rail | On-Board Stage | Firmware Status (`xz_board.h`) |
 | :---: | :--- | :--- | :---: | :---: | :--- | :--- |
-| **CH1** | Re-orientation / Ready (`~Busy`) | `J50` (`FAN0`, Pin 1 `FAN0-`) | `PA8` | **`J58` = `VIN` (`24 V`)** | `Q5` `ES3400`, `D15` `SS2FH`, LED `D18` | Active (`HIGH` = Ready, `LOW` = Busy/Hold/Fault) |
-| **CH2** | Vacuum ON / OFF | `J51` (`FAN1`, Pin 1 `FAN1-`) | `PE5` | **`J59` = `VIN` (`24 V`)** | `Q7` `ES3400`, `D16` `SS2FH`, LED `D19` | Active (15 s hard ON cutoff) |
-| **CH3** | Extra 1 *(e.g. Is Capacitor)* | `J52` (`FAN2`, Pin 1 `FAN2-`) | `PD12` | **`J60` = `VIN` (`24 V`)** | `Q9` `ES3400`, `D20` `SS2FH`, LED `D24` | Provisioned in hardware (firmware logic pending) |
-| **CH4** | Extra 2 *(e.g. Not Capacitor)* | `J53` (`FAN3`, Pin 1 `FAN3-`) | `PD13` | **`J61` = `VIN` (`24 V`)** | `Q10` `ES3400`, `D21` `SS2FH`, LED `D25` | Provisioned in hardware (firmware logic pending) |
+| **CH1** | Re-orientation / Ready (`~Busy`) | `J64` (`HE0-` / `HED0-`) | `PA0` | `V_FUSED` (`24 V`, fixed) | `Q1` `HY1904C`, `D7` `SS54`, LED `D11` | Active (`HIGH` = Ready, `LOW` = Busy/Hold/Fault) |
+| **CH2** | Vacuum ON / OFF | `J64` (`HE1-` / `HED1-`) | `PA3` | `V_FUSED` (`24 V`, fixed) | `Q3` `HY1904C`, `D8` `SS54`, LED `D12` | Active (15 s hard ON cutoff) |
+| **CH3** | Extra 1 *(e.g. Is Capacitor)* | `J64` (`HE2-` / `HED2-`) | `PB0` | `V_FUSED` (`24 V`, fixed) | `Q6` `HY1904C`, `D10` `SS54`, LED `D13` | Provisioned in hardware (firmware logic pending) |
+| **CH4** | Extra 2 *(e.g. Not Capacitor)* | `J64` (`HE3-` / `HED3-`) | `PB11` | `V_FUSED` (`24 V`, fixed) | `Q4` `HY1904C`, `D14` `SS54`, LED `D17` | Provisioned in hardware (firmware logic pending) |
 
-*(Keep `J55` / `FAN5` / `PD15` reserved for `LD2` heartbeat LED; `J54` / `FAN4` / `PD14` remains free as a spare.)*
+*(Do **not** use `BED_OUT` / `PA1` — it is powered by the separate `BED_POWER` rail, not `MAIN POWER` `V_FUSED`. `J50`–`J54` / `FAN0`–`FAN4` remain free spares; keep `J55` / `FAN5` / `PD15` reserved for `LD2` heartbeat LED.)*
 
 ```text
-24 V DC PSU                SKR Octopus Pro V1.1 (J58–J61 = VIN)       4-Ch 24 V Relay Module (LOW trigger)        OMRON PLC (COM = 0V)
+24 V DC PSU                SKR Octopus Pro V1.1 (J64 / HE0–HE3)       4-Ch 24 V Relay Module (LOW trigger)        OMRON PLC (COM = 0V)
 ───────────                ────────────────────────────────────       ────────────────────────────────────        ────────────────────
-+24 V ────┬──────────────► MAIN POWER (+)                             ┌──────────────────────────────────┐
++24 V ────┬──────────────► MAIN POWER (+) (V_FUSED)                   ┌──────────────────────────────────┐
           └──────────────►                                            │ DC+ (+24 V)                      │
                                                                       │                                  │
   0 V ────┬──────────────► MAIN POWER (-) (GND)                       │                                  │
           └──────────────►                                            │ DC- (0 V / common GND with SKR)  │
                                                                       │                                  │
-                           J50 Pin 1 (FAN0- / PA8)  ─────────────────►│ IN1  ── CH1 [COM / NO] ──────────┼───────► Input 0.05 (Ready / ~Busy)
-                           J51 Pin 1 (FAN1- / PE5)  ─────────────────►│ IN2  ── CH2 [COM / NO] ──────────┼───────► Input 0.06 (Vacuum ON)
-                           J52 Pin 1 (FAN2- / PD12) ─────────────────►│ IN3  ── CH3 [COM / NO] ──────────┼───────► Input 0.07 (Extra 1: Is Cap)
-                           J53 Pin 1 (FAN3- / PD13) ─────────────────►│ IN4  ── CH4 [COM / NO] ──────────┼───────► Input 0.08 (Extra 2: Not Cap)
+                           J64 HE0- (HED0- / PA0)   ─────────────────►│ IN1  ── CH1 [COM / NO] ──────────┼───────► Input 0.05 (Ready / ~Busy)
+                           J64 HE1- (HED1- / PA3)   ─────────────────►│ IN2  ── CH2 [COM / NO] ──────────┼───────► Input 0.06 (Vacuum ON)
+                           J64 HE2- (HED2- / PB0)   ─────────────────►│ IN3  ── CH3 [COM / NO] ──────────┼───────► Input 0.07 (Extra 1: Is Cap)
+                           J64 HE3- (HED3- / PB11)  ─────────────────►│ IN4  ── CH4 [COM / NO] ──────────┼───────► Input 0.08 (Extra 2: Not Cap)
                                                                       └──────────────────────────────────┘
-                           J50–J53 Pin 2 (VF0–VF3): leave unconnected!
+                           J64 HE0+–HE3+ (V_FUSED): leave unconnected!
 
                            PLC Field Supply (+24 V) ─────────────────► COM1 ──► COM2 ──► COM3 ──► COM4 (daisy-chained)
                            PLC Field Supply (0 V)   ─────────────────────────────────────────────────────────────► PLC Input COM
 ```
 
-- **Mandatory jumper checks (power off first):**
-  - Set all 4 relay module `H / L` trigger jumpers to **`L` (`LOW`-level trigger)**. *(Do not wire an active-HIGH trigger directly to `FAN0-`–`FAN3-`.)*
-  - Set SKR jumpers **`J58`, `J59`, `J60`, `J61`** to **`VIN` (`24 V`, pins `3–6`)**. Leaving any jumper on `5V` or `12V` forward-biases its on-board flyback Schottky (`D15`/`D16`/`D20`/`D21` `SS2FH`) from the relay board's `24 V` `INx` pull-up into the `5 V`/`12 V` rail, latching that relay ON and risking board damage.
-- **Relay `COM` distribution:** Run **one** `+24 V` wire to `COM1` and daisy-chain short jumpers **`COM1 → COM2 → COM3 → COM4`** (if the SKR, relay module, and PLC share a single `24 V` PSU, you may jumper `DC+ → COM1 → COM2 → COM3 → COM4`). Leave all relay `NC` terminals and `J50`–`J53` Pin 2 (`VF0`–`VF3`) unconnected.
-- **Common ground on trigger side:** Tie relay `DC-` to SKR `MAIN POWER (-)` (`0 V`) so `FAN0-`–`FAN3-` can pull `IN1`–`IN4` low.
+- **Mandatory checks (power off first):**
+  - Set all 4 relay module `H / L` trigger jumpers to **`L` (`LOW`-level trigger)**. *(Do not wire an active-HIGH trigger directly to `HE0-`–`HE3-`.)*
+  - Wire **only** the **`-` (switched low-side)** terminals (`HE0-`–`HE3-`) to `IN1`–`IN4`; leave `HE0+`–`HE3+` (`V_FUSED`) and all relay `NC` terminals unconnected.
+- **Relay `COM` distribution:** Run **one** `+24 V` wire to `COM1` and daisy-chain short jumpers **`COM1 → COM2 → COM3 → COM4`** (if the SKR, relay module, and PLC share a single `24 V` PSU, you may jumper `DC+ → COM1 → COM2 → COM3 → COM4`).
+- **Common ground on trigger side:** Tie relay `DC-` to SKR `MAIN POWER (-)` (`0 V`) so `HE0-`–`HE3-` can pull `IN1`–`IN4` low.
 - **Vacuum valve & inductive loads:** Keep the 12/24 V vacuum solenoid valve on a suitably rated PLC output / external relay or MOSFET driver with required flyback protection and a fail-safe default-off state. Do not connect an inductive solenoid directly to a heater or fan output based only on connector similarity.
 
 ### 7.2 OMRON PLC → SKR Trigger Input (`J33` / `STOP3` / `PG11` via Spare Panel Relay)
@@ -196,7 +196,7 @@ J33 Pin 3 (PG11)  ◄───────────────────�
 - **On-board conditioning (Sheet 2):** `STOP3` includes a `10 kΩ` pull-up (`R27`) to `3.3 V` and a `100 Ω` / `0.1 µF` RC filter (`R31`/`C15`). Never switch `5 V` or `24 V` into `J33` Pin 3.
 - **Hardware checks:** Verify with a multimeter that the spare relay's `COM`/`NO` terminals are completely isolated from `24 V` and AC mains. Confirm `MOTOR3` is empty and jumper **`J19` (`DIAG3`)** is **removed**.
 - **Logic & wetting current:** Relay open → `PG11 = HIGH` (`3.3 V`, idle); PLC closes relay → `PG11 = LOW` (`0 V`, active). Because `10 kΩ` at `3.3 V` draws only `0.33 mA`, add an optional external `1 kΩ` pull-up from `3.3 V` to `PG11` (`~3.6 mA`) if an older silver-contact power relay acts intermittent.
-- **Firmware alignment:** Override `XZ_PLC_IN_GPIO_Port = GPIOG`, `XZ_PLC_IN_Pin = GPIO_PIN_11`, and `XZ_PLC_IN_ACTIVE_HIGH = 0` in [`xz_board.h`](../../MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_board.h).
+- **Firmware alignment:** Configured as default in [`xz_board.h`](../../MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_board.h) (`XZ_PLC_IN_GPIO_Port = GPIOG`, `XZ_PLC_IN_Pin = GPIO_PIN_11`, `XZ_PLC_IN_ACTIVE_HIGH = 0`, `GPIO_PULLUP` in `xz_board.c`).
 
 ### 7.3 Inductive Z Lower-Travel Probe (`5–36 V` PNP → `J40` / `PROBE` / `PC5`)
 

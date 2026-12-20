@@ -9,9 +9,9 @@
 
 | Function | MCU pin / connector | Configuration |
 | :--- | :--- | :--- |
-| PLC trigger input | `PC5` / `J40` `PROBE` | `GPIO_PULLDOWN`, 8 ms debounce; recommended 2.2 kΩ series resistor for continuous 24 V PLC margin |
-| PLC Ready output | `PA8` / `J50` `FAN0` | Fail-safe: HIGH = Ready, LOW = Hold/Stop/Fault |
-| Vacuum output | `PE5` / `J51` `FAN1` | 15 s hard ON cutoff; pin/port macro-overridable in `xz_board.h` |
+| PLC trigger input | `PG11` / `J33` `STOP3` | `GPIO_PULLUP`, active-LOW dry contact (`COM`/`NO`), 8 ms debounce; remove `J19` (`DIAG3`) and keep `MOTOR3` empty |
+| PLC Ready output | `PA0` / `J64` `HE0-` | Fail-safe: HIGH = Ready, LOW = Hold/Stop/Fault (`HY1904C` via `CD4504B`, `V_FUSED`) |
+| Vacuum output | `PA3` / `J64` `HE1-` | 15 s hard ON cutoff; pin/port macro-overridable in `xz_board.h` |
 | E-Stop | `PG15` / `J34` `STOP7` | Latched abort |
 | Heartbeat / status LED | `PD15` / `FAN5` | Ready/active/fault indication |
 | X axis | `TIM5`, `SPI1`, `I2C1` | `I2C1` encoder on `PB8`/`PB9` (`J73`) |
@@ -49,6 +49,6 @@ just test-host-xz
 
 - **Open hardware item (M0 — Z/R direction):** Z homing direction is unverified (`XZ_BOARD_Z_INVERT_DIR = 0` vs `stallguard_cli` `invert_dir=true`); a wrong sign drives Z toward the conveyor. Jog Z and R at low current first to confirm physical direction before the first Z home.
 - **Open hardware item (M2 — 128 µstep SG4 & ISR load):** Existing StallGuard4 tuning was characterized at 16 µsteps; verify `sg4_thrs_home`/`drop_ratio` and TIM ISR headroom at 128 µsteps on the bench.
-- With power off, verify `J40` `PC5` pin continuity to `R46`.
-- Add a 2.2 kΩ inline resistor on the 24 V PLC trigger to protect `R46` from continuous-high exposure.
+- With power off, verify the spare conveyor panel relay `COM`/`NO` dry contact wired to `J33` (`STOP3`/`PG11`) is isolated from `24 V`/mains, `J19` (`DIAG3`) is removed, and `MOTOR3` is empty.
+- For the `5–36 V` PNP inductive Z probe on `J40` (`PROBE`/`PC5`), verify `J38 = 12 V`, `J84` removed, and continuity from `J40` Pin 3 to `R46`.
 - Keep `bounds_confirmed=false` and `dry_run=true` until mechanical limits and safe travel are confirmed.

@@ -3,16 +3,16 @@
 
 /*
  * Pure logic for the safety-relevant discrete I/O:
- *   - PC5 (J40 PROBE) OMRON PLC "part in position" input debouncer,
- *   - PE5 (FAN1) vacuum solenoid controller with a hard ON ceiling,
- *   - PA8 (FAN0) fail-safe PLC Ready output predicate.
+ *   - PG11 (J33 STOP3) OMRON PLC "part in position" input debouncer (active-LOW),
+ *   - PA3 (J64 HE1-) vacuum solenoid controller with a hard ON ceiling,
+ *   - PA0 (J64 HE0-) fail-safe PLC Ready output predicate.
  * The board layer samples/drives the pins; nothing here touches hardware.
  * All functions run in the main superloop context only (not ISR-safe).
  */
 
 #include "xz_types.h"
 
-/* ---- PLC input (PC5) ------------------------------------------------------ */
+/* ---- PLC input (PG11 / J33 STOP3, active-LOW) ----------------------------- */
 
 /**
  * Debounced, edge-latched PLC trigger.
@@ -51,7 +51,7 @@ XZ_NODISCARD bool xz_plc_in_consume_edge(xz_plc_in_t *plc);
 /** True while the input has been stable-active for >= stuck_high_ms. */
 bool xz_plc_in_stuck_high(const xz_plc_in_t *plc);
 
-/* ---- Vacuum solenoid (PE5) ----------------------------------------------- */
+/* ---- Vacuum solenoid (PA3 / J64 HE1-) ------------------------------------ */
 
 /**
  * Vacuum ON request tracker with a hard maximum ON time. A timeout forces the
@@ -81,7 +81,7 @@ bool xz_vacuum_timed_out(const xz_vacuum_t *vac);
 /** Clear the latched timeout; output remains OFF. */
 void xz_vacuum_clear_fault(xz_vacuum_t *vac);
 
-/* ---- PLC Ready output (PA8) ---------------------------------------------- */
+/* ---- PLC Ready output (PA0 / J64 HE0-) ----------------------------------- */
 
 /** Facts the Ready output depends on; every field must be filled. */
 typedef struct {

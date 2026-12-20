@@ -445,7 +445,11 @@ static void force_safe_outputs(void)
     g.Pin = XZ_VACUUM_Pin;
     HAL_GPIO_Init(XZ_VACUUM_GPIO_Port, &g);
     g.Mode = GPIO_MODE_INPUT;
+#if XZ_PLC_IN_ACTIVE_HIGH
     g.Pull = GPIO_PULLDOWN;
+#else
+    g.Pull = GPIO_PULLUP;
+#endif
     g.Pin = XZ_PLC_IN_Pin;
     HAL_GPIO_Init(XZ_PLC_IN_GPIO_Port, &g);
 

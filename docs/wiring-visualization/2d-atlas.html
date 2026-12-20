@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XZ Manipulator · Wiring &amp; pinout atlas</title>
+<style>
+:root {
+  --ifx-color-ocean-100:#dff4f3; --ifx-color-ocean-500:#0a8276; --ifx-color-ocean-600:#08665c; --ifx-color-ocean-700:#06534b;
+  --ifx-color-red-500:#cd002f; --ifx-color-red-600:#a2001e; --ifx-color-orange-500:#e16b25;
+  --ifx-color-base-black:#1d1d1d; --ifx-color-engineering-500:#575352; --ifx-color-engineering-100:#f7f7f7;
+  --ink:var(--ifx-color-base-black); --muted:var(--ifx-color-engineering-500); --teal:var(--ifx-color-ocean-600);
+  --tint:var(--ifx-color-ocean-100); --line:#c8d4d3; --light:#f3f7f7; --danger:var(--ifx-color-red-600);
+  --power:#b71e34; --motor:#3c6c0f; --encoder:#08665c; --relay:#9c216e; --input:#a4480a; --host:#165aa7; --debug:#67439b;
+  --mono:Consolas,"Liberation Mono",monospace; --body:"Source Sans 3","Source Sans Pro",system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.5 var(--body); color:var(--ink); background:#fff }
+main,header,footer { width:min(1320px,93%); margin:auto }
+header, nav, .row, .legend, .controls, .tabs { display:flex; align-items:center; flex-wrap:wrap }
+header { justify-content:space-between; padding:16px 0; border-bottom:1px solid var(--line); gap:12px }
+.brand { display:flex; align-items:center; gap:12px; font-size:18px; font-weight:650 }
+nav { gap:8px 24px; font-size:15px }
+a { color:var(--teal); text-underline-offset:3px; font-weight:600 }
+nav a { color:var(--ink); text-decoration:none; padding:6px 0 }
+a:hover { color:var(--ifx-color-ocean-700); text-decoration:underline }
+h1,h2,h3,p,figure,ul { margin:0 }
+h1,h2,h3 { letter-spacing:-.01em; line-height:1.25; font-weight:650 }
+h1 { font-size:clamp(26px,3vw,36px) }
+h2 { font-size:26px }
+h3 { font-size:19px }
+code, .mono { font: .95em/1.4 var(--mono); overflow-wrap:anywhere }
+section { scroll-margin-top:12px; margin:36px 0 }
+#map { margin-top:24px }
+.row { gap:8px 24px; justify-content:space-between }
+.subtitle,.hint { color:var(--muted) }
+.subtitle { margin-top:5px }
+.hint { font-size:14px }
+.warn,.danger { border-left:4px solid var(--ifx-color-orange-500); background:#fff5d9; color:#512f04; padding:12px 16px; font-size:15px }
+.danger { border-color:var(--ifx-color-red-500); background:#fff1f3; color:#78001c }
+.badge { font-size:14px; color:#613604; background:#ffedba; border:1px solid #d79022; padding:7px 12px; text-decoration:none }
+#map>.danger { margin:16px 0 8px }
+button, input, select { font:inherit; color:inherit; background:white; border-radius:1px; border:1px solid #8d8786; padding:7px 12px; min-height:40px }
+button { color:var(--teal); border-color:var(--teal); cursor:pointer; font-weight:600 }
+button:hover { background:var(--light) }
+:focus-visible { outline:2px solid var(--ifx-color-ocean-500); outline-offset:2px }
+.tabs { gap:0 4px; min-width:0; padding:0; margin:12px 0 0; border:none; border-bottom:1px solid var(--line) }
+.tabs button { border:none; border-bottom:3px solid transparent; color:#353f40; font-size:15px; padding:12px; min-height:46px }
+.tabs button[aria-pressed=true] { border-color:var(--ifx-color-ocean-500); color:var(--ifx-color-ocean-700); background:var(--tint) }
+.sheet { border:1px solid var(--line); border-top:none }
+.legend { font-size:14px; gap:8px 22px; padding:12px 20px; justify-content:center; list-style:none }
+.legend li { display:inline-flex; align-items:center; gap:7px }
+.legend li::before { content:""; width:22px; border-top:3px solid var(--wire) }
+#drawing { background-color:#f8fbfb; background-image:radial-gradient(#cfdbdb .8px,transparent .9px); background-size:16px 16px; border-block:1px solid #dfe8e8; padding:4px }
+svg { display:block; max-width:100%; margin:auto }
+svg text { font:15px var(--mono); fill:var(--ink) }
+svg .label { font:600 17px var(--body) }
+svg .sub { font:14px var(--mono); fill:#38494a }
+svg .white { fill:white }
+svg .pale { fill:#dff4f3 }
+svg .red { fill:var(--danger); font-weight:bold }
+svg .name { font-weight:bold; fill:var(--wire) }
+svg .pad { fill:#fff; stroke:var(--wire); stroke-width:2 }
+svg .wire { fill:none; stroke:var(--wire); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round }
+.route { cursor:pointer; outline:none }
+.route .terminal { fill:#fff; stroke:#b4c6c6; stroke-width:1.3 }
+.route:hover .terminal,.route:focus-visible .terminal,.route[aria-pressed=true] .terminal { fill:#fff; stroke:var(--wire); stroke-width:3 }
+.route:hover .wire,.route:focus-visible .wire,.route[aria-pressed=true] .wire { stroke-width:4 }
+.route:focus-visible .terminal { stroke-dasharray:7 3 }
+#inspector { background:var(--light); min-height:70px; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:8px 24px; font-size:15px }
+#inspector a { white-space:nowrap }
+#inspectTitle { display:block; color:var(--ifx-color-ocean-700) }
+#detailLayout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr); align-items:center; gap:24px; padding:24px }
+#detailLayout svg { width:100%; max-width:750px }
+#detailLayout figcaption { font-size:15px }
+#detailLayout p { margin:12px 0 }
+#detailLayout p:last-child { margin-bottom:0 }
+.controls { margin:16px 0; gap:12px; align-items:end }
+.controls label { display:grid; gap:4px; font-size:14px; font-weight:600; min-width:0 }
+.controls label:first-child { flex:1 1 360px }
+input,select { min-width:0; width:100%; font-size:16px; font-weight:400 }
+input::placeholder { color:var(--muted) }
+.tablebox { margin-top:16px; border:1px solid var(--line) }
+#results { overflow:auto; max-height:68vh; margin-bottom:0 }
+table { border-collapse:separate; border-spacing:0; width:100%; text-align:left; font-size:15px }
+th,td { padding:11px 16px; vertical-align:top; border-bottom:1px solid #dce4e4; overflow-wrap:anywhere }
+th { font-weight:600; background:#e7efee; position:sticky; top:0; z-index:1 }
+tbody tr:last-child td { border-bottom:0 }
+tbody tr:nth-child(even) { background:#f8fafa }
+tbody tr:hover { background:#edf8f7 }
+td:first-child, #jumpers td:nth-child(2), #pins td:nth-child(2), #pins td:nth-child(3) { font-family:var(--mono) }
+#jumpers td:first-child { width:22% }
+#jumpers td:nth-child(2) { width:25%; font-weight:700; color:var(--teal) }
+#pins td:first-child { width:14%; font:600 14px var(--body); color:var(--wire); border-left:4px solid var(--wire) }
+#pins td:nth-child(2) { width:18% } #pins td:nth-child(3) { width:20% } #pins td:nth-child(4) { width:20% }
+#count { font:16px var(--mono); color:var(--teal) }
+#empty { padding:24px }
+.safety { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0 }
+.safety strong { display:block; margin-bottom:4px }
+footer { padding:16px 0 32px; border-top:1px solid var(--line); font-size:14px; color:var(--muted) }
+footer a { margin-right:16px }
+[hidden] { display:none!important }
+@media(max-width:1050px) {
+  main,header,footer { width:95% }
+  #detailLayout { grid-template-columns:1fr; padding:16px }
+  #detailLayout figcaption { max-width:74ch; margin:auto }
+  .tabs button { font-size:14px; padding:10px }
+  th,td { padding:10px }
+}
+@media(min-width:761px) and (max-width:940px) {
+  #filters { display:grid; grid-template-columns:repeat(4,1fr) }
+  #filters button:first-child { grid-row:span 2; height:100% }
+}
+@media(max-width:760px) {
+  main,header,footer { width:calc(100% - 32px) }
+  header { padding:12px 0; gap:6px } nav { width:100%; justify-content:space-between; gap:4px 10px; font-size:14px }
+  .brand { font-size:17px } .brand svg { width:28px }
+  #map { margin-top:16px } section { margin:28px 0 }
+  .tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; border:1px solid var(--line) }
+  #filters button:first-child { grid-column:1/-1 }
+  .tabs button { padding:8px 4px; line-height:1.3 }
+  .legend { gap:6px 14px; font-size:13px; justify-content:flex-start; padding:10px }
+  .legend li::before { width:16px }
+  #inspector { flex-direction:column; align-items:start; padding:12px }
+  #detailLayout { padding:12px 8px; gap:16px }
+  #detailLayout figcaption { padding:0 4px }
+  .safety { grid-template-columns:1fr }
+  .controls label:nth-child(2) { flex:1 1 180px }
+  table,tbody,tr,td { display:block }
+  thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  tr { padding:8px 12px; border-bottom:1px solid var(--line) }
+  td, #jumpers td:nth-child(n), #pins td:nth-child(n) { width:auto; border:none; padding:3px 0 }
+  #pins td:first-child { border-bottom:1px solid var(--line); margin-bottom:6px; padding-bottom:6px }
+  #pins td:not(:first-child)::before { content:attr(data-label) ": "; font:600 14px var(--body); color:var(--muted) }
+  #jumpers td:first-child { font-weight:bold }
+  h2 { font-size:23px } .warn,.danger { padding:10px 12px }
+}
+@media print {
+  header,footer,main { width:100% } nav,.controls,#inspectLink { display:none }
+  #results { max-height:none; overflow:visible } tr,.sheet,.danger,.warn { break-inside:avoid }
+  * { print-color-adjust:exact }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="#08665c" stroke-width="2.5"><path d="M6 8h11v20h13M6 18h5v11M24 8v10h6"/><circle cx="5" cy="8" r="3" fill="white"/><circle cx="30" cy="28" r="3" fill="white"/><circle cx="24" cy="6" r="3"/><circle cx="11" cy="30" r="3"/></svg>XZ Manipulator Controls</div>
+  <nav aria-label="Atlas sections"><a href="#map">System map</a><a href="#bench">Bench details</a><a href="#jumpers">Jumpers</a><a href="#pins">Pinout</a><a href="#safety">Safety</a></nav>
+</header>
+<main>
+  <section id="map" aria-labelledby="mapTitle">
+    <div class="row">
+      <div><h1 id="mapTitle">Wiring &amp; pinout atlas</h1><p class="subtitle">BIGTREETECH SKR Octopus Pro V1.1 · <code>STM32H723ZET6</code> · 24 V DC</p></div>
+      <a class="badge" href="#alignment">Firmware Alignment Pending · PLC input</a>
+    </div>
+    <p class="danger"><strong>Disconnect power before wiring.</strong> Use only J64 HE0-–HE3- for the relay inputs. Set all four H/L jumpers to L. Remove J68 for 24 V operation and keep external voltage off J33 pin 3. Never hot-plug motors or drivers.</p>
+    <fieldset id="filters" class="tabs" aria-label="Isolate system harness"></fieldset>
+    <div class="sheet">
+      <ul class="legend" id="legend" aria-label="Harness colors"></ul>
+      <div id="drawing"></div>
+      <div id="inspector"><div role="status"><strong id="inspectTitle"></strong><span id="inspectBody"></span></div><a id="inspectLink" href="#pins">View pinout ↓</a></div>
+    </div>
+    <noscript><p class="danger">Enable JavaScript to draw the wiring map, bench diagrams and pin list. The jumper matrix and safety notes below remain available.</p></noscript>
+  </section>
+  <section id="bench" aria-labelledby="benchTitle">
+    <h2 id="benchTitle">Bench details</h2>
+    <fieldset id="sheets" class="tabs" aria-label="Bench schematic"></fieldset>
+    <figure id="detailLayout" class="sheet"><div id="diagram"></div><figcaption id="detailText"></figcaption></figure>
+  </section>
+  <section id="jumpers" aria-labelledby="jumperTitle">
+    <div class="row"><h2 id="jumperTitle">Jumper configuration</h2><span class="hint">Check with all supplies disconnected.</span></div>
+    <div class="tablebox"><table aria-label="Master jumper configuration matrix"><thead><tr><th>Selector / bridge</th><th>Required state</th><th>Bench check</th></tr></thead><tbody>
+      <tr><td>J64 · HE0–HE3</td><td>V_FUSED · fixed 24 V</td><td>No J58–J61 setting needed. J50–J54 (FAN0–FAN4) are free spares. Reserve J55 (FAN5 / PD15) for the LD2 heartbeat.</td></tr>
+      <tr><td>J38 · PROBE DC</td><td>12 V · middle row · pins 2–5</td><td>Supply the PNP probe through J40 pin 1. The specified 12 V setup needs no external series resistor.</td></tr>
+      <tr><td>J84 · PULL UP</td><td>Removed</td><td>PNP mode. Disconnect the R188 12 kΩ NPN pull-up.</td></tr>
+      <tr><td>J19 · DIAG3</td><td>Removed</td><td>Keep MOTOR3 empty. Reserve J33 / STOP3 for the isolated dry contact.</td></tr>
+      <tr><td>J68 · V_BUS</td><td>Removed for 24 V</td><td>Fit only for USB-only bench flashing without motors. With MAIN POWER connected, USB-C is data-only.</td></tr>
+      <tr><td>Motor supply selectors</td><td>MAIN POWER</td><td>Drivers 0, 1 and 2 if installed. Do not select MOTOR_POWER or supply a seated module externally.</td></tr>
+      <tr><td>TMC2240 under-driver jumpers</td><td>SPI mode</td><td>Each installed module uses internal SPI1. Check module orientation and pin 1 before insertion.</td></tr>
+      <tr><td>Relay H/L · CH1–CH4</td><td>L · LOW trigger</td><td>All four. J64 HE0- to HE3- sink current; do not wire active-HIGH inputs directly.</td></tr>
+      <tr><td>Nucleo CN2</td><td>Remove both jumpers</td><td>Routes SWDIO and SWCLK to external target CN4. Does not isolate reset.</td></tr>
+      <tr><td>Nucleo SB12</td><td>Open only for wired NRST</td><td>Standard four-wire connection: leave CN4 pin 5 disconnected. For reset recovery open the underside solder bridge first.</td></tr>
+    </tbody></table></div>
+  </section>
+  <section id="pins" aria-labelledby="pinTitle">
+    <div class="row"><h2 id="pinTitle">Pinout &amp; wire harnesses</h2><span id="count" role="status"></span></div>
+    <div class="controls">
+      <label>Search connections<input id="search" type="search" placeholder="J43 pin 4, PA14, Black, vacuum…" autocomplete="off"></label>
+      <label>Subsystem<select id="subsystem"></select></label><button id="clear" type="button">Clear filters</button>
+    </div>
+    <p class="hint">NC means leave unconnected. “!” means active LOW. Signal arrows indicate direction at the SKR; internal routes need no harness wire.</p>
+    <section class="tablebox" id="results" aria-label="Matching connections"><table aria-label="Master pinout"><thead><tr><th>Subsystem</th><th>Header / pin</th><th>GPIO / net</th><th>Other end</th><th>Wiring note</th></tr></thead><tbody id="wires"></tbody></table><p id="empty" hidden>No matching connections. Try a shorter pin name or clear the filters.</p></section>
+  </section>
+  <section id="safety" aria-labelledby="safetyTitle">
+    <h2 id="safetyTitle">Before applying power</h2>
+    <div class="safety">
+      <div class="warn" id="alignment"><strong>Firmware Alignment</strong><code>xz_board.h</code> is aligned for <code>XZ_PLC_IN = PG11</code> active-LOW (<code>GPIOG</code>, <code>GPIO_PIN_11</code>, <code>GPIO_PULLUP</code>), <code>PA0</code> (HE0- Ready), and <code>PA3</code> (HE1- Vacuum). PB0 (HE2-) and PB11 (HE3-) CH3/CH4 logic remains pending. <b>Do not wire the legacy 100.01 → J40 route</b> — reserve J40 for the PNP Z probe.</div>
+      <div class="danger"><strong>Keep the industrial E-Stop independent.</strong>B1 / PG15 is a firmware stop, not a safety circuit. Wire the physical E-Stop into the contactor coil power path. Keep the NC E-Stop (0.02) in series with SYS_RUN and the conveyor output (100.00). After a fault or E-Stop, require Start (0.00) again; Ready alone must never restart the belt.</div>
+      <div class="danger"><strong>Protect the supplies and loads.</strong>Use 24 V at MAIN POWER (28 V maximum). Fuse and size wiring for actual currents; protect external loads separately. Keep the supply, board, sensors and external actuator returns at a common reference. Drive the vacuum valve from a rated PLC output or external driver with flyback protection and a fail-safe OFF state, not directly from a heater or fan header.</div>
+      <div class="danger"><strong>Separate field voltage from logic.</strong>Meter-check the panel relay’s COM and NO for isolation from 24 V and mains. Never switch 5 V or 24 V into J33 pin 3. Leave J43 pin 4 empty. Check J40 pin 3 continuity to R46 with power off. Leave J64 HE0+–HE3+ and relay NC contacts open. Never substitute BED_OUT / PA1 (separate BED_POWER rail).</div>
+      <div class="warn"><strong>Check the driver sockets.</strong>Never insert or remove drivers or motor plugs under power. Align pin 1, use MAIN POWER and do not exceed module ratings. Check DIAG jumper routing before combining sensorless homing with mechanical endstops on PG6 or PG9. Leave MOTOR3 empty for the PLC trigger and MOTOR7 empty for SWD.</div>
+      <div class="warn"><strong>Cross the debug cable, not the supply.</strong>CN4 pins 2 and 4 go to J72 pins 4 and 2. Pin 1 senses target voltage only. Keep PA13 on SWDIO, not WORK_LED. Use PD15 / LD2 for heartbeat. With J-Link OB firmware installed, do not use ST-LINK tools.</div>
+    </div>
+  </section>
+</main>
+<footer class="row"><span>Functional schematic, not PCB placement.</span><div><a href="../hardware/wiring.md">Wiring specification</a><a href="../../Program_Ladder/README.md">PLC ladder reference</a><a href="#map">Back to map ↑</a></div></footer>
+<script type="module">
+const $ = id => document.getElementById(id);
+const systems = {
+  all:'All Systems', motion:'Power & Motors', encoder:'AS5600 Encoders', relay:'PLC 4-Ch Relay',
+  input:'PLC Trigger & Z-Probe', host:'Host UART / USB', debug:'SWD Crossover'
+};
+const colors = {power:'24 V supply', motor:'Motor phases', encoder:'AS5600', relay:'Relay outputs', input:'Discrete inputs', host:'Host data', debug:'SWD'};
+const motors = [
+  ['X','MOTOR0',1,'TIM5','PF13','PF12','PF14','PC4','PG6'],
+  ['Z','MOTOR1',0,'TIM2','PG0','PG1','PF15','PD11','PG9'],
+  ['θ','MOTOR2_1',2,'open-loop','PF11','PG3','PG5','PC6','PG10']
+];
+const channels = [
+  ['PA0','Q1','D7','D11','Ready / ~Busy','Active: HIGH = Ready; LOW = Busy, Hold or Fault.'],
+  ['PA3','Q3','D8','D12','Vacuum ON/OFF','Active: 15 s hard ON cutoff.'],
+  ['PB0','Q6','D10','D13','Extra 1: Is Cap','Provisioned in hardware; firmware pending.'],
+  ['PB11','Q4','D14','D17','Extra 2: Not Cap','Provisioned in hardware; firmware pending.']
+];
+// Each entry describes a functional cable, not a literal PCB position or conductor count.
+const routes = [
+  ['power','24 V DC supply','+24 V / 0 V','MAIN POWER','+ / −','Use MAIN POWER (≤28 V) and common ground. Remove J68 for 24 V operation. Fuse external loads separately.'],
+  ['encoder','X encoder','AS5600 · I2C1','J73','PB8 / PB9','Single four-wire plug: 3.3 V, GND, SCL and SDA. R164 and R165 pull up to 3.3 V.'],
+  ['encoder','Z encoder','AS5600 · I2C4','J43 + J35','PB6 / PB7','Leave J43 pin 4 empty. Take 3.3 V from J35 pin 3. Strap both encoders’ DIR to GND.'],
+  ['host','Host UART','115200 8N1','J26','PD5 / PD6','Use a 3.3 V adapter. Cross TX and RX, connect GND and leave 5 V disconnected.'],
+  ['host','USB-C host','TinyUSB CDC','USB-C','PA11 / PA12','USB_OTG_HS CDC bypasses PA9 VBUS sensing. Fit J68 only for USB-only bench power.'],
+  ['debug','Nucleo CN4','J-Link OB','J72','PA13 / PA14','Cross pins 2 and 4. Remove both CN2 jumpers, leave MOTOR7 empty and use VTref as sense only.'],
+  ...motors.map(([axis,socket,index,timer],i)=>['motor',i===2?'θ rotation':`${axis} motor`,i===2?'Optional':'NEMA 17',socket,`Driver ${i}`,`TMC2240 · motor=${index} · ${timer}. Set socket power to MAIN POWER and jumpers to SPI. Never hot-plug.`]),
+  ['relay','Relay → OMRON',channels.map(([gpio])=>gpio).join(' '),'J64','HE0-…HE3-','Wire the four switched negatives to IN1–IN4 in order. Set every H/L jumper to L. Leave HE0+–HE3+ (fixed 24 V) and all relay NC contacts open.'],
+  ['input','PLC dry contact','COM / NO','J33','PG11 · STOP3','PLC trigger: dry contact only, closed = LOW (aligned in xz_board.h). Remove J19 and keep MOTOR3 empty.'],
+  ['input','Z lower probe','PNP · 12 V','J40','PC5 · PROBE','Set J38 to 12 V and remove J84. Brown = +12 V, Blue = GND, Black = signal. Metal drives PC5 HIGH through U16.'],
+  ['input','B1 stop','Firmware only','J34','PG15 · STOP7','Short PG15 to ground for the firmware stop. This is not the industrial E-Stop chain.']
+];
+const systemFor = key => ['motor','power'].includes(key) ? 'motion' : key;
+const buttons = (container,items,choose) => {
+  for (const [id,name] of Object.entries(items)) {
+    const button=document.createElement('button');
+    button.type='button'; button.textContent=name; button.value=id;
+    button.addEventListener('click',()=>choose(id));
+    $(container).append(button);
+  }
+};
+function press(container,id) {
+  for (const button of $(container).children) button.setAttribute('aria-pressed',String(button.value===id));
+}
+const txt=(x,y,text,cls='',anchor='start')=>`<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${text}</text>`;
+const box=(x,y,w,h,fill,stroke='none',r=3)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" rx="${r}"/>`;
+const dot=(x,y,r=4)=>`<circle class="pad" cx="${x}" cy="${y}" r="${r}"/>`;
+const trace=d=>`<path class="wire" d="${d}"/>`;
+const color=key=>`style="--wire:var(--${key})"`;
+const narrow=matchMedia('(max-width: 940px)');
+const phone=matchMedia('(max-width: 600px)');
+let selected='all', picked=null;
+function drawMap() {
+  const visible=routes.filter(([key])=>selected==='all'||systemFor(key)===selected);
+  const compact=phone.matches, split=!narrow.matches&&selected==='all';
+  const width=compact?354:narrow.matches?576:split?1200:840;
+  const pitch=compact?60:72;
+  const height=(split?7:visible.length)*pitch+84;
+  const boardX=split?416:10, boardW=split?368:compact?126:narrow.matches?230:318;
+  const cx=boardX+boardW/2;
+  let art=box(boardX,12,boardW,height-24,'#073f3e','#083734',9);
+  for(const x of [boardX+12,boardX+boardW-12]) for(const y of [24,height-24]) art+=`<circle cx="${x}" cy="${y}" r="5" fill="#f8fbfb" stroke="#b8deda" stroke-width="2"/>`;
+  art+=txt(cx,36,compact?'SKR V1.1':'SKR Octopus Pro V1.1','label white','middle');
+  art+=txt(cx,59,compact?'STM32H723':'STM32H723ZET6','pale sub','middle');
+  if(split) {
+    art+=`<path stroke="#4b827f" fill="none" d="M600 82V224m-16-142v107l-12 12v23m44-142v107l12 12v23M600 347v188m-16-188v70l-12 12v106m44-188v70l12 12v106"/>`;
+    for(let n=0;n<12;n++) {
+      const v=n*7;
+      art+=`<path stroke="#c4d8d5" stroke-width="3" d="M${562+v} 228v10 M${562+v} 334v10 M542 ${248+v}h10 M648 ${248+v}h10"/>`;
+    }
+    art+=box(550,236,100,100,'#152729','#7eaaa6',4)+txt(600,280,'STM32','label white','middle')+txt(600,303,'H723','pale','middle');
+  }
+  $('legend').innerHTML=Object.entries(colors).filter(([k])=>visible.some(([key])=>k===key)).map(([key,label])=>`<li ${color(key)}>${label}</li>`).join('');
+  visible.forEach((route,i)=>{
+    const [key,title,sub,header,pins,note]=route;
+    const id=routes.indexOf(route), left=split&&i<6, dir=left?-1:1;
+    const y=94+(split?(left?i:i-6):i)*pitch+(left?36:0);
+    const port=left?boardX:boardX+boardW;
+    const cardW=compact?158:split||narrow.matches?218:260;
+    const edge=left?cardW+16:width-cardW-(compact?6:16);
+    const cardX=left?16:edge;
+    const offset=compact?0:dir*10;
+    const dy=y+offset, mid=(edge+port)/2;
+    const anchor=left?'start':'end';
+    const tagX=port-dir*(compact?12:18);
+    const cable=`M${port} ${y}H${mid}V${dy}H${edge}`;
+    art+=`<g class="route" role="button" aria-pressed="${picked===id}" aria-label="${title}, ${header}, ${pins}" tabindex="0" data-route="${id}" ${color(key)}><title>${note}</title>
+      <path d="${cable}" stroke="transparent" stroke-width="30" fill="none"/>
+      ${trace(cable)}${dot(port,y,5)}${txt(tagX,y-3,header,'white',anchor)}${txt(tagX,y+16,pins,'sub pale',anchor)}
+      <rect class="terminal" x="${cardX}" y="${dy-25}" width="${cardW}" height="50" rx="4"/>
+      ${dot(edge,dy)}${txt(cardX+(compact?12:18),dy-5,title,'label name')}${txt(cardX+(compact?12:18),dy+17,sub,'sub')}
+    </g>`;
+  });
+  $('drawing').innerHTML=`<svg viewBox="0 0 ${width} ${height}" width="${width}" role="group" aria-label="${systems[selected]}: select a harness to inspect it">${art}</svg>`;
+  for(const node of $('drawing').querySelectorAll('.route')) {
+    const id=Number(node.dataset.route);
+    node.onpointerenter=()=>inspect(id);
+    node.onpointerleave=()=>inspect(picked);
+    node.onfocus=()=>inspect(id);
+    node.onblur=()=>inspect(picked);
+    node.onclick=()=>{
+      picked=picked===id?null:id;
+      for(const g of $('drawing').querySelectorAll('.route')) g.setAttribute('aria-pressed',String(Number(g.dataset.route)===picked));
+      inspect(picked);
+      const system=systemFor(routes[id][0]);
+      if(picked!==null&&system in sheets) showDetail(system);
+    };
+    node.onkeydown=event=>{
+      if(event.key==='Enter'||event.key===' ') {event.preventDefault(); node.dispatchEvent(new MouseEvent('click'));}
+    };
+  }
+  inspect(picked);
+}
+function inspect(id) {
+  const route=routes[id];
+  $('inspectTitle').textContent=route?`${route[1]} · ${route[3]} · ${route[4]}`:systems[selected];
+  $('inspectBody').textContent=route?route[5]:'Hover or focus a harness to inspect it. Select to keep its details. Lines represent cables, not individual conductors.';
+}
+function chooseSystem(id) {
+  selected=id; picked=null;
+  press('filters',id); drawMap();
+  if(id in sheets) showDetail(id);
+  filterPins(id);
+}
+
+// Bench diagrams use logical pin order. Compact layouts keep labels readable without horizontal panning.
+const sheets={relay:'4-channel relay',encoder:'Z encoder plug',input:'Trigger & probe',debug:'SWD crossover'};
+let detail='relay';
+const center=(x,y,text,cls='')=>txt(x,y,text,cls,'middle');
+const rail=(x1,x2,y,key)=>`<g ${color(key)}>${trace(`M${x1} ${y}H${x2}`)}${dot(x1,y)}${dot(x2,y)}</g>`;
+const blocked=(x,y)=>`<path stroke="#a2001e" stroke-width="3" d="M${x-6} ${y-6}l12 12m0-12l-12 12"/>`;
+const caption={
+  relay:`<h3>SKR sinks current. Relay contacts source 24 V.</h3>
+    <p>Supply DC+ with 24 V and tie DC− to SKR 0 V. Set all four H/L jumpers to <b>L</b>. A HIGH GPIO drives a HY1904C through U3 (CD4504B), pulling IN low and closing COM to NO. R75–R78 (10 kΩ) hold the outputs OFF at reset.</p>
+    <p>Feed PLC field +24 V to COM1 and daisy-chain through COM4. Use DC+ only with one shared supply. Connect PLC input COM to field 0 V.</p>
+    <p><b>Active:</b> CH1 Ready (~Busy), CH2 Vacuum (15 s cutoff). <b>Firmware pending:</b> CH3 Is Cap and CH4 Not Cap.</p>
+    <p class="danger"><b>Leave HE0+–HE3+ and relay NC open.</b> The + terminals and SS54 flybacks are fixed to V_FUSED (24 V MAIN POWER), independent of J58–J61. Do not use BED_OUT / PA1 (separate BED_POWER).</p>`,
+  encoder:`<h3>One Z cable, two adjacent headers</h3>
+    <p>Use a 5-position JST-XH/Dupont housing on J43 with <b>no contact in position 4</b>. Use J43 pin 2 for ground as drawn, or J43 pin 5 or J35 pin 2. Take 3.3 V from J35 pin 3. Keep PC0 open.</p>
+    <p>Both AS5600s have fixed address <code>0x36</code>. X uses I2C1 on J73; Z uses I2C4 on PB6/PB7, direct 3.3 V pins with breakout pull-ups and no 5 V level shifter.</p>
+    <p>On both modules, strap DIR (IC 8) to GND for clockwise-increasing angle viewed from above. Never float DIR. Leave OUT (3) and PGO/GPO (5) open; do not ground PGO.</p>
+    <p class="danger"><b>Check R1 before power-up.</b> If VCC and 3V3 are tied, feed that rail 3.3 V only. If R1 is open, supply both pins at 3.3 V. Verify the breakout schematic and keep all pull-ups at 3.3 V.</p>`,
+  input:`<h3>Two independent inputs with opposite polarity</h3>
+    <p><b>J33 · STOP3 / E_MIN.</b> Meter-check COM and NO for isolation from 24 V and mains. Keep MOTOR3 empty and remove J19. R27 (10 kΩ to 3.3 V) holds PG11 HIGH; closing the relay pulls it LOW. R31 / C15 filter the input (100 Ω / 0.1 µF).</p>
+    <p>The contact carries 0.33 mA. For an intermittent older silver contact only, an extra 1 kΩ pull-up from 3.3 V to PG11 raises this to about 3.6 mA.</p>
+    <p><b>J40 · PROBE.</b> Remove J84 to disable R188 (12 kΩ). With no metal, Black is open and R51 (100 kΩ) holds PC5 LOW. Metal drives Black to +12 V through R46 (1 kΩ, 0.6 W) and U16 (EL357C), giving PC5 HIGH at 3.3 V. Check pin 3 continuity to R46 before power-up.</p>
+    <p class="warn"><b>Firmware Aligned (<code>PG11</code> active-LOW).</b> <code>xz_board.h</code> defaults to J33 / PG11 active-LOW with <code>GPIO_PULLUP</code>. <a href="#alignment">See details</a>. If J38 ever changes to VIN (24 V), add a 2.2 kΩ ≥ 0.5 W series resistor on Black.</p>`,
+  debug:`<h3>Swap pins 2 and 4. Do not use a straight cable.</h3>
+    <p>On the NUCLEO-F446RE (MB1136) converted to J-Link OB, remove both CN2 jumpers. CN4 pin 1 is the dot nearest Mini-B CN1. Power the Nucleo via CN1 and the SKR separately. Confirm D51 lights. VTref senses 3.3 V only.</p>
+    <p>J72 is the single 2.54 mm row below the MCU’s lower-right corner. With drivers at the top, read left to right from the square pad near STATUS / D39. Use the PIN PDF and schematic sheet 5, not the color pinout image.</p>
+    <p>Use four wires for normal flashing and RTT. CN2 does not isolate reset. Leave pin 5 open unless SB12 is desoldered for connect-under-reset. Leave CN4 pin 6 open; J72 has no SWO.</p>
+    <p class="danger"><b>Keep MOTOR7 empty.</b> PA14 also drives DRIVER7_DIR. Leave PA13 on SWDIO, not WORK_LED. Use LD2 / PD15 instead.</p>`
+};
+function relayDrawing(w,mini) {
+  const input=mini?106:208, out=mini?227:406;
+  let g=center(w/2,22,'Field +24 V → COM1 → COM2 → COM3 → COM4','name');
+  g+=box(input,42,out-input,245,'#f9eef5','#c383ac');
+  g+=center(input/2,65,'SKR · J64','label')+center((input+out)/2,65,'Relay · L','label')+center((w+out)/2,65,mini?'PLC':'OMRON PLC','label');
+  channels.forEach(([gpio],i)=>{
+    const n=i+1,y=95+52*i;
+    g+=txt(4,y-4,`HE${i}-`,'name')+txt(4,y+14,gpio,'sub');
+    g+=rail(mini?84:126,input,y,'relay')+txt(input+8,y+5,`IN${n}`)+txt(out-8,y+5,`NO${n}`,'','end');
+    const mid=(input+out)/2;
+    g+=`<path d="M${mid-12} ${y+3}l23-11" stroke="#9c216e" stroke-width="2.5"/>${dot(mid-12,y+3,3)}${dot(mid+12,y+3,3)}`;
+    g+=rail(out,w-(mini?62:145),y,'power')+txt(w-(mini?48:128),y+5,`0.0${5+i}`,'name');
+    if(!mini) g+=txt(w-78,y+5,['Ready','Vacuum','Is Cap','Not Cap'][i],'sub');
+  });
+  g+=center(w/2,310,'DC− = SKR 0 V   /   PLC COM = field 0 V','sub');
+  g+=box(0,329,w,155,'#f3f7f7')+center(w/2,352,'J64 · drivers at top · + left open','label');
+  channels.forEach(([,q,d,led],i)=>{
+    const x=w*(i+.5)/4;
+    g+=center(x,378,`HE${i}`,'name')+box(x-34,388,68,26,'#fff','#98b2af');
+    g+=blocked(x-23,401)+center(x-8,406,'+','red')+dot(x+10,401)+center(x+24,406,'−','name');
+    g+=center(x,437,`${q} ${d}`,'sub')+center(x,457,`LED ${led}`,'sub');
+  });
+  return [g,486];
+}
+function encoderDrawing(w,mini) {
+  const x=mini?122:203, z=w-(mini?104:198);
+  let g=txt(6,25,'J43 · BL_Touch','label')+txt(w-6,25,'AS5600 Z','label','end');
+  g+=box(2,40,x-2,203,'#f3f7f7','#98b2af')+box(2,302,x-2,125,'#f3f7f7','#98b2af');
+  g+=box(z,40,w-z-2,387,'#e5f6f3','#77aaa4');
+  ['PB7','GND','PB6','5V','GND','PC0','GND','3.3V'].forEach((net,i)=>{
+    const y=i<5?62+i*40:324+(i-5)*40;
+    const pin=i<5?i+1:i-4;
+    if(i===3) g+=box(3,y-19,x-4,38,'#ffe5e9');
+    g+=box(12,y-12,24,24,i===3?'#a2001e':'#264a48')+center(24,y+5,pin,'white')+txt(47,y+5,net,i===3?'red':'');
+    const target=['SDA','GND','SCL',null,null,null,null,'VCC/3V3'][i];
+    if(target) g+=rail(x,z,y,i===7?'power':i===1?'debug':'encoder')+txt(z+12,y+5,target,'name');
+    else if(i===3) g+=blocked(x-12,y)+txt(x+8,y+5,mini?'EMPTY':'EMPTY · 5 V NC','red');
+    else g+=txt(x+8,y+5,i===5?'NC':'Alt. GND','sub');
+  });
+  g+=txt(6,283,'J35 · PWR-DET','label')+txt(z+12,222,'DIR → GND','sub')+txt(z+12,252,'OUT · NC','sub')+txt(z+12,282,'PGO · NC','sub');
+  g+=center(w/2,457,'Pin order only · match the silkscreen','sub');
+  return [g,470];
+}
+function inputDrawing(w,mini) {
+  const a=mini?134:212,b=w-(mini?132:210);
+  let g=txt(4,24,'J33 · STOP3','label')+txt(w-4,24,'Dry contact','label','end');
+  g+=box(0,36,w,152,'#f3f7f7')+txt(10,65,'1   5V','red')+blocked(a,60)+txt(a+15,65,'NC · no supply','red');
+  g+=txt(10,112,'2   GND')+rail(a,b,107,'input')+txt(b+12,112,'COM');
+  g+=txt(10,159,'3   PG11')+rail(a,b,154,'input')+txt(b+12,159,'NO');
+  g+=`<path d="M${w-35} 107v10l-12 26m12 0v11" stroke="#354f50" stroke-width="2.5" fill="none"/>${dot(w-35,117,3)}${dot(w-35,143,3)}`;
+  g+=center(w/2,210,'J19 removed · closed = PG11 LOW','name');
+  g+=txt(4,260,'J40 · PROBE','label')+txt(w-4,260,'PNP · 5–36 V','label','end');
+  g+=box(0,272,w,149,'#f3f7f7');
+  ['1   DC 12 V','2   GND','3   PROBE'].forEach((label,i)=>{
+    const y=298+47*i, ink=['#83431b','#165aa7','#1d1d1d'][i];
+    g+=`${txt(10,y+5,label)}<g style="--wire:${ink}">${trace(`M${a} ${y}H${b}`)}${dot(a,y)}${dot(b,y)}${txt(b+10,y+5,['Brown +V','Blue 0 V','Black OUT'][i],'name')}</g>`;
+  });
+  g+=center(w/2,447,'Metal → Black +12 V → U16 → PC5 HIGH','name');
+  g+=box(0,467,w/2-4,73,'#e5f6f3')+box(w/2+4,467,w/2-4,73,'#fff5d9');
+  g+=center(w/4,492,'J38 = 12 V','label')+center(w/4,518,'Middle · 2–5','sub')+center(3*w/4,492,'J84 removed','label')+center(3*w/4,518,'PULL UP off','sub');
+  return [g,542];
+}
+function debugDrawing(w,mini) {
+  const a=mini?105:192,b=w-(mini?109:192);
+  let g=txt(2,24,'CN4 · Nucleo','label')+txt(w-2,24,'J72 · SKR','label','end');
+  g+=box(0,46,a,341,'#f3f7f7','#a5b7b6')+box(b,46,w-b,281,'#e5f6f3','#77aaa4');
+  const y=i=>73+i*57;
+  const left=['VDD_TARGET','SWCLK','GND','SWDIO','NRST','SWO'];
+  const right=['3V3','SWDIO','GND','SWCLK','RST'];
+  left.forEach((name,i)=>{
+    g+=txt(8,y(i)+5,`${i+1} ${mini&&i===0?'VTref':name}`,i===1||i===3?'name':'');
+    if(i<5) g+=txt(b+12,y(i)+5,`${i+1} ${right[i]}`,i===1||i===3?'name':'');
+  });
+  g+=rail(a,b,y(0),'power')+center(w/2,y(0)-10,'Sense only','sub');
+  g+=rail(a,b,y(2),'encoder');
+  for(const [i,end,key] of [[1,3,'host'],[3,1,'debug']]) {
+    const d=`M${a} ${y(i)}L${b} ${y(end)}`;
+    g+=`<g ${color(key)}><path d="${d}" stroke="white" stroke-width="9"/>${trace(d)}${dot(a,y(i))}${dot(b,y(end))}</g>`;
+  }
+  g+=center(w/2,y(1)-4,'2 → 4 · PA14','sub')+center(w/2,y(3)+12,'4 → 2 · PA13','sub');
+  g+=`<path d="M${a} ${y(4)}H${b}" stroke="#575352" stroke-width="2" stroke-dasharray="5 6"/>`;
+  g+=center(w/2,y(4)-10,'SB12 open','sub')+blocked(a+20,y(5))+txt(a+38,y(5)+5,'NC · use RTT','red');
+  g+=center(w/2,420,'CN2: remove both · NRST optional','name');
+  return [g,434];
+}
+function showDetail(id) {
+  detail=id; press('sheets',id);
+  const draw={relay:relayDrawing,encoder:encoderDrawing,input:inputDrawing,debug:debugDrawing}[id];
+  const width=phone.matches?348:610;
+  const [art,height]=draw(width,phone.matches);
+  $('diagram').innerHTML=`<svg role="img" aria-label="${sheets[id]} wiring diagram" viewBox="0 0 ${width} ${height}" ${color(id)}>${art}</svg>`;
+  $('detailText').innerHTML=caption[id];
+}
+
+// Keep every physical contact searchable, including unused and alternate ground positions.
+const pins=[];
+function add(key,group,header,net,other,note) {
+  const system=systemFor(key);
+  const cells=[group,header,net,other,note];
+  const row=$('wires').insertRow();
+  row.style.setProperty('--wire',`var(--${key})`);
+  cells.forEach((value,i)=>{
+    const cell=row.insertCell();
+    cell.textContent=value;
+    cell.dataset.label=['Subsystem','Header','Net','Other end','Note'][i];
+  });
+  pins.push({system,row,terms:normalize([systems[system],...cells].join(' '))});
+}
+add('power','Power','MAIN POWER (+)','VIN · 24 V DC','PSU +24 V','28 V maximum. Separately protect external loads.');
+add('power','Power','MAIN POWER (-)','GND · 0 V','PSU return','Common ground for sensors, SKR, actuator return and relay DC−.');
+add('power','Power','U8 · AMS1117-3.3V','VCC_3V3','J73 pin 1 & J35 pin 3','Internal regulated supply for the two 3.3 V AS5600s.');
+add('power','Power','J68 · V_BUS','USB-C power','USB bench only','Fit without motors for USB-only flashing. Remove for 24 V operation.');
+motors.forEach(([axis,socket,index,timer,step,dir,en,cs,diag],i)=>{
+  const group=`${axis} motor`, header=`${socket} · Driver ${i}`;
+  const assignment=`motor=${index} · TMC_*${index} · ${timer}`;
+  add('motor',group,header,assignment,i===2?'Optional rotation motor':`${axis}-axis NEMA 17`,'Board-powered TMC2240. Disconnect power before handling.');
+  for(const [pin,signal,note] of [
+    [step,'STEP',assignment],[dir,'DIR',assignment],[`!${en}`,'ENN',i===2?'Active LOW. HIGH at boot and de-asserted on fault.':'Active LOW.'],
+    [cs,`SPI1 CS${index}`,i===2?'HIGH at boot and de-asserted on fault.':'Dedicated chip select.'],
+    [diag,`DIAG / STOP${i}`,'Check jumper routing before sharing an endstop input.']
+  ]) add('motor',group,header,`${pin} · ${signal}`,'Internal · TMC2240',note);
+});
+for(const [pin,signal] of [['PA5','SCK'],['PA6','MISO'],['PA7','MOSI']]) {
+  add('motor','Shared SPI1','Drivers 0 / 1 / 2',`${pin} · ${signal} · AF5`,'Internal · TMC2240','Mode 3, 3.125 MHz. SPI jumpers fitted for SPI mode; no extra SPI wires.');
+}
+const xEncoder='X · AXIS_X', zEncoder='Z · AXIS_Z';
+for(const [i,[net,signal,note]] of [
+  ['3.3V','VCC / 3V3','U8 regulated supply. Check breakout R1.'],['GND','GND','Common logic ground.'],
+  ['PB8 · I2C1_SCL','SCL','AF4 · R164 4.7 kΩ pull-up to 3.3 V.'],['PB9 · I2C1_SDA','SDA','AF4 · R165 4.7 kΩ pull-up to 3.3 V.']
+].entries()) add('encoder',xEncoder,`J73 pin ${i+1} · I2C`,net,`AS5600 ${signal}`,`0x36 · ${note}`);
+for(const [i,[net,signal,note]] of [
+  ['PB7 · I2C4_SDA','AS5600 SDA','0x36 · AF6, MCU pin 137. Breakout 3.3 V pull-up.'],
+  ['GND','AS5600 GND','Use this or J43 pin 5 or J35 pin 2.'],
+  ['PB6 · I2C4_SCL','AS5600 SCL','0x36 · AF6, MCU pin 136. Breakout 3.3 V pull-up.'],
+  ['5V · VCC_5V','NC · unpopulated','No crimp in this position. Never supply the 3.3 V breakout here.'],
+  ['GND','Alternate GND','Optional ground or DIR strap.']
+].entries()) add('encoder',zEncoder,`J43 pin ${i+1} · BL_Touch`,net,signal,note);
+add('encoder',zEncoder,'J35 pin 1 · PWR-DET','PC0','NC','Leave open.');
+add('encoder',zEncoder,'J35 pin 2 · PWR-DET','GND','Alternate GND','Optional ground or DIR strap.');
+add('encoder',zEncoder,'J35 pin 3 · PWR-DET','3.3V · VCC_3V3','AS5600 VCC / 3V3','U8 regulated supply. Check R1. Never use J43 pin 4.');
+add('encoder','Both encoders','AS5600 IC pin 8','DIR · LOW','Breakout GND','Never float. CW increases RAW ANGLE from IC top. No STM32 GPIO.');
+add('encoder','Both encoders','AS5600 IC pin 3','OUT','NC','Analog / PWM unused in I2C mode.');
+add('encoder','Both encoders','AS5600 IC pin 5','PGO / GPO','NC','OTP option with internal pull-up. Do not ground.');
+add('relay','PLC relay','Relay DC+','+24 V DC','24 V PSU +','Supply directly from the PSU.');
+add('relay','PLC relay','Relay DC−','GND · 0 V','SKR MAIN POWER (-)','Required common reference for the low-side triggers.');
+add('relay','PLC relay','COM1 → COM2 → COM3 → COM4','Field +24 V','PLC field supply +','One feed, daisy-chained. Use DC+ only with a shared supply.');
+add('relay','PLC relay','PLC input COM','Field 0 V','PLC field supply −','OMRON input bank. Separate from relay COM1–4.');
+channels.forEach(([gpio,q,d,led,role,status],i)=>{
+  const n=i+1, group=`Relay CH${n}`;
+  add('relay',group,`J64 · HE${i}-`,`${gpio} · HED${i}-`,`→ IN${n} · ${role}`,`U3 CD4504B → ${q} HY1904C, ${d} SS54, LED ${led}. HIGH pulls IN${n} LOW. Set H/L to L.`);
+  add('relay',group,`J64 · HE${i}+`,'V_FUSED · 24 V','NC','Fixed to MAIN POWER. Leave unconnected.');
+  add('relay',group,`COM${n} → NO${n}`,`+24 V · ${role}`,`→ OMRON 0.0${5+i}`,`${status} Leave NC${n} open.`);
+});
+add('relay','Spares','J50–J54 · FAN0–FAN4','PA8, PE5, PD12, PD13, PD14','Unused','J50 FAN0, J51 FAN1, J52 FAN2, J53 FAN3 and J54 FAN4 are free.');
+add('relay','Heartbeat','J55 · FAN5','PD15 · LD2','Internal · D27','Reserve for heartbeat, not a relay.');
+add('input','PLC trigger','J33 pin 1 · STOP3','5V','NC','Leave completely unconnected.');
+add('input','PLC trigger','J33 pin 2 · STOP3','GND','→ Panel relay COM','Isolated dry contact only. Meter-check isolation from mains and 24 V.');
+add('input','PLC trigger','J33 pin 3 · STOP3 / E_MIN','PG11 · active LOW','← Panel relay NO','R27 10 kΩ to 3.3 V. R31 / C15 100 Ω / 0.1 µF. J19 removed; MOTOR3 empty. No 5 V or 24 V.');
+add('input','Firmware E-Stop','J34 · STOP7','PG15 · EXTI15_10_IRQn','B1 → GND','R28 10 kΩ to 3.3 V. R32 / C16 100 Ω / 0.1 µF. Idle HIGH; short LOW. Not the PLC safety chain.');
+add('input','Z probe','J40 pin 1 · PROBE','DC = 12V','→ Brown (+V)','5–36 V PNP. J38 = 12V (pins 2–5); remove J84 to disable R188 12 kΩ.');
+add('input','Z probe','J40 pin 2 · PROBE','GND','→ Blue (0 V)','Probe return.');
+add('input','Z probe','J40 pin 3 · PROBE','PC5 · active HIGH','← Black (signal)','+12 V through R46 (1 kΩ, 0.6 W) and U16 EL357C → 3.3 V HIGH. R51 100 kΩ holds idle LOW.');
+add('host','Host USART2','J26 pin 8 · UART2','PD5 · USART2_TX','→ Host RX','3.3 V USB-UART / ESP32 / vision host. 115200 8N1 · AF7.');
+add('host','Host USART2','J26 pin 10 · UART2','PD6 · USART2_RX','← Host TX','3.3 V logic. 115200 8N1 · AF7.');
+add('host','Host USART2','J26 · UART2','GND','Host GND','Common reference.');
+add('host','Host USART2','J26 · UART2','5V pins','NC','Leave all 5 V pins disconnected.');
+add('host','USB-C CDC','Native USB-C','PA11 / PA12 · AF10','Host USB','TinyUSB USB_OTG_HS CDC. J68 removed with 24 V; fit for USB-only bench power.');
+add('host','USB-C CDC','J70','PA9 · USART1_TX','Not USB VBUS sense','PA9 sensing bypassed by the CDC module.');
+add('debug','J-Link OB','J72 pin 1 · 3V3','VCC_3V3 · VDD','CN4 pin 1 · VDD_TARGET','VTref required. Sense only; never back-power SKR.');
+add('debug','J-Link OB','J72 pin 2 · SWDIO','PA13 · JTMS-SWDIO','CN4 pin 4 · SWDIO','MCU 105 · AF0. R167 10 kΩ pull-up to 3.3 V. Shared WORK_LED D39; keep SWDIO.');
+add('debug','J-Link OB','J72 pin 3 · GND','VSS','CN4 pin 3 · GND','Common debug ground.');
+add('debug','J-Link OB','J72 pin 4 · SWCLK','PA14 · JTCK-SWCLK','CN4 pin 2 · SWCLK','MCU 109 · AF0. R168 10 kΩ pull-up to 3.3 V. Shared DRIVER7_DIR; keep MOTOR7 empty.');
+add('debug','J-Link OB','J72 pin 5 · RST','NRST · active LOW','CN4 pin 5 · NRST','MCU 25. NC unless SB12 open for reset recovery.');
+add('debug','J-Link OB','CN4 pin 6 · SWO','PB3 not on J72','NC','Use SEGGER RTT over SWDIO / SWCLK.');
+add('debug','Nucleo power','CN1 · Mini-B','USB power','PC USB','Power the SKR separately. Check D51.');
+
+function normalize(text) {
+  return text.toLowerCase().replaceAll('−','-').replaceAll('–','-')
+    .replace(/(\d)\s+v\b/g,'$1v').replace(/\bpin\s*(\d+)\b/g,'pin$1:');
+}
+function updatePins() {
+  const system=$('subsystem').value;
+  const terms=normalize($('search').value.trim()).split(/\s+/);
+  let count=0;
+  for (const pin of pins) {
+    const show=(system==='all'||pin.system===system)&&terms.every(word=>pin.terms.includes(word));
+    pin.row.hidden=!show;
+    if(show) count++;
+  }
+  $('count').textContent=`${count} of ${pins.length} connections`;
+  $('empty').hidden=count!==0;
+  $('results').scrollTop=0;
+}
+// Only put the pinout in the tab order when keyboard scrolling is needed.
+const results=$('results');
+const scrollFocus=new ResizeObserver(()=>{
+  results.tabIndex=results.scrollHeight>results.clientHeight?0:-1;
+});
+scrollFocus.observe(results);
+scrollFocus.observe($('wires'));
+function filterPins(id) {
+  $('subsystem').value=id; $('search').value=''; updatePins();
+}
+for(const [id,name] of Object.entries(systems)) $('subsystem').add(new Option(name,id));
+$('search').oninput=updatePins;
+$('subsystem').onchange=updatePins;
+$('clear').onclick=()=>{filterPins('all'); $('search').focus();};
+$('inspectLink').onclick=()=>filterPins(picked===null?selected:systemFor(routes[picked][0]));
+buttons('filters',systems,chooseSystem);
+buttons('sheets',sheets,showDetail);
+narrow.onchange=drawMap;
+phone.onchange=()=>{drawMap(); showDetail(detail);};
+chooseSystem('all');
+showDetail('relay');
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@
  * Host simulation of the hardware behind xz_seq_ops_t. Besides modelling axis
  * motion it enforces the safety invariants on every operation and tick, so a
  * regression in ANY scenario shows up as sim->violations != 0:
- *   - PLC Ready (FAN0) is high only with Z parked at safe_z while in READY, or
+ *   - PLC Ready (HE0-/PA0) is high only with Z parked at safe_z while in READY, or
  *     during pre-trigger MOVE_X_PICK / WAIT_PLC when require_plc_trigger is on,
  *   - vacuum is energized only between VACUUM_GRIP and VACUUM_RELEASE,
  *   - X/R move only with Z idle exactly at safe height; Z moves only with X/R idle,
@@ -464,7 +464,7 @@ static void sim_boot(sim_t *s)
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_UNHOMED);
 }
 
-/* HOME from UNHOMED/FAULT/READY; verifies FAN0 stays low until READY is reached. */
+/* HOME from UNHOMED/FAULT/READY; verifies HE0-/PA0 stays low until READY is reached. */
 static void sim_do_home(sim_t *s)
 {
     const xz_cmd_t home = cmd_simple(XZ_CMD_HOME);
@@ -838,7 +838,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
 
     const xz_cmd_t pick = cmd_pick(obj, cls, PICK_X_01MM, corr);
     sim_submit(s, &pick);
-    /* X pre-positions immediately at safe_z while FAN0 stays HIGH so the belt feeds. */
+    /* X pre-positions immediately at safe_z while HE0-/PA0 stays HIGH so the belt feeds. */
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
@@ -848,7 +848,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
     XZ_CHECK(s->plc_ready);
 
-    /* Without a PLC edge Z never descends, vacuum stays off, and FAN0 stays HIGH. */
+    /* Without a PLC edge Z never descends, vacuum stays off, and HE0-/PA0 stays HIGH. */
     sim_run(s, 50U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
     XZ_CHECK_EQ(s->move_count, moves0 + 1U); /* X pre-position only */
@@ -856,7 +856,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
 
-    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops FAN0 LOW. */
+    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops HE0-/PA0 LOW. */
     s->plc_raw = true;
     bool done = false;
     bool z_started = false;
@@ -1041,7 +1041,7 @@ static void test_plc_wait_timeout_cancels_without_fault(void)
     XZ_CHECK_EQ(xz_seq_faults(&s->seq), 0U);
     XZ_CHECK(xz_seq_is_homed(&s->seq));
 
-    /* Standby return completes cleanly with no duplicate reply and restores FAN0 HIGH. */
+    /* Standby return completes cleanly with no duplicate reply and restores HE0-/PA0 HIGH. */
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 200U));
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->pos[XZ_AXIS_X], STANDBY_X_STEPS);
@@ -1154,7 +1154,7 @@ static void test_estop_mid_vacuum_grip_forces_safe_state_and_needs_healthy_home(
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
     XZ_CHECK_EQ(s->home_z_calls, 1U);
 
-    /* Releasing the E-Stop is not recovery: fault stays latched, FAN0 low. */
+    /* Releasing the E-Stop is not recovery: fault stays latched, HE0-/PA0 low. */
     s->estop = false;
     sim_tick(s);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
@@ -1504,7 +1504,7 @@ static void test_edge_arriving_during_x_preposition_triggers_pick_immediately(vo
     XZ_CHECK(s->plc.edge_latched);
     XZ_CHECK(s->plc_ready);
 
-    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops FAN0 LOW. */
+    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops HE0-/PA0 LOW. */
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_MOVE_Z_PICK_DOWN, 100U));
     XZ_CHECK(!s->plc.edge_latched);
     XZ_CHECK(!s->plc_ready);

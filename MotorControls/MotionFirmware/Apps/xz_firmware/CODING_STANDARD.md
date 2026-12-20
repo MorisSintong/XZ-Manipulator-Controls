@@ -76,7 +76,7 @@ Enforced via `Apps/xz_firmware/.clang-tidy` covering `bugprone-*`, `cert-*`, `cl
 ## 5. Hardware Fail-Safe & Defensive Invariants
 
 1. **Default-Safe Boot, Reset & Fault States [REQUIRED]**:
-   - Boot and every fault path immediately force via atomic `BSRR`: all 3 TMC2240 `ENN` pins **HIGH** (disabled), `STEP0/1/2` **LOW**, Vacuum (`FAN1`/`PE5`) **LOW** (de-energized), and OMRON PLC Ready (`FAN0`/`PA8`) **LOW** (hold conveyor).
+   - Boot and every fault path immediately force via atomic `BSRR`: all 3 TMC2240 `ENN` pins **HIGH** (disabled), `STEP0/1/2` **LOW**, Vacuum (`HE1-`/`PA3`) **LOW** (de-energized), and OMRON PLC Ready (`HE0-`/`PA0`) **LOW** (hold conveyor).
    - Faults latch until explicit clear AND hardware/interlock health checks pass.
 2. **Watchdog (IWDG) Feeding Discipline [REQUIRED]**:
    - Kick `IWDG1` exclusively from the main superloop, gated on a liveness bitmask proving all periodic subsystems ran within deadline. Never kick in ISRs.

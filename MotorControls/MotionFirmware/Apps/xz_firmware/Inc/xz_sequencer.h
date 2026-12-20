@@ -8,7 +8,7 @@
  * the host. All xz_seq_* functions must be called from the main superloop only.
  *
  * Safety invariants enforced here:
- *   - PLC Ready (FAN0/PA8, conveyor feed permit) is driven true ONLY while
+ *   - PLC Ready (HE0-/PA0, conveyor feed permit) is driven true ONLY while
  *     homed, unfaulted, outside E-Stop, with Z parked at safe_z, and either
  *     idle in XZ_STATE_READY or pre-positioning/waiting for the PLC part-arrived
  *     edge (XZ_STATE_MOVE_X_PICK / XZ_STATE_WAIT_PLC when require_plc_trigger

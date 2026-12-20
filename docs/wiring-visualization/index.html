@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SKR Octopus Pro V1.1 — 3D Wiring Workbench</title>
+<style>
+:root{--ink:#18272c;--muted:#475a61;--line:#ced9db;--teal:#08665c;--tint:#dff4f3;--mono:Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;color:var(--ink);font:15px/1.45 "Source Sans 3","Source Sans Pro",system-ui,sans-serif}
+header,nav,.tools,.brand,.bar,.hint,button,a{display:flex;align-items:center}
+header,.bar,.hint{justify-content:space-between}
+header{padding:14px 20px;gap:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand,.tools{gap:8px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(16px,1.4vw,21px);letter-spacing:-.025em;font-weight:650}h2{font-size:21px;line-height:1.25;letter-spacing:-.02em}h3{font-size:15px;margin-top:20px}
+code,.revision,td:first-child{font:14px/1.45 var(--mono)}.revision{color:var(--muted);background:#eff4f4;padding:3px 7px;border-radius:3px}
+button,a{justify-content:center;gap:7px;background:white;color:var(--ink);min-height:36px;border:1px solid var(--line);border-radius:4px;padding:7px 11px;cursor:pointer;line-height:1.35;font-family:inherit;font-size:14px;font-weight:600;text-decoration:none}
+button:hover{background:#eef6f6}button[aria-pressed=true]{color:#06534b;background:var(--tint);border-color:#9ecac6}a{background:var(--teal);color:white;border-color:var(--teal)}a:hover{background:#06534b}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;fill:none;flex:none}
+.brand svg{width:28px;height:28px;color:var(--teal)}main{display:flex;flex:1;min-height:0}#view{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0}
+#stage{position:relative;flex:1;background:#d9e4e9;overflow:hidden;min-height:0}canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}canvas:focus-visible{outline-offset:-3px}
+#labels{position:absolute;inset:0;pointer-events:none}.tag{position:absolute;left:0;top:0;white-space:nowrap;background:#fffffffa;color:#16282f;font:600 13px/18px system-ui,sans-serif;border-radius:20px;padding:4px 10px;box-shadow:0 1px 4px #10212e38;border:1px solid #b9c8cd}.tag:before{content:"";position:absolute;top:100%;left:var(--tip);height:var(--stem);border-left:1px solid #334b55}.tag:after{content:"";position:absolute;top:calc(100% + var(--stem) - 3px);left:calc(var(--tip) - 3px);width:5px;height:5px;background:#08665c;border:1px solid white;border-radius:50%}
+button.tag{pointer-events:auto;min-height:0}button.tag:hover,button.tag:focus-visible{border-color:var(--teal);background:var(--tint)}
+nav{border-top:1px solid var(--line);justify-content:center;flex-wrap:wrap;gap:4px;padding:8px}nav button{border:none;border-bottom:3px solid transparent;min-height:44px;border-radius:2px;padding:8px 14px}nav button[aria-pressed=true]{border-color:var(--teal)}
+.hint{padding:6px 14px;color:var(--muted);font-size:13px;gap:8px;background:#f5f8f9;border-top:1px solid var(--line)}.hint .tools{flex-wrap:nowrap;gap:4px}.hint button{padding:4px 9px;min-width:36px}.hint strong{color:var(--ink)}
+aside{width:clamp(330px,25vw,404px);border-left:1px solid var(--line);display:flex;flex-direction:column}.bar{font-weight:600;padding:10px 16px 10px 20px;border-bottom:1px solid var(--line)}.bar button{border:none;padding:6px 8px;color:var(--teal)}
+#details{padding:20px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}p{margin-top:10px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px;overflow-wrap:anywhere;text-align:left}th,td{padding:8px 4px;border-bottom:1px solid #dbe3e5;vertical-align:top}th{font-weight:600;color:var(--muted);background:#f2f6f7}td:first-child{width:44%}tr.selected{background:var(--tint)}.warn,.danger{border-left:3px solid #e16b25;background:#fff5d9;color:#512f04;padding:10px 12px;font-size:14px;margin:14px 0}.danger{border-color:#cd002f;background:#fff1f3;color:#78001c}.wire-key{display:inline-block;width:12px;height:5px;margin:0 6px 3px 0;border-radius:2px;background:var(--wire)}#error{margin:20px}[hidden]{display:none}
+#details code,#details h2{overflow-wrap:anywhere}
+@media(max-width:1200px){header{padding:10px 14px}.tools{gap:5px}button,a,nav button{padding:6px 8px}nav{gap:2px}nav button{font-size:13px}.brand{flex:1 1 340px}}
+@media(max-width:920px){main{flex-direction:column}aside{width:100%;height:36%;border-top:1px solid var(--line);border-left:none}.bar{padding:3px 12px}#details{padding:12px 16px}.hint{padding:4px 8px}.tools{flex:auto}header{gap:6px}.hint .long{display:none}nav{padding:4px}nav button{min-height:36px}}
+@media(max-width:620px){body{height:auto;min-height:100dvh}header{padding:10px}.brand{gap:4px}nav svg,.brand svg,.tools svg{display:none}.brand h1{font-size:16px;flex:1}.tools{gap:4px}.tools>*{flex:1 0 auto;font-size:13px}.tools a{flex-basis:100%}main{display:contents}#view{flex:none;height:clamp(300px,48dvh,560px)}nav{order:1;display:grid;grid-template-columns:1fr 1fr}nav button:first-child{grid-column:1/-1}aside{order:2;height:auto}.hint .tools{flex:0 0 auto}.tag{font-size:11px;padding:2px 7px}.hint{font-size:12px}#details{overflow:visible}.revision{font-size:12px}}
+@media(max-height:620px) and (min-width:621px){body{min-height:640px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 10 5.5v10L12 23 2 17.5v-10ZM2 7.5 12 13l10-5.5M12 13v10M7 5l10 5.5v5"/></svg><h1>SKR Octopus Pro V1.1 — 3D Wiring Workbench</h1><span class="revision">24 V DC</span></div>
+  <div class="tools">
+    <button type="button" id="labelToggle" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l9 9-9 9-9-9Z"/><circle cx="8" cy="8" r="1.5"/></svg>Labels <span>On</span></button>
+    <button type="button" id="pulseToggle" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Signal Flow <span>On</span></button>
+    <button type="button" id="reset"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>Reset View</button>
+    <a href="2d-atlas.html">2D Schematics &amp; 78-Pin Table <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+  </div>
+</header>
+<main>
+  <section id="view" aria-label="Interactive workbench">
+    <div id="stage">
+      <p class="danger" id="error" role="status">The workbench requires JavaScript, all three local vendor scripts and WebGL 2. If the scene does not load, open the 2D schematics above.</p>
+      <div id="labels"></div>
+    </div>
+    <div class="hint"><span><strong>Drag to orbit</strong> · Scroll to zoom<span class="long"> · Right-drag to pan · Select a part or wire to inspect</span></span>
+      <div class="tools"><button type="button" id="minus" aria-label="Zoom out">−</button><button type="button" id="plus" aria-label="Zoom in">+</button><button type="button" id="open" aria-controls="inspector" hidden>Inspector</button></div>
+    </div>
+  </section>
+  <aside id="inspector" aria-label="Wiring inspector">
+    <div class="bar">Inspector <button type="button" id="close" aria-controls="inspector">Collapse <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    <section id="details" aria-label="Pinout and safety checks"></section>
+  </aside>
+</main>
+<nav aria-label="Subsystem camera presets"></nav>
+<script src="vendor/three-bundle.js"></script>
+<script src="vendor/cad-models.js"></script>
+<script src="vendor/cad-manipulator.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const T = window.THREE;
+const V = (x,y,z) => new T.Vector3(x,y,z);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const stage = $('stage');
+const presets = [
+  // target x,y,z (mm), fit width/height (mm), camera direction, icon
+  ['All Systems', [-40,228,0], 756,615, [-.35,1.05,1], 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['Power & Motors', [-39,241,0], 755,625, [-.23,.84,1], 'M14 2 4 14h7l-1 8 10-13h-7z'],
+  ['AS5600 Encoders', [-195,158,0], 575,584, [.9,1,-1], 'M12 3a9 9 0 1 0 9 9M12 12l8-8m-5 0h5v5M9 12a3 3 0 1 0 6 0'],
+  ['PLC 4-Ch Relay', [98,18,-21], 464,285, [0,2,1], 'M2 6h6v12H2zM16 6h6v12h-6zM8 9h8m-8 6h8'],
+  ['PLC Trigger & Z-Probe', [-57,184,0], 746,655, [.7,.65,-1], 'M2 17h6l9-10m-1 10h6M5 13V7h5m-2-3 3 3-3 3'],
+  ['Host UART / USB', [104,10,-38], 129,91, [.4,2.1,1], 'M7 3v5m10-5v5M5 8h14v4a7 7 0 0 1-14 0zM12 19v3'],
+  ['SWD Crossover', [-23,12,80], 156,172, [-.12,2.35,1], 'M2 5h4c5 0 7 14 12 14h4m-4-4 4 4-4 4M2 19h4c5 0 7-14 12-14h4m-4-4 4 4-4 4']
+];
+const jumpers = [
+  ['J64 · HE0–HE3','V_FUSED · fixed 24 V. No J58–J61 setting.'], ['Relay H/L × 4','L · active LOW'], ['J38','12 V (2–5)'], ['J84 · PULL UP','Remove for PNP'], ['J19 · DIAG3','Remove · MOTOR3 empty'], ['J68 · V_BUS','Remove at 24 V'], ['CN2','Pull both shunts'], ['SB12','Closed: omit NRST'], ['MOTOR7','Empty · PA14 is SWCLK']
+];
+const firmware = '<p class="warn"><b>Firmware status.</b> <code>xz_board.h</code> is aligned for J33 / PG11 active-LOW (<code>XZ_PLC_IN</code>, <code>GPIO_PULLUP</code>), PA0 (HE0- Ready), and PA3 (HE1- Vacuum). PB0 (HE2-) and PB11 (HE3-) logic for CH3 and CH4 is still pending.</p>';
+const summary = [
+  '24 V bench · STM32H723ZET6. Select the XZ manipulator or a cable to inspect it. Select X_Carriage_Optimal for a close-up of the R motor and vacuum pickup.',
+  'X and Z use NEMA 17 motors. MOTOR2 drives the NEMA 11 on X_Carriage_Optimal. Set each used motor selector to MAIN POWER (24 V), not MOTOR_POWER. Select SPI under each TMC2240. Align pin 1 before seating.',
+  'Two devices at 0x36 require separate hardware buses. Each gets its own 3.3 V feed from U8. The red × marks an empty contact, not a connection.',
+  'J64 · HE0- to HE3- → IN1 to IN4. A HIGH GPIO drives a HY1904C through U3 (CD4504B, 3.3 V → 12 V). The MOSFET pulls its relay input LOW, closing COM to NO to source +24 V to the PLC. R75–R78 (10 kΩ) keep the outputs OFF during reset.',
+  'PLC 100.01 actuates the spare panel relay after belt stop and settle. The isolated contact pulls PG11 LOW. The PNP probe alone drives J40.',
+  'Use a 3.3 V USB-UART adapter at 115200 8N1, or native USB-C with the TinyUSB CDC profile. Both paths are shown for comparison.',
+  'NUCLEO-F446RE · MB1136 converted to J-Link OB. Count CN4 from the dot nearest CN1. J72 runs left to right from its square pad by D39, drivers at the top.'
+];
+const checks = [
+  'Disconnect power before wiring. Keep all external voltage off J33. Use J33 exclusively for the isolated PLC dry contact and reserve J40 exclusively for the PNP Z probe.',
+  'Never hot-plug motors or drivers. Verify coil pairs, module rating and polarity. Fuse each branch and size wires for actual loads. Use common returns. Never feed a driver from two supplies.',
+  'Leave J43 pin 4 (5 V) completely empty. Check R1: if open, supply both VCC and 3V3 with 3.3 V. Keep pull-ups at 3.3 V. Ground DIR locally; never float it or ground PGO.',
+  'Power off: set all H/L jumpers to L. Leave HE0+–HE3+ and all relay NC terminals open. The + terminals and SS54 flybacks are fixed to V_FUSED (24 V MAIN POWER), independent of J58–J61. Do not use BED_OUT / PA1 (separate BED_POWER). Drive the valve through a rated, default-off driver with flyback protection, never directly from a heater or fan output.',
+  'Meter-check COM and NO isolation from mains and 24 V. Never apply 5 V or 24 V to PG11. Ignore the legacy PLC → J40 route in the ladder notes. B1 is firmware only: keep the separate NC PLC 0.02 stop in the contactor power path; require a fresh Start after a trip.',
+  'Leave both J26 5 V pins open. Remove J68 for 24 V operation (USB data only). Fit J68 only for USB-only bench power with no motors.',
+  'Remove both CN2 shunts. CN2 does not isolate reset: leave CN4 pin 5 open unless SB12 is desoldered. Power the SKR separately; VTref senses only. Keep MOTOR7 empty and PA13 off LED duty.'
+];
+// Each selectable part owns the same endpoint records as its physical leads.
+const parts = [];
+function part(system, name, note='', pins=[]) {
+  const item = {id:parts.length,system,name,note,pins};
+  parts.push(item);
+  return item;
+}
+const board = part(0,'BIGTREETECH Octopus Pro V1.1','The beta STEP includes driver assemblies. Follow the wiring specification, not the populated CAD sockets: MOTOR3 and MOTOR7 must remain empty.',[
+  ['STM32H723ZET6','LQFP-144'],['J64 · HE0-–HE3-','Relay IN1–IN4'],['J50–J54','FAN0–FAN4 · spare'],['J55 · LD2 · PD15','D27 / FAN5 heartbeat'],['D39 · PA13','Reserve for SWDIO'],['MOTOR3 / 7','Keep both empty']
+]);
+function table(rows, first, second, selected) {
+  return `<table><thead><tr><th scope="col">${first}</th><th scope="col">${second}</th></tr></thead><tbody>${rows.map(row=>{
+    const [a,b,color] = row;
+    const key = color ? `<span class="wire-key" style="--wire:${color}"></span>` : '';
+    return `<tr${row===selected?' class="selected"':''}><td>${key}${a}</td><td>${b}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+function inspect(system,item,selected) {
+  const panel = $('details');
+  let html = `<h2 aria-live="polite">${item?.name || presets[system][0]}</h2>`;
+  if (selected) html += `<p><b>${selected[0]} → ${selected[1]}</b></p>`;
+  if (item?.sourcePath) html += `<p>CAD source<br><code>${item.sourcePath}</code></p>`;
+  if (item?.headSource) html += `<p>X_Carriage_Optimal<br><code>${item.headSource}</code></p>`;
+  html += `<p>${summary[system]}</p>`;
+  if (item?.note) html += `<p>${item.note}</p>`;
+  if ([0,3,4].includes(system)) html += firmware;
+  if (system || item) {
+    const components = item ? [item,...(item.channels || [])] : parts.filter(p=>p.system===system).sort((a,b)=>Number(b.pins.some(p=>p[2]))-Number(a.pins.some(p=>p[2])));
+    for (const component of components) {
+      if (component!==item) html += `<h3>${component.name}</h3>${component.note ? `<p>${component.note}</p>` : ''}`;
+      if (component.pins.length) html += table(component.pins,'Endpoint','Connection',selected);
+    }
+  }
+  html += `<p class="danger"><b>Before power-up.</b> ${checks[system]}</p>`;
+  html += `<h3>Jumper checklist · power off</h3>${table(jumpers,'Position','Setting')}`;
+  html += '<p>Signal flow illustrates function, not measured current or live machine state. Confirm orientation against the actual silkscreen.</p>';
+  panel.innerHTML = html;
+  panel.tabIndex = 0;
+  panel.scrollTop = 0;
+}
+
+// Each mounted model occurs once. Use the assembly's installed parts, not the loose detail models.
+const assembly=window.CAD_MANIPULATOR_MODEL;
+async function loadCAD() {
+  const loader = new window.GLTFLoader();
+  const templates = new Map();
+  const keys=['skr_octopus_pro','psu_24v','tmc2240','relay_4ch_24v','omron_plc',
+    'spare_panel_relay','estop_b1','nucleo_f446re','vacuum_valve',assembly.key];
+  await Promise.all(keys.map(async key=>{
+    const model=key===assembly.key ? assembly : window.CAD_MODELS[key];
+    const {glbBase64}=model;
+    const binary = atob(glbBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i=0;i<bytes.length;i++) bytes[i]=binary.charCodeAt(i);
+    const gltf = await new Promise((resolve,reject)=>loader.parse(bytes.buffer,'',resolve,reject));
+    templates.set(key,{root:gltf.scene,sourcePath:model.sourcePath});
+  }));
+  return templates;
+}
+
+function workbench(templates) {
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+const canvas = renderer.domElement;
+canvas.tabIndex = 0;
+canvas.setAttribute('aria-label','3D wiring. Arrow keys orbit, plus and minus zoom. Use the subsystem buttons for the accessible pin tables.');
+stage.prepend(canvas);
+const scene = new T.Scene();
+scene.background = new T.Color('#d6e2e8');
+const camera = new T.OrthographicCamera(-300,300,200,-200,1,2400);
+const controls = new window.OrbitControls(camera,canvas);
+controls.maxPolarAngle = Math.PI*.477;
+controls.minZoom = .5;
+controls.maxZoom = 18;
+const sun = new T.DirectionalLight(0xfff8ec,2.05);
+sun.position.set(-370,900,230);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera,{left:-490,right:490,top:490,bottom:-490,near:10,far:1600});
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.bias = -.00022;
+sun.shadow.normalBias = .18;
+sun.shadow.radius = 3;
+const fill = new T.DirectionalLight(0xd8e9ff,.65);
+fill.position.set(200,160,-120);
+scene.add(sun,fill,new T.HemisphereLight(0xf2f8ff,0xc1ced6,1.68));
+const black='#1c2028', charcoal='#333b44', ivory='#f5f3e7';
+const power='#cb1536', ground='#222632', logic='#ff8016', scl='#1266d1', sda='#008782', clk='#d51290', dio='#6e32d4', signal='#008854', cyan='#0086ab';
+const dot = new T.SphereGeometry(1,12,8);
+const pickable = [], layers = [], leads = [], labels = [];
+function add(root,item,shadow=true,row) {
+  if(item) {
+    root.userData.partId=item.id;
+    root.userData.row=row;
+    pickable.push(root);
+  }
+  root.traverse(mesh=>{
+    if(!mesh.isMesh) return;
+    mesh.castShadow=shadow;
+    mesh.receiveShadow=true;
+    if(item) layers.push({mesh,item,shadow,opacity:mesh.material.opacity});
+  });
+  scene.add(root);
+  return root;
+}
+// GLBs and the workbench share millimetres. Transform contact centres alongside each model.
+function mount(item,key,x,z,yaw=0,y=0) {
+  const {root,sourcePath}=templates.get(key);
+  root.position.set(x,y,z);
+  root.rotation.y=yaw;
+  item.sourcePath=sourcePath;
+  add(root,item);
+  return (u,v,w)=>root.localToWorld(V(u,v,w)).toArray();
+}
+function texture(w,h,paint) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d'),w,h);
+  const map = new T.CanvasTexture(c);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return map;
+}
+function plate(item,x,y,z,w,d,map) {
+  const plane = new T.Mesh(new T.PlaneGeometry(w,d), new T.MeshStandardMaterial({map,roughness:.77,alphaTest:.3}));
+  plane.rotation.x = -Math.PI/2;
+  plane.position.set(x,y,z);
+  return add(plane,item,false);
+}
+function printText(ctx,text,x,y,size,ink=ivory,max=Infinity) {
+  ctx.font = `bold ${size}px Arial,sans-serif`;
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text,x,y,max);
+}
+const decals = new Map();
+function mark(item,text,x,y,z,w,d,ink=ivory,bg='') {
+  const key = [text,w,d,ink,bg].join('|');
+  if (!decals.has(key)) decals.set(key,texture(Math.ceil(48*w/d),48,(ctx,width)=>{
+    if (bg) { ctx.fillStyle=bg; ctx.fillRect(0,0,width,48); }
+    printText(ctx,text,width/2,25,41,ink,width*.97);
+  }));
+  plate(item,x,y,z,w,d,decals.get(key));
+}
+function tag(system,text,x,y,z,stem=14,overview=false,item) {
+  const el = document.createElement(item?'button':'span');
+  if(item) el.addEventListener('click',()=>select(item.system,item));
+  else el.setAttribute('aria-hidden','true');
+  el.className = 'tag'; el.textContent = text;
+  $('labels').append(el);
+  labels.push({system,el,anchor:V(x,y,z),stem,overview,item});
+}
+const matMap = texture(1024,1024,(ctx,w,h)=>{
+  ctx.fillStyle='#d2dfe5'; ctx.fillRect(0,0,w,h);
+  for(let i=0;i<w;i+=64){
+    ctx.fillStyle = i%256 ? '#c5d3da' : '#b4c7cf';
+    ctx.fillRect(i,0,2,h); ctx.fillRect(0,i,w,2);
+    for(let j=0;j<h;j+=64) {ctx.fillStyle='#9eb4bf';ctx.fillRect(i,j,4,4);}
+  }
+});
+matMap.wrapS = matMap.wrapT = T.RepeatWrapping;
+matMap.repeat.set(24,24);
+plate(null,0,0,0,3840,3840,matMap);
+// Routes are ordered by information flow. Grounds and static straps do not pulse.
+function wire(item,from,to,color,path,r=.75,pulse=true) {
+  const row = [from,to,color];
+  item.pins.push(row);
+  const curve = new T.CatmullRomCurve3(path.map(p=>V(...p)));
+  const tube = new T.Mesh(new T.TubeGeometry(curve,path.length*9,r,9,false),new T.MeshStandardMaterial({color,roughness:.45}));
+  add(tube,item,true,row);
+  let bead;
+  if(pulse) {
+    bead = new T.Mesh(dot,new T.MeshBasicMaterial({color:0xfff7a3}));
+    bead.scale.setScalar(Math.max(r*1.8,1.5));
+    scene.add(bead);
+  }
+  leads.push({item,row,curve,tube,bead});
+}
+function bridge(start,end,h,...via) {
+  return [start,[start[0],h,start[2]],...via,[end[0],h,end[2]],end];
+}
+
+// Top view of the packed beta STEP: MOTOR0..7 at −Z, power at −X, USB at +X.
+// Contact centres are in the local GLB frame. Closed STEP housings use their mating face.
+const skr=mount(board,'skr_octopus_pro',0,0);
+const supply=part(1,'24 V DC supply','LRS-350-24. DC terminals only; mains wiring is outside this view. MAIN POWER is documented up to 28 V; confirm the installed revision.');
+const psu=mount(supply,'psu_24v',-209,-17);
+const lug=i=>psu(97.5,13.8,43-10*i);
+mark(supply,'LRS-350-24',-185,30.2,-21,39,5,black);
+mark(supply,'24 V DC',-185,30.2,-12,33,4,black);
+mark(supply,'+V',-185,30.2,-39,16,5,power);
+mark(supply,'−V',-185,30.2,-6,16,5,black);
+mark(supply,'MAIN POWER',-72,19.4,-17.5,15,2.4);
+wire(supply,'PSU +24 V','MAIN POWER +',power,bridge(lug(6),skr(-72.1,19.3,-1.53),30,[-91,30,-14]),1.46);
+wire(supply,'PSU 0 V','MAIN POWER −',ground,bridge(lug(5),skr(-72.1,19.3,-11.03),37,[-91,37,-20]),1.46,false);
+tag(1,'24 V DC',-215,30,-61,14,true);
+const driver=part(1,'TMC2240 Driver (SPI1)','Separate module detail beside MOTOR0. The Octopus STEP already includes driver assemblies. Align pin 1 and configure SPI with the power off.',[['SCK / MISO / MOSI','PA5 / PA6 / PA7'],['CS · X / Z / θ','PC4 / PD11 / PC6']]);
+plate(driver,-103,.1,-108,33,36,texture(128,128,(ctx,w,h)=>{
+  ctx.fillStyle='#28444b'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='#a2cacc'; ctx.lineWidth=2; ctx.strokeRect(5,5,w-10,h-10);
+}));
+mount(driver,'tmc2240',-103,-110,0,.2);
+mark(driver,'TMC2240',-103,.2,-95,24,4);
+tag(1,driver.name,-103,12,-118,30);
+const machine=part(0,'XZ manipulator','4040 column, 2020 boom and X_Carriage_Optimal. Select the head for a close-up or choose a subsystem to trace its harness.',[
+  ['MOTOR0 / MOTOR1','X / Z · NEMA 17'],['MOTOR2','R · NEMA 11 · TMC2240'],['J73 / J43','X / Z · AS5600'],['J40 · PC5','M12 PNP probe'],['Vacuum valve','Suction nozzle']
+]);
+const toBench=mount(machine,assembly.key,-135,-142,-Math.PI/2);
+const machineRoot=templates.get(assembly.key).root;
+const anchors=Object.fromEntries(Object.entries(assembly.anchorsMm).map(([name,p])=>[name,toBench(...p)]));
+const carriage=part(1,'X_Carriage_Optimal','MGN12H carriage with a 28 × 28 × 34 mm NEMA 11 rotation motor, driven by the MOTOR2 TMC2240. The wide turquoise tube represents the vacuum path, not an electrical lead.');
+machine.headSource=carriage.headSource=window.CAD_MODELS.x_carriage_optimal.sourcePath;
+carriage.sourcePath=machine.sourcePath;
+tag(0,machine.name,...toBench(-64,455,119),16,true,machine);
+tag(1,carriage.name,...anchors.xCarriageCenter,100,true,carriage);
+tag(0,'SKR Octopus Pro',0,18,-33,20,true,board);
+const axes = [
+  ['X','MOTOR0',1,'TIM5','PF13','PF12','PF14','PC4','PG6'],
+  ['Z','MOTOR1',0,'TIM2','PG0','PG1','PF15','PD11','PG9'],
+  ['R','MOTOR2_1',2,'open-loop','PF11','PG3','PG5','PC6','PG10']
+];
+const motors = axes.map(([axis,name,index,timer,step,dir,en,cs,diag],i)=>part(1,`${axis} · ${name} · NEMA ${i===2?11:17}`,`Driver ${i} · TMC2240 · motor=${index} · ${timer}. SPI1 is routed internally: PA5 SCK, PA6 MISO, PA7 MOSI, mode 3 at 3.125 MHz. Do not add external SPI leads or share DIAG with a mechanical stop without checking jumpers.`,[
+  ['STEP / DIR',`${step} / ${dir}`],['EN · LOW',en],['SPI CS',cs],['DIAG',`${diag} · STOP${i}`]
+]));
+part(4,'MOTOR3 · empty','Remove J19 (DIAG3) to free PG11.',[['J19','Open'],['J33.3','PG11 · STOP3']]);
+part(6,'MOTOR7 · empty','PA14 is shared with DRIVER7_DIR.',[['PA14','SWCLK · J72.4']]);
+motors[2].headSource=carriage.headSource;
+// Guides are in the assembly's own Y-up frame. Keep the tracks separated until each cable entry.
+const motorGuides=[
+  d=>[[d,41,150],[d,53,217],[d,307,224],[-9+d,365,218],[-44+d,375,190],[-44+d,360,172.5]],
+  d=>[[10+d,47,98],[36+d,68,119],[43+d,140,119],[34,156,119+d]],
+  d=>[[26+d,53,82],[54+d,92,106],[59+d,255,110],[82+d,359,110],[73+d,385,81],[61+d,365,58]]
+];
+for(const [i,item] of motors.entries()) {
+  item.sourcePath=machine.sourcePath;
+  const x=[-54.26,-40.29,-26.83][i], end=[anchors.xMotor,anchors.zMotor,anchors.rMotor][i];
+  for(const [j,phase] of ['A1','A2','B2','B1'].entries()) {
+    const offset=j-1.5,d=offset*2.2;
+    const a=skr(x+offset*2.54,11.3,-45.89);
+    wire(item,`${axes[i][1]} ${phase}`,`${axes[i][0]} coil ${phase}`,['#566477','#c63340','#1261af','#19845d'][j],
+      [a,[a[0],19,-53],[a[0],27,-72],[-80,38,-141+i*16+d],...motorGuides[i](d).map(p=>toBench(...p)),end],.88,j===0);
+  }
+  tag(1,`${axes[i][0]} · NEMA ${i===2?11:17}`,...end,i===0?12:30,false,item);
+}
+
+// Encoder harnesses: separate buses, no shared supply splice.
+const xEnc = part(2,'AXIS_X · AS5600','J73 / I2C1 · AF4. R164 and R165 pull up to 3.3 V through 4.7 kΩ.');
+const zEnc = part(2,'AXIS_Z · AS5600','J43 / I2C4 · AF6. PB6 and PB7 are direct MCU inputs; use breakout pull-ups to 3.3 V.');
+const j73=i=>skr(67.27,13.18,-44+2.54*(i-1));
+const j43=i=>skr(30.19-2.54*(i-1),13.38,28.51);
+const j35=i=>skr(25.06-2.5*(i-1),11.2,22.86);
+mark(zEnc,'×',22.57,13.48,28.51,2.3,2.3,ivory,'#bf1733');
+for(const [i,item] of [xEnc,zEnc].entries()) {
+  item.sourcePath=machine.sourcePath;
+  const end=i?anchors.zEncoder:anchors.xEncoder;
+  const src=i?[j35(3),j43(2),j43(3),j43(1)]:[j73(1),j73(2),j73(3),j73(4)];
+  const endpoints=i?['J35.3 · 3.3 V','J43.2 · GND','J43.3 · PB6','J43.1 · PB7']:['J73.1 · 3.3 V','J73.2 · GND','J73.3 · PB8','J73.4 · PB9'];
+  for (const [k,name] of ['VCC / 3V3','GND','SCL','SDA'].entries()) {
+    const d=(k-1.5)*2.1,h=24+k*2;
+    const start=src[k];
+    const guides=i?[[start[0],h,39],[78,h,46+d],[96+d,h,18],[96+d,h,-80],[56,29,-146+d],
+      toBench(-18+d,32,29),toBench(-18+d,48,103),toBench(-16+d,129,119)]:
+      [[70,h,-55+d],[44,h,-90+d],[-61,22,-171+d],toBench(-89+d,24,48),toBench(-116+d,41,166),
+       toBench(-117+d,268,169),toBench(-93+d,325,166),toBench(-68,327+d,166)];
+    wire(item,endpoints[k],name,[logic,ground,scl,sda][k],[start,[start[0],h,start[2]],...guides,end],.81,k>1);
+  }
+  item.pins.push(['DIR · IC 8','Local GND · CW increases'],['OUT · IC 3','Open'],['PGO · IC 5','Open · internal pull-up']);
+  tag(2,i?'Z · AS5600 · I2C4':'X · AS5600 · I2C1',...end,20,false,item);
+}
+zEnc.pins.push(['J43.4 · 5 V','No contact'],['J43.5 / J35.2','Spare GND'],['J35.1 · PC0','Open']);
+tag(2,'J43 + J35',24,14,24,24);tag(2,'J73 · I2C',67,14,-42);
+
+// External equipment not in the CAD set is identified on flat termination cards.
+const uart=part(5,'J26 · RPi UART2','USART2 · AF7. Cross TX and RX; use a common ground.');
+const usb=part(5,'USB-C · CDC','USB_OTG_HS bypasses PA9 VBUS sensing. PA9 remains USART1_TX on J70.',[['PA11','USB D−'],['PA12','USB D+'],['J68 · V_BUS','Removed at 24 V']]);
+// Even pins 2,4,6,8,10 run down the inboard column at 2.54 mm pitch.
+const j26=pin=>skr(67.15,13.17,-32.32+(pin/2-1)*2.54);
+mark(uart,'VISION PC  /  3V3 UART',136,.1,-53,49,8,ivory,charcoal);
+mark(uart,'RX        TX       GND',136,.1,-46,49,6,ivory,charcoal);
+wire(uart,'J26.8 · PD5 TX','Host RX','#343bcb',bridge(j26(8),[120,.1,-44],22,[86,22,-39]),.81);
+wire(uart,'Host TX','J26.10 · PD6 RX','#1397e3',bridge([135,.1,-44],j26(10),25,[88,25,-36]),.81);
+wire(uart,'J26.6 · GND','Host GND',ground,bridge(j26(6),[151,.1,-44],29,[90,29,-42]),.81,false);
+uart.pins.push(['J26.2 / .4','5 V · open']);
+mark(usb,'PC  /  USB',124,.1,-25,25,7,ivory,charcoal);
+wire(usb,'Vision PC','USB-C · data only',charcoal,[[112,.1,-25],[105,4,-25],[95,6,-27.19],skr(79.76,5.93,-27.19)],1.9);
+tag(5,'USB-UART · 3.3 V',136,1,-55);tag(5,'J26 · USART2',67,13,-24,24);tag(5,'USB-C',81,7,-27,9);
+
+const swd = part(6,'CN4 ↔ J72 · four wires','Pin 2 crosses to 4 and pin 4 crosses to 2. J72 lies just below the MCU. J-Link OB uses Mini-B CN1. Check SKR D51 for separate 3.3 V power.');
+const nucleo=mount(swd,'nucleo_f446re',-48,123);
+const cn4=i=>nucleo(9.27+i*2.54,10.1,-28.02);
+const j72=i=>skr(10.63+i*2.54,13.38,16.19);
+mark(swd,'NUCLEO-F446RE',-48,1.72,143,31,4,black);
+mark(swd,'CN4    1  2  3  4  5  6',-35,1.72,99,23,2.8,black);
+mark(swd,'CN2 OPEN',-60,1.72,105,13,2,black);
+for(const [i,k,name,net,color] of [[0,0,'VDD_TARGET','3V3 sense',logic],[1,3,'SWCLK','PA14',clk],[2,2,'GND','GND',ground],[3,1,'SWDIO','PA13',dio]]) {
+  const h=[24,34,23,28][i];
+  const path=bridge(cn4(i),j72(k),h,[-41+6*i,h,75],[-16+7*k,h,47],[5+4*k,h,29]);
+  wire(swd,`CN4.${i+1} ${name}`,`J72.${k+1} ${net}`,color,path,.82,i===1||i===3);
+}
+swd.pins.push(['CN4.5 NRST','J72.5 RST only if SB12 open'],['CN4.6 SWO','Open · use RTT'],['CN2','Both removed'],['PA13 / PA14','SWD AF0 · 10 kΩ pull-ups']);
+mark(swd,'PC  /  USB',-121,.1,91,31,8,ivory,charcoal);
+wire(swd,'Vision PC','CN1 Mini-B · J-Link OB','#58646d',[[-105.5,.1,91],[-98,4,88],[-90,4,72],[-72,4,69],[-68,4,74],nucleo(-20,3.6,-41.25)],1.55,false);
+tag(6,'J72 · 1 → 5',15,13,16,46);tag(6,'CN4 · 1 → 6',-33,10,95,34);tag(6,'CN2 · open',-60,10,101,12);tag(6,'J-Link OB',-65,6,91,15,true);
+
+const relays=part(3,'4-channel relay · 24 V','Tie DC− to the SKR return. DC+ may feed COM1 only when both sides share the same supply, as shown. Otherwise use PLC field +24 V for COM1 and field 0 V for PLC COM.');
+const plc=part(3,'OMRON · CP1E / CP1L / CP2E','Representative CP-series chassis. Input addresses are functional labels; verify the installed PLC terminal layout.',[['Input COM','Field 0 V'],['0.02 · NC','Industrial E-Stop'],['0.04','Station sensor'],['100.00','Conveyor contactor'],['100.01','Spare relay coil circuit']]);
+// J64 on the beta GLB: housing x = −61.2498…−21.2194 mm, front face z = 45.7821.
+// With MOTOR0 at the top, each right-hand opening is HE−. Use its recessed throat centre.
+const channels = [
+  [-53.7479,'PA0','Ready / ~Busy','Q1 HY1904C · D7 SS54 · LED D11','HIGH permits feed. LOW holds the belt during pick, homing or fault.'],
+  [-43.7657,'PA3','Vacuum ON','Q3 HY1904C · D8 SS54 · LED D12','15 s hard ON cutoff. This signal is a request, not a coil power feed.'],
+  [-33.7327,'PB0','Is Cap','Q6 HY1904C · D10 SS54 · LED D13','Extra 1 · hardware only; firmware pending.'],
+  [-23.7251,'PB11','Not Cap','Q4 HY1904C · D14 SS54 · LED D17','Extra 2 · hardware only; firmware pending.']
+];
+const relay=mount(relays,'relay_4ch_24v',157,9,Math.PI/2);
+const cp=mount(plc,'omron_plc',263,7,Math.PI/2);
+// Local X follows the terminal pitch. The rear bank faces the relay inputs.
+const plcTerminal=(i,rear=true)=>cp(-35.75+6.5*i,63.35,rear?-37.5:37.5);
+const relayPin=i=>relay(-27.23+2.54*i,10.1,-21.27);
+const dcPlus=relayPin(0),dcMinus=relayPin(1);
+// Fan the six leads into the 2.54 mm input bank in pin order, with DC+/DC− outermost.
+const lane=i=>63+4.5*(5-i);
+function inputRoute(i) {
+  const end=relayPin(i), z=lane(i);
+  // Pass above B1 and below the Z encoder leads, then stagger bends to preserve clearance.
+  return [[-6,16,z],[53,20.5,z],[71,16,z-4],[108-2*i,16,45+3.2*(5-i)],
+    [126-2*i,16,end[2]+3],[132,15,end[2]],[end[0],13,end[2]],end];
+}
+for(const i of [0,1]) {
+  const start=lug(i?4:7);
+  wire(relays,i?'PSU 0 V':'PSU +24 V',i?'DC−':'DC+',i?ground:power,
+    [start,[start[0],24+7*i,start[2]],[-101+9*i,23+7*i,17],[-87+5*i,18,60],[-67,16,83-5*i],[-40,16,lane(i)],...inputRoute(i)],1.06,false);
+}
+mark(plc,'OMRON',269,84.6,-6,19,3.5);
+wire(relays,'Field 0 V · DC−','PLC input COM',ground,[dcMinus,[140,18,33],[142,21,22],[145,24,-18],[156,31,-36],[193,47,-41],[225.5,74,-28.75],plcTerminal(11)],1,false);
+relays.channels=[];
+let previousCOM;
+for(const [i,[x,pin,task,stageName,description]] of channels.entries()) {
+  const n=i+1,addr=`0.0${i+5}`,u=-24.75+16.5*i;
+  const item=part(3,`CH${n} · ${task}`,`${stageName}. ${description}`);
+  item.sourcePath=relays.sourcePath;
+  relays.channels.push(item);
+  const he=skr(x,9.1172,44.0041);
+  const com=relay(u,10.95,20), no=relay(u+5.08,10.95,20);
+  const plcIn=plcTerminal(i+2);
+  mark(item,`CH${n}`,154,19.1,9-u,13,3.5);
+  const z=lane(i+2);
+  wire(item,`J64 HE${i}- · ${pin}`,`IN${n} · LOW`,i%2?cyan:signal,
+    [he,skr(x,he[1],51),[x+2,14,z-7],[x+10,16,z-1],...inputRoute(i+2)],.86);
+  wire(item,previousCOM?`COM${i}`:'DC+ · 24 V',`COM${n}`,power,
+    previousCOM?bridge(previousCOM,com,23,[184,23,com[2]+8]):bridge(dcPlus,com,25,[153,25,49],[173,25,45]),.98,false);
+  previousCOM=com;
+  wire(item,`NO${n} · +24 V`,`PLC ${addr} · ${task}`,i%2?cyan:signal,
+    [no,[181,26,no[2]],[203,52,plcIn[2]],[224,72,plcIn[2]],plcIn],.96);
+  item.pins.push([`J64 HE${i}+`, 'V_FUSED · 24 V · leave open'],[`NC${n}`,'Open'],['H/L','L']);
+  plc.pins.push([`${addr} · ${task}`,`NO${n}`]);
+}
+tag(3,'J64 · HE0-–HE3-',-41.235,19.4,41,25);tag(3,'24 V · Active LOW',149,19,-22,28,true);tag(3,'COM1–4',177,11,8,66);tag(3,'OMRON PLC',264,85,-17,15,true);
+const valve=part(3,'Vacuum solenoid · 12/24 V','Use a driver and supply matched to the installed coil, with flyback protection and fail-safe OFF. The ladder reference does not specify the vacuum output terminal.');
+const solenoid=mount(valve,'vacuum_valve',228,-127);
+mark(valve,'DRIVER + FLYBACK',164,.1,-127,42,8,ivory,charcoal);
+wire(valve,'PLC rated output','External driver',cyan,[plcTerminal(11,false),[304,72,-42],[291,46,-62],[192,11,-83],[164,.1,-123]],1.25);
+wire(valve,'Protected driver','Coil · DIN plug',black,[[185,.1,-127],[194,24,-127],[210,37,-127],solenoid(3,37,0)],2.1);
+tag(3,'Valve · flyback',228,32,-132,12,true);
+// Middle manifold port, facing +Z. Pneumatic 6 mm OD PU hose into top rotary MPCF/PU stub (not bottom suction cup).
+wire(carriage,'Vacuum valve · work port','MPCF rotary union · 6 mm PU hose','#24C0C7',[
+  solenoid(-12,12,11),[216,12,-101],[190,38,-97],[155,115,-125],[118,215,-165],
+  toBench(22,340,-185),toBench(58,392,-115),toBench(67.1563,395,-20),toBench(67.1563,378,22.572),anchors.vacuumHead
+],3.0,false);
+carriage.channels=[motors[2]];
+
+const trigger=part(4,'J33 · STOP3 / E_MIN','R27 (10 kΩ to 3.3 V) holds idle HIGH; R31/C15 filter at 100 Ω / 0.1 µF. At 0.33 mA wetting current, intermittent silver contacts may need an extra 1 kΩ to 3.3 V (~3.6 mA).');
+const stop=part(4,'B1 · firmware stop','PG15 triggers EXTI15_10_IRQn when shorted LOW. R28 pulls up to 3.3 V through 10 kΩ; R32/C16 filter at 100 Ω / 0.1 µF. Not a safety-rated stop.');
+const probe=part(4,'J40 · M12 PNP Z probe','LJ12A3 on the Z-limit bracket · 5–36 V. Check pin 3 continuity to R46 before power-up. At 12 V, R46 (1 kΩ / 0.6 W) limits U16 to ~10 mA (~0.11 W), no added resistor. If changed to VIN / 24 V, add 2.2 kΩ ≥ 0.5 W in series on Black.');
+const j33=i=>skr(53.47,11.2,32.59+(i-2)*2.5);
+const j34=i=>skr(53.47,11.2,43.77+(i-2)*2.5);
+const j40=i=>skr(62.44+(i-2)*2.5,11.2,47.24);
+const panel=mount(trigger,'spare_panel_relay',235,112,Math.PI/2);
+const b1=mount(stop,'estop_b1',36,131);
+// The full STEP already includes the M12 barrel, target, boot and cable.
+probe.sourcePath=machine.sourcePath;
+wire(trigger,'PLC 100.01','Panel relay coil circuit',charcoal,[plcTerminal(0,false),[303,73,52],[287,46,82],[265,36,96],panel(9.75,29.35,30)],1.65);
+wire(trigger,'J33.2 · GND','Isolated COM',ground,bridge(j33(2),panel(9.75,29.35,-30),35,[82,35,55],[156,35,66],[194,35,86]),.86,false);
+wire(trigger,'Isolated NO','J33.3 · PG11 LOW',signal,bridge(panel(3.25,29.35,-30),j33(3),39,[192,39,92],[155,39,72],[80,39,60]),.91);
+trigger.pins.push(['J33.1 · 5 V','Open'],['J19 · DIAG3','Removed'],['MOTOR3','Empty']);
+mark(stop,'B1',36,78.1,131,15,9);
+wire(stop,'J34 · GND','B1 return',ground,[j34(2),[54,18,54],[41,15,78],b1(5,15,-34)],.92,false);
+wire(stop,'B1 · short to GND','J34 · PG15 LOW','#b82b50',[b1(10,15,-34),[46,15,78],[58,18,54],j34(3)],.92);
+for(const [i,color] of ['#85431b','#1761cb','#13171c'].entries()) {
+  const d=2.5*(i-1);
+  const path=[j40(i+1),[62+d,23,56],[90+d,32,60],[106+d,42,23],[107+d,44,-88],
+    toBench(-32+d,64,-163),toBench(-36+d,107,-60),toBench(-36+d,234,-35),toBench(-36+d,265,-12),anchors.zProbe];
+  if(i===2) path.reverse();
+  wire(probe,['J40.1 · +12 V','J40.2 · 0 V','Black · OUT'][i],['Brown · +V','Blue · GND','J40.3 · PC5'][i],color,path,.94,i===2);
+}
+probe.pins.push(['J38 · 2–5','12 V'],['J84','Remove · disables R188'],['Clear','R51 100 kΩ · LOW'],['Metal','+12 V → EL357C → 3.3 V HIGH']);
+tag(4,'Dry contact',235,56,109,15,true);tag(4,'J33 · PG11',54,12,33,20);tag(4,'J40 · PC5',63,11,47,12);tag(4,'B1 · Firmware',36,78,124,13,true);
+tag(4,'M12 · Z probe',...toBench(-36.3437,265,70),28,false,probe);
+
+// The GLB batches geometry by finish, not part. Classify the actual surface hit in CAD space,
+// with the two narrow encoder boards taking precedence over the adjoining motor envelopes.
+function machinePart(point) {
+  const {x,y,z}=machineRoot.worldToLocal(point);
+  if(x>=-43&&x<=-30&&y>=258&&y<=272&&z>=8&&z<=101) return probe;
+  if(z>=160&&z<=185&&x>=-53&&x<=-48&&y>=314&&y<=339) return xEnc;
+  if(z>=107&&z<=132&&x>=-22&&x<=4&&y>=147&&y<=151) return zEnc;
+  if(z>=150&&z<=195&&x>=-51&&x<=26&&y>=304&&y<=350) return motors[0];
+  if(z>=97&&z<=141&&x>=-31&&x<=14&&y>=149&&y<=211) return motors[1];
+  if(z>=44&&z<=72&&x>=46&&x<=76&&y>=313&&y<=349) return motors[2];
+  if(z>=-2&&z<=77&&x>=3&&x<=94&&y>=284&&y<=355) return carriage;
+  return machine;
+}
+
+let system=0, width=0, height=0, frameWidth=578, frameHeight=357;
+let flow=!reduced.matches, transition=null, dirty=true, showLabels=true;
+const pointer = new T.Vector2(), ray = new T.Raycaster(), projected=V(0,0,0);
+const buttons=presets.map(([name,,,,,icon],i)=>{
+  const btn=document.createElement('button');
+  btn.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icon}"/></svg>${name}`;
+  btn.addEventListener('click',()=>select(i));
+  document.querySelector('nav').append(btn);
+  return btn;
+});
+function projection() {
+  const half=Math.max(frameHeight,frameWidth*height/width)/2;
+  camera.top=half;camera.bottom=-half;
+  camera.right=half*width/height;camera.left=-camera.right;
+  camera.updateProjectionMatrix();
+  dirty=true;
+}
+function resize() {
+  width=Math.max(1,stage.clientWidth);height=Math.max(1,stage.clientHeight);
+  renderer.setSize(width,height,false);
+  projection();
+}
+function focusPreset(animate,item) {
+  const [,center,w,h,direction]=item===carriage ?
+    [null,anchors.xCarriageCenter,200,165,[.45,.47,1]] : presets[system];
+  const target=V(...center), eye=V(...direction).normalize().multiplyScalar(750).add(target);
+  if (animate && !reduced.matches) {
+    transition={start:performance.now(),target,eye,w,h,from:camera.position.clone(),origin:controls.target.clone(),zoom:camera.zoom,fw:frameWidth,fh:frameHeight};
+  } else {
+    transition=null;
+    camera.position.copy(eye);controls.target.copy(target);
+    frameWidth=w; frameHeight=h;camera.zoom=1;
+    projection();controls.update();
+  }
+}
+function moveCamera(now) {
+  const t=transition, u=Math.min(1,Math.max(0,(now-t.start)/650));
+  const f=u*u*(3-2*u);
+  camera.position.lerpVectors(t.from,t.eye,f);
+  controls.target.lerpVectors(t.origin,t.target,f);
+  frameWidth=T.MathUtils.lerp(t.fw,t.w,f);frameHeight=T.MathUtils.lerp(t.fh,t.h,f);
+  camera.zoom=T.MathUtils.lerp(t.zoom,1,f);
+  projection();controls.update();
+  if(u===1) transition=null;
+}
+function positionLabels() {
+  if (!showLabels) return;
+  const used=[],compact=width<620;
+  for (const {el,anchor,overview,system:group,stem,item} of labels) {
+    const relevant=system ? group===system : overview && (!compact || item || group===1 || group===3);
+    el.hidden=!relevant;
+    if(!relevant) continue;
+    projected.copy(anchor).project(camera);
+    const w=el.offsetWidth,h=el.offsetHeight;
+    const tip=Math.round((projected.x+1)*width/2);
+    const align=compact && (item===carriage || item===motors[2]) ? .18 : .5;
+    const x=T.MathUtils.clamp(tip-Math.round(w*align),5,width-w-5);
+    const y=Math.round((1-projected.y)*height/2);
+    if(tip<x+6||tip>x+w-6||y>height-5||y<3||x<5){el.hidden=true;continue;}
+    const rise=item===carriage&&compact ? (system?74:36) : stem;
+    let top=y-h-rise;
+    for(const rect of used) {
+      if(x<rect.right+5 && x+w>rect.x-5 && top<rect.bottom+5 && top+h>rect.top-5) top=rect.top-h-6;
+    }
+    const blocked=used.some(r=>x<r.right+4 && x+w>r.x-4 && top<r.bottom+4 && top+h>r.top-4 ||
+      tip>r.x-4 && tip<r.right+4 && y>r.top-4 && y<r.bottom+4);
+    if(top<4||y-top-h>Math.max(70,rise)||blocked) {el.hidden=true;continue;}
+    used.push({x,top,right:x+w,bottom:top+h});
+    el.style.transform=`translate(${x}px,${top}px)`;
+    el.style.setProperty('--stem',`${y-top-h}px`);
+    el.style.setProperty('--tip',`${tip-x-1}px`);
+  }
+}
+function inspector(open) {
+  $('inspector').hidden=!open;
+  $('open').hidden=open;
+  resize();
+}
+function select(index,item,row,animate=true) {
+  system=index;
+  buttons.forEach((btn,i)=>{btn.setAttribute('aria-pressed',String(index===i));});
+  inspect(index,item,row);
+  inspector(true);
+  for(const {mesh,item:owner,opacity,shadow} of layers) {
+    const shared=(owner===plc && index===4)||(owner===supply && index===3 && !mesh.userData.row)||
+      (owner===valve && index===1 && !mesh.userData.row);
+    const ghost=owner===machine ? ![0,1,2,4].includes(index) : !!(index && owner.system && owner.system!==index && !shared);
+    const m=mesh.material;
+    m.opacity=ghost ? opacity*(mesh.geometry.type==='TubeGeometry'?.07:.045) : opacity;
+    if (!mesh.userData.row) {
+      m.emissive.set(owner===item ? 0x137367 : 0);
+      m.emissiveIntensity=.22;
+    }
+    if (m.transparent !== (m.opacity<1)) {
+      m.transparent=m.opacity<1;
+      m.depthWrite=!m.transparent;
+      m.needsUpdate=true;
+    }
+    mesh.castShadow=shadow&&!ghost;
+    mesh.userData.ghost=ghost;
+  }
+  for(const lead of leads) {
+    const active=(!index||lead.item.system===index) && (!item||item===lead.item||item.channels?.includes(lead.item)) && (!row||lead.row===row);
+    const mat=lead.tube.material;
+    mat.emissive.set(active&&index?mat.color:0);
+    mat.emissiveIntensity=lead.row===row?.45:.13;
+    if(lead.bead) lead.bead.visible=active&&flow;
+    lead.active=active;
+  }
+  renderer.shadowMap.needsUpdate=true;
+  if(!item || !animate || (item===carriage && !row)) focusPreset(animate,item);
+  dirty=true;
+}
+controls.addEventListener('start',()=>{transition=null;});
+controls.addEventListener('change',()=>{dirty=true;});
+let down;
+canvas.addEventListener('pointerdown',e=>{down=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null;});
+canvas.addEventListener('pointerup',e=>{
+  if(!down || Math.hypot(e.clientX-down[0],e.clientY-down[1])>5) return;
+  down=null;
+  const bounds=canvas.getBoundingClientRect();
+  pointer.set((e.clientX-bounds.left)/width*2-1,1-(e.clientY-bounds.top)/height*2);
+  ray.setFromCamera(pointer,camera);
+  const hits=ray.intersectObjects(pickable,true);
+  const hit=hits.find(h=>!h.object.userData.ghost)||hits[0];
+  if (!hit) return;
+  let node=hit.object;
+  while(node.userData.partId===undefined) node=node.parent;
+  const item=node===machineRoot ? machinePart(hit.point) : parts[node.userData.partId];
+  select(item.system,item,node.userData.row);
+});
+function zoom(factor) {
+  transition=null;
+  camera.zoom=T.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom);
+  projection();
+}
+canvas.addEventListener('keydown',e=>{
+  if(['+','=','-'].includes(e.key)) zoom(e.key==='-'?.8:1.25);
+  else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+    const offset=new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') offset.theta+=e.key==='ArrowLeft'?-.12:.12;
+    else offset.phi=T.MathUtils.clamp(offset.phi+(e.key==='ArrowUp'?-.12:.12),.01,controls.maxPolarAngle);
+    camera.position.setFromSpherical(offset).add(controls.target);controls.update();
+  } else return;
+  e.preventDefault();
+});
+$('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);
+$('reset').onclick=()=>select(0);
+$('close').onclick=()=>{inspector(false);$('open').focus();};
+$('open').onclick=()=>{inspector(true);$('close').focus();};
+function toggle(id,on) {
+  $(id).setAttribute('aria-pressed',String(on));
+  $(id).querySelector('span').textContent=on?'On':'Off';
+  dirty=true;
+}
+$('labelToggle').onclick=()=>{
+  showLabels=!showLabels;$('labels').hidden=!showLabels;
+  toggle('labelToggle',showLabels);
+};
+function setFlow(enabled) {
+  flow=enabled;toggle('pulseToggle',flow);
+  for(const lead of leads) if(lead.bead) lead.bead.visible=lead.active&&flow;
+}
+$('pulseToggle').onclick=()=>setFlow(!flow);
+reduced.addEventListener('change',()=>{if(reduced.matches){setFlow(false);if(transition)focusPreset(false);}});
+new ResizeObserver(resize).observe(stage);
+select(0,null,null,false);
+setFlow(flow);
+$('error').hidden=true;
+function draw(now) {
+  if(transition) moveCamera(now);
+  let animate=false;
+  if(flow) for(const {bead,curve} of leads) {
+    if(!bead?.visible) continue;
+    curve.getPointAt((now%2800)/2800,bead.position);
+    animate=true;
+  }
+  if(dirty||animate) renderer.render(scene,camera);
+  if(dirty) positionLabels();
+  dirty=false;
+}
+renderer.setAnimationLoop(draw);
+}
+loadCAD().then(workbench).catch(error=>{
+  console.error(error);
+  stage.querySelector('canvas')?.remove();
+  $('error').hidden=false;
+  $('error').textContent='Unable to open the 3D scene. Check WebGL 2 and keep vendor/three-bundle.js, vendor/cad-models.js and vendor/cad-manipulator.js beside this page, or open the 2D schematics above.';
+});
+</script>
+</body>
+</html>
