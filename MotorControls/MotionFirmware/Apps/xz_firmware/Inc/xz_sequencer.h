@@ -8,8 +8,13 @@
  * the host. All xz_seq_* functions must be called from the main superloop only.
  *
  * Safety invariants enforced here:
- *   - PLC Ready (FAN0/PA8) is driven true ONLY in XZ_STATE_READY while homed,
- *     unfaulted, outside E-Stop and with no command executing.
+ *   - PLC Ready (FAN0/PA8, conveyor feed permit) is driven true ONLY while
+ *     homed, unfaulted, outside E-Stop, with Z parked at safe_z, and either
+ *     idle in XZ_STATE_READY or pre-positioning/waiting for the PLC part-arrived
+ *     edge (XZ_STATE_MOVE_X_PICK / XZ_STATE_WAIT_PLC when require_plc_trigger
+ *     is enabled) so the belt can deliver the capacitor to Sensor 2 without
+ *     deadlocking. It drops LOW immediately on Z descent (or on PICK acceptance
+ *     when require_plc_trigger is false) and stays LOW through RETURN_STANDBY.
  *   - E-Stop, axis fault, vacuum max-ON timeout, motion/homing timeout and
  *     ABORT immediately call abort_all_axes(), set_vacuum(false) and
  *     set_plc_ready(false); the fault latches (homing is invalidated) until an

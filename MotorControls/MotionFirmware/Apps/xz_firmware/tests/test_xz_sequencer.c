@@ -7,7 +7,8 @@
  * Host simulation of the hardware behind xz_seq_ops_t. Besides modelling axis
  * motion it enforces the safety invariants on every operation and tick, so a
  * regression in ANY scenario shows up as sim->violations != 0:
- *   - PLC Ready (FAN0) is high only while the sequencer is in READY,
+ *   - PLC Ready (FAN0) is high only with Z parked at safe_z while in READY, or
+ *     during pre-trigger MOVE_X_PICK / WAIT_PLC when require_plc_trigger is on,
  *   - vacuum is energized only between VACUUM_GRIP and VACUUM_RELEASE,
  *   - X/R move only with Z idle exactly at safe height; Z moves only with X/R idle,
  *   - an axis is never commanded while it is still busy,
@@ -267,14 +268,24 @@ static void sim_set_vacuum(void *ctx, bool on)
     }
 }
 
+static bool plc_ready_allowed_in(const sim_t *s, xz_state_t st)
+{
+    if (st == XZ_STATE_READY) {
+        return true;
+    }
+    return s->cfg.require_plc_trigger
+        && ((st == XZ_STATE_MOVE_X_PICK) || (st == XZ_STATE_WAIT_PLC));
+}
+
 static void sim_set_plc_ready(void *ctx, bool ready)
 {
     sim_t *s = (sim_t *)ctx;
     if (!ready) {
         ++s->ready_false_calls;
     }
-    if (ready && (s->seq.state != XZ_STATE_READY)) {
-        ++s->violations; /* conveyor released while not in READY */
+    if (ready && (!plc_ready_allowed_in(s, s->seq.state) || sim_busy(s, XZ_AXIS_Z)
+                  || (s->pos[XZ_AXIS_Z] != SAFE_Z_STEPS))) {
+        ++s->violations; /* conveyor released outside feed-safe state or Z not at safe_z */
     }
     if (ready != s->plc_ready) {
         if (ready) {
@@ -401,7 +412,8 @@ static void sim_tick(sim_t *s)
             }
         }
     }
-    if (s->plc_ready && (s->seq.state != XZ_STATE_READY)) {
+    if (s->plc_ready && (!plc_ready_allowed_in(s, s->seq.state) || sim_busy(s, XZ_AXIS_Z)
+                         || (s->pos[XZ_AXIS_Z] != SAFE_Z_STEPS))) {
         ++s->violations;
     }
     if (s->vacuum && !vacuum_allowed_in(s->seq.state)) {
@@ -826,31 +838,42 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
 
     const xz_cmd_t pick = cmd_pick(obj, cls, PICK_X_01MM, corr);
     sim_submit(s, &pick);
-    /* FAN0 must drop LOW the instant the pick is accepted, before any tick. */
-    XZ_CHECK(!s->plc_ready);
-    XZ_CHECK_EQ(s->ready_fall - fall0, 1U);
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
+    /* X pre-positions immediately at safe_z while FAN0 stays HIGH so the belt feeds. */
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK(s->plc_ready);
+    XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
 
-    /* Without a PLC edge nothing moves, nothing energizes, FAN0 stays LOW. */
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_X], PICK_X_STEPS);
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
+    XZ_CHECK(s->plc_ready);
+
+    /* Without a PLC edge Z never descends, vacuum stays off, and FAN0 stays HIGH. */
     sim_run(s, 50U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
-    XZ_CHECK_EQ(s->move_count, moves0);
+    XZ_CHECK_EQ(s->move_count, moves0 + 1U); /* X pre-position only */
     XZ_CHECK(!s->vacuum);
-    XZ_CHECK(!s->plc_ready);
+    XZ_CHECK(s->plc_ready);
+    XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
 
-    /* 10 ms PLC pulse (> 8 ms debounce) starts the cycle. */
+    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops FAN0 LOW. */
     s->plc_raw = true;
     bool done = false;
+    bool z_started = false;
     for (uint32_t i = 0U; (i < 5000U) && !done; ++i) {
         if (i == 10U) {
             s->plc_raw = false;
         }
         sim_tick(s);
         done = s->seq.state == XZ_STATE_READY;
-        if (!done) {
-            XZ_CHECK(!s->plc_ready); /* LOW until back in READY */
+        if (s->seq.state == XZ_STATE_MOVE_Z_PICK_DOWN) {
+            z_started = true;
+        }
+        if (z_started && !done) {
+            XZ_CHECK(!s->plc_ready); /* LOW from Z descent until back in READY */
         }
     }
+    XZ_CHECK(z_started);
     XZ_CHECK(done);
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_rise - rise0, 1U);
@@ -891,8 +914,8 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     xz_state_t want[16];
     size_t w = 0U;
     want[w++] = XZ_STATE_READY;
-    want[w++] = XZ_STATE_WAIT_PLC;
     want[w++] = XZ_STATE_MOVE_X_PICK;
+    want[w++] = XZ_STATE_WAIT_PLC;
     want[w++] = XZ_STATE_MOVE_Z_PICK_DOWN;
     want[w++] = XZ_STATE_VACUUM_GRIP;
     want[w++] = XZ_STATE_MOVE_Z_PICK_UP;
@@ -998,21 +1021,33 @@ static void test_plc_wait_timeout_cancels_without_fault(void)
 
     const xz_cmd_t pick = cmd_pick(3U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
     sim_submit(s, &pick);
-    XZ_CHECK(!s->plc_ready);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK(s->plc_ready);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_X], PICK_X_STEPS);
+    XZ_CHECK(s->plc_ready);
+
     sim_run(s, 499U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
-    XZ_CHECK(!s->plc_ready);
-    sim_tick(s); /* 500 ms after acceptance */
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_READY);
     XZ_CHECK(s->plc_ready);
+    sim_tick(s); /* 500 ms after entering WAIT_PLC: cancels and parks X back at standby */
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_RETURN_STANDBY);
+    XZ_CHECK(!s->plc_ready);
 
     const reply_rec_t *r = last_reply(s, XZ_REPLY_COMMAND_RESULT);
     XZ_CHECK_BITS(reply_status(r), XZ_DIAG_CANCELLED);
     XZ_CHECK_NO_BITS(reply_status(r), XZ_DIAG_SUCCESS | XZ_DIAG_REJECTED | XZ_DIAG_ABORTED);
-    XZ_CHECK_EQ(r->raw[38], 0); /* no phase began */
+    XZ_CHECK_EQ(r->raw[38], 1); /* X pre-position ran; Z never descended */
     XZ_CHECK_EQ(xz_seq_faults(&s->seq), 0U);
-    XZ_CHECK(xz_seq_is_homed(&s->seq)); /* still homed: no motion happened */
-    XZ_CHECK_EQ(s->move_count, moves0);
+    XZ_CHECK(xz_seq_is_homed(&s->seq));
+
+    /* Standby return completes cleanly with no duplicate reply and restores FAN0 HIGH. */
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 200U));
+    XZ_CHECK(s->plc_ready);
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_X], STANDBY_X_STEPS);
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
+    XZ_CHECK_EQ(count_replies(s, XZ_REPLY_COMMAND_RESULT), 1U);
+    XZ_CHECK_EQ(s->move_count, moves0 + 3U); /* X pick + standby Z(0) + standby X */
     XZ_CHECK_EQ(s->abort_calls, abort0);
     XZ_CHECK_EQ(s->vac_rise, 0U);
     expect_clean_sim(s);
@@ -1361,10 +1396,12 @@ static void test_status_state_uses_wire_encoding(void)
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 1000U));
     XZ_CHECK_EQ(wire_state(s), WIRE_READY);
 
-    /* Every pick state, including WAIT_PLC, is "moving". */
+    /* Every pick state, including MOVE_X_PICK and WAIT_PLC, is "moving". */
     const xz_cmd_t pick = cmd_pick(1U, XZ_CLASS_REVERSED, PICK_X_01MM, 900);
     sim_submit(s, &pick);
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK_EQ(wire_state(s), WIRE_MOVING);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
     XZ_CHECK_EQ(wire_state(s), WIRE_MOVING);
     s->plc_raw = true;
     sim_run(s, 10U);
@@ -1432,10 +1469,46 @@ static void test_edge_latched_before_pick_is_honored(void)
 
     const xz_cmd_t pick = cmd_pick(10U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
     sim_submit(s, &pick);
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
-    sim_tick(s); /* the latched edge is consumed at once: no second pulse needed */
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK(s->plc.edge_latched); /* preserved while X pre-positions */
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
+    sim_tick(s); /* the latched edge is consumed at once: no second pulse needed */
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_Z_PICK_DOWN);
+    XZ_CHECK(!s->plc_ready);
     XZ_CHECK(!s->plc.edge_latched);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_SUCCESS);
+    expect_clean_sim(s);
+}
+
+static void test_edge_arriving_during_x_preposition_triggers_pick_immediately(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->move_ms = 30U; /* long enough for PLC pulse to complete mid-X-travel */
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+    XZ_CHECK(s->plc_ready);
+
+    const xz_cmd_t pick = cmd_pick(12U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &pick);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK(s->plc_ready);
+
+    /* Capacitor reaches Sensor 2 while X is still pre-positioning. */
+    sim_run(s, 5U);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    pulse_plc(s, 12U);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK(s->plc.edge_latched);
+    XZ_CHECK(s->plc_ready);
+
+    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops FAN0 LOW. */
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_MOVE_Z_PICK_DOWN, 100U));
+    XZ_CHECK(!s->plc.edge_latched);
+    XZ_CHECK(!s->plc_ready);
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_X], PICK_X_STEPS);
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_SUCCESS);
     expect_clean_sim(s);
@@ -1462,7 +1535,8 @@ static void test_edge_latched_during_homing_is_discarded_on_ready(void)
     sim_submit(s, &pick);
     sim_run(s, 50U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
-    XZ_CHECK_EQ(s->move_count, moves0);
+    XZ_CHECK_EQ(s->move_count, moves0 + 1U); /* X pre-positioned; Z did not descend */
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
     expect_clean_sim(s);
 }
 
@@ -1481,13 +1555,14 @@ static void test_rejected_pick_consumes_stale_plc_edge(void)
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
     XZ_CHECK(!s->plc.edge_latched); /* the rejected part's trigger is gone */
 
-    /* The next valid pick must wait for its own trigger. */
+    /* The next valid pick pre-positions X and still waits for its own trigger. */
     const uint32_t moves0 = s->move_count;
     const xz_cmd_t pick = cmd_pick(11U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
     sim_submit(s, &pick);
     sim_run(s, 50U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
-    XZ_CHECK_EQ(s->move_count, moves0);
+    XZ_CHECK_EQ(s->move_count, moves0 + 1U); /* X pre-positioned; Z did not descend */
+    XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
     pulse_plc(s, 12U);
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_SUCCESS);
@@ -1504,7 +1579,7 @@ static void test_rejected_busy_pick_keeps_active_pick_trigger(void)
 
     const xz_cmd_t first = cmd_pick(10U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
     sim_submit(s, &first);
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
     s->plc_raw = true;
     sim_run(s, 7U); /* still debouncing: edge not yet latched */
     const xz_cmd_t second = cmd_pick(11U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
@@ -1529,15 +1604,18 @@ static void test_wait_plc_cancel_does_not_poison_retry(void)
 
     const xz_cmd_t pick = cmd_pick(3U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
     sim_submit(s, &pick);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
     sim_run(s, 500U);
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_READY);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_RETURN_STANDBY);
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_CANCELLED);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 200U));
     XZ_CHECK_EQ(s->seq.rejected_commands, 0U);
 
     /* Immediate retry of the same obj_id (inside the dedupe window) is accepted. */
     sim_submit(s, &pick);
     XZ_CHECK_EQ(s->seq.rejected_commands, 0U);
-    XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 100U));
     pulse_plc(s, 12U);
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
     const reply_rec_t *r = last_reply(s, XZ_REPLY_COMMAND_RESULT);
@@ -1555,7 +1633,7 @@ static void test_wait_plc_cancel_does_not_poison_retry(void)
 static void reach_state(sim_t *s, xz_state_t target)
 {
     sim_reset(s);
-    s->cfg.require_plc_trigger = (target == XZ_STATE_WAIT_PLC);
+    s->cfg.require_plc_trigger = (target == XZ_STATE_WAIT_PLC) || (target == XZ_STATE_MOVE_X_PICK);
     sim_start(s);
     sim_boot(s);
     if ((target == XZ_STATE_HOMING_Z) || (target == XZ_STATE_HOMING_X)) {
@@ -1606,8 +1684,8 @@ static void expect_aborted_safe(sim_t *s, xz_state_t target, xz_state_t want_sta
 }
 
 static const xz_state_t k_abort_states[] = {XZ_STATE_HOMING_Z, XZ_STATE_HOMING_X,
-                                            XZ_STATE_WAIT_PLC, XZ_STATE_ROTATE_R,
-                                            XZ_STATE_RETURN_STANDBY};
+                                            XZ_STATE_MOVE_X_PICK, XZ_STATE_WAIT_PLC,
+                                            XZ_STATE_ROTATE_R, XZ_STATE_RETURN_STANDBY};
 
 static void test_estop_in_long_running_states(void)
 {
@@ -1745,6 +1823,7 @@ int main(void)
     XZ_RUN(test_status_state_uses_wire_encoding);
     XZ_RUN(test_status_state_estop_is_aborted_then_fault);
     XZ_RUN(test_edge_latched_before_pick_is_honored);
+    XZ_RUN(test_edge_arriving_during_x_preposition_triggers_pick_immediately);
     XZ_RUN(test_edge_latched_during_homing_is_discarded_on_ready);
     XZ_RUN(test_rejected_pick_consumes_stale_plc_edge);
     XZ_RUN(test_rejected_busy_pick_keeps_active_pick_trigger);

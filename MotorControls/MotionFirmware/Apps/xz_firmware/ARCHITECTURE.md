@@ -29,9 +29,9 @@ BOOT -> UNHOMED -> HOMING_Z -> HOMING_X -> READY
                                              │ (valid PICK accepted)
                     ┌────────────────────────┘
                     ▼
-          [WAIT_PLC (if enabled)] -> MOVE_X_PICK -> MOVE_Z_PICK_DOWN
-                                                        │
-                    ┌───────────────────────────────────┘
+          MOVE_X_PICK (pre-position at safe_z) -> [WAIT_PLC (if enabled)] -> MOVE_Z_PICK_DOWN
+                                                                                   │
+                    ┌──────────────────────────────────────────────────────────────┘
                     ▼
            VACUUM_GRIP -> MOVE_Z_PICK_UP -> [ROTATE_R (if class 2 & |corr|>0)]
                                                         │
@@ -52,7 +52,7 @@ ESTOP/FAULT ──(explicit clear + healthy)► UNHOMED
    - `TMC_ENN0/1/2` = **HIGH** (motors disabled), `TMC_STEP0/1/2` = **LOW**.
    - `XZ_VACUUM` (`PE5` / `FAN1` default, overridable via `XZ_VACUUM_GPIO_Port`/`XZ_VACUUM_Pin`) = **LOW** (de-energized).
    - `XZ_PLC_READY` (`PA8` / `FAN0`) = **LOW** (conveyor hold / not ready).
-2. **Fail-Safe PLC Ready Polarity:** `XZ_PLC_READY` (`PA8`) is **HIGH** *only* when `state == XZ_STATE_READY && homed_mask == 0x03U && !fault && !estop`. Any reset, fault, E-Stop, or active pick drives it **LOW**.
+2. **Fail-Safe PLC Ready Polarity:** `XZ_PLC_READY` (`PA8`) is **HIGH** *only* while `homed_mask == 0x03U && !fault && !estop` and Z is parked at `safe_z` in `XZ_STATE_READY`, or (when `require_plc_trigger == true`) during pre-trigger `XZ_STATE_MOVE_X_PICK` / `XZ_STATE_WAIT_PLC` so the conveyor can deliver the capacitor to Sensor 2 without deadlocking. Any reset, fault, E-Stop, homing, or active pick from `XZ_STATE_MOVE_Z_PICK_DOWN` through `XZ_STATE_RETURN_STANDBY` drives it **LOW**.
 3. **Motion Gating:** `PICK` commands are rejected (`DIAG_NOT_HOMED` / `DIAG_CONFIG_INVALID` / `DIAG_REJECTED`) until both Z and X are homed, `bounds_confirmed == true`, coordinates are inside soft limits, and the sequencer is `READY`.
 4. **Dry-Run Protection:** When `dry_run == true` (default at boot until explicitly armed), `VACUUM_GRIP` never energizes the vacuum output and Z stays at `safe_z_01mm`.
 5. **Vacuum Hard Timeout:** Vacuum cannot remain energized longer than `max_on_ms` (default `15000 ms`); expiry forces vacuum OFF and latches `FAULT`.

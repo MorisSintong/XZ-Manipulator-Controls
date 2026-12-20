@@ -86,15 +86,16 @@ void xz_vacuum_clear_fault(xz_vacuum_t *vac);
 /** Facts the Ready output depends on; every field must be filled. */
 typedef struct {
     bool homed;
-    bool state_ready;       /**< Sequencer is exactly in XZ_STATE_READY. */
+    bool state_ready;       /**< Sequencer is in a conveyor-feed-safe state at safe_z. */
     bool faulted;
     bool estop_active;
-    bool pick_in_progress;  /**< Includes homing and any accepted command. */
+    bool pick_in_progress;  /**< Active homing or pick phase that must hold the conveyor. */
 } xz_plc_ready_inputs_t;
 
 /**
- * Fail-safe Ready predicate: true ONLY when homed, in READY, not faulted,
- * not in E-Stop and not executing; false for NULL input.
+ * Fail-safe Ready predicate: true ONLY when homed, in a conveyor-feed-safe
+ * state, not faulted, not in E-Stop and not holding the conveyor; false for
+ * NULL input.
  */
 bool xz_plc_ready_compute(const xz_plc_ready_inputs_t *in);
 

@@ -56,14 +56,35 @@ static uint8_t xz_state_to_wire(xz_state_t state)
 
 /* ---- Outputs ---------------------------------------------------------------- */
 
+/*
+ * States where Z is safely parked at safe_z and the conveyor is permitted to
+ * feed a capacitor to Sensor 2. When require_plc_trigger is true, X
+ * pre-positioning (MOVE_X_PICK) and waiting for the PLC trigger (WAIT_PLC)
+ * keep FAN0/PA8 HIGH so a Ready-gated conveyor can deliver the capacitor to
+ * the pickup station without deadlocking. Any fault, E-Stop, homing, or
+ * descent below safe_z immediately drives it LOW.
+ */
+static bool state_allows_conveyor_feed(const xz_seq_t *s)
+{
+    if (s->state == XZ_STATE_READY) {
+        return true;
+    }
+    if (s->cfg->require_plc_trigger
+        && ((s->state == XZ_STATE_MOVE_X_PICK) || (s->state == XZ_STATE_WAIT_PLC))) {
+        return true;
+    }
+    return false;
+}
+
 static bool seq_plc_ready_level(const xz_seq_t *s)
 {
+    const bool feed_ok = state_allows_conveyor_feed(s);
     const xz_plc_ready_inputs_t in = {
         .homed = s->homed && (s->homed_mask == XZ_HOMED_ALL),
-        .state_ready = s->state == XZ_STATE_READY,
+        .state_ready = feed_ok,
         .faulted = (s->faults != 0U) || !s->config_ok,
         .estop_active = s->estop_input || (s->state == XZ_STATE_ESTOP),
-        .pick_in_progress = s->pick_active || s->home_active,
+        .pick_in_progress = s->home_active || (s->pick_active && !feed_ok),
     };
     return xz_plc_ready_compute(&in);
 }
@@ -388,17 +409,17 @@ static void state_vacuum(xz_seq_t *s, bool energize, uint32_t dwell_ms, xz_state
 static void state_wait_plc(xz_seq_t *s)
 {
     if ((s->plc != NULL) && xz_plc_in_consume_edge(s->plc)) {
-        enter_state(s, XZ_STATE_MOVE_X_PICK);
+        enter_state(s, XZ_STATE_MOVE_Z_PICK_DOWN);
         return;
     }
     if (elapsed_ms(s->now_ms, s->state_entry_ms) >= s->cfg->plc_trigger_timeout_ms) {
-        /* No motion happened: cancel the pick without latching a fault. */
+        /* No part arrived at the boom: cancel cleanly and park X back at standby. */
         s->pick_active = false;
-        /* A cancelled pick never moved: let the vision system retry this obj_id. */
+        /* Let the vision system retry this obj_id after a cancelled wait. */
         xz_dedupe_forget(&s->dedupe, s->pick_cmd.obj_id);
         emit_command_result(s, &s->pick_cmd, s->pick_seq,
                             base_status_bits(s) | XZ_DIAG_CANCELLED, &s->plan, s->phase_flags);
-        enter_state(s, XZ_STATE_READY);
+        enter_state(s, XZ_STATE_RETURN_STANDBY);
     }
 }
 
@@ -431,7 +452,8 @@ static void run_state(xz_seq_t *s)
         break;
     case XZ_STATE_MOVE_X_PICK:
         if (step_move(s, XZ_AXIS_X, s->plan.pick_x_steps, SEQ_PHASE_X_PICK, 0U)) {
-            enter_state(s, XZ_STATE_MOVE_Z_PICK_DOWN);
+            enter_state(s, s->cfg->require_plc_trigger ? XZ_STATE_WAIT_PLC
+                                                       : XZ_STATE_MOVE_Z_PICK_DOWN);
         }
         break;
     case XZ_STATE_MOVE_Z_PICK_DOWN:
@@ -566,7 +588,8 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
     for (uint8_t i = 0U; i < XZ_REPLY_PHASES; ++i) {
         s->phase_flags[i] = 0U;
     }
-    enter_state(s, s->cfg->require_plc_trigger ? XZ_STATE_WAIT_PLC : XZ_STATE_MOVE_X_PICK);
+    /* Pre-position X at safe_z immediately while the conveyor feeds the part. */
+    enter_state(s, XZ_STATE_MOVE_X_PICK);
 }
 
 static bool home_allowed(const xz_seq_t *s)

@@ -65,15 +65,80 @@ The PLC operates as the industrial material handling layer, responsible for:
 | **0.03** | Input | Photoelectric Sensor 1 | Inspection Trigger |
 | **0.04** | Input | Photoelectric Sensor 2 | Manipulator Station Trigger |
 | **0.05** | Input | Manipulator Ready | SKR `FAN0`/`PA8` (`ON` = Conveyor OK, `OFF` = Hold/Stop) |
-| **100.00**| Output | Conveyor Motor Contactor | Main Conveyor VFD / Relay |
-| **100.01**| Output | Inspection Trigger Out | Camera / PC Trigger |
-| **100.02**| Output | Sorting Gating Solenoid | Auxiliary Reject Pusher |
+| **100.00**| Output | Conveyor Motor Contactor | Main Conveyor VFD / Relay (`ON` = Run, `OFF` = Stop) |
+| **100.01**| Output | Part-In-Position Trigger Out | SKR `J40`/`PC5` (via `2.2 kΩ` series resistor; `ON` = Part stopped under boom) |
+| **100.02**| Output | Sorting Gating Solenoid | Auxiliary Reject Pusher *(optional)* |
 | **100.03**| Output | Ready / Status Indicator | Tower Lamp (Green) |
 
-## 6. Stage 4 Interlock Rung Specification
+## 6. Stage 4 Stop-Under-Boom Interlock & `TIMH` Rung Specification
 
-For CX-Programmer, implement the Stage 4 interlock as a fail-safe conveyor gate:
+Because the manipulator is a 2-axis **XZ + R** gantry (no along-conveyor $Y$ tracking axis), the PLC must **stop (index) the conveyor directly under the X-axis boom** before the Z-axis descends. Meanwhile, `XZ-Firmware` pre-positions X to `pick_x` at `safe_z` as soon as VisionSystem sends the `PICK` packet while keeping `FAN0`/`PA8` (`0.05`) **HIGH** so the belt keeps feeding the capacitor to Sensor 2 without deadlocking.
 
-- **Manipulator Ready input:** PLC address `0.05` receives the SKR `FAN0`/`PA8` Ready signal. `ON` means Manipulator Ready and conveyor may run; `OFF` means Hold/Stop for Busy, Fault, E-Stop, reset, or loss of Ready.
-- **PLC trigger output:** A PLC output pulse to SKR `J40`/`PC5` is `50–100 ms` via a `TIM` timer, or may be held until the Ready signal drops after the capacitor reaches the pickup station.
-- Keep conveyor motion gated by the Ready/hold signal and the PLC E-Stop chain; do not let a latched Ready output by itself resume motion after a fault or reset.
+### Timing & Handshake Rules
+1. **Manipulator Ready (`0.05` ← SKR `FAN0`/`PA8`):**
+   - `ON` (`HIGH`): STM32 is homed, unfaulted, at `safe_z`, and permits conveyor feeding (`READY`, pre-trigger `MOVE_X_PICK`, and `WAIT_PLC`).
+   - `OFF` (`LOW`): STM32 is picking (`MOVE_Z_PICK_DOWN` through `RETURN_STANDBY`), homing, unhomed, faulted, or in E-Stop → **Hold/Stop conveyor**.
+2. **PLC Trigger (`100.01` → SKR `J40`/`PC5`):**
+   - Asserted only **after** the belt stops under the boom and settles (`T_settle`), and released as soon as the STM32 acknowledges by dropping `0.05` (`PA8`) `OFF` (so `PC5` never trips the `5 s` stuck-high diagnostic).
+3. **Sensor 2 Placement vs. `TIMH` Delay:**
+   - **Best accuracy (recommended):** Mount Photoelectric Sensor 2 (`0.04`) right at the X-axis boom centerline, shifted upstream only by the belt's measured braking/coasting distance $d_{\text{coast}}$ (typically `5–15 mm`). Set `T_align = #0000` (immediate stop on rising edge).
+   - **If Sensor 2 stays ~0.5 s upstream:** Use OMRON's `10 ms` high-speed timer **`TIMH 0000`** (not `100 ms` `TIM`), tuned to $T_{\text{align}} = t_{\text{sensor}\to\text{boom}} - t_{\text{coast}}$ (e.g., `#0045` = `450 ms`). Add dynamic braking or a tighter VFD decel ramp if coasting distance varies.
+
+### Internal Work Bits & Timers (`CP1E` / `CP1L` / `CP2E`)
+
+| Address | Symbol | Function |
+| :--- | :--- | :--- |
+| **`W0.00`** | `SYS_RUN` | System run latch (Start `0.00`, Stop `0.01` NC, E-Stop `0.02` NC) |
+| **`W0.01`** | `PART_APPROACH` | Latched on rising edge of Sensor 2 (`↑0.04`) until `T0000` expires |
+| **`T0000`** | `TIMH 0000` | Alignment delay `#0045` (`450 ms`, `10 ms` units; `#0000` if sensor is at boom) |
+| **`W0.02`** | `CONV_HOLD_PICK` | Latched when part reaches boom (`T0000` done); immediately cuts `100.00` |
+| **`T0001`** | `TIMH 0001` | Belt stop / mechanical settle delay `#0008` (`80 ms`) before asserting `100.01` |
+| **`W0.03`** | `MCU_PICK_ACK` | Latched when `W0.02` is ON and `0.05` (`PA8`) drops `OFF` (STM32 started Z descent) |
+| **`W0.04`** | `CYCLE_DONE` | 1-scan pulse when `W0.03` is ON and `0.05` returns `ON`; clears `W0.02`/`W0.03` to resume belt |
+
+### CX-Programmer Ladder Rungs
+
+```text
+Rung 1 — System Run Latch (fail-safe Stop/E-Stop)
+|----[ 0.00 ]----+----[ 0.01 ]----[ 0.02 ]-------------------------( W0.00 )----|
+|                |      (NC)        (NC)                            SYS_RUN
+|----[ W0.00 ]---+
+
+Rung 2 — Detect Part at Sensor 2 (rising edge) & Run Alignment Delay (TIMH 0000)
+|----[ W0.00 ]----[ ↑0.04 ]----+----[/ W0.02 ]----[/ T0000 ]-------( W0.01 )----|
+|                              |                                    PART_APPROACH
+|----[ W0.00 ]----[ W0.01 ]----+
+|
+|----[ W0.01 ]-------------------------------------------------[ TIMH 0000 #0045 ]|
+                                                                (450 ms; #0000 at boom)
+
+Rung 3 — Latch Conveyor Hold Under Boom (clears only after MCU ACK + Ready returns ON)
+|----[ W0.00 ]----[ T0000 ]----+----[/ W0.04 ]---------------------( W0.02 )----|
+|                              |   CYCLE_DONE                       CONV_HOLD_PICK
+|----[ W0.00 ]----[ W0.02 ]----+
+
+Rung 4 — Belt Settle Delay (TIMH 0001) & Trigger STM32 PC5 (100.01) Until ACK
+|----[ W0.02 ]-------------------------------------------------[ TIMH 0001 #0008 ]|
+|                                                               (80 ms settle)
+|----[ W0.02 ]----[ T0001 ]----[/ W0.03 ]--------------------------( 100.01 )---|
+                                                                    PLC_TRIG -> PC5
+
+Rung 5 — Latch STM32 Pick Acknowledge (PA8 dropped LOW) & Cycle Complete Pulse
+|----[ W0.02 ]----[/ 0.05 ]----+----[/ W0.04 ]---------------------( W0.03 )----|
+|                              |                                    MCU_PICK_ACK
+|----[ W0.02 ]----[ W0.03 ]----+
+|
+|----[ W0.03 ]----[ 0.05 ]-----------------------------------------( W0.04 )----|
+                                                                    CYCLE_DONE (1-scan clear)
+
+Rung 6 — Fail-Safe Conveyor Motor Output (100.00) & Status Lamp (100.03)
+|----[ W0.00 ]----[ 0.02 ]----[ 0.05 ]----[/ W0.02 ]---------------( 100.00 )---|
+|                  (NC)       MCU_READY   CONV_HOLD_PICK            CONVEYOR_MOTOR
+|----[ W0.00 ]----[ 0.05 ]-----------------------------------------( 100.03 )---|
+                                                                    LAMP_GREEN
+```
+
+> [!IMPORTANT]
+> - Keep `0.02` (E-Stop NC) in series with both `W0.00` and `100.00` (and wire the physical E-Stop into the contactor coil power path so safety never relies on PLC software alone).
+> - Never let a latched `0.05` (`PA8`) signal restart the conveyor after a fault or E-Stop without an explicit Start (`0.00`) command.
+> - In CX-Programmer, if `TIMH 0000` is set to `#0000` (sensor mounted right at the boom), replace `T0000` in Rung 3 directly with `[ ↑0.04 ]` and omit Rung 2 so `W0.02` latches in 1 PLC scan (`~1–5 ms`).
