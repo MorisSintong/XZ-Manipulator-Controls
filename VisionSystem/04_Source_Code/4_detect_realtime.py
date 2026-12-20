@@ -15,11 +15,14 @@
 """
 
 import argparse
+import csv
 import io
+import json
 import sys
 import threading
 import time
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 
 if sys.stdout.encoding != "utf-8":
@@ -40,7 +43,7 @@ from utils.camera_source import (
     create_camera_from_args,
     list_hikrobot_devices,
 )
-from utils.conveyor_tracker import ConveyorTracker
+from utils.conveyor_tracker import VALID_FLOW_DIRS, ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import (
     PixelToConveyorMapper,
@@ -49,9 +52,103 @@ from utils.uart_protocol import (
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
 DEFAULT_CAMERA_CONFIG = ROOT_DIR / "camera_config.json"
+DEFAULT_HOMOGRAPHY = ROOT_DIR / "homography.json"
+DEFAULT_SESSIONS_DIR = ROOT_DIR / "05_Hasil_Pengujian" / "sessions"
 MAX_CONSECUTIVE_TIMEOUTS = 10
+PENDING_PICK_MAXLEN = 16
 PREVIEW_MAX_W = 960
 PREVIEW_MAX_H = 720
+FIRMWARE_STATE_NAMES = {
+    0: "UNHOMED",
+    1: "HOMING",
+    2: "READY",
+    3: "BUSY",
+    4: "ESTOP",
+    5: "FAULT",
+}
+VISION_EVENT_COLUMNS = [
+    "event_index",
+    "timestamp_utc",
+    "frame_idx",
+    "track_id",
+    "wire_obj_id",
+    "yolo_class_id",
+    "final_class_id",
+    "class_name",
+    "conf",
+    "px_x",
+    "px_y",
+    "x_mm",
+    "y_mm",
+    "angle_raw_deg",
+    "angle_smoothed_deg",
+    "angle_samples",
+    "sudut_ref_deg",
+    "deviasi_deg",
+    "correction_cw_deg",
+    "wire_corr_deg",
+    "status_qc",
+    "action",
+    "uart_sent",
+    "fps_avg",
+    "yolo_ms",
+    "homography_active",
+]
+
+
+def _normalize_wire_corr_deg(corr_cw_deg: float) -> float:
+    """Konversi koreksi CW [0, 360) ke konvensi wire bertanda [-180.0, +180.0]."""
+    units = round(float(corr_cw_deg) * 10) % 3600
+    if units > 1800:
+        units -= 3600
+    return units / 10.0
+
+
+class _SessionLogger:
+    """Pencatat CSV event per-objek & metadata sesi pengujian untuk analisis TA."""
+
+    def __init__(self, session_dir: Path, meta: dict):
+        self.session_dir = session_dir
+        self.session_dir.mkdir(parents=True, exist_ok=True)
+        self.csv_path = self.session_dir / "vision_events.csv"
+        self.meta_path = self.session_dir / "session_meta.json"
+        self.meta = dict(meta)
+        self.meta["started_utc"] = datetime.now(timezone.utc).isoformat()
+        self.counts = {
+            "triggered_total": 0,
+            "pass_skipped": 0,
+            "pick_pass": 0,
+            "pick_reorient": 0,
+            "pick_reject": 0,
+            "uart_sent": 0,
+            "uart_dropped": 0,
+        }
+        self._event_index = 0
+        self._file = self.csv_path.open("w", newline="", encoding="utf-8")
+        self._writer = csv.DictWriter(self._file, fieldnames=VISION_EVENT_COLUMNS)
+        self._writer.writeheader()
+        self._file.flush()
+
+    def log_event(self, row: dict) -> None:
+        self._event_index += 1
+        out = {
+            "event_index": self._event_index,
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            **row,
+        }
+        self._writer.writerow(out)
+        self._file.flush()
+
+    def close(self, extra_summary: dict | None = None) -> None:
+        self._file.close()
+        payload = {
+            **self.meta,
+            "ended_utc": datetime.now(timezone.utc).isoformat(),
+            "counts": self.counts,
+        }
+        if extra_summary:
+            payload["summary"] = extra_summary
+        self.meta_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
 def _letterbox_fast(im, imgsz: int = 640, stride: int = 32):
@@ -345,10 +442,24 @@ def detect_realtime(args):
     ):
         args.camera_config = str(DEFAULT_CAMERA_CONFIG)
 
+    # Otomatis muat VisionSystem/homography.json bila ada & tidak dinonaktifkan
+    if args.homography is None and DEFAULT_HOMOGRAPHY.is_file():
+        args.homography = str(DEFAULT_HOMOGRAPHY)
+    elif args.homography and args.homography.lower() == "none":
+        args.homography = None
+
+    session_dir: Path | None = None
+    if not args.no_log:
+        if args.session_dir:
+            session_dir = Path(args.session_dir)
+        else:
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            session_dir = DEFAULT_SESSIONS_DIR / f"session_{stamp}"
+
     print("=" * 70)
-    print("  DETEKSI REAL-TIME QC KAPASITOR v2.0 — HUSEIN ALHAMID")
+    print("  DETEKSI REAL-TIME QC KAPASITOR v2.1 — HUSEIN ALHAMID")
     print("=" * 70)
-    print(f"  Model Weights : {model_path.name}")
+    print(f"  Model Weights : {model_path.name} (conf >= {args.conf:.2f})")
     print(f"  Camera Backend: {args.camera_backend.upper()}")
     print(f"  Camera Source : {args.camera_serial or args.source}")
     print(
@@ -357,8 +468,13 @@ def detect_realtime(args):
     print(f"  UART Port     : {args.uart_port if not args.no_uart else 'DISABLED'}")
     print("  Protocol      : Binary Framed (CRC16); debug display is local only")
     print(
-        f"  Tracking      : Enabled (debounce, inspection line @ {args.inspection_line:.0%})"
+        f"  Tracking      : flow={args.flow_dir.upper()} | line @ {args.inspection_line:.0%} | window={args.angle_window}"
     )
+    print(
+        f"  Elco Benar    : {'PICK ke bin PASS (--pick-pass)' if args.pick_pass else 'LEWAT tanpa di-pick (default)'}"
+    )
+    if session_dir is not None:
+        print(f"  Session Log   : {session_dir}")
     print("=" * 70)
 
     model = YOLO(str(model_path))
@@ -373,6 +489,8 @@ def detect_realtime(args):
         sys.exit(1)
 
     uart = None
+    session_logger = None
+    video_writer = None
     try:
         if not cap.is_opened():
             print(
@@ -401,10 +519,6 @@ def detect_realtime(args):
                 "--offset-y/--binning-x/--binning-y/--wb-auto/--user-set) diabaikan pada OpenCV."
             )
 
-        # Inisialisasi UART ke STM32
-        if not args.no_uart:
-            uart = KoneksiUART(port=args.uart_port, baudrate=args.baudrate)
-
         # Inisialisasi Pixel-to-Conveyor Mapper (linear atau kalibrasi homography 3x3)
         coord_mapper = PixelToConveyorMapper(
             pixels_per_mm_x=args.px_per_mm_x, pixels_per_mm_y=args.px_per_mm_y
@@ -417,19 +531,74 @@ def detect_realtime(args):
                 else ""
             )
             print(f"[✓] Homography aktif: {args.homography}{rms_note}")
+        elif not args.no_uart:
+            print(
+                "[WARN] Homography BELUM aktif (fallback linear "
+                f"{args.px_per_mm_x}x{args.px_per_mm_y} px/mm). "
+                "Kalibrasi VisionSystem/homography.json sebelum uji pick fisik!"
+            )
 
-        # Inisialisasi Conveyor Tracker dengan circular-median angle smoothing
+        if session_dir is not None:
+            session_logger = _SessionLogger(
+                session_dir,
+                {
+                    "weights": str(model_path),
+                    "camera_backend": cap.backend_name,
+                    "camera_device": cap.device_label,
+                    "camera_config": args.camera_config,
+                    "conf": args.conf,
+                    "iou": args.iou,
+                    "flow_dir": args.flow_dir,
+                    "inspection_line": args.inspection_line,
+                    "angle_window": args.angle_window,
+                    "pick_pass": args.pick_pass,
+                    "homography": args.homography,
+                    "homography_rms_mm": coord_mapper.homography_rms_error_mm,
+                    "uart_port": None if args.no_uart else args.uart_port,
+                    "steps_per_rev": args.steps_per_rev,
+                    "corr_timeout_s": args.corr_timeout,
+                },
+            )
+
+        # Inisialisasi UART ke STM32 (dengan config xz_firmware 128 ustep = 25600 steps/rev)
+        if not args.no_uart:
+            diag_cfg = {
+                "config_id": 1,
+                "qualified": True,
+                "x_lead_um": 40000,
+                "z_lead_um": 8000,
+                "steps_per_rev": args.steps_per_rev,
+            }
+            stm32_csv = (
+                session_dir / "stm32_diag.csv" if session_dir is not None else None
+            )
+            uart = KoneksiUART(
+                port=args.uart_port,
+                baudrate=args.baudrate,
+                csv_path=stm32_csv,
+                config=diag_cfg,
+                timeout=args.corr_timeout,
+            )
+
+        # Inisialisasi Conveyor Tracker dengan arah aliran & circular-median angle smoothing
         tracker = ConveyorTracker(
             max_disappeared=args.max_disappeared,
             max_distance=args.max_distance,
             inspection_line_y=args.inspection_line,
             angle_window=args.angle_window,
+            flow_dir=args.flow_dir,
         )
 
-        print("\n[✓] Kamera aktif! Tekan 'Q' untuk keluar, 'S' untuk screenshot.")
-        window_name = "QC Kapasitor Real-Time v2.0 (Husein TA)"
+        print(
+            "\n[✓] Kamera aktif! Kontrol: [H] Home STM32 | [A] Abort STM32 | [S] Screenshot | [Q] Keluar"
+        )
+        window_name = "QC Kapasitor Real-Time v2.1 (Husein TA)"
         window_initialized = False
         fps_history = deque(maxlen=30)
+        pending_picks: deque[dict] = deque(maxlen=PENDING_PICK_MAXLEN)
+        auto_home_sent = False
+        frame_idx = 0
+        counts_ui = {"pass": 0, "reorient": 0, "reject": 0}
         cam_src = getattr(cap, "source", None)
         is_live_camera = (
             cap.backend_name == "sdk"
@@ -474,8 +643,11 @@ def detect_realtime(args):
                         continue
                     break
                 consecutive_timeouts = 0
+                frame_idx += 1
                 frame_h, frame_w = frame.shape[:2]
+                t_yolo0 = time.perf_counter()
                 raw_boxes = detector.predict_boxes(frame, conf=args.conf, iou=args.iou)
+                yolo_ms = (time.perf_counter() - t_yolo0) * 1000.0
                 if not cg_announced:
                     accel_mode = (
                         "CUDA Graph FP32 (pipelined)"
@@ -484,6 +656,18 @@ def detect_realtime(args):
                     )
                     print(f"  Inference Mode: {accel_mode}")
                     cg_announced = True
+
+                # ─── Auto-HOME sekali bila --auto-home dan STM32 melaporkan UNHOMED ───
+                if (
+                    args.auto_home
+                    and not auto_home_sent
+                    and uart
+                    and uart.is_connected
+                    and uart.diagnostic_health.get("firmware_state") == 0
+                ):
+                    if uart.kirim_home():
+                        auto_home_sent = True
+                        print("[UART → STM32] Auto-HOME (0x04) dikirim ke STM32.")
 
                 # ─── Collect all detections & evaluate ROIs BEFORE in-place annotation ───
                 frame_detections = []
@@ -533,11 +717,16 @@ def detect_realtime(args):
                         inplace=True,
                     )
 
-                # ─── Update tracker and send UART only for newly triggered objects ───
-                triggered = tracker.update(frame_detections, frame_h)
+                # ─── Update tracker (mendukung aliran kiri→kanan / kanan→kiri / atas→bawah / bawah→atas) ───
+                triggered = tracker.update(frame_detections, frame_h, frame_w)
+
+                now_t = time.perf_counter()
+                fps = 1.0 / (now_t - prev_loop_t + 1e-9)
+                prev_loop_t = now_t
+                fps_history.append(fps)
+                avg_fps = sum(fps_history) / len(fps_history)
 
                 for obj in triggered:
-                    # Convert pixel centroid to conveyor mm coordinates
                     cx, cy = obj["centroid"]
                     try:
                         x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
@@ -547,100 +736,278 @@ def detect_realtime(args):
                         )
                         continue
 
-                    if uart:
-                        # Send binary framed packet with CRC16
-                        wire_id = obj["track_id"] % 65536
-                        berhasil = uart.kirim_deteksi(
-                            obj_id=wire_id,
-                            class_id=obj["class_id"],
-                            x_mm=x_mm,
-                            y_mm=y_mm,
-                            angle_deg=obj["angle"],
-                            servo_correction_deg=obj["correction"],
-                            force=True,
+                    wire_id = obj["track_id"] % 65536
+                    final_cls = int(obj["class_id"])
+                    angle_deg = float(obj["angle"]) if obj["angle"] is not None else 0.0
+                    corr_cw_deg = float(obj.get("correction", 0.0))
+                    wire_corr_deg = _normalize_wire_corr_deg(corr_cw_deg)
+                    event_base = {
+                        "frame_idx": frame_idx,
+                        "track_id": obj["track_id"],
+                        "wire_obj_id": wire_id,
+                        "yolo_class_id": obj.get("yolo_class_id", final_cls),
+                        "final_class_id": final_cls,
+                        "class_name": obj.get("class_name", ""),
+                        "conf": round(float(obj.get("conf", 0.0)), 4),
+                        "px_x": round(float(cx), 2),
+                        "px_y": round(float(cy), 2),
+                        "x_mm": round(float(x_mm), 3),
+                        "y_mm": round(float(y_mm), 3),
+                        "angle_raw_deg": (
+                            round(float(obj["angle_raw"]), 2)
+                            if obj.get("angle_raw") is not None
+                            else ""
+                        ),
+                        "angle_smoothed_deg": round(angle_deg, 2),
+                        "angle_samples": int(obj.get("angle_samples", 0)),
+                        "sudut_ref_deg": round(float(obj.get("sudut_ref", 0.0)), 2),
+                        "deviasi_deg": round(float(obj.get("deviasi", 0.0)), 2),
+                        "correction_cw_deg": round(corr_cw_deg, 2),
+                        "wire_corr_deg": round(wire_corr_deg, 2),
+                        "status_qc": obj.get("status_qc", ""),
+                        "fps_avg": round(avg_fps, 2),
+                        "yolo_ms": round(yolo_ms, 2),
+                        "homography_active": coord_mapper.homography is not None,
+                    }
+
+                    if session_logger is not None:
+                        session_logger.counts["triggered_total"] += 1
+
+                    # Elco Benar (class 1): default dibiarkan lewat tanpa di-pick
+                    if final_cls == 1 and not args.pick_pass:
+                        counts_ui["pass"] += 1
+                        if session_logger is not None:
+                            session_logger.counts["pass_skipped"] += 1
+                            session_logger.log_event(
+                                {
+                                    **event_base,
+                                    "action": "PASS_SKIP_PICK",
+                                    "uart_sent": False,
+                                }
+                            )
+                        print(
+                            f"[PASS → LEWAT] Track #{obj['track_id']} | "
+                            f"X:{x_mm:.1f} Y:{y_mm:.1f} ANG:{angle_deg:.1f}° (dibiarkan lewat)"
                         )
-                        if berhasil:
-                            debug_str = format_ascii_debug(
-                                wire_id,
-                                obj["class_id"],
-                                x_mm,
-                                y_mm,
-                                obj["angle"],
-                                obj["correction"],
+                        continue
+
+                    if final_cls == 1:
+                        action = "PICK_PASS"
+                        counts_ui["pass"] += 1
+                        if session_logger is not None:
+                            session_logger.counts["pick_pass"] += 1
+                    elif final_cls == 2:
+                        action = "PICK_REORIENT"
+                        counts_ui["reorient"] += 1
+                        if session_logger is not None:
+                            session_logger.counts["pick_reorient"] += 1
+                    else:
+                        action = "PICK_REJECT"
+                        counts_ui["reject"] += 1
+                        if session_logger is not None:
+                            session_logger.counts["pick_reject"] += 1
+
+                    if uart is None:
+                        debug_str = format_ascii_debug(
+                            wire_id, final_cls, x_mm, y_mm, angle_deg, wire_corr_deg
+                        )
+                        print(f"[SIM {action}] Track #{obj['track_id']}: {debug_str.strip()}")
+                        if session_logger is not None:
+                            session_logger.log_event(
+                                {**event_base, "action": action, "uart_sent": False}
                             )
+                        continue
+
+                    # Masukkan ke antrean FIFO host agar tidak ditolak saat STM32 sedang sibuk
+                    if len(pending_picks) == PENDING_PICK_MAXLEN:
+                        dropped = pending_picks.popleft()
+                        print(
+                            f"[WARN] Antrean PICK host penuh ({PENDING_PICK_MAXLEN}); "
+                            f"Track #{dropped['track_id']} dibuang."
+                        )
+                        if session_logger is not None:
+                            session_logger.counts["uart_dropped"] += 1
+                            session_logger.log_event(
+                                {
+                                    **dropped["event_base"],
+                                    "action": dropped["action"],
+                                    "uart_sent": False,
+                                }
+                            )
+                    pending_picks.append(
+                        {
+                            "track_id": obj["track_id"],
+                            "wire_id": wire_id,
+                            "class_id": final_cls,
+                            "x_mm": x_mm,
+                            "y_mm": y_mm,
+                            "angle_deg": angle_deg,
+                            "corr_cw_deg": corr_cw_deg,
+                            "wire_corr_deg": wire_corr_deg,
+                            "action": action,
+                            "event_base": event_base,
+                            "retries": 0,
+                        }
+                    )
+
+                # ─── Kirim 1 PICK dari FIFO hanya saat STM32 READY & tidak ada PICK in-flight ───
+                if (
+                    uart is not None
+                    and pending_picks
+                    and uart.is_ready
+                    and not uart.has_inflight_pick
+                ):
+                    item = pending_picks.popleft()
+                    berhasil = uart.kirim_deteksi(
+                        obj_id=item["wire_id"],
+                        class_id=item["class_id"],
+                        x_mm=item["x_mm"],
+                        y_mm=item["y_mm"],
+                        angle_deg=item["angle_deg"],
+                        servo_correction_deg=item["corr_cw_deg"],
+                        force=True,
+                    )
+                    if berhasil:
+                        debug_str = format_ascii_debug(
+                            item["wire_id"],
+                            item["class_id"],
+                            item["x_mm"],
+                            item["y_mm"],
+                            item["angle_deg"],
+                            item["wire_corr_deg"],
+                        )
+                        print(
+                            f"[UART → STM32 {item['action']}] Track #{item['track_id']}: {debug_str.strip()}"
+                        )
+                        if session_logger is not None:
+                            session_logger.counts["uart_sent"] += 1
+                            session_logger.log_event(
+                                {
+                                    **item["event_base"],
+                                    "action": item["action"],
+                                    "uart_sent": True,
+                                }
+                            )
+                    else:
+                        item["retries"] += 1
+                        health = uart.diagnostic_health
+                        if health.get("fault") or item["retries"] >= 20:
                             print(
-                                f"[UART → STM32] Track #{obj['track_id']}: {debug_str.strip()}"
+                                f"[UART] Track #{item['track_id']} gagal dikirim (dropped): {health}"
                             )
-
+                            if session_logger is not None:
+                                session_logger.counts["uart_dropped"] += 1
+                                session_logger.log_event(
+                                    {
+                                        **item["event_base"],
+                                        "action": item["action"],
+                                        "uart_sent": False,
+                                    }
+                                )
                         else:
-                            if tracker.untrigger(obj["track_id"]):
-                                print(
-                                    f"[UART] Track #{obj['track_id']} NOT queued (re-armed): {uart.diagnostic_health}"
-                                )
-                            else:
-                                print(
-                                    f"[UART] Track #{obj['track_id']} dropped after max retries: {uart.diagnostic_health}"
-                                )
+                            pending_picks.appendleft(item)
 
-                # ─── Draw inspection line on frame ───
-                insp_y = int(args.inspection_line * frame_h)
-                cv2.line(
-                    annotated_frame,
-                    (0, insp_y),
-                    (frame_w, insp_y),
-                    (0, 255, 255),
-                    1,
-                    cv2.LINE_AA,
-                )
-                cv2.putText(
-                    annotated_frame,
-                    "INSPECTION LINE",
-                    (10, insp_y - 8),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.4,
-                    (0, 255, 255),
-                    1,
-                    cv2.LINE_AA,
-                )
-
-                now_t = time.perf_counter()
-                fps = 1.0 / (now_t - prev_loop_t + 1e-9)
-                prev_loop_t = now_t
-                fps_history.append(fps)
-                avg_fps = sum(fps_history) / len(fps_history)
+                # ─── Draw inspection line on frame (vertikal utk kiri↔kanan, horizontal utk atas↔bawah) ───
+                if tracker.is_horizontal:
+                    insp_x = int(args.inspection_line * frame_w)
+                    cv2.line(
+                        annotated_frame,
+                        (insp_x, 0),
+                        (insp_x, frame_h),
+                        (0, 255, 255),
+                        2,
+                        cv2.LINE_AA,
+                    )
+                    arrow_lbl = "-->" if args.flow_dir == "right" else "<--"
+                    cv2.putText(
+                        annotated_frame,
+                        f"INSPECTION LINE ({arrow_lbl})",
+                        (min(insp_x + 8, max(10, frame_w - 220)), int(60 * max(1.0, frame_w / 1000.0))),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.5,
+                        (0, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+                else:
+                    insp_y = int(args.inspection_line * frame_h)
+                    cv2.line(
+                        annotated_frame,
+                        (0, insp_y),
+                        (frame_w, insp_y),
+                        (0, 255, 255),
+                        2,
+                        cv2.LINE_AA,
+                    )
+                    arrow_lbl = "v" if args.flow_dir == "down" else "^"
+                    cv2.putText(
+                        annotated_frame,
+                        f"INSPECTION LINE ({arrow_lbl})",
+                        (10, max(20, insp_y - 8)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.5,
+                        (0, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
 
                 # Status Header Bar (skala adaptif agar tetap terbaca pada sensor resolusi tinggi)
                 ui_scale = max(1.0, frame_w / 1000.0)
-                bar_h = int(35 * ui_scale)
+                bar_h = int(38 * ui_scale)
                 cv2.rectangle(
                     annotated_frame, (0, 0), (frame_w, bar_h), (15, 15, 15), -1
                 )
 
                 uart_status = "UART: OFF"
-                c_uart = (120, 120, 120)
+                c_uart = (150, 150, 150)
                 if uart:
-                    if uart.is_ready:
+                    health = uart.diagnostic_health
+                    fw_state = health.get("firmware_state")
+                    fw_name = FIRMWARE_STATE_NAMES.get(fw_state, "WAIT")
+                    if health.get("fault"):
+                        uart_status = f"STM32: ERR ({uart.port})"
+                        c_uart = (38, 38, 239)
+                    elif uart.is_ready and uart.has_inflight_pick:
+                        uart_status = f"STM32: BUSY ({uart.port})"
+                        c_uart = (0, 215, 255)
+                    elif uart.is_ready:
                         uart_status = f"STM32: READY ({uart.port})"
-                        c_uart = (34, 197, 94)  # Hijau
+                        c_uart = (34, 197, 94)
                     elif uart.is_connected:
-                        uart_status = f"STM32: WAIT ({uart.port})"
-                        c_uart = (0, 165, 255)  # Oranye
+                        uart_status = f"STM32: {fw_name} ({uart.port})"
+                        c_uart = (0, 165, 255)
                     else:
                         uart_status = "STM32: OFF"
                         c_uart = (120, 120, 120)
 
-                track_count = len(tracker.tracks)
-                header_text = f"QC Kapasitor v2.0 | {cap.backend_name.upper()} | FPS: {avg_fps:.1f} | {uart_status} | Tracks: {track_count} | [Q] Quit [S] SS"
+                header_text = (
+                    f"{cap.backend_name.upper()} | FPS:{avg_fps:.1f} | {uart_status} | "
+                    f"Q:{len(pending_picks)} | P:{counts_ui['pass']} R:{counts_ui['reorient']} X:{counts_ui['reject']} | "
+                    "[H]Home [A]Abort [S]SS [Q]Quit"
+                )
                 cv2.putText(
                     annotated_frame,
                     header_text,
-                    (int(10 * ui_scale), int(24 * ui_scale)),
+                    (int(10 * ui_scale), int(25 * ui_scale)),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    0.48 * ui_scale,
+                    0.44 * ui_scale,
                     c_uart,
                     max(1, round(ui_scale)),
                     cv2.LINE_AA,
                 )
+
+                if args.record_video and session_dir is not None:
+                    if video_writer is None:
+                        rec_fps = min(max(cap.get_fps() or 25.0, 10.0), 60.0)
+                        rec_path = session_dir / "recording.mp4"
+                        video_writer = cv2.VideoWriter(
+                            str(rec_path),
+                            cv2.VideoWriter.fourcc(*"mp4v"),
+                            rec_fps,
+                            (frame_w, frame_h),
+                        )
+                        print(f"[✓] Merekam video ke: {rec_path} ({rec_fps:.1f} FPS)")
+                    video_writer.write(annotated_frame)
 
                 if frame_w > PREVIEW_MAX_W or frame_h > PREVIEW_MAX_H:
                     fit_scale = min(
@@ -667,8 +1034,29 @@ def detect_realtime(args):
                 key = cv2.waitKey(1) & 0xFF
                 if key == ord("q"):
                     break
+                elif key == ord("h"):
+                    if uart and uart.is_connected:
+                        if uart.kirim_home():
+                            print("[UART → STM32] Perintah HOME (0x04) dikirim.")
+                        else:
+                            print(f"[UART] Gagal kirim HOME (0x04): {uart.diagnostic_health}")
+                    else:
+                        print("[INFO] UART tidak aktif — perintah HOME diabaikan.")
+                elif key == ord("a"):
+                    pending_picks.clear()
+                    if uart and uart.is_connected:
+                        if uart.kirim_abort():
+                            print("[UART → STM32] Perintah ABORT (0x03) dikirim; antrean host dikosongkan.")
+                        else:
+                            print(f"[UART] Gagal kirim ABORT (0x03): {uart.diagnostic_health}")
+                    else:
+                        print("[INFO] Antrean host dikosongkan (UART tidak aktif).")
                 elif key == ord("s"):
-                    ss_dir = ROOT_DIR / "05_Hasil_Pengujian"
+                    ss_dir = (
+                        session_dir
+                        if session_dir is not None
+                        else ROOT_DIR / "05_Hasil_Pengujian"
+                    )
                     ss_dir.mkdir(parents=True, exist_ok=True)
                     ss_path = ss_dir / f"screenshot_{int(time.time())}.jpg"
                     if cv2.imwrite(str(ss_path), annotated_frame):
@@ -681,9 +1069,23 @@ def detect_realtime(args):
 
     finally:
         cap.release()
+        if video_writer is not None:
+            video_writer.release()
         cv2.destroyAllWindows()
+        final_uart_health = uart.diagnostic_health if uart else None
         if uart:
             uart.tutup()
+        if session_logger is not None:
+            session_logger.close(
+                extra_summary={
+                    "frames_processed": frame_idx if "frame_idx" in locals() else 0,
+                    "pending_remaining": len(pending_picks)
+                    if "pending_picks" in locals()
+                    else 0,
+                    "uart_health": final_uart_health,
+                }
+            )
+            print(f"[✓] Log sesi tersimpan di: {session_logger.session_dir}")
 
 
 if __name__ == "__main__":
@@ -806,7 +1208,12 @@ if __name__ == "__main__":
         default=640,
         help="Ukuran input inferensi YOLO (default: 640, sesuai training)",
     )
-    parser.add_argument("--conf", type=float, default=0.40, help="Confidence threshold")
+    parser.add_argument(
+        "--conf",
+        type=float,
+        default=0.55,
+        help="Confidence threshold (default: 0.55 hasil kualifikasi 2026-12-19)",
+    )
     parser.add_argument("--iou", type=float, default=0.45, help="NMS IoU threshold")
     parser.add_argument(
         "--no-uart", action="store_true", help="Nonaktifkan komunikasi UART ke STM32"
@@ -815,17 +1222,46 @@ if __name__ == "__main__":
         "--uart-port",
         type=str,
         default="AUTO",
-        help="Port UART serial (misal AUTO, COM3, COM4)",
+        help="Port UART serial (misal AUTO, COM3, COM11)",
     )
     parser.add_argument(
         "--baudrate", type=int, default=115200, help="Baudrate UART (default: 115200)"
     )
+    parser.add_argument(
+        "--auto-home",
+        action="store_true",
+        help="Kirim perintah HOME (0x04) otomatis saat STM32 terdeteksi UNHOMED",
+    )
+    parser.add_argument(
+        "--pick-pass",
+        action="store_true",
+        help="Ikut kirim PICK untuk Elco Benar (class 1); default dibiarkan lewat tanpa di-pick",
+    )
+    parser.add_argument(
+        "--steps-per-rev",
+        type=int,
+        default=25600,
+        help="Microsteps per putaran motor STM32 untuk metrik CSV (25600=xz_firmware 128 ustep; 3200=16 ustep)",
+    )
+    parser.add_argument(
+        "--corr-timeout",
+        type=float,
+        default=25.0,
+        help="Timeout korelasi balasan STM32 dalam detik (default: 25.0 s untuk WAIT_PLC + pick)",
+    )
     # Conveyor tracker parameters
+    parser.add_argument(
+        "--flow-dir",
+        type=str,
+        default="right",
+        choices=list(VALID_FLOW_DIRS),
+        help="Arah gerak sabuk konveyor pada layar (default: right = kiri ke kanan)",
+    )
     parser.add_argument(
         "--inspection-line",
         type=float,
         default=0.5,
-        help="Inspection line Y fraction (0.0=top, 1.0=bottom)",
+        help="Posisi garis inspeksi sepanjang arah aliran (0.0..1.0; X untuk right/left, Y untuk down/up)",
     )
     parser.add_argument(
         "--max-disappeared",
@@ -856,7 +1292,24 @@ if __name__ == "__main__":
         "--homography",
         type=str,
         default=None,
-        help="Path file kalibrasi homography 3x3 (.json atau .npy) untuk pemetaan px -> mm",
+        help="Path file kalibrasi homography 3x3 (.json/.npy; otomatis memuat VisionSystem/homography.json bila ada, isi 'none' untuk menonaktifkan)",
+    )
+    # Session logging / thesis data capture
+    parser.add_argument(
+        "--session-dir",
+        type=str,
+        default=None,
+        help="Direktori output sesi pengujian (vision_events.csv, stm32_diag.csv, session_meta.json)",
+    )
+    parser.add_argument(
+        "--no-log",
+        action="store_true",
+        help="Nonaktifkan penyimpanan otomatis vision_events.csv & session_meta.json",
+    )
+    parser.add_argument(
+        "--record-video",
+        action="store_true",
+        help="Rekam video ber-anotasi (recording.mp4) ke direktori sesi",
     )
     args = parser.parse_args()
     detect_realtime(args)

@@ -397,3 +397,94 @@ def test_home_result_updates_readiness(tmp_path):
         await_condition(lambda: receiver.ready)
     finally:
         receiver.close()
+
+
+def test_home_abort_controls_and_inflight_pick_tracking(tmp_path):
+    ser = FakeSerial()
+    # Hold reply for PICK so we can observe has_inflight_pick == True cleanly
+    pick_gate = threading.Event()
+    orig_write = ser.write
+
+    def gated_write(frame):
+        cmd = decode_command(frame)
+        if cmd.command_type == 1:
+            pick_gate.wait(2.0)
+        elif cmd.command_type == 4:
+            ser.frames.append(frame)
+            ser.ordinal += 1
+            hr = HomeResult(
+                Header(
+                    record_type=0x82,
+                    payload_len=80,
+                    record_seq=ser.ordinal,
+                    command_seq=ser.ordinal,
+                    timestamp_ms=ser.ordinal,
+                    home_epoch=1,
+                    status_bits=1,
+                    obj_id=cmd.obj_id,
+                    command_type=4,
+                ),
+                (
+                    HomeAxis(result=1, axis_flags=0x38, as_status=0x20),
+                    HomeAxis(axis=1, result=1, axis_flags=0x38, as_status=0x20),
+                ),
+            )
+            with ser.lock:
+                ser.rx.extend(encode_record(hr))
+            return len(frame)
+        elif cmd.command_type == 3:
+            ser.frames.append(frame)
+            ser.ordinal += 1
+            st = Status(
+                Header(
+                    record_type=0x83,
+                    payload_len=72,
+                    record_seq=ser.ordinal,
+                    command_seq=ser.ordinal,
+                    timestamp_ms=ser.ordinal,
+                    status_bits=0x22,
+                    obj_id=cmd.obj_id,
+                    command_type=3,
+                ),
+                StatusPayload(state=4, homed_mask=0),
+            )
+            with ser.lock:
+                ser.rx.extend(encode_record(st))
+            return len(frame)
+        return orig_write(frame)
+
+    ser.write = gated_write  # ty: ignore[invalid-assignment]
+    diag_cfg = {
+        "config_id": 1,
+        "qualified": True,
+        "x_lead_um": 40000,
+        "z_lead_um": 8000,
+        "steps_per_rev": 25600,
+    }
+    receiver = DiagnosticReceiver(
+        ser, tmp_path / "controls.csv", config=diag_cfg, timeout=25.0
+    ).start()
+    try:
+        await_condition(lambda: receiver.ready)
+        assert receiver.health["firmware_state"] == 2
+        assert not receiver.has_inflight_pick
+
+        # Submit PICK -> has_inflight_pick becomes True until reply returns
+        assert receiver.submit(encode_detection_packet(7, 2, 100.0, 50.0, 180.0, 180.0))
+        assert receiver.has_inflight_pick
+        pick_gate.set()
+        await_condition(lambda: not receiver.has_inflight_pick)
+
+        # Send ABORT (0x03) -> clears ready and reports firmware_state == 4
+        assert receiver.send_abort()
+        assert not receiver.ready
+        await_condition(lambda: receiver.health["firmware_state"] == 4)
+
+        # Send HOME (0x04) -> restores ready and firmware_state == 2
+        assert receiver.send_home()
+        await_condition(lambda: receiver.ready)
+        assert receiver.health["firmware_state"] == 2
+        assert receiver.health["homed_mask"] == 3
+    finally:
+        pick_gate.set()
+        receiver.close()

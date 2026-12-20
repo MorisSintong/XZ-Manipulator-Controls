@@ -34,7 +34,7 @@ class DiagnosticReceiver:
         csv_path,
         config=None,
         capacity=128,
-        timeout=10.0,
+        timeout=25.0,
         writer_factory=CsvWriter,
     ):
         if capacity < 1 or timeout <= 0:
@@ -51,6 +51,9 @@ class DiagnosticReceiver:
         self._state_lock = threading.Lock()
         self.fault = None
         self.ready = False
+        self.last_firmware_state: int | None = None
+        self.last_homed_mask: int | None = None
+        self.last_status_bits: int | None = None
         self._heartbeat_at = 0.0
         self._heartbeat_id = 65534
         self.overflows = 0
@@ -70,10 +73,44 @@ class DiagnosticReceiver:
             thread.start()
         return self
 
+    def _next_control_id(self) -> int:
+        with self._state_lock:
+            obj_id = self._heartbeat_id
+            self._heartbeat_id = (self._heartbeat_id - 1) % 65536
+            return obj_id
+
     def _send_heartbeat(self):
-        obj_id = self._heartbeat_id
-        self._heartbeat_id = (self._heartbeat_id - 1) % 65536
-        return self.submit(control_packet(2, obj_id), force_control=True)
+        return self.submit(control_packet(2, self._next_control_id()), force_control=True)
+
+    def request_status(self) -> bool:
+        """Request an immediate STATUS (0x02) snapshot from STM32."""
+        return bool(self._send_heartbeat())
+
+    def send_home(self) -> bool:
+        """Issue a RE-HOME / fault-recovery command (0x04) to STM32."""
+        ok = bool(self.submit(control_packet(4, self._next_control_id()), force_control=True))
+        if ok:
+            self._set_ready(False)
+        return ok
+
+    def send_abort(self) -> bool:
+        """Issue a software ABORT command (0x03) to STM32."""
+        ok = bool(self.submit(control_packet(3, self._next_control_id()), force_control=True))
+        if ok:
+            self._set_ready(False)
+        return ok
+
+    @property
+    def has_inflight_pick(self) -> bool:
+        """True while a previously admitted PICK (type 1) is still awaiting COMMAND_RESULT."""
+        with self.correlator.lock:
+            return any(
+                s.command.command_type == 1
+                and not s.completed
+                and not s.missing
+                and s.state in ("pending", "sent")
+                for s in self.correlator.sent.values()
+            )
 
     def reject_admission(self, reason):
         self._count("admission_failures")
@@ -215,7 +252,12 @@ class DiagnosticReceiver:
             self._fail("reply arrived but serial write state unresolved")
         if context["match_status"] == "unmatched" and self.correlator.counts["reset"]:
             self._set_ready(False)
+        with self._state_lock:
+            self.last_status_bits = record.header.status_bits
         if isinstance(record, Status):
+            with self._state_lock:
+                self.last_firmware_state = record.status.state
+                self.last_homed_mask = record.status.homed_mask
             healthy = host_ready(record.status.homed_mask, record.header.status_bits)
             if not healthy:
                 self._set_ready(False)
@@ -225,6 +267,9 @@ class DiagnosticReceiver:
             healthy = command_succeeded(record.header.status_bits) and all(
                 axis.result == 1 for axis in record.axes
             )
+            with self._state_lock:
+                self.last_homed_mask = 3 if healthy else 0
+                self.last_firmware_state = 2 if healthy else 5
             if not healthy:
                 self._set_ready(False)
             elif context["match_status"] in ("matched", "unsolicited"):
@@ -287,9 +332,17 @@ class DiagnosticReceiver:
 
     @property
     def health(self):
+        with self._state_lock:
+            fw_state = self.last_firmware_state
+            homed_mask = self.last_homed_mask
+            status_bits = self.last_status_bits
         return {
             "ready": self.ready,
             "fault": self.fault,
+            "inflight_pick": self.has_inflight_pick,
+            "firmware_state": fw_state,
+            "homed_mask": homed_mask,
+            "status_bits": status_bits,
             "queue_overflows": self.overflows,
             "send_failures": self.sent_failures,
             "admission_failures": self.admission_failures,

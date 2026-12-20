@@ -8,6 +8,9 @@ from .angle_calculator import (
     hitung_koreksi_terpendek,
 )
 
+VALID_FLOW_DIRS = ("down", "up", "right", "left")
+DEFAULT_PASS_TOLERANCE_DEG = 15.0
+
 
 class TrackInfo:
     def __init__(
@@ -22,6 +25,7 @@ class TrackInfo:
         self.triggered = False
         self.rearmed = False
         self.retry_count = 0
+        self.prev_pos: float | None = None
         self.prev_y: float | None = None
         self.angle_history: deque[float] = deque(maxlen=angle_window)
         if "angle" in detection and detection["angle"] is not None:
@@ -35,23 +39,43 @@ class ConveyorTracker:
         max_distance: float = 80.0,
         inspection_line_y: float = 0.5,
         angle_window: int = 5,
+        flow_dir: str = "down",
+        pass_tolerance_deg: float = DEFAULT_PASS_TOLERANCE_DEG,
     ):
         """
         Args:
             max_disappeared: Frames before dropping a lost track
             max_distance: Maximum centroid distance (pixels) to match existing track
-            inspection_line_y: Fraction of frame height (0.0=top, 1.0=bottom) for the inspection trigger line
+            inspection_line_y: Fraction of frame span along flow axis (0.0..1.0)
+                for the inspection trigger line (Y for down/up, X for right/left)
             angle_window: Number of recent frames used for circular-median angle smoothing (>= 1)
+            flow_dir: Conveyor motion direction in image coordinates ('down', 'up', 'right', 'left')
+            pass_tolerance_deg: Maximum |deviation| in degrees treated as PASS (class_id=1)
         """
         if angle_window < 1:
             raise ValueError(f"angle_window harus >= 1, diterima: {angle_window}")
+        flow_norm = str(flow_dir).strip().lower()
+        if flow_norm not in VALID_FLOW_DIRS:
+            raise ValueError(
+                f"flow_dir tidak valid: {flow_dir!r}. Pilih salah satu dari {VALID_FLOW_DIRS}."
+            )
+        if pass_tolerance_deg <= 0.0:
+            raise ValueError(
+                f"pass_tolerance_deg harus > 0, diterima: {pass_tolerance_deg}"
+            )
         self.max_disappeared = max_disappeared
         self.max_distance = max_distance
         self.inspection_line_y = inspection_line_y
         self.angle_window = angle_window
+        self.flow_dir = flow_norm
+        self.pass_tolerance_deg = float(pass_tolerance_deg)
 
         self.next_track_id = 1
         self.tracks: dict[int, TrackInfo] = {}
+
+    @property
+    def is_horizontal(self) -> bool:
+        return self.flow_dir in ("right", "left")
 
     def _get_centroid(self, bbox) -> tuple:
         x1, y1, x2, y2 = bbox
@@ -60,21 +84,35 @@ class ConveyorTracker:
     def _calculate_distance(self, c1: tuple, c2: tuple) -> float:
         return math.hypot(c1[0] - c2[0], c1[1] - c2[1])
 
-    def update(self, detections: list[dict[str, Any]], frame_height: int) -> list[dict[str, Any]]:
+    def update(
+        self,
+        detections: list[dict[str, Any]],
+        frame_height: int,
+        frame_width: int | None = None,
+    ) -> list[dict[str, Any]]:
         """
-        Process new frame's detections and return list of objects that just crossed 
-        the inspection line for the FIRST time.
-        
+        Process new frame's detections and return list of objects that just crossed
+        the inspection line for the FIRST time along `self.flow_dir`.
+
         Args:
             detections: list of dicts with keys: 'bbox' (x1,y1,x2,y2), 'class_id', 'class_name', 'conf', 'roi', 'angle', 'correction'
             frame_height: height of the camera frame in pixels
-        
+            frame_width: width of the camera frame in pixels (required for flow_dir 'right'/'left')
+
         Returns:
-            list of dicts for objects that should trigger UART send (crossed inspection line for first time)
-            Each dict has: 'track_id', 'bbox', 'class_id', 'class_name', 'conf', 'roi', 'angle', 'correction', 'centroid'
+            list of dicts for objects that should trigger downstream action (crossed inspection line for first time)
         """
         trigger_list = []
-        inspection_y_abs = self.inspection_line_y * frame_height
+        if self.is_horizontal:
+            if frame_width is None or frame_width <= 0:
+                raise ValueError(
+                    f"frame_width (> 0) wajib diberikan untuk flow_dir={self.flow_dir!r}."
+                )
+            axis_idx = 0
+            inspection_abs = self.inspection_line_y * frame_width
+        else:
+            axis_idx = 1
+            inspection_abs = self.inspection_line_y * frame_height
 
         if len(self.tracks) == 0:
             for det in detections:
@@ -110,6 +148,7 @@ class ConveyorTracker:
                     # Match found
                     t_id = track_ids[i]
                     track = self.tracks[t_id]
+                    track.prev_pos = track.centroid[axis_idx]
                     track.prev_y = track.centroid[1]
                     track.centroid = detection_centroids[j]
                     track.detection = detections[j]
@@ -139,50 +178,68 @@ class ConveyorTracker:
                     self.tracks[t_id].disappeared += 1
 
         # Remove disappeared tracks and check for triggers
+        forward = self.flow_dir in ("down", "right")
         for t_id in list(self.tracks.keys()):
             track = self.tracks[t_id]
             if track.disappeared > self.max_disappeared:
                 del self.tracks[t_id]
             else:
-                centroid_y = track.centroid[1]
-                crossed = track.rearmed or (
-                    track.prev_y is not None and track.prev_y < inspection_y_abs
-                )
-                if not track.triggered and crossed and inspection_y_abs <= centroid_y:
+                pos = track.centroid[axis_idx]
+                if forward:
+                    crossed = track.rearmed or (
+                        track.prev_pos is not None and track.prev_pos < inspection_abs
+                    )
+                    past_line = inspection_abs <= pos
+                else:
+                    crossed = track.rearmed or (
+                        track.prev_pos is not None and track.prev_pos > inspection_abs
+                    )
+                    past_line = pos <= inspection_abs
+
+                if not track.triggered and crossed and past_line:
                     result_dict = track.detection.copy()
-                    if result_dict.get('class_id', 1) != 0 and len(track.angle_history) == 0:
+                    orig_class_id = result_dict.get('class_id', 1)
+                    result_dict['yolo_class_id'] = orig_class_id
+                    if orig_class_id != 0 and len(track.angle_history) == 0:
                         # Keep track armed past the line until a valid angle arrives
                         track.rearmed = True
                         continue
                     track.triggered = True
                     track.rearmed = False
+                    result_dict['angle_raw'] = result_dict.get('angle')
+                    result_dict['angle_samples'] = len(track.angle_history)
                     if len(track.angle_history) > 1:
-                        smoothed_angle = circular_median_deg(track.angle_history)
-                        result_dict['angle_raw'] = result_dict.get('angle')
-                        result_dict['angle'] = smoothed_angle
-                        result_dict['angle_samples'] = len(track.angle_history)
-                        if result_dict.get('class_id', 1) != 0 and 'correction' in result_dict:
-                            target_ref = float(result_dict.get('sudut_ref', DEFAULT_SUDUT_REF))
-                            _, dev, kor, arah = hitung_koreksi_terpendek(
-                                smoothed_angle, target_ref=target_ref
-                            )
-                            result_dict['correction'] = kor
-                            if 'deviasi' in result_dict:
-                                result_dict['deviasi'] = dev
-                            if 'arah' in result_dict:
-                                result_dict['arah'] = arah
-                            if abs(dev) < 15.0:
-                                if 'status_qc' in result_dict:
-                                    result_dict['status_qc'] = "BENAR (SESUAI REFERENSI)"
-                                if 'aksi' in result_dict:
-                                    result_dict['aksi'] = "LANJUT KE JIG (PASS)"
-                            else:
-                                if 'status_qc' in result_dict:
-                                    result_dict['status_qc'] = "SALAH (PERLU REORIENTASI)"
-                                if 'aksi' in result_dict:
-                                    result_dict['aksi'] = f"PUTAR SERVO CW {kor:.1f}°"
+                        final_angle = circular_median_deg(track.angle_history)
+                        result_dict['angle'] = final_angle
+                    elif len(track.angle_history) == 1:
+                        final_angle = float(track.angle_history[-1])
+                        result_dict['angle'] = final_angle
                     else:
-                        result_dict['angle_samples'] = len(track.angle_history)
+                        final_angle = result_dict.get('angle')
+
+                    if orig_class_id != 0 and final_angle is not None:
+                        target_ref = float(result_dict.get('sudut_ref', DEFAULT_SUDUT_REF))
+                        _, dev, kor, arah = hitung_koreksi_terpendek(
+                            final_angle, target_ref=target_ref
+                        )
+                        if 'correction' in result_dict:
+                            result_dict['correction'] = kor
+                        if 'deviasi' in result_dict:
+                            result_dict['deviasi'] = dev
+                        if 'arah' in result_dict:
+                            result_dict['arah'] = arah
+                        if abs(dev) < self.pass_tolerance_deg:
+                            result_dict['class_id'] = 1
+                            if 'status_qc' in result_dict:
+                                result_dict['status_qc'] = "BENAR (SESUAI REFERENSI)"
+                            if 'aksi' in result_dict:
+                                result_dict['aksi'] = "LANJUT KE JIG (PASS)"
+                        else:
+                            result_dict['class_id'] = 2
+                            if 'status_qc' in result_dict:
+                                result_dict['status_qc'] = "SALAH (PERLU REORIENTASI)"
+                            if 'aksi' in result_dict:
+                                result_dict['aksi'] = f"PUTAR SERVO CW {kor:.1f}°"
                     result_dict['track_id'] = t_id
                     result_dict['centroid'] = track.centroid
                     trigger_list.append(result_dict)

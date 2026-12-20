@@ -873,6 +873,93 @@ class TestTrackerDebounce(unittest.TestCase):
         self.assertEqual(len(tracker.tracks), 0)
         self.assertEqual(tracker.next_track_id, 1)
 
+    def test_horizontal_left_to_right_flow_and_class_sync(self):
+        """Left-to-right conveyor flow triggers once on vertical line and syncs class_id to smoothed angle."""
+        with self.assertRaises(ValueError):
+            ConveyorTracker(flow_dir="diagonal")
+
+        tracker_r = ConveyorTracker(
+            inspection_line_y=0.5, angle_window=5, flow_dir="right"
+        )
+        with self.assertRaises(ValueError):
+            tracker_r.update([], frame_height=480)
+
+        # Born downstream of x=320 (at x=360) must NOT trigger
+        for x in (360, 380, 400):
+            trigs = tracker_r.update(
+                [
+                    {
+                        "bbox": (x - 20, 220, x + 20, 260),
+                        "class_id": 2,
+                        "angle": 180.0,
+                        "correction": 180.0,
+                    }
+                ],
+                frame_height=480,
+                frame_width=640,
+            )
+            self.assertEqual(len(trigs), 0)
+
+        # Object moving left -> right across x=320:
+        # YOLO mislabeled class_id=1 (Benar), but measured angle is ~45° -> synced to class_id=2
+        tracker_sync = ConveyorTracker(
+            inspection_line_y=0.5, angle_window=3, flow_dir="right"
+        )
+        fired = []
+        for x, ang in [(260, 44.0), (295, 45.0), (330, 46.0), (365, 45.0)]:
+            fired.extend(
+                tracker_sync.update(
+                    [
+                        {
+                            "bbox": (x - 20, 220, x + 20, 260),
+                            "class_id": 1,
+                            "angle": ang,
+                            "correction": (360.0 - ang) % 360.0,
+                            "deviasi": ang,
+                            "arah": "PUTAR",
+                            "status_qc": "BENAR",
+                            "aksi": "PASS",
+                        }
+                    ],
+                    frame_height=480,
+                    frame_width=640,
+                )
+            )
+        self.assertEqual(len(fired), 1)
+        self.assertEqual(fired[0]["yolo_class_id"], 1)
+        self.assertEqual(fired[0]["class_id"], 2)
+        self.assertAlmostEqual(fired[0]["angle"], 45.0, places=1)
+        self.assertAlmostEqual(fired[0]["correction"], 315.0, places=1)
+
+        # Reverse check: YOLO labeled class_id=2, but angle is ~359° (< 15° dev) -> synced to class_id=1
+        tracker_pass = ConveyorTracker(
+            inspection_line_y=0.5, angle_window=3, flow_dir="left"
+        )
+        fired_left = []
+        for x, ang in [(380, 358.0), (340, 359.5), (300, 1.0)]:
+            fired_left.extend(
+                tracker_pass.update(
+                    [
+                        {
+                            "bbox": (x - 20, 220, x + 20, 260),
+                            "class_id": 2,
+                            "angle": ang,
+                            "correction": (360.0 - ang) % 360.0,
+                            "deviasi": 0.0,
+                            "arah": "DIAM",
+                            "status_qc": "SALAH",
+                            "aksi": "PUTAR",
+                        }
+                    ],
+                    frame_height=480,
+                    frame_width=640,
+                )
+            )
+        self.assertEqual(len(fired_left), 1)
+        self.assertEqual(fired_left[0]["yolo_class_id"], 2)
+        self.assertEqual(fired_left[0]["class_id"], 1)
+        self.assertEqual(fired_left[0]["status_qc"], "BENAR (SESUAI REFERENSI)")
+
 
 # =============================================================================
 # TEST 4: Launcher Batch Files — No Hardcoded User Paths

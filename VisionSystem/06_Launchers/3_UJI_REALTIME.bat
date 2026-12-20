@@ -37,6 +37,17 @@ if not defined PYTHON_CMD (
 set "CAM_CFG_ARG="
 if exist "camera_config.json" if /i not "%CAM_BACKEND%"=="opencv" set "CAM_CFG_ARG=--camera-config camera_config.json"
 
-%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 %CAM_CFG_ARG% --uart-port AUTO
+set "HOMO_ARG="
+if exist "homography.json" set "HOMO_ARG=--homography homography.json"
+
+echo.
+echo   Port serial STM32 (ketik COMx, mis. COM11, AUTO, atau OFF untuk tanpa UART):
+set UART_INPUT=AUTO
+set /p UART_INPUT="  Port UART (default AUTO): "
+
+set "UART_ARG=--uart-port %UART_INPUT%"
+if /i "%UART_INPUT%"=="OFF" set "UART_ARG=--no-uart"
+
+%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 %CAM_CFG_ARG% %HOMO_ARG% --conf 0.55 --flow-dir right %UART_ARG%
 echo.
 pause

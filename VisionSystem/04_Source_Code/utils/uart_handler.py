@@ -20,7 +20,13 @@ def cari_port_esp32() -> str | None:
 
 class KoneksiUART:
     def __init__(
-        self, port="AUTO", baudrate=115200, cooldown_sec=0.5, csv_path=None, config=None
+        self,
+        port="AUTO",
+        baudrate=115200,
+        cooldown_sec=0.5,
+        csv_path=None,
+        config=None,
+        timeout=25.0,
     ):
         self.port_requested = port
         self.port = port
@@ -30,6 +36,7 @@ class KoneksiUART:
         self.pesan_terakhir = b""
         self.csv_path = csv_path or Path("results") / f"vision_diag_{uuid.uuid4()}.csv"
         self.config = config
+        self.timeout = timeout
         self.ser = None
         self.receiver = None
         self._connect()
@@ -56,7 +63,7 @@ class KoneksiUART:
             self.ser.rts = False
             self.ser.open()
             self.receiver = DiagnosticReceiver(
-                self.ser, self.csv_path, self.config
+                self.ser, self.csv_path, self.config, timeout=self.timeout
             ).start()
             print(
                 f"[UART] Binary diagnostics connected: {target}; awaiting READY heartbeat."
@@ -102,6 +109,24 @@ class KoneksiUART:
                 print(f"[UART] Admission rejected: {exc}")
             return False
         return self.kirim(packet, force=force)
+
+    def kirim_home(self) -> bool:
+        """Issue a RE-HOME / fault-recovery command (0x04) to STM32."""
+        return bool(self.is_connected and self.receiver and self.receiver.send_home())
+
+    def kirim_abort(self) -> bool:
+        """Issue a software ABORT command (0x03) to STM32."""
+        return bool(self.is_connected and self.receiver and self.receiver.send_abort())
+
+    def kirim_status(self) -> bool:
+        """Request a STATUS (0x02) snapshot from STM32."""
+        return bool(
+            self.is_connected and self.receiver and self.receiver.request_status()
+        )
+
+    @property
+    def has_inflight_pick(self) -> bool:
+        return bool(self.receiver and self.receiver.has_inflight_pick)
 
     @property
     def diagnostic_health(self):
