@@ -466,10 +466,11 @@ mark(valve,'DRIVER + FLYBACK',164,.1,-127,42,8,ivory,charcoal);
 wire(valve,'PLC rated output','External driver',cyan,[plcTerminal(11,false),[304,72,-42],[291,46,-62],[192,11,-83],[164,.1,-123]],1.25);
 wire(valve,'Protected driver','Coil · DIN plug',black,[[185,.1,-127],[194,24,-127],[210,37,-127],solenoid(3,37,0)],2.1);
 tag(3,'Valve · flyback',228,32,-132,12,true);
-// Middle manifold port, facing +Z. Pneumatic 6 mm OD PU hose into top rotary MPCF/PU stub (not bottom suction cup).
+// Middle manifold port, facing +Z. Pneumatic 6 mm OD PU hose arched high above boom/idler into top MPCF/PU stub.
 wire(carriage,'Vacuum valve · work port','MPCF rotary union · 6 mm PU hose','#24C0C7',[
-  solenoid(-12,12,11),[216,12,-101],[190,38,-97],[155,115,-125],[118,215,-165],
-  toBench(22,340,-185),toBench(58,392,-115),toBench(67.1563,395,-20),toBench(67.1563,378,22.572),anchors.vacuumHead
+  solenoid(-12,12,11),[216,12,-101],[195,55,-110],[160,165,-155],
+  toBench(52,370,-245),toBench(64,412,-165),toBench(67.1563,404,-40),
+  [anchors.vacuumHead[0],anchors.vacuumHead[1]+28,anchors.vacuumHead[2]],anchors.vacuumHead
 ],3.0,false);
 carriage.channels=[motors[2]];
 

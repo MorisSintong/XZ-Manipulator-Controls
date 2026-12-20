@@ -60,7 +60,7 @@ static uint8_t xz_state_to_wire(xz_state_t state)
  * States where Z is safely parked at safe_z and the conveyor is permitted to
  * feed a capacitor to Sensor 2. When require_plc_trigger is true, X
  * pre-positioning (MOVE_X_PICK) and waiting for the PLC trigger (WAIT_PLC)
- * keep FAN0/PA8 HIGH so a Ready-gated conveyor can deliver the capacitor to
+ * keep HE0-/PA0 HIGH so a Ready-gated conveyor can deliver the capacitor to
  * the pickup station without deadlocking. Any fault, E-Stop, homing, or
  * descent below safe_z immediately drives it LOW.
  */
