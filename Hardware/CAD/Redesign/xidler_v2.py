@@ -1,8 +1,8 @@
 """End-loaded X belt take-up. Run as Hardware.CAD.Redesign.xidler_v2.
 
-Slide the empty clevis into the open (-Y) end, nut first. Fit the housing to
-three extrusion slots and lock the two side screws before inserting the wheel
-through the top window at full extension. The end screw retains the carriage.
+Slide the empty clevis into the open (-Y) end, nut first. Register only in
+the -X slot, seat the shoulders against the boom end and lock both side screws.
+Insert the wheel through the top window at full extension.
 """
 
 from __future__ import annotations
@@ -32,7 +32,8 @@ from build123d.topology.shape_core import Shape
 
 from Hardware.CAD.Redesign import assembly_params as p
 from Hardware.CAD.Redesign.build_redesign import box, export_part, xhole, xy, xz
-from Hardware.CAD.Redesign.xcarriage_v2 import _mates
+from Hardware.CAD.Redesign.xcarriage_v2 import BACKING, BELT_W, PITCH_Z, TOOTH_H, _mates
+from Hardware.CAD.Redesign.xcarriage_v2 import END as RACK_END
 
 X, Y, Z = p.BELT_X, 284.0, p.X_AXIS_Z
 BOOM_END, BOOM_Z = 270.0, p.BOOM_TOP - 10
@@ -52,8 +53,12 @@ THROAT, SEAT, HEEL = 19.5, 23.1, 28.3
 CAP, END = HI + HEEL + 0.5, 322.4
 GUIDE_L, GUIDE_R, GUIDE_H = LEFT - FIT, RIGHT + FIT, HEIGHT + FIT
 SIDE, FLANK, SHELL = 68.5, GUIDE_R + 5.0, 12.0
-LANE, ACCESS = 4.7, 4.85
-MOUTH = BOOM_END + 0.3
+LANE, ACCESS = GAP, 4.85
+RAIL_RELIEF = 4 * p.LAYER  # leave three nozzle widths ahead of the access-slot apex
+TRACK_X, TRACK_Z = 1.5, 0.5
+BELT_HALF = BELT_W / 2 + TRACK_X
+BELT_INNER = PITCH / 2 - BACKING / 2 - TOOTH_H - TRACK_Z
+BELT_OUTER = PITCH / 2 + BACKING / 2 + TRACK_Z
 CLAMPS, TOE, COUNTER = (251.4, 264.2), 241.5, SIDE + 4.3
 WING, KEY = p.BOOM_X[0], p.BOOM_X[0] + 1.25
 TENSION_LENGTH, AXLE_LENGTH, CLAMP_LENGTH = 25, 20, 8
@@ -153,27 +158,23 @@ def _shell() -> Solid:
     base = base.fillet(3.2, [e for e in base.edges().filter_by(Axis.Y)
                               if _near(e.center().Z, Z + SHELL) or _near(e.center().Z, Z - SHELL)])
     base = base.chamfer(BREAK, None, base.faces().filter_by(Axis.Y).sort_by(Axis.Y)[-1].edges())
-    clear = box(WING, FLANK + 1, TOE - 1, MOUTH, Z - SHELL - 1, Z + SHELL + 1)
-    duct = box(GUIDE_L, GUIDE_R, MOUTH - 1, CAP, Z - GUIDE_H, Z + GUIDE_H)
+    # Seat on the extrusion end, never the adjacent rail. Carry the full
+    # fork opening through both shoulders so no lip reaches into either run.
+    clear = box(WING, FLANK + 1, TOE - 1, BOOM_END, Z - SHELL - 1, Z + SHELL + 1)
+    rail = box(p.BOOM_X[1] - FIT, FLANK + 1, BOOM_END - 1, BOOM_END + RAIL_RELIEF,
+               Z - SHELL - 1, Z + SHELL + 1)
+    duct = box(GUIDE_L, GUIDE_R, BOOM_END - 1, CAP, Z - GUIDE_H, Z + GUIDE_H)
     duct = duct.chamfer(0.75, None, duct.edges().filter_by(Axis.Y))
-    window = box(X - LANE, X + LANE, MOUTH - 1, CAP, Z - SHELL - 1, Z + SHELL + 1)
-    base, = base.cut(clear, duct, window).clean().solids()
+    window = box(X - LANE, X + LANE, BOOM_END - 1, CAP, Z - SHELL - 1, Z + SHELL + 1)
+    base, = base.cut(clear, rail, duct, window).clean().solids()
     return base
 
 
 def _keys() -> list[Solid]:
-    # The paired upper and lower toes are tucked *inside* the slot mouths;
-    # the 45-degree roots stop short of the wheel even at minimum extension.
+    # Segmented -X tongue indexes the wing around the two T-nut screws.
     keys: list[Solid] = []
-    for s in p.SIGNS:
-        low, high = sorted((Z + s*7.75, Z + s*9.65))
-        a, b, c = X - LANE, X - 2.8, X - 1.0
-        key = xy(low, high, (a, MOUTH), (a, MOUTH + c - a), (c, MOUTH),
-                 (c, 260), (b, 260), (b, MOUTH))
-        key, = key.chamfer(0.45, None, key.faces().filter_by(Axis.Y).sort_by(Axis.Y)[0].edges()).solids()
-        keys.extend((key, key.mirror(Plane.YZ.offset(X))))
     for start, stop in ((TOE + 1, CLAMPS[0] - 3.1), (CLAMPS[0] + 3.1, CLAMPS[1] - 3.1),
-                        (CLAMPS[1] + 3.1, MOUTH)):
+                        (CLAMPS[1] + 3.1, BOOM_END)):
         tongue = xy(BOOM_Z - 2.8, BOOM_Z + 2.8, (WING, start), (KEY, start),
                     (KEY, stop - KEY + WING), (WING, stop))
         tongue, = tongue.chamfer(0.45, None, [e for e in tongue.edges().filter_by(Axis.Y)
@@ -259,6 +260,37 @@ def _clear(a: Shape, b: Shape, margin: float = 0) -> float:
     return volume
 
 
+def _belt(position: float, sign: int, rise: float) -> Solid:
+    """Straight tangent plus the corresponding arc to the back of the idler.
+
+    Offset along the belt normal, not vertically: the cord sits halfway
+    through the backing, with the full tooth height on the inside.
+    """
+    start = RACK_END + max(p.X_TRAVEL_Y)
+    run, radius = position - start, PITCH / 2
+    length_sq = run**2 + rise**2
+    tangent = sqrt(length_sq - radius**2)
+    ny = (rise*tangent - run*radius) / length_sq
+    nz = sign * (rise*radius + run*tangent) / length_sq
+    bisector = sqrt(2 + 2*ny)
+    x = X - BELT_HALF
+
+    def edge_points(r: float) -> list[tuple[float, float, float]]:
+        return [(x, start + (r - radius)*ny, Z + sign*rise + (r - radius)*nz),
+                (x, position + r*ny, Z + r*nz),
+                (x, position + r*(1 + ny)/bisector, Z + r*nz/bisector),
+                (x, position + r, Z)]
+
+    a, b, c, d = edge_points(BELT_INNER)
+    e, f, g, h = edge_points(BELT_OUTER)
+    wire = Wire([Edge.make_line(a, b), Edge.make_three_point_arc(b, c, d),
+                 Edge.make_line(d, h), Edge.make_three_point_arc(h, g, f),
+                 Edge.make_line(f, e), Edge.make_line(e, a)])
+    belt = Solid.extrude(Face(wire), (2*BELT_HALF, 0, 0))
+    assert belt.is_valid and len(belt.solids()) == 1
+    return belt
+
+
 def _gauge(housing: Solid, slider: Solid, wheel: Solid, fixed: list[Shape],
            moving: list[Shape], stock: list[Shape], carriage: list[Shape]) -> None:
     assert HEEL - SEAT >= 4 and SEAT - THROAT >= 3.2 and NUT_DEPTH >= 4.7
@@ -268,25 +300,50 @@ def _gauge(housing: Solid, slider: Solid, wheel: Solid, fixed: list[Shape],
                X - GAP - SOCKET, END - CAP, SHELL - 1.4 - GUIDE_H) >= p.WALL
     assert _near(HI - LO, STROKE) and _near(GUIDE_H - HEIGHT, FIT)
     # Compare to rectangular stock before subtracting the channel and fork.
-    for part, estimate in [(housing, (FLANK - SIDE)*(END - MOUTH)*2*SHELL -
-                            (GUIDE_R - GUIDE_L)*(CAP - MOUTH)*2*GUIDE_H),
+    for part, estimate in [(housing, (FLANK - SIDE)*(END - BOOM_END)*2*SHELL -
+                            (GUIDE_R - GUIDE_L)*(CAP - BOOM_END)*2*GUIDE_H),
                            (slider, 2*HEIGHT*((RIGHT - LEFT)*(HEEL + NOSE) - 2*GAP*(THROAT + NOSE)))]:
         assert part.is_valid and len(part.solids()) == 1
         assert 0.7*estimate < part.volume < 1.2*estimate
-    windows = [box(X - 4.5, X + 4.5, TOE, CAP, lo, hi) for lo, hi in ((12, 16.5), (36.5, 41))]
-    for a, b in product([housing, *fixed], [*windows, *stock]):
+    # Cover every intermediate stroke, carriage position and return slope.
+    # In the axle frame no tangent or wrap can enter the tooth-tip cylinder.
+    sweep = box(X - BELT_HALF, X + BELT_HALF, TOE - 1, HI + BELT_OUTER,
+                Z - SHELL - 1, Z + SHELL + 1)
+    housing_gap = _clear(housing, sweep, FIT)
+    fork_sweep, = sweep.translate((0, Y - HI, 0)).cut(
+        xhole(X - GAP, X + GAP, Y, Z, 2*BELT_INNER)).solids()
+    slider_gap = _clear(slider, fork_sweep, FIT)
+    print(f'Full stroke belt clearance: housing ≥{housing_gap:.6f}, slider ≥{slider_gap:.6f} mm')
+    for a, b in product([housing, *fixed], stock):
         _clear(a, b)
+    boom = next(obj for obj in stock if obj.label.startswith('20x20_'))
+    rail = next(obj for obj in stock if obj.label.startswith('MGN12 '))
+    stops = housing.intersect(boom, include_touched=True).faces()
+    assert sum(face.area for face in stops) > 0
+    assert LO - sqrt(2)*ACCESS - BOOM_END - RAIL_RELIEF >= 3*p.NOZZLE
+    _clear(housing, rail, RAIL_RELIEF)
     for a, b in combinations([housing, *fixed], 2):
         _clear(a, b)
     for a, b in combinations([slider, wheel, *moving], 2):
         _clear(a, b)
     for position in (LO, HI):
         translated = [part.translate((0, position - Y, 0)) for part in [slider, wheel, *moving]]
-        for a, b in product(translated, [housing, *fixed, *windows, *stock]):
+        for a, b in product(translated, [housing, *fixed, *stock]):
             _clear(a, b)
+        # Check both a below-boom limiting return mirrored from the rack
+        # and the level return to a drive of equal pitch diameter. The
+        # pulley intentionally meshes with the belt; it is not a guard.
+        for name, sign, rise in (('upper', 1, PITCH_Z - Z), ('lower', -1, PITCH_Z - Z),
+                                 ('level return', -1, PITCH/2)):
+            belt = _belt(position, sign, rise)
+            h = _clear(housing, belt, FIT)
+            s = _clear(translated[0], belt, FIT)
+            for item in [*fixed, *translated[2:]]:
+                _clear(item, belt, FIT)
+            print(f'Y={position:.2f} {name}: belt clearance housing {h:.6f}, slider {s:.6f} mm')
         gap = housing.distance_to(translated[0])
         assert _near(gap, FIT), gap
-        closest = min(_clear(a, b, 2.0) for a, b in product([housing, *translated], carriage))
+        closest = min(_clear(a, b, 2.0) for a, b in product([housing, *fixed, *translated], carriage))
         print(f'Y={position:.2f}: interference 0.000 mm³, slide gap {gap:.3f} mm, '
               f'X_max clearance {closest:.6f} mm', flush=True)
 

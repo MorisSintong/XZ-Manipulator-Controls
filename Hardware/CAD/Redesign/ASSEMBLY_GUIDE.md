@@ -22,7 +22,7 @@ Use PLA+, **0.4 mm nozzle, 0.2 mm layers, 4 walls, 0 supports**. Use the bed-ori
 | ☐ | `Encoder-Housing-x` | 1 | −X | 17.12 | 3 |
 | ☐ | `X-Carriage` | 1 | −Y | 36.91 | 4 |
 | ☐ | `tabs` | 2 | +Z | 1.93 | 4 |
-| ☐ | `X-Idler-Housing` | 1 | +Y | 24.37 | 5 |
+| ☐ | `X-Idler-Housing` | 1 | +Y | 23.40 | 5 |
 | ☐ | `X-Idler-Slider` | 1 | +Y | 7.60 | 5 |
 | ☐ | `Theta-Cartridge` | 1 | +Z | 8.55 | 6 |
 | ☐ | `Theta-FillerPlate` | 1 | +Z | 1.17 | 6 |
@@ -31,7 +31,7 @@ Use PLA+, **0.4 mm nozzle, 0.2 mm layers, 4 walls, 0 supports**. Use the bed-ori
 | ☐ | `Theta-SpindleGear` | 1 | +Z | 9.21 | 6 |
 | ☐ | `Theta-HexClamp` | 1 | −Z | 3.28 | 6 |
 | ☐ | `Theta-Pinion` | 1 | −Z | 4.88 | 6 |
-| | **Installed (unrounded volumes)** | **18** | | **284.60** | |
+| | **Installed (unrounded volumes)** | **18** | | **283.63** | |
 | ☐ | `Theta-FitCoupon` | 1 | −Z | 4.00 | 6 · bench only |
 
 Deburr the slot keys, teardrop entrances, nut pockets and belt teeth. Check the printed parts for warping and layer separation. Keep the small lands beneath the keeper feet flat. Never open a blind insert pilot all the way through.
@@ -267,10 +267,10 @@ Use the belt from Stage 4. The idler includes its bearing.
 ### Assembly
 
 1. Insert **1 × DIN 934 M4 nut** through the open end of the orange clevis against its heel. Slide the empty clevis, heel first, into the housing from −Y. Start the **M4×25 tension SHCS** from the +Y end to retain it.
-2. Load **2 × M4 2020 T-nuts** into the boom's −X slot. Slide the housing onto the +Y tip, engaging the top, bottom and side keys. Secure from −X with **2 × M4×8 SHCS** at Y 251.4 / 264.2. Confirm the housing is square and the rail end is clear.
+2. Load **2 × M4 2020 T-nuts** into the boom's −X slot. Engage the segmented key in that slot only. Seat the shoulders against the +Y boom end at Y 270, leaving the upper and lower belt paths open. Secure from −X with **2 × M4×8 SHCS** at Y 251.4 / 264.2. Check squareness and the 0.8 mm gap to the rail end.
 3. Move the slider to full extension, axle center Y 289. Drop the **20T GT2 idler** through the top window between the integral pads. Load **1 × DIN 934 M5 nut** from +X and the **M5×20 axle SHCS** from −X through the access slot, cheeks and bearing. Secure it and verify free rotation without flange rub.
 4. Back off the tensioner while moving the axle toward Y 279; keep the M4 threads engaged. Fit the belt as in Stage 4. Turn the end screw clockwise in small increments to pull the slider toward +Y. The available stroke is **10 mm**, Y 279–289. If the belt is loose at the limit, reset the belt ends with the tension released; do not force the heel against the housing.
-5. Set tension to the belt supplier's specification. Verify that the belt runs centrally on both pulleys and does not saw across a window edge. Recheck after several slow hand traverses.
+5. Set tension to the belt supplier's specification. Turn the pulleys by hand and slowly traverse the carriage through its full stroke. **Check both belt edges at the 2020 slot mouths:** where a sloping run passes between the lips, a centered 6 mm belt has only **about 0.10 mm nominal clearance per side**. The 1.5 mm side allowance in the printed parts is not permissible belt wander at the extrusion. Stop and correct tracking if either edge rubs a lip, flange or window.
 
 ## Stage 6 · Theta Rotary-Vacuum Head (2× 6804 Top-Gear Hex-Sleeve)
 

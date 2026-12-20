@@ -7,7 +7,7 @@
 ## 3D-Printed Parts (PLA+, 0 Supports)
 | Check | Part | STL / Print STEP | Qty | `BED_FACE` | Mass Each (g) | Notes |
 |---|---|---|---:|:---:|---:|---|
-| ☐ | `X-Idler-Housing` | `parts/X-Idler-Housing.stl` | 1 | `+Y` | 24.37 | End-stop body on `+Y` boom tip (`Y = 270`) with `2020` keys |
+| ☐ | `X-Idler-Housing` | `parts/X-Idler-Housing.stl` | 1 | `+Y` | 23.40 | Seats at `Y = 270`; segmented `−X` slot key only, both belt paths open |
 | ☐ | `X-Idler-Slider` | `parts/X-Idler-Slider.stl` | 1 | `+Y` | 7.60 | Anti-twist clevis with captive M4 heel & M5 axle nut traps |
 
 ## Fasteners, Nuts & T-Nuts

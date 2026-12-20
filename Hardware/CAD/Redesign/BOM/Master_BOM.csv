@@ -51,7 +51,7 @@ Stage 4,Insert,M3x3.0x4.5 brass heat-set insert,4,,,,"X-Carriage belt shelf (X=7
 Stage 4,COTS,MGN12 linear rail,1,,,,"300 mm long, +X face of 2020 boom"
 Stage 4,COTS,MGN12H long linear carriage block,1,,,,20x20 mm M3 mounting pattern
 Stage 4,COTS,GT2 timing belt (2 mm pitch x 6 mm wide),1,,,,"Open-ended run; clamp teeth-down, tension via Stage 5"
-Stage 5,Print,X-Idler-Housing,1,+Y,24.37,parts/X-Idler-Housing.stl,End-stop body on +Y boom tip (Y=270)
+Stage 5,Print,X-Idler-Housing,1,+Y,23.40,parts/X-Idler-Housing.stl,Seats at Y=270; segmented -X slot key only; both belt paths open
 Stage 5,Print,X-Idler-Slider,1,+Y,7.60,parts/X-Idler-Slider.stl,Anti-twist clevis with captive M4 & M5 traps
 Stage 5,Screw,M4x8 SHCS,2,,,,X-Idler-Housing to 2020 boom -X slot
 Stage 5,Screw,M4x25 SHCS,1,,,,Belt tension adjuster (+Y end wall -> slider heel)

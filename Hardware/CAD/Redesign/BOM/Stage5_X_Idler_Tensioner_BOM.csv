@@ -1,5 +1,5 @@
 Stage,Type,Item,Qty,BED_FACE,Mass_Each_g,File,Notes
-Stage 5,Print,X-Idler-Housing,1,+Y,24.37,parts/X-Idler-Housing.stl,End-stop body on +Y boom tip (Y=270)
+Stage 5,Print,X-Idler-Housing,1,+Y,23.40,parts/X-Idler-Housing.stl,Seats at Y=270; segmented -X slot key only; both belt paths open
 Stage 5,Print,X-Idler-Slider,1,+Y,7.60,parts/X-Idler-Slider.stl,Anti-twist clevis with captive M4 & M5 traps
 Stage 5,Screw,M4x8 SHCS,2,,,,X-Idler-Housing to 2020 boom -X slot
 Stage 5,Screw,M4x25 SHCS,1,,,,Belt tension adjuster (+Y end wall -> slider heel)

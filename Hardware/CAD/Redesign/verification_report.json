@@ -156,8 +156,8 @@
       "step": "X-Idler-Housing.step",
       "is_valid": true,
       "solids": 1,
-      "vol_mm3": 19653.9,
-      "mass_pla_plus_g": 24.37,
+      "vol_mm3": 18870.6,
+      "mass_pla_plus_g": 23.4,
       "bbox_min": [
         68.5,
         241.5,
@@ -169,7 +169,7 @@
         38.62
       ],
       "stl_watertight": true,
-      "stl_vol_mm3": 19653.3
+      "stl_vol_mm3": 18870.0
     },
     "X-Idler-Slider.step": {
       "step": "X-Idler-Slider.step",
