@@ -1,0 +1,27 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.3, ranksep=0.5, fontname="Arial", dpi=300, pad=0.2, newrank=true];
+  node  [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#333333", fontname="Arial", fontsize=15, margin="0.14,0.09"];
+  edge  [fontname="Arial", fontsize=13, color="#333333"];
+
+  PC [label="PC host (VisionSystem)"];
+  MCU [label="SKR Octopus Pro V1.1\nSTM32H723ZET6 (xz_firmware)", fillcolor="#EEEEEE"];
+  DRV [label="3× TMC2240 (SPI1)\nX MOTOR0 · Z MOTOR1 · R MOTOR2_1"];
+  MOT [label="NEMA 17 (X, Z)\nNEMA 11 (R)"];
+  ENC [label="2× AS5600\nI2C1 (X), I2C4 (Z)"];
+  SNS [label="Probe Z J40/PC5 (EL357C)\nE-Stop J34/PG15"];
+  RLY [label="Relai 4-ch 24 V aktif-LOW\nJ64 HE0–HE3"];
+  PRL [label="Relai panel cadangan\n(kontak kering)"];
+  PLC [label="PLC OMRON CP2E\nInput 0.05, 0.06 · Output 100.01"];
+
+  PC -> MCU [label=" UART 115200 8N1 / USB CDC\n frame 18 B + CRC16", dir=both];
+  MCU -> DRV [label=" STEP/DIR/ENN, SPI"];
+  DRV -> MOT;
+  ENC -> MCU [label=" I2C 0x36"];
+  SNS -> MCU;
+  MCU -> RLY [label=" PA0 Ready · PA3 Vakum"];
+  RLY -> PLC [label=" isolasi galvanik"];
+  PLC -> PRL [label=" 100.01"];
+  PRL -> MCU [label=" PG11 aktif-LOW", constraint=false];
+  {rank=same; ENC; SNS}
+  {rank=same; DRV; RLY}
+}

@@ -1,0 +1,211 @@
+% =============================================================================
+% Tugas Akhir 2026 — Politeknik Negeri Batam (Format A5 1:1 TA-2026.docx)
+% Engine: Tectonic (XeTeX / OpenType)
+% =============================================================================
+\documentclass[9pt,oneside,openany]{extbook}
+
+% --- Page Geometry (Exact TA-2026.docx A5: 148 x 210 mm) ---
+\usepackage[
+  paperwidth=148mm,
+  paperheight=210mm,
+  top=20mm,
+  left=25mm,
+  bottom=27mm,
+  right=18mm,
+  footskip=12mm
+]{geometry}
+
+% --- Fonts (Portable Carlito = metric-identical Calibri + Latin Modern Math) ---
+\usepackage{amsmath,amssymb}
+\usepackage{unicode-math}
+\usepackage[sfdefault,lf]{carlito}
+\setmainfont{Carlito-Regular.ttf}[
+  BoldFont=Carlito-Bold.ttf,
+  ItalicFont=Carlito-Italic.ttf,
+  BoldItalicFont=Carlito-BoldItalic.ttf
+]
+\setsansfont{Carlito-Regular.ttf}[
+  BoldFont=Carlito-Bold.ttf,
+  ItalicFont=Carlito-Italic.ttf,
+  BoldItalicFont=Carlito-BoldItalic.ttf
+]
+\setmonofont{lmmono9-regular.otf}[Scale=0.85]
+\setmathfont{latinmodern-math.otf}
+
+% --- Indonesian Localization ---
+\usepackage[english,indonesian]{babel}
+\addto\captionsindonesian{%
+  \renewcommand{\chaptername}{Bab}%
+  \renewcommand{\contentsname}{Daftar Isi}%
+  \renewcommand{\listfigurename}{Daftar Gambar}%
+  \renewcommand{\listtablename}{Daftar Tabel}%
+  \renewcommand{\figurename}{Gambar}%
+  \renewcommand{\tablename}{Tabel}%
+  \renewcommand{\bibname}{Daftar Pustaka}%
+}
+
+% --- Typography, Spacing, Lists ---
+\usepackage{setspace}
+\setstretch{1.12}
+\setlength{\parindent}{0.75cm}
+\setlength{\parskip}{3pt}
+\emergencystretch=2.5em
+\sloppy
+
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+% --- Colors & Graphics ---
+\usepackage[table]{xcolor}
+\definecolor{PolibatamMaroon}{HTML}{7C1D2E}
+\definecolor{PolibatamNavy}{HTML}{1B365D}
+\definecolor{TableHeaderBg}{HTML}{EEF2F7}
+\definecolor{TableBorder}{HTML}{9AA7B8}
+\definecolor{SubtleGray}{HTML}{555555}
+
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\usepackage{float}
+\usepackage{tikz}
+
+% --- Tables (Multi-page, Proportional Auto-Wrap, Booktabs) ---
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xltabular}
+\usepackage{multirow}
+\usepackage{makecell}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{3.5pt}
+\arrayrulecolor{TableBorder}
+
+% --- Captions & Numbering (Chapter-Scoped X.Y) ---
+\usepackage[
+  font={footnotesize},
+  labelfont={bf},
+  labelsep=space,
+  justification=centering,
+  skip=4pt,
+  hypcap=false
+]{caption}
+\setlength{\LTcapwidth}{\linewidth}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\renewcommand{\thefigure}{\thechapter.\arabic{figure}}
+\renewcommand{\thetable}{\thechapter.\arabic{table}}
+\renewcommand{\theequation}{\thechapter.\arabic{equation}}
+
+% --- Headings (Exact TA-2026.docx: H1 14pt, H2 12pt, H3 10pt) ---
+\usepackage{titlesec}
+\titleformat{\chapter}[hang]
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries\color{black}}
+  {Bab \thechapter.\space}{0pt}{}
+\titlespacing*{\chapter}{0pt}{0pt}{10pt}
+
+\titleformat{\section}
+  {\normalfont\fontsize{11.5}{14}\selectfont\bfseries}
+  {\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+
+\titleformat{\subsection}
+  {\normalfont\fontsize{10}{12.5}\selectfont\bfseries}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+
+\titleformat{\subsubsection}
+  {\normalfont\fontsize{9.5}{12}\selectfont\bfseries\itshape}
+  {\thesubsubsection}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{5pt}{2pt}
+
+% --- Headers & Footers (Bottom-Right Page Number, Clean) ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyfoot[R]{\fontsize{9}{11}\selectfont\thepage}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+  \fancyfoot[R]{\fontsize{9}{11}\selectfont\thepage}%
+}
+
+% --- TOC / LOF / LOT Styling ---
+\usepackage{tocloft}
+\renewcommand{\cftchapfont}{\bfseries\fontsize{9}{11}\selectfont}
+\renewcommand{\cftchappagefont}{\bfseries\fontsize{9}{11}\selectfont}
+\renewcommand{\cftsecfont}{\fontsize{8.5}{10.5}\selectfont}
+\renewcommand{\cftsubsecfont}{\fontsize{8.5}{10.5}\selectfont}
+\renewcommand{\cftfigfont}{\fontsize{8.5}{10.5}\selectfont}
+\renewcommand{\cfttabfont}{\fontsize{8.5}{10.5}\selectfont}
+\setlength{\cftbeforechapskip}{4pt}
+\setlength{\cftbeforesecskip}{1.5pt}
+\setlength{\cftbeforefigskip}{2pt}
+\setlength{\cftbeforetabskip}{2pt}
+\renewcommand{\cftfigpresnum}{Gambar\space}
+\renewcommand{\cfttabpresnum}{Tabel\space}
+\newlength{\figlen}
+\settowidth{\figlen}{Gambar 4.18\space}
+\setlength{\cftfignumwidth}{\figlen}
+\newlength{\tablen}
+\settowidth{\tablen}{Tabel 4.21\space}
+\setlength{\cfttabnumwidth}{\tablen}
+
+% --- Hyperlinks & URL Line-Breaking ---
+\usepackage{xurl}
+\usepackage[
+  colorlinks=true,
+  linkcolor=PolibatamNavy,
+  citecolor=PolibatamNavy,
+  urlcolor=PolibatamNavy,
+  pdfauthor={Husein Alhamid, Moris Sintong HL, Audi Aulia Ikhsan},
+  pdftitle={Integrasi Computer Vision dan Sistem Sortasi Konveyor untuk Pengendalian Kualitas (Quality Control) Komponen Kapasitor Berdasarkan Polaritas}
+]{hyperref}
+
+% --- Equation helper for wide A5 equations ---
+\newcommand{\fitmath}[1]{\adjustbox{max width=\linewidth}{$\displaystyle #1$}}
+
+% =============================================================================
+\begin{document}
+
+% --- Cover Page (No Page Number; distinct anchor namespace to prevent @page.1 collision) ---
+\pagenumbering{alph}
+\input{chapters/cover.tex}
+
+% --- Front Matter (Roman Pagination) ---
+\frontmatter
+\pagenumbering{roman}
+\pagestyle{fancy}
+\input{chapters/pengesahan.tex}
+\input{chapters/abstrak.tex}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Daftar Isi}
+\tableofcontents
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Daftar Gambar}
+\listoffigures
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Daftar Tabel}
+\listoftables
+
+% --- Main Matter (Arabic Pagination Starting at 1) ---
+\mainmatter
+\pagestyle{fancy}
+
+\include{chapters/bab1}
+\include{chapters/bab2}
+\include{chapters/bab3}
+\include{chapters/bab4}
+\include{chapters/bab5}
+
+% --- Back Matter (Daftar Pustaka) ---
+\backmatter
+\include{chapters/daftar_pustaka}
+
+\end{document}

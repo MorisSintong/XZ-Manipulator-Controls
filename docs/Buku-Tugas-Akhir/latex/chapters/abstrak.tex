@@ -1,0 +1,27 @@
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstrak}
+\begin{center}
+  {\fontsize{13}{16}\selectfont\bfseries Abstrak\par}
+  \vspace{3mm}
+  {\fontsize{10}{13}\selectfont\bfseries Integrasi \textit{Computer Vision} dan Sistem Sortasi Konveyor untuk Pengendalian Kualitas (\textit{Quality Control}) Komponen Kapasitor Berdasarkan Polaritas\par}
+\end{center}
+\vspace{3mm}
+Inspeksi orientasi kapasitor polar pada proses perakitan elektronika masih banyak dilakukan secara manual sehingga rentan terhadap kesalahan operator, sedangkan sistem inspeksi otomatis umumnya berhenti pada tahap deteksi tanpa koreksi orientasi. Penelitian ini merancang dan mengimplementasikan sistem pengendalian kualitas kapasitor berbasis \textit{computer vision} yang terintegrasi dengan konveyor, manipulator kartesian tiga sumbu (X, Z, dan rotasi R), serta PLC OMRON CP2E. Kamera industri Hikrobot MV-CE050-30UC dan model \textit{yolo26n} mendeteksi kapasitor, sedangkan sudut orientasi kontinu dihitung dengan analisis komponen utama (PCA) dan dipetakan ke koordinat meja melalui homografi 3\texorpdfstring{$\times$}{x}3. Hasilnya dikirim melalui UART berbingkai 18 \textit{byte} ber-CRC16 ke mikrokontroler STM32H723ZET6 pada papan SKR Octopus Pro V1.1 yang menggerakkan tiga motor \textit{stepper} melalui driver TMC2240. Pengujian per subsistem menunjukkan \textit{error} reproyeksi homografi 0,119 mm RMS, laju 28,86 FPS dengan percepatan inferensi 5,49 kali melalui \textit{CUDA Graph}, pemulihan orientasi 8 dari 8 pose nyata, serta komunikasi 18 \textit{byte} tanpa kegagalan CRC. Kalibrasi tabel koreksi encoder AS5600 menurunkan \textit{error} posisi sumbu X hingga \texorpdfstring{$\pm$}{+/-}0,0117 mm. Kualifikasi fisik sistem terintegrasi pada sel perakitan (Tahap 4), meliputi uji sortasi \textit{end-to-end}, belum selesai sehingga akurasi sortasi dan waktu siklus belum dilaporkan sebagai hasil terukur.
+
+\textbf{Kata kunci:} \textit{computer vision}, YOLO26, kapasitor, konveyor, manipulator kartesian
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\begin{otherlanguage}{english}
+\begin{center}
+  {\fontsize{13}{16}\selectfont\bfseries Abstract\par}
+  \vspace{3mm}
+  {\fontsize{10}{13}\selectfont\bfseries Integration of Computer Vision and Conveyor Sorting Systems for Quality Control of Capacitor Components Based on Polarity\par}
+\end{center}
+\vspace{3mm}
+Orientation inspection of polarized capacitors in electronics assembly is still largely performed manually and is therefore prone to operator error, while most automated inspection systems stop at detection without correcting orientation. This study designs and implements a computer-vision-based capacitor quality-control system integrated with a conveyor, a three-axis Cartesian manipulator (X, Z, and rotation R), and an OMRON CP2E PLC. A Hikrobot MV-CE050-30UC industrial camera and a \textit{yolo26n} model detect the capacitors, while the continuous orientation angle is computed by principal component analysis (PCA) and mapped to table coordinates through a 3\texorpdfstring{$\times$}{x}3 homography. The result is sent over an 18-byte UART frame protected by CRC16 to an STM32H723ZET6 microcontroller on an SKR Octopus Pro V1.1 board, which drives three stepper motors through TMC2240 drivers. Subsystem tests show a homography reprojection error of 0.119 mm RMS, a throughput of 28.86 FPS with a 5.49-fold inference speedup from CUDA Graph, recovery of 8 out of 8 real orientation poses, and 18-byte communication without CRC failures. Calibrating the AS5600 encoder lookup table reduced the X-axis position error to \texorpdfstring{$\pm$}{+/-}0.0117 mm. Physical qualification of the integrated system on the assembled cell (Stage 4), including end-to-end sorting tests, is not yet complete; therefore sorting accuracy and cycle time are not reported as measured results.
+
+\textbf{Keywords:} computer vision, YOLO26, capacitor, conveyor, Cartesian manipulator
+\end{otherlanguage}

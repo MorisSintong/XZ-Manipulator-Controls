@@ -1,0 +1,139 @@
+\chapter{Pendahuluan}
+
+\section{Latar Belakang}
+
+Perkembangan otomasi industri pada era Revolusi Industri 4.0 meningkatkan efisiensi, produktivitas, dan akurasi proses manufaktur. Salah satu aspek yang paling menentukan adalah pengendalian kualitas (\textit{quality control}), yaitu upaya memastikan setiap produk memenuhi standar yang ditetapkan. Menurut Islam et al. [1], adopsi kecerdasan buatan dan \textit{computer vision} untuk pengendalian kualitas pada sektor manufaktur terus meningkat dalam beberapa tahun terakhir.
+
+Pada manufaktur elektronika, kapasitor merupakan salah satu komponen pasif yang paling banyak digunakan dan terbagi menjadi kapasitor polar dan non-polar. Kapasitor polar, misalnya kapasitor elektrolit (\textit{elco}), memiliki terminal positif dan negatif yang harus dipasang sesuai orientasi. Kesalahan orientasi dapat menyebabkan kegagalan fungsi rangkaian dan kerusakan permanen pada produk akhir [3]. Inspeksi orientasi tersebut pada banyak lini masih dilakukan oleh operator. Pendekatan manual ini memiliki empat keterbatasan: (1) hasil inspeksi bergantung pada ketelitian dan kondisi fisik operator sehingga rentan terhadap kesalahan manusia (\textit{human error}); (2) konsistensi hasil menurun akibat kelelahan; (3) kecepatan inspeksi sulit mengimbangi laju produksi; dan (4) tenaga inspeksi manual membutuhkan biaya operasional jangka panjang [2], [3].
+
+Kesalahan orientasi dan peletakan komponen termasuk jenis cacat yang penting dalam inspeksi visual industri [3], [4]. Sistem \textit{machine vision} berbasis \textit{deep learning} dilaporkan mampu bekerja kontinu tanpa dipengaruhi kelelahan serta meningkatkan akurasi dan kecepatan deteksi dibandingkan inspeksi manual [3]–[5]. Di antara metode yang tersedia, keluarga algoritma YOLO (\textit{You Only Look Once}) banyak digunakan untuk deteksi objek \textit{real-time} karena mendeteksi dan mengklasifikasikan objek dalam satu kali \textit{forward pass} (\textit{single-stage detection}). Ultralytics YOLO26 merupakan generasi terbaru keluarga tersebut yang dideskripsikan sebagai model penglihatan terpadu \textit{end-to-end} [6].
+
+Meskipun demikian, sejauh tinjauan pustaka pada penelitian ini, sebagian besar sistem inspeksi yang dilaporkan berfokus pada deteksi dan klasifikasi, yaitu mengidentifikasi produk yang tidak sesuai tanpa melakukan koreksi orientasi secara fisik [4], [6]. Dalam praktik manufaktur, identifikasi saja belum cukup; diperlukan tindakan korektif otomatis untuk menekan laju produk terbuang (\textit{scrap rate}). Terdapat kesenjangan antara kemampuan deteksi yang sudah ada dan kebutuhan sistem inspeksi yang juga mampu mengoreksi orientasi komponen [1], [4].
+
+Penelitian ini mengusulkan perancangan dan implementasi sistem pengendalian kualitas berbasis \textit{computer vision} yang terintegrasi dengan konveyor dan manipulator kartesian tiga sumbu, yaitu sumbu X (horizontal), sumbu Z (vertikal), dan sumbu rotasi R (\texorpdfstring{$\theta$}{theta}) pada \textit{end effector}. Kamera industri Hikrobot MV-CE050-30UC, yang dioperasikan dengan \textit{binning} perangkat keras 2\texorpdfstring{$\times$}{x}2 pada resolusi 1296\texorpdfstring{$\times$}{x}972 piksel, mengakuisisi citra kapasitor pada konveyor di bawah pencahayaan terkendali. Model \textit{yolo26n} mendeteksi kapasitor dan menentukan kelasnya, sedangkan sudut orientasi kontinu dihitung dari \textit{horizontal bounding box} melalui ekstraksi ROI, \textit{background difference}, dan analisis komponen utama (\textit{principal component analysis}, PCA). Koordinat piksel dikonversi ke milimeter dengan homografi 3\texorpdfstring{$\times$}{x}3, dan \textit{conveyor tracker} menjaga agar setiap kapasitor hanya memicu satu siklus pengambilan.
+
+Hasil deteksi dikemas dalam \textit{frame} UART 18 \textit{byte} berpelindung CRC16-CCITT (115200 baud, 8N1) dan dikirim dari PC ke mikrokontroler STM32H723ZET6 pada papan BIGTREETECH SKR Octopus Pro V1.1. Perangkat lunak tertanam (\textit{firmware}) berbasis bahasa C yang dijalankan sebagai \textit{superloop} tanpa sistem operasi \textit{real-time} menjalankan urutan gerak, mengendalikan tiga driver TMC2240 melalui SPI untuk motor \textit{stepper} sumbu X, Z, dan R, serta memantau dua encoder magnetik AS5600 pada sumbu X dan Z. Pembangkitan gerak pada seluruh sumbu bersifat \textit{open-loop} melalui sinyal STEP/DIR; encoder AS5600 pada sumbu X dan Z membentuk umpan balik pengawasan (\textit{monitored open-loop} / \textit{supervisory feedback}) melalui \textit{follow-check} yang menghentikan sumbu dan mengunci \textit{fault} bila terjadi kehilangan langkah, tanpa koreksi posisi \textit{closed-loop} kontinu (PID/FOC). Sumbu R menggunakan motor \textit{stepper} NEMA 11 yang dihubungkan melalui roda gigi lurus 36T:36T dengan rasio 1:1 dan mengoreksi sudut kontinu dalam rentang \texorpdfstring{$\pm$}{+/-}180°. Koordinasi dengan sistem konveyor dilakukan melalui \textit{handshake} sinyal diskrit 24 V yang terisolasi secara galvanik antara STM32 dan PLC OMRON CP2E: STM32 menyampaikan status siap dan permintaan vakum, sedangkan PLC mengembalikan sinyal melalui kontak kering relai.
+
+Sebelum buku ini disusun, setiap subsistem telah diuji secara terpisah, yaitu kamera dan perangkat lunak penglihatan, protokol UART, driver dan encoder, serta rancangan mekanik. Kualifikasi fisik sistem terintegrasi pada sel perakitan (Tahap 4) belum selesai. Oleh karena itu, kinerja sortasi \textit{end-to-end} pada penelitian ini diposisikan sebagai target perancangan yang diverifikasi bertahap, bukan sebagai hasil yang telah terbukti.
+
+Dengan pendekatan tersebut, penelitian ini diharapkan memberikan manfaat berupa: (1) inspeksi orientasi kapasitor yang lebih konsisten dibandingkan metode manual; (2) berkurangnya ketergantungan pada tenaga inspeksi manusia; (3) kemampuan koreksi orientasi secara otomatis pada prototipe skala laboratorium; dan (4) landasan teknis yang terdokumentasi bagi pengembangan sistem otomasi berbasis \textit{computer vision} di industri elektronika.
+
+\section{Rumusan Masalah}
+
+Berdasarkan latar belakang tersebut, rumusan masalah penelitian ini adalah sebagai berikut.
+
+\begin{enumerate}
+  \item Bagaimana merancang sistem \textit{computer vision} berbasis kamera Hikrobot MV-CE050-30UC dan model \textit{yolo26n} untuk mendeteksi kapasitor berdasarkan polaritas dan menghitung sudut orientasi kontinunya menggunakan PCA?
+  \item Bagaimana mengintegrasikan sistem \textit{computer vision} dengan konveyor melalui pelacakan objek, pemetaan koordinat piksel ke milimeter, dan komunikasi UART berbingkai CRC16 ke pengendali gerak STM32H723ZET6?
+  \item Bagaimana merancang manipulator kartesian tiga sumbu (X, Z, dan rotasi R) yang digerakkan motor \textit{stepper} secara \textit{open-loop} melalui driver TMC2240 dengan pengawasan encoder AS5600, serta \textit{end effector} vakum untuk mengambil, merotasi, dan menempatkan kapasitor sesuai hasil deteksi?
+  \item Bagaimana merancang \textit{handshake} sinyal diskrit 24 V yang terisolasi antara STM32 dan PLC OMRON CP2E untuk mengoordinasikan konveyor dan permintaan vakum?
+  \item Bagaimana kinerja setiap subsistem (penglihatan, komunikasi, penggerak dan encoder, serta mekanik) berdasarkan pengujian yang dilakukan, dan sejauh mana sistem terintegrasi telah terverifikasi pada sel perakitan?
+\end{enumerate}
+
+\section{Tujuan Penelitian}
+
+Tujuan penelitian ini adalah sebagai berikut.
+
+\begin{enumerate}
+  \item Merancang dan mengimplementasikan sistem \textit{computer vision} berbasis kamera Hikrobot MV-CE050-30UC dan model \textit{yolo26n} untuk mendeteksi kapasitor berdasarkan polaritas serta menghitung sudut orientasi kontinu dengan PCA.
+  \item Mengintegrasikan sistem penglihatan dengan konveyor melalui \textit{tracker} 4 arah, homografi 3\texorpdfstring{$\times$}{x}3, dan protokol UART 18 \textit{byte} ber-CRC16 ke STM32H723ZET6 pada papan SKR Octopus Pro V1.1.
+  \item Merancang dan mengimplementasikan manipulator kartesian tiga sumbu (X, Z, R) dengan motor \textit{stepper} \textit{open-loop} STEP/DIR, tiga driver TMC2240, pengawasan encoder AS5600, dan \textit{end effector} vakum, beserta \textit{firmware} urutan geraknya.
+  \item Merancang \textit{handshake} sinyal diskrit 24 V terisolasi antara STM32 dan PLC OMRON CP2E.
+  \item Menguji kinerja setiap subsistem dan melaporkan secara jujur status kualifikasi sistem terintegrasi pada sel perakitan.
+\end{enumerate}
+
+Target kuantitatif perancangan yang digunakan sebagai acuan pengujian diringkas pada Tabel 1.1. Nilai pada tabel merupakan \textbf{target perancangan} (\textit{planning target}) yang disusun pada matriks perencanaan pengujian, bukan kriteria penerimaan yang telah diverifikasi pada perangkat keras terintegrasi. Hasil pengukuran aktual dibahas pada Bab IV.
+
+\begingroup
+\fontsize{7.5}{9.2}\selectfont\setlength{\tabcolsep}{3.5pt}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.0772\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2342\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3530\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3356\linewidth - 2\tabcolsep\relax}}
+\caption{Target kuantitatif perancangan pengujian}\\
+\toprule
+\rowcolor{TableHeaderBg} \textbf{No} & \textbf{Aspek pengujian} & \textbf{Parameter} & \textbf{Target perancangan} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\textit{(Lanjutan \tablename\ \thetable)}}\\
+\toprule
+\rowcolor{TableHeaderBg} \textbf{No} & \textbf{Aspek pengujian} & \textbf{Parameter} & \textbf{Target perancangan} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\scriptsize\textit{Bersambung ke halaman berikutnya\dots}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Komunikasi UART & Integritas \textit{frame} 18 \textit{byte}, CRC16, \textit{buffer overrun} & Laju paket hilang 0 \% pada 115200 baud \\
+2 & Sudut penglihatan & Orientasi kapasitor dengan PCA pada rentang [0°, 360°) & \textit{Error} sudut \texorpdfstring{$\le$}{<=} \texorpdfstring{$\pm$}{+/-}2,5° \\
+3 & Pelacakan konveyor & \textit{Debounce} deteksi dan \textit{queue} FIFO target & Satu pemicu per kapasitor yang melintas \\
+4 & Driver TMC2240 & StallGuard4, \textit{homing} \textit{sensorless}, arus termal & \textit{Homing} konsisten tanpa benturan mekanis keras \\
+5 & Encoder AS5600 & Pembacaan 12-bit dan \textit{jitter} pada posisi diam & \textit{Jitter} \texorpdfstring{$\le$}{<=} 2 LSB \\
+6 & Kinematika \textit{gantry} & Repeatabilitas dan akurasi translasi sumbu X dan Z & \textit{Error} posisi \texorpdfstring{$\le$}{<=} \texorpdfstring{$\pm$}{+/-}0,2 mm \\
+7 & \textit{End effector} vakum & Waktu pembentukan vakum, gaya tahan, waktu pelepasan & Waktu respons hisap < 150 ms \\
+8 & Sortasi \textit{end-to-end} & Siklus ambil–inspeksi–putar–tempatkan pada 100 sampel acak & Akurasi sortasi \texorpdfstring{$\ge$}{>=} 95 \% dan waktu siklus \texorpdfstring{$\le$}{<=} 2,5 detik \\
+\end{longtable}
+\endgroup
+
+\section{Manfaat Penelitian}
+
+Manfaat yang diharapkan dari penelitian ini adalah sebagai berikut.
+
+\begin{enumerate}
+  \item Bagi pengembang dan industri, menyediakan rancangan sistem inspeksi dan koreksi orientasi kapasitor yang terintegrasi dari deteksi, pelacakan, hingga penggerakan manipulator, sehingga dapat membantu meningkatkan konsistensi sortasi dan mengurangi ketergantungan pada inspeksi manual.
+  \item Bagi operator lini produksi, mengurangi beban kerja inspeksi berulang dan kesalahan akibat kelelahan.
+  \item Bagi pengembangan keilmuan, menyajikan metode penghitungan sudut orientasi kontinu berbasis PCA pada hasil deteksi YOLO, kalibrasi homografi, serta strategi pengawasan encoder pada gerak \textit{open-loop} yang dapat dijadikan rujukan penelitian lanjutan.
+  \item Bagi Program Studi Teknik Mekatronika Politeknik Negeri Batam, menyediakan prototipe dan dokumentasi pengujian bertahap (arsitektur, perangkat keras, dan catatan uji) sebagai bahan ajar dan landasan pengembangan lanjutan.
+\end{enumerate}
+
+\section{Batasan Masalah}
+
+Penelitian ini dibatasi pada hal-hal berikut.
+
+\begin{enumerate}
+  \item Sistem hanya mendeteksi dan mengklasifikasikan kapasitor sesuai kelas yang ada pada \textit{dataset} pelatihan (termasuk kelas kapasitor elektrolit yang dilewatkan apabila berorientasi benar, \texttt{Elco\_\allowbreak{}Benar}); komponen di luar \textit{dataset} tidak menjadi cakupan.
+  \item Konveyor berskala prototipe (miniatur), bukan skala industri, dengan arah standar pelacakan dari kiri ke kanan.
+  \item Manipulator memiliki tiga sumbu: sumbu X (motor NEMA 17, sabuk GT2 20T), sumbu Z (motor NEMA 17, \textit{leadscrew} T8\texorpdfstring{$\times$}{x}8), dan sumbu rotasi R (motor \textit{stepper} NEMA 11 melalui roda gigi lurus 36T:36T rasio 1:1).
+  \item Pembangkitan gerak ketiga sumbu bersifat \textit{open-loop} melalui sinyal STEP/DIR pada driver TMC2240 (tanpa pengendali posisi \textit{closed-loop} kontinu/PID). Encoder AS5600 pada sumbu X dan Z berperan sebagai umpan balik pengawasan (\textit{monitored open-loop} / \textit{follow-check}) yang menghentikan pembangkit langkah, menonaktifkan driver, dan mengunci \textit{fault} bila terdeteksi kehilangan langkah; sumbu R tidak dilengkapi encoder.
+  \item Koreksi sudut pada sumbu R berada pada rentang kontinu \texorpdfstring{$\pm$}{+/-}180° dan bergantung pada ketelitian pemetaan sudut dari sistem penglihatan.
+  \item Koordinasi dengan PLC OMRON CP2E hanya melalui sinyal diskrit 24 V terisolasi; tidak ada pertukaran data melalui jaringan industri.
+  \item Sistem penglihatan hanya bekerja dengan baik pada pencahayaan terkendali dengan kamera Hikrobot MV-CE050-30UC dan kalibrasi homografi yang valid untuk posisi kamera tertentu.
+  \item Penelitian ini tidak membandingkan kinerja antarmodel deteksi objek lain.
+  \item Status kualifikasi: pengujian subsistem (penglihatan, UART, driver, encoder, dan analisis mekanik) telah dilaksanakan, sedangkan kualifikasi fisik sistem terintegrasi pada sel perakitan (Tahap 4) belum selesai. Konfirmasi arah gerak sumbu Z dan R, verifikasi batas mekanik, kalibrasi kamera di lapangan, serta uji sortasi \textit{end-to-end} masih menjadi tahap lanjutan. Oleh karena itu, klaim akurasi sortasi dan waktu siklus pada buku ini terbatas pada data yang telah terukur.
+  \item Tombol henti darurat (\textit{emergency stop}) dan \textit{interlock} PLC pada penelitian ini berupa rancangan dan implementasi tingkat prototipe, belum disertifikasi menurut standar keselamatan mesin.
+\end{enumerate}
+
+\section{Work Breakdown Structure}
+
+Pembagian tanggung jawab anggota tim disajikan pada Tabel 1.2. Cakupan pekerjaan dibagi menjadi empat area, yaitu \textit{machine vision}, \textit{firmware} dan kendali gerak, mekanikal dan elektrikal, serta data, validasi, dan pengujian, sehingga setiap bagian utama basis kode dan perangkat keras memiliki penanggung jawab.
+
+\begingroup
+\fontsize{7.5}{9.2}\selectfont\setlength{\tabcolsep}{3.5pt}
+\setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.0843\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2004\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3152\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.4002\linewidth - 2\tabcolsep\relax}}
+\caption{\textit{Work Breakdown Structure}}\\
+\toprule
+\rowcolor{TableHeaderBg} \textbf{No} & \textbf{Nama} & \textbf{Area tanggung jawab} & \textbf{Uraian tugas} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\textit{(Lanjutan \tablename\ \thetable)}}\\
+\toprule
+\rowcolor{TableHeaderBg} \textbf{No} & \textbf{Nama} & \textbf{Area tanggung jawab} & \textbf{Uraian tugas} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\scriptsize\textit{Bersambung ke halaman berikutnya\dots}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Husein Alhamid & \textit{Machine Vision} & Akuisisi kamera Hikrobot MV-CE050-30UC (MVS SDK), pelatihan dan inferensi model \textit{yolo26n}, penghitungan sudut PCA, kalibrasi homografi 3\texorpdfstring{$\times$}{x}3, \textit{conveyor tracker}, serta pengemasan \textit{frame} UART 18 \textit{byte} ber-CRC16 di sisi PC. \\
+2 & Moris Sintong HL & \textbf{\textit{Firmware} dan Kendali Gerak} & \textit{Firmware} STM32H723ZET6 pada SKR Octopus Pro V1.1 (\textit{superloop}, ISR pulsa langkah, penerimaan UART dan validasi CRC16, urutan gerak), konfigurasi driver TMC2240 melalui SPI, pembacaan dan kalibrasi encoder AS5600, \textit{follow-check}, \textit{watchdog}, serta sinyal \textit{handshake} diskrit dengan PLC. \\
+ &  & Mekanikal dan Elektrikal & Perancangan dan produksi komponen mekanik (rangka, sumbu X, Z, dan R), pemilihan motor dan transmisi, \textit{wiring} elektrikal, serta integrasi PLC OMRON CP2E. \\
+3 & Audi Aulia Ikhsan & Dataset, Validasi Data, dan Pengujian Sistem & Perancangan akuisisi dan pelabelan \textit{dataset}, validasi data, penyusunan skenario dan pelaksanaan pengujian subsistem dan sistem terintegrasi, serta analisis hasil. \\
+\end{longtable}
+\endgroup
+
+Antarmuka antaranggota tim adalah kontrak komunikasi UART 18 \textit{byte} (Husein dan Moris), titik koordinat dan sudut hasil kalibrasi homografi yang menjadi masukan gerak (Husein dan Moris), serta sinyal diskrit 24 V dengan PLC dan pemasangan mekanik (Moris). Audi menggunakan seluruh antarmuka tersebut sebagai dasar skenario pengujian.
+
+\section{Sistematika Penulisan}
+
+Buku Tugas Akhir ini terdiri atas lima bab. Bab I menguraikan latar belakang, rumusan masalah, tujuan, manfaat, batasan masalah, dan pembagian kerja. Bab II memuat tinjauan pustaka dan dasar teori. Bab III menjelaskan metodologi penelitian dan perancangan sistem. Bab IV menyajikan hasil dan pembahasan pengujian. Bab V memuat kesimpulan dan saran.

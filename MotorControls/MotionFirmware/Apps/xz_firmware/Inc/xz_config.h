@@ -22,7 +22,7 @@
 #define XZ_Z_LEAD_01MM_PER_REV      80U     /* T8x8 leadscrew, 8 mm/rev */
 #define XZ_X_STEPS_PER_01MM         64      /* 25600 / 400 */
 #define XZ_Z_STEPS_PER_01MM         320     /* 25600 / 80 */
-#define XZ_R_01DEG_PER_REV          3600    /* 20T:20T spur gear, 1:1 */
+#define XZ_R_01DEG_PER_REV          3600    /* 36T:36T spur gear (Production ratio_1_to_1), 1:1 */
 #define XZ_R_STEPS_NUM              64      /* 25600 / 3600 reduced: 64 / 9 */
 #define XZ_R_STEPS_DEN              9
 #define XZ_R_HALF_TURN_01DEG        1800

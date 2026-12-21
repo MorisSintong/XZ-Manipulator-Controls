@@ -1,0 +1,64 @@
+% =============================================================================
+% Polibatam A5 Cover Page (Replicating TA-2026.docx 1:1)
+% =============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  % Maroon top-right geometric banner matching TA-2026.docx
+  \fill[PolibatamMaroon]
+    (current page.north west) --
+    (current page.north east) --
+    ([yshift=-62mm]current page.north east) --
+    ([yshift=-40mm]current page.north west) -- cycle;
+  % Subtle white/light accent diagonal stripe
+  \fill[PolibatamMaroon!20]
+    ([yshift=-40mm]current page.north west) --
+    ([yshift=-62mm]current page.north east) --
+    ([yshift=-65mm]current page.north east) --
+    ([yshift=-43mm]current page.north west) -- cycle;
+  % Polibatam cover emblem from TA-2026.docx
+  \node[anchor=north west, inner sep=0pt] at ([xshift=16mm, yshift=-14mm]current page.north west) {%
+    \includegraphics[height=22mm]{assets/cover_bg.png}%
+  };
+  % Right-aligned label in maroon header
+  \node[anchor=north east, text=white, align=right] at ([xshift=-14mm, yshift=-18mm]current page.north east) {%
+    {\fontsize{15}{18}\selectfont\bfseries Tugas Akhir}\\[4pt]
+    {\fontsize{11}{13}\selectfont 2026}%
+  };
+  % Bottom maroon footer bar
+  \fill[PolibatamMaroon]
+    (current page.south west) rectangle ([yshift=11mm]current page.south east);
+  \node[anchor=center, text=white] at ([yshift=5.5mm]current page.south) {%
+    {\fontsize{8.5}{10}\selectfont\bfseries POLITEKNIK NEGERI BATAM \textbullet{} JURUSAN TEKNIK ELEKTRO}%
+  };
+\end{tikzpicture}
+
+\vspace*{54mm}
+
+\begin{flushleft}
+  {\fontsize{14}{18.5}\selectfont\bfseries\color{PolibatamMaroon}
+  Integrasi \textit{Computer Vision} dan Sistem Sortasi Konveyor untuk
+  Pengendalian Kualitas (\textit{Quality Control}) Komponen Kapasitor
+  Berdasarkan Polaritas\par}
+
+  \vspace{16mm}
+
+  {\fontsize{9.5}{13}\selectfont\color{SubtleGray} Disusun oleh:\par}
+  \vspace{3mm}
+  {\fontsize{10.5}{15}\selectfont\bfseries
+  \begin{tabular}{@{}l@{\hspace{10pt}}l@{}}
+    Husein Alhamid & (4212301035) \\
+    Moris Sintong HL & (4212301036) \\
+    Audi Aulia Ikhsan & (4212301058) \\
+  \end{tabular}\par}
+
+  \vfill
+
+  {\fontsize{9.5}{13.5}\selectfont
+  \textbf{Program Studi Sarjana Terapan Teknik Mekatronika}\\
+  Jurusan Teknik Elektro\\
+  Politeknik Negeri Batam\\
+  2026\par}
+  \vspace{8mm}
+\end{flushleft}
+\end{titlepage}

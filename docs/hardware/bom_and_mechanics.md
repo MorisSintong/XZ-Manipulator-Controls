@@ -10,7 +10,7 @@
 The physical sorting manipulator is a 2-Axis Cartesian Robot operating in the vertical-longitudinal plane ($X$ and $Z$ axes):
 - **$X$-Axis (Horizontal / Conveyor Transverse):** Moves the end-effector across the conveyor belt width to align with detected capacitors or sorting bins.
 - **$Z$-Axis (Vertical / Pick-and-Place):** Lowers and raises the pneumatic suction gripper toward the conveyor bed.
-- **End-Effector:** Integrated vacuum suction cup with a miniature servo motor for continuous angular polarity correction ($[0^\circ, 360^\circ)$).
+- **End-Effector:** Integrated pneumatic vacuum suction cup (`FESTO VASB-15-1/8-PUR-B`) rotated by an open-loop NEMA 11 stepper ($R/\theta$ axis, `36T:36T` 1:1 spur gear pair) for continuous angular polarity correction ($\pm 180^\circ$).
 
 ```text
                   +===============================+
@@ -44,15 +44,12 @@ The physical sorting manipulator is a 2-Axis Cartesian Robot operating in the ve
 | Component | Specification | Description |
 | :--- | :--- | :--- |
 | **X-Axis Drive** | GT2 Timing Belt (2 mm pitch, 6 mm width) / Linear Guide Rail | High-speed horizontal positioning |
-| **X-Axis Resolution** | 20-tooth GT2 Pulley (40 mm/rev) | $\approx 80\ \text{steps/mm}$ @ 1/16 microstepping |
+| **X-Axis Resolution** | 20-tooth GT2 Pulley (40 mm/rev) | **640 µsteps/mm** @ 1/128 microstepping (`xz_config.h`; 80 steps/mm @ 1/16) |
 | **Z-Axis Drive** | T8 Lead Screw (8 mm diameter, 2 mm pitch, 4-start, 8 mm lead) | High holding force against gravitational sag |
-| **Z-Axis Resolution** | 8 mm advance per revolution | $\approx 400\ \text{steps/mm}$ @ 1/16 microstepping |
-| **Stroke Length** | $X$: 300 mm, $Z$: 150 mm | Tailored to industrial conveyor width |
-| **End-Effector Gripper**| Pneumatic Suction Cup (SMC / Festo industrial silicone cup) | Non-destructive capacitor pick-up |
-| **End-Effector Rotation**| MG90S / SG90 Metal-Gear Micro Servo *(thesis baseline)* | Continuous capacitor polarity angle adjustment *(see note below)* |
-
-> [!NOTE]
-> **End-Effector Rotation Hardware Option:** The thesis baseline BOM specifies a compact PWM servo (`MG90S`/`SG90`) for rotational correction. The current harness document instead provisions an optional third BTT/MKS TMC2240 in the SKR Octopus Pro **Driver 2 / `MOTOR2_1`** socket (`PF11`/`PG3`/`PG5`/`PC6`) with an open-loop NEMA 11 stepper for $\theta$-axis actuation (`BIGTREETECH Octopus Pro V1.1-sch.pdf`, Sheet 1; `docs/hardware/wiring.md` §1). Neither rotational actuator nor the vacuum valve is driven in the current dry-run `motion_diagnostics` firmware profile.
+| **Z-Axis Resolution** | 8 mm advance per revolution | **3,200 µsteps/mm** @ 1/128 microstepping (`xz_config.h`; 400 steps/mm @ 1/16) |
+| **Measured Travel Span** | **$X$: 224.0 mm, $Z$: 93.6 mm** (rail length 300 mm) | Software safe defaults: $X$ 10.0–213.9 mm, $Z$ 5.0–88.6 mm (`xz_config.h`) |
+| **End-Effector Gripper**| Pneumatic Suction Cup (`FESTO VASB-15-1/8-PUR-B`, Ø15 mm) + `MPCF 06-01` G1/8 | Non-destructive capacitor pick-up with Ø6 mm OD PU hose loop |
+| **End-Effector Rotation**| **NEMA 11 Stepper** (`28×28×34 mm`) + **`36T:36T` (1:1)** spur gear (`X_Carriage_Optimal`) | Driven open-loop by 3rd TMC2240 on `MOTOR2_1` (`TIM23`, `25,600 µsteps/rev`, supersedes early `MG90S`/`SG90` proposal baseline) |
 
 ---
 
@@ -63,26 +60,26 @@ The physical sorting manipulator is a 2-Axis Cartesian Robot operating in the ve
 | **MCU Board** | SKR Octopus Pro V1.1 | BIGTREETECH `SKR Octopus Pro V1.1` with STM32H723ZET6 | 1 | Arm Cortex-M7 up to 550 MHz (configured at 400 MHz in `MotionFirmware`), 512 KB Flash, 564 KB RAM (`ST DS13313`, external, not bundled in repo) |
 | **Stepper Drivers** | TMC2240 Stepper Driver | BIGTREETECH (BTT) / MKS TMC2240 v1.0 (SPI Mode) | 3 | 4.5–36 V DC (`VS` abs max 41 V), up to 3.0 A peak / 2.1 A RMS (`R_REF = 12 kΩ`, `ADI TMC2240 Datasheet` Rev. 2, pp. 1, 11, 46–48; `BTT TMC2240 v1.0 User Manual` p. 4); sockets `MOTOR0` (X), `MOTOR1` (Z), `MOTOR2_1` ($\theta$) on shared `SPI1` |
 | **Position Feedback** | Magnetic Rotary Encoders | ams-OSRAM / Infineon `AS5600` Breakout Module | 2 | 12-bit contactless rotary encoder (4096 counts/rev, ±1° system INL, fixed 7-bit I2C `0x36`; `ams/Infineon AS5600 Datasheet` v1-06, pp. 8, 10), dual hardware I2C buses (`I2C1` on `PB8`/`PB9` `J73`, `I2C4` on `PB6`/`PB7` `J43`) |
-| **Z lower travel detector** | LJ12A3-4-Z/BX | M12 inductive, NPN normally open (verify actual unit) | 1 | [Adjustable holder](#6-z-lower-travel-detector). Separate conditioned input required. J40/PC5 belongs to the PLC, not Z. |
-| **Motors** | Bipolar Stepper Motors | NEMA 17 (1.5 A - 1.8 A/phase) | 2 | $1.8^\circ$ step angle (200 full steps/rev) |
+| **Z lower travel detector** | M12 Inductive Probe (PNP NO, 5–36 V) | Industrial M12 inductive sensor (PNP NO; verify unit) | 1 | [Adjustable holder](#6-z-lower-travel-detector). Wired to **`J40 / PROBE / PC5`** (12 V via `J38`, `J84` removed, onboard `R46` + `EL357C` optocoupler; `docs/hardware/wiring.md`). |
+| **Motors** | Bipolar Stepper Motors | NEMA 17 (`6627T91` X, `6627T92` Z; 1.5–1.8 A/phase) + NEMA 11 (`28×28×34 mm` R/θ) | 2 + 1 | $1.8^\circ$ step angle (200 full steps/rev); 128 µstep production profile (`25,600 µsteps/rev`) |
 | **Pneumatics** | Vacuum Generator / Ejector | Venturi Vacuum Ejector + Solenoid Valve (12V/24V) | 1 | Fast-response vacuum pull and blow-off release |
 | **Power Supply** | Industrial SMPS | 24V DC, 10A (240W) | 1 | Powers stepper drivers, PLC, and solenoid valves |
 | **Logic Supply** | Step-down Regulators | 24V ➔ 5V (3A) and 5V/24V ➔ 3.3V | 1 set | Powers auxiliary 5V loads and 3.3V logic/sensors as required |
-| **Vision Camera** | Overhead Inspection Camera | USB 2.0 / USB 3.0 Industrial Webcam | 1 | 1080p @ 30 FPS, fixed focal length, overhead perpendicular mount |
+| **Vision Camera** | Overhead Inspection Camera | **Hikrobot `MV-CE050-30UC`** (USB3 Vision / MVS SDK) | 1 | `BayerGR8`, 2×2 hardware binning (`1296×972`), `8 ms` exposure, `0 dB` gain, `28.86 FPS` live (`UserSet1`) |
 | **Conveyor PLC** | Programmable Logic Controller| OMRON CP2E / CP1E | 1 | Relay/Transistor outputs for AC/DC conveyor motor & interlocks |
 
 ---
 
 ## 4. Pneumatic & Solenoid Gripper Control
 
-The vacuum suction subsystem is driven by the STM32 via an optocoupled MOSFET / relay module:
+The vacuum suction request is issued from STM32 **`PA3` (`J64 HE1−`, onboard `HY1904C` low-side MOSFET)** through CH2 of the **4-channel 24 V active-LOW relay module** (`docs/hardware/wiring.md`), with a hard firmware ceiling of `XZ_VACUUM_MAX_ON_MS = 15,000 ms`:
 
 ```text
-    STM32 GPIO (3.3V) ➔ Optocoupler (PC817) ➔ Power MOSFET (IRFZ44N / Relay) ➔ 24V Solenoid Valve ➔ Vacuum Generator
+    STM32 PA3 (J64 HE1−) ➔ 4-Ch 24V Active-LOW Relay (CH2) ➔ PLC 0.06 / Dedicated Valve Driver (flyback-protected) ➔ 24V Solenoid Valve ➔ Venturi Ejector
 ```
 
-- **Pick Action:** Solenoid valve energized $\to$ Venturi generator creates vacuum $\to$ Suction cup secures capacitor.
-- **Drop/Sort Action:** Solenoid valve de-energized $\to$ Atmospheric bleed valve opens $\to$ Capacitor drops into sorting bin.
+- **Pick Action:** `PA3` asserts HIGH (`HE1−` pulls low) $\to$ relay closes $\to$ solenoid valve energized $\to$ Venturi generator creates vacuum (`150 ms` grip dwell).
+- **Drop/Sort Action:** `PA3` de-asserts LOW $\to$ solenoid de-energized $\to$ atmospheric bleed opens (`100 ms` release dwell) $\to$ capacitor drops into sorting bin.
 
 ## 5. Octopus Pro V1.1 controller enclosure
 
@@ -121,9 +118,9 @@ Looking down with the motors at the back, lay the connected looms in the open tr
 | Back | X, Z, θ at MOTOR0, MOTOR1, MOTOR2_1 | 10 × 12 each |
 | Back, right | X encoder J73 and optional USART2 J26 | 22 × 12 |
 | Front, left | HE0–HE3 | 46.5 × 17.5 |
-| Front | Ready J50 and external vacuum control J51 | 18 × 12 |
-| Front, centre | Z encoder J43/J35 and removable J72 SWD/RTT lead | 22 × 12 |
-| Front, right | STOP7 J34, PLC J40 and endstop leads | 18 × 12 |
+| Front | Spare (`J50`/`J51` unused; Ready & Vacuum routed via `J64 HE0/HE1`) | 18 × 12 |
+| Front, centre | Z encoder `J43`/`J35` (`I2C4`) and removable `J72` SWD/RTT lead | 22 × 12 |
+| Front, right | E-Stop `J34` (`STOP7`/`PG15`), PLC dry-contact `J33` (`STOP3`/`PG11`), and Z probe `J40` (`PROBE`/`PC5`) | 18 × 12 |
 
 Connect J72 and set jumpers with the hood off. Before closing, check that no leads sit on a locating pin or cover the heatsinks. Verify LED visibility and interlock operation before unattended use. The STOP7 software input does not replace the external emergency-stop chain.
 
@@ -144,7 +141,7 @@ The [NX assembly](../../Hardware/CAD/Archive/Baseline/FullAsm.stpx) uses a 6709K
 
 ### Prove detection before relying on it
 
-- **Not an installed interlock.** The holder alone cannot stop motion. [XZ-Firmware](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md) has an unverified Z direction, and its StallGuard homing is not this detector. Do not run two-end homing into the conveyor. [J40/PC5](wiring.md) remains the PLC part-present input. Use a separately verified, voltage-conditioned controller input. Never feed the industrial output directly to a 3.3 V pin. A normally open BX can read *clear* with a broken cable or lost supply. Provide an independent travel restraint that arrests the load before damaging the cup, not the printed bracket. Do not remove holding torque under gravity without a load-retaining mechanism.
+- **Not an installed interlock.** The holder alone cannot stop motion. [XZ-Firmware](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md) has an unverified Z direction, and its StallGuard homing is not this detector. Do not run two-end homing into the conveyor. Per [`wiring.md`](wiring.md), the PNP inductive probe wires to **`J40/PROBE/PC5`** (onboard `EL357C` optocoupler, `12 V` via `J38`, `J84` removed), while the PLC trigger uses an isolated dry contact on **`J33/STOP3/PG11`**. Never feed an unconditioned industrial output directly to a 3.3 V pin. A normally open sensor can read *clear* with a broken cable or lost supply. Provide an independent travel restraint that arrests the load before damaging the cup, not the printed bracket. Do not remove holding torque under gravity without a load-retaining mechanism.
 - With drive motion inhibited and the axis supported, check the sensor and controller indication over the entire approach and retreat. Verify clear with only the rail present, then **one clean transition** onto the block and a continuous asserted state through the required run-on distance. Watch for early pulses from end-cap screws or dropout before the metal land. Reject direct sensing if intermittent; use a mechanically retained mild-steel flag on the moving gantry with its own clearance check instead. The land is finite: latch the first valid trip, inhibit further downward moves and allow only controlled upward recovery. Test startup already asserted, loss of sensor power and a disconnected lead before enabling normal motion.
 - Establish the forbidden height with a non-damaging spacer and the real tool geometry, **not a stall**. Include the highest obstruction and worst loaded deflection across X. Set the normal software limit first, then the independent trip, then the backup stop, all before damaging compression. With the cup removed or clear of the belt, measure travel from trip to standstill under load. Begin slowly, verify the physical sign, then qualify repeated descents at the maximum permitted speed, payload and worst X extension. Allow more clearance at the latest observed trip than the worst measured run-on plus switch scatter, compliance and an explicit margin. If the normal pick cannot fit that window, reduce approach speed or change the mechanics, not the safety margin.
 - For planning only, constant-deceleration travel is `v × total latency + v² / (2 × guaranteed deceleration)` before adding tolerances. At 15 mm/s and **if** 150 mm/s² is achieved on descent, braking alone is 0.75 mm; every 10 ms adds 0.15 mm. The [configured acceleration](../../MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_board.h) is not measured stopping performance. Requalify after any tool, height, speed or load change.

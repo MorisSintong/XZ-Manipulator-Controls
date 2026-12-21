@@ -164,10 +164,10 @@ uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realti
 | `--pixel-format` / `--grab-strategy` | `None` / `latest` | Format piksel SDK (default Bayer 8-bit) & strategi buffer (`latest`, `one_by_one`, `latest_images`, `upcoming`) |
 | `--wb-auto` / `--user-set` / `--list-cameras` | `None` / `False` | Kunci *BalanceWhiteAuto* (`Off`/`Once`/`Continuous`), muat `UserSet`, atau tampilkan kamera SDK aktif |
 | `--weights` | `03_Models/best.pt` | Path bobot model YOLO (`.pt`) |
-| `--conf` / `--iou` | `0.40` / `0.45` | Ambang *confidence* deteksi & *NMS IoU* |
+| `--conf` / `--iou` | `0.55` / `0.45` | Ambang *confidence* deteksi (dinaikkan dari `0.40` untuk menekan deteksi semu sabuk kosong) & *NMS IoU* |
 | `--uart-port` / `--baudrate` | `AUTO` / `115200` | Port serial STM32 (`AUTO` hanya berhasil jika tepat 1 port aktif) |
 | `--no-uart` | `False` | Nonaktifkan komunikasi serial (mode *dry-run* visual) |
-| `--inspection-line` | `0.5` | Posisi garis pemicu inspeksi vertikal (`0.0` = atas, `1.0` = bawah) |
+| `--flow-dir` / `--inspection-line` | `right` / `0.5` | Arah aliran konveyor (`right`, `left`, `down`, `up`; default `right` = kiri-ke-kanan) & posisi garis pemicu (`0.0`–`1.0`) |
 | `--max-disappeared` | `15` | Batas frame hilang sebelum *track* dihapus |
 | `--max-distance` | `80.0` | Jarak maksimum pencocokan *centroid* antar frame (piksel) |
 | `--angle-window` | `5` | Jumlah frame terakhir untuk *circular-median smoothing* sudut saat pemicu |
