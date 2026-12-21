@@ -1,0 +1,26 @@
+{
+  "filament_g": 1.54,
+  "time_s": 765,
+  "layers": 49,
+  "extruding_xy_moves": {
+    "Overhang wall": 0,
+    "Bridge": 0,
+    "Skirt": 35,
+    "Inner wall": 8297,
+    "Outer wall": 2837,
+    "Bottom surface": 93,
+    "Internal solid infill": 1333,
+    "Sparse infill": 2034,
+    "Internal Bridge": 245,
+    "Top surface": 87
+  },
+  "features_by_layer_z_mm": {},
+  "gcode_sha256": "60b6414eeb8645222fcb84dd8998fd74006f67f79475ba15bd1e799048b78961",
+  "augura": {
+    "error": 0,
+    "warning": 0,
+    "findings": []
+  },
+  "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/Keeper_print.step: printing fdm: 1528.76 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.9, p05 3.9713, median 6 mm; support ~0 mm3",
+  "stl_sha256": "23a0007fdfc76cd1163627c245387dc40b028d83f9da2adb62b189308435657c"
+}

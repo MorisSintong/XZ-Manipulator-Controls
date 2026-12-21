@@ -7,7 +7,7 @@ Open either page directly from disk (`file://`) with JavaScript enabled. No serv
 
 ## Offline CAD assemblies
 
-The workbench decodes ten embedded GLBs in memory, at one scene unit per millimetre. The full [XZ manipulator](../../Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step) stands beside the controls. Its 4040 column, 2020 boom and [X_Carriage_Optimal](../../Hardware/CAD/X_Carriage_Optimal/optimal_xcarriage_asm.step) share one installed assembly (185.7 × 525.6 × 414.2 mm, Y up). The motors, encoder boards and M12 probe are part of that assembly, not loose copies.
+The workbench decodes ten embedded GLBs in memory, at one scene unit per millimetre. The full [XZ manipulator](../../Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step) stands beside the controls. Its 4040 column, 2020 boom and [36T:36T X_Carriage_Optimal](../../Hardware/CAD/Production/X_Carriage_Optimal/variants/ratio_1_to_1/optimal_xcarriage_asm.step) share one installed assembly (185.7 × 525.6 × 414.2 mm, Y up). The motors, encoder boards and M12 probe are part of that assembly, not loose copies.
 
 | Bench connection | Installed endpoint |
 | --- | --- |
@@ -18,7 +18,7 @@ The workbench decodes ten embedded GLBs in memory, at one scene unit per millime
 | J40 · PROBE / PC5 | M12 PNP probe cable on the Z-limit bracket |
 | Vacuum solenoid | Suction nozzle, shown as a thick turquoise pneumatic line without signal pulses |
 
-The harnesses follow the assembly’s local contact centres into the scene. Each bundle ends at the corresponding socket, pad group or cable entry; the R motor uses its rear cap centre. The vacuum path illustrates function, not a fitting specification. Confirm the valve port assignment on the installed manifold.
+The harnesses follow the assembly’s local contact centres into the scene. Each bundle ends at the corresponding socket, pad group or cable entry; the R motor uses its rear cap centre. The 6 mm OD PU hose terminates at the top of the installed PU stub. The vacuum path illustrates function, not a fitting specification. Confirm the valve port assignment on the installed manifold.
 
 The remaining project STEP models are:
 

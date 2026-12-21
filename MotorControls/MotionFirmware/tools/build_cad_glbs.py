@@ -6,9 +6,9 @@
 #   "numpy>=2.0",
 # ]
 # ///
-"""Convert the Siemens NX AP242 STEP assembly (Hardware/CAD/FullAsm.stpx) into kinematic GLBs.
+"""Convert the Siemens NX AP242 STEP assembly (Hardware/CAD/Archive/Baseline/FullAsm.stpx) into kinematic GLBs.
 
-Outputs 6 compact, color-preserving .glb sub-assemblies in Hardware/CAD/glb/ for Rerun 3D replay:
+Outputs 6 compact, color-preserving .glb sub-assemblies in Hardware/CAD/Archive/glb/ for Rerun 3D replay:
   1. static_column.glb  - 40x40 column, Z linear rail, top plate + KFL08 bearing, Z stepper + AS5600
   2. z_leadscrew.glb    - T8x8 leadscrew, flexible coupler, Z magnet (pivot-centered on screw axis)
   3. z_boom.glb         - Z linear carriage, ZGantry, brass nut, X stepper + AS5600, 20x20 + MGN12 rail
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -28,6 +29,9 @@ from pathlib import Path
 import cascadio
 import numpy as np
 import trimesh
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from Hardware.CAD.Production.Frame.assembly_params import source_step
 
 # Exact kinematic pivots in FullAsm.stpx world meters (extracted from STEP geometry)
 PIVOT_LEADSCREW = np.array([0.061, 0.0, 0.0], dtype=np.float64)
@@ -276,7 +280,7 @@ def make_cyl(
 
 
 def build_glbs(cad_dir: Path, out_dir: Path) -> list[Path]:
-    stpx = cad_dir / "FullAsm.stpx"
+    stpx = cad_dir / "Archive/Baseline/FullAsm.stpx"
     if not stpx.exists():
         raise FileNotFoundError(f"Missing STEP XML assembly: {stpx}")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -303,7 +307,7 @@ def build_glbs(cad_dir: Path, out_dir: Path) -> list[Path]:
                 tol_l = 1.2 if fname in COARSE_FILES else 0.45
                 tol_a = 0.85 if fname in COARSE_FILES else 0.50
                 cascadio.step_to_glb(
-                    str(cad_dir / fname),
+                    str(source_step(fname, cad_dir)),
                     str(tmp_glb),
                     tol_linear=tol_l,
                     tol_angular=tol_a,
@@ -440,7 +444,7 @@ def build_glbs(cad_dir: Path, out_dir: Path) -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cad-dir", type=Path, default=Path("Hardware/CAD"))
-    ap.add_argument("--out-dir", type=Path, default=Path("Hardware/CAD/glb"))
+    ap.add_argument("--out-dir", type=Path, default=Path("Hardware/CAD/Archive/glb"))
     args = ap.parse_args()
     build_glbs(args.cad_dir, args.out_dir)
     return 0

@@ -163,7 +163,7 @@ Mid-stroke standstill recording (`5 s` energized `HOLD` at `CS_ACTUAL = 15`, the
 
 ## Interactive 3D CAD Rerun Replay & Reproduction
 
-Open the unified 6-phase interactive `.rrd` replay (`38.3 MiB`, **full 500 Hz** on all 10 kinematic, PLL velocity, StallGuard4, and following-error channels, lossless 25 Hz on slow-polled SPI/I2C channels, and **`8,723` synchronized 20 Hz 3D Siemens NX CAD digital-twin animation frames** built from `Hardware/CAD/FullAsm.stpx` with spinning T8×8 leadscrew, gliding Z boom, sliding X saddle, counter-rotating meshing 20T gold spur gears + yawing hexagonal gripper, soft-limit wireframe, live amber nozzle trail, and thermally color-mapped TMC2240 heatsinks):
+Open the unified 6-phase interactive `.rrd` replay (`38.3 MiB`, **full 500 Hz** on all 10 kinematic, PLL velocity, StallGuard4, and following-error channels, lossless 25 Hz on slow-polled SPI/I2C channels, and **`8,723` synchronized 20 Hz 3D Siemens NX CAD digital-twin animation frames** built from `Hardware/CAD/Archive/Baseline/FullAsm.stpx` with spinning T8×8 leadscrew, gliding Z boom, sliding X saddle, counter-rotating meshing 20T gold spur gears + yawing hexagonal gripper, soft-limit wireframe, live amber nozzle trail, and thermally color-mapped TMC2240 heatsinks):
 
 ```powershell
 rerun docs/testing/records/rtt_assembled_full_diagnostics_20261210/rtt_assembled_full_diagnostics_20261210.rrd
@@ -178,7 +178,7 @@ uv run MotorControls/MotionFirmware/tools/run_rtt_assembled_diagnostics.py
 # Regenerate all 7 light-theme publication PNGs from CSVs + summary.json
 uv run MotorControls/MotionFirmware/tools/generate_rtt_assembled_figures.py
 
-# Convert Siemens NX AP242 STEP assembly (Hardware/CAD/FullAsm.stpx) -> 6 kinematic GLBs
+# Convert Siemens NX AP242 STEP assembly (Hardware/CAD/Archive/Baseline/FullAsm.stpx) -> 6 legacy kinematic GLBs in Hardware/CAD/Archive/glb/
 uv run MotorControls/MotionFirmware/tools/build_cad_glbs.py
 
 # Rebuild the interactive 3D CAD Rerun .rrd replay from CSVs + summary.json + CAD GLBs

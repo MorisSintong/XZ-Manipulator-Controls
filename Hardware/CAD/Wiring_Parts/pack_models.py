@@ -19,6 +19,8 @@ from build123d.topology.shape_core import Shape
 from OCP.OCP.IFSelect import IFSelect_RetDone
 from OCP.OCP.STEPControl import STEPControl_Reader
 
+from Hardware.CAD.Production.X_Carriage_Optimal.model import ASM
+
 from .generate_wiring_parts import (
     BLACK,
     BRASS,
@@ -37,9 +39,9 @@ PARTS = 'Hardware/CAD/Wiring_Parts/'
 SOURCES = {
     'skr_octopus_pro': ('Octopus Pro', 'Hardware/BIGTREETECH-OCTOPUS-Pro/3D/Octopus_Pro - beta.stp'),
     'tmc2240': ('TMC2240 V1.0', 'Hardware/BIGTREETECH-Stepper-Motor-Driver/TMC2240/3D/TMC2240_V1.0.step'),
-    'as5600': ('AS5600 magnetic encoder', 'Hardware/CAD/AS5600_magnetic_encoder.stp'),
-    'nema17': ('NEMA 17 stepper', 'Hardware/CAD/6627T91_Stepper Motor.stp'),
-    'x_carriage_optimal': ('Optimal X-carriage', 'Hardware/CAD/X_Carriage_Optimal/optimal_xcarriage_asm.step'),
+    'as5600': ('AS5600 magnetic encoder', 'Hardware/CAD/COTS/AS5600_magnetic_encoder.stp'),
+    'nema17': ('NEMA 17 stepper', 'Hardware/CAD/COTS/6627T91_Stepper Motor.stp'),
+    'x_carriage_optimal': ('Optimal X-carriage', ASM.relative_to(ROOT).as_posix()),
     'relay_4ch_24v': ('Songle 24 V four-channel relay', PARTS+'relay_4ch_24v.step'),
     'omron_plc': ('OMRON CP1E', PARTS+'omron_plc_cp1e.step'),
     'spare_panel_relay': ('DIN panel relay', PARTS+'spare_panel_relay.step'),

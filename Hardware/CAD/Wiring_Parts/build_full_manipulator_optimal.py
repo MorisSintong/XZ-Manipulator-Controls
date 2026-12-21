@@ -27,10 +27,10 @@ from build123d import (
 )
 from build123d.topology.shape_core import Shape
 
-from Hardware.CAD.Redesign import assembly_params as p
-from Hardware.CAD.Redesign import zlimit_v2 as limit
-from Hardware.CAD.Redesign.build_redesign import box
-from Hardware.CAD.X_Carriage_Optimal import model as optimal
+from Hardware.CAD.Archive.Redesign_Legacy.build_redesign import box
+from Hardware.CAD.Production.Frame import assembly_params as p
+from Hardware.CAD.Production.Frame import zlimit_v2 as limit
+from Hardware.CAD.Production.X_Carriage_Optimal import model as optimal
 
 from . import pack_models
 from .generate_wiring_parts import BLACK, BLUE, BRASS, GRAPHITE, GREEN, SILVER, SLATE
@@ -152,13 +152,18 @@ def build() -> tuple[Compound, dict[str, Shape]]:
 
     # model.world() was applied at STEP export. Replace just the two short
     # fixture rails with the complete installed stock; no second rotation.
-    head = [item for item in occurrences(import_step(optimal.ASM)) if item.label not in {'2020', 'MGN12'}]
+    assembly = occurrences(import_step(optimal.ASM))
+    fixtures = {'2020', 'MGN12'}
+    if sorted(item.label for item in assembly if item.label in fixtures) != sorted(fixtures):
+        raise ValueError('Expected one short 2020 and one short MGN12 fixture')
+    head = [item for item in assembly if item.label not in fixtures]
     for item in head:
         name = item.label
         refs[name] = item
         add('Optimal ' + name, item, BLACK if name == 'NEMA 1' else None)
-    if len(head) != 51 or not set(optimal.PRINT).issubset(refs):
+    if len(head) != 51 or not set(optimal.PRINT).union({'PU', 'MGN12H'}).issubset(refs):
         raise ValueError('Optimal assembly inventory mismatch')
+    print(f'{optimal.ASM}: {len(assembly)} occurrences, {len(head)} installed', flush=True)
     refs['carriage'] = Compound([s for s in head if not s.label.startswith('Optimal GT2')])
     left = belt_span(refs['GT2 right'], drive, -1)
     right = belt_span(refs['GT2 left'], idler, 1)

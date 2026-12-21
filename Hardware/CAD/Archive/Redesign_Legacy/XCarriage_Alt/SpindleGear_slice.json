@@ -1,0 +1,26 @@
+{
+  "filament_g": 8.46,
+  "time_s": 4132,
+  "layers": 189,
+  "extruding_xy_moves": {
+    "Overhang wall": 0,
+    "Bridge": 0,
+    "Skirt": 61,
+    "Inner wall": 55518,
+    "Outer wall": 23867,
+    "Bottom surface": 276,
+    "Internal solid infill": 4066,
+    "Sparse infill": 2970,
+    "Internal Bridge": 283,
+    "Top surface": 216
+  },
+  "features_by_layer_z_mm": {},
+  "gcode_sha256": "9692d4af5b24fd751f9ae79b9113fa36cbadcf19bd83dca7c0819a08c4dcb041",
+  "augura": {
+    "error": 0,
+    "warning": 0,
+    "findings": []
+  },
+  "cad": "FAILED Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/SpindleGear_print.step: 30 error(s); printing fdm: 7426.76 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.6011, p05 1.6022, median 2.9022 mm; support ~0 mm3; failed: printing.wall_unsupported x30",
+  "stl_sha256": "8a1ea3b0e1fd4e5c133fc7209f3780af5ce593235e4ba6e7c3c7e28cc5b0126f"
+}

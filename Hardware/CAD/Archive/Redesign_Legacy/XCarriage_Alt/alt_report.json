@@ -1,0 +1,1199 @@
+{
+  "comparison_bare_carriage": {
+    "reference": {
+      "mass_g": 36.91350424236594,
+      "filament_g": 30.5,
+      "time_s": 14178,
+      "Orca_XY_extrusions": {
+        "Overhang wall": 270,
+        "Bridge": 233
+      },
+      "fea": {
+        "fixed_nodes": 1691,
+        "load_nodes_per_bore": [
+          90,
+          91,
+          89
+        ],
+        "max_edge_setting_mm": 2.9,
+        "nodes": 30877,
+        "C3D10": 16417,
+        "max_u_mm": 0.16151276141784618,
+        "peak_vm_MPa": 2.041023930931304,
+        "p99_vm_MPa": 1.1308448396857325,
+        "peak_xyz_mm": [
+          136.77051277273856,
+          79.53,
+          9.947901715219928
+        ],
+        "modes_Hz": [
+          572.2229,
+          636.346,
+          1091.132
+        ]
+      },
+      "coarse_mesh_check": {
+        "fixed_nodes": 1479,
+        "load_nodes_per_bore": [
+          91,
+          89,
+          90
+        ],
+        "max_edge_setting_mm": 3.6,
+        "nodes": 22961,
+        "C3D10": 11950,
+        "max_u_mm": 0.1602711701598575,
+        "peak_vm_MPa": 2.071196222186867,
+        "p99_vm_MPa": 1.1276724475382498,
+        "peak_xyz_mm": [
+          134.6397237919225,
+          79.53,
+          10.791772555887288
+        ],
+        "modes_Hz": [
+          571.1988,
+          639.2059,
+          1090.788
+        ]
+      },
+      "belt_X_offset_mm": 0,
+      "belt_pitch_Z_estimate_mm": 39.48500000000001,
+      "belt_pitch_minus_pulley_axis_Z_mm": 12.865000000000006,
+      "max_overlap_mm3": 0.0
+    },
+    "alt": {
+      "mass_g": 40.238612140016386,
+      "filament_g": 32.01,
+      "time_s": 14820,
+      "Orca_XY_extrusions": {
+        "Overhang wall": 0,
+        "Bridge": 160
+      },
+      "fea": {
+        "fixed_nodes": 1476,
+        "load_nodes_per_bore": [
+          54,
+          54,
+          53
+        ],
+        "max_edge_setting_mm": 2.9,
+        "nodes": 33026,
+        "C3D10": 17817,
+        "max_u_mm": 0.0812426039205299,
+        "peak_vm_MPa": 1.4653833972102694,
+        "p99_vm_MPa": 0.7133200973361171,
+        "peak_xyz_mm": [
+          122.09419253806982,
+          103.23,
+          8.771507190676703
+        ],
+        "modes_Hz": [
+          591.9469,
+          776.2764,
+          1232.839
+        ]
+      },
+      "coarse_mesh_check": {
+        "fixed_nodes": 1339,
+        "load_nodes_per_bore": [
+          54,
+          54,
+          53
+        ],
+        "max_edge_setting_mm": 3.6,
+        "nodes": 24243,
+        "C3D10": 12721,
+        "max_u_mm": 0.08050576661948386,
+        "peak_vm_MPa": 1.344278929069782,
+        "p99_vm_MPa": 0.7201010407261577,
+        "peak_xyz_mm": [
+          122.4270765702885,
+          102.4923318190908,
+          8.395948367621285
+        ],
+        "modes_Hz": [
+          595.2189,
+          780.8587,
+          1233.163
+        ]
+      },
+      "belt_X_offset_mm": 0,
+      "belt_pitch_Z_estimate_mm": 39.48500000000001,
+      "belt_pitch_minus_pulley_axis_Z_mm": 12.865000000000006,
+      "max_overlap_mm3": 0.0
+    }
+  },
+  "analysis": {
+    "units": "N, mm, s, tonne",
+    "density_t_mm3": 1.24e-09,
+    "E_MPa": 3000.0,
+    "poisson": 0.35,
+    "boundary": "Clamp X=108 block contact patch only, 45.4 x 27 mm. Distribute 10 N total in -Z equally across the three spindle bolts, lower 3 mm of each bore.",
+    "scope": "Isotropic nominal solid PLA+, bare carriage only, no motor, bearings, belt preload, infill or layer anisotropy. Nodal stress at fixed edges is mesh-sensitive.",
+    "travel": "Keys are dY,dZ in mm. Test both the locked short C proxy and a conservative 45.4 mm long H envelope with 20 x 20 pitch. Common Z translation.",
+    "belt": "X=85 mm, GT2 6 mm, two six-tooth racks, estimated cord at half backing thickness. Z offset is from the pulley axis, not its upper tangent.",
+    "profiles": {
+      "directory": "C:\\Users\\limbongmoris\\Tools\\OrcaSlicer\\cli_defaults",
+      "machine": "CLI Generic 0.4mm",
+      "material": "CLI Generic PLA+",
+      "process": "CLI 0.20mm 4-Wall Support-Free",
+      "sparse_infill": "25%"
+    },
+    "counts": "G0/G1/G2/G3 depositing XY moves under the exact full ;TYPE: value. Internal Bridge counted separately. Bounds in nominal plate XY; Z in mm.",
+    "print": "No generated supports. Individual bridge closeouts over teardrop bores and cartridge pilots. Pinion and HexClamp each have one short overhang layer at the transverse screw tunnel.",
+    "limitations": "Generic printing DFM flags the 0.60 mm involute tooth tips on both gears. Check actual extrusion width/tooth fit, heat-set engagement and shaft clamp on a sample before service."
+  },
+  "print_counts": {
+    "XCarriage_Alt": 1,
+    "Keeper": 2,
+    "Cartridge": 1,
+    "BearingCase": 1,
+    "Retainer": 1,
+    "SpindleGear": 1,
+    "Pinion": 1,
+    "HexClamp": 1
+  },
+  "kit_solid_mass_g": 82.56605123844622,
+  "kit_sliced_g_separate_jobs": 67.92,
+  "kit_sliced_s_separate_jobs": 31912,
+  "fasteners": {
+    "M3x8": {
+      "block": 4,
+      "cartridge": 3,
+      "retainer": 3
+    },
+    "M3x10": {
+      "keepers": 4,
+      "case": 3,
+      "pinch": 2
+    },
+    "M2.5x6": 4,
+    "M3 nuts": 2,
+    "M3x3.0x4.5 inserts": 13
+  },
+  "parts": {
+    "XCarriage_Alt": {
+      "volume_mm3": 32450.493661303535,
+      "mass_g": 40.238612140016386,
+      "size_mm": [
+        90.2000001,
+        64.48000010000104,
+        42.610000000000014
+      ],
+      "bed_face": "-Y",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 32460.213437017406
+    },
+    "Keeper": {
+      "volume_mm3": 1528.7599239192577,
+      "mass_g": 1.8956623056598796,
+      "size_mm": [
+        22.0,
+        12.599999999999994,
+        9.770000000000003
+      ],
+      "bed_face": "+Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 1528.7833258785204
+    },
+    "Cartridge": {
+      "volume_mm3": 6875.326118253865,
+      "mass_g": 8.525404386634793,
+      "size_mm": [
+        43.0891428979657,
+        43.858038575980956,
+        12.400000000000002
+      ],
+      "bed_face": "+Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 6874.393119137686
+    },
+    "BearingCase": {
+      "volume_mm3": 8463.3097628635,
+      "mass_g": 10.49450410595074,
+      "size_mm": [
+        50.41817155950679,
+        49.94296789669046,
+        17.2
+      ],
+      "bed_face": "+Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 8464.031535326174
+    },
+    "Retainer": {
+      "volume_mm3": 1902.9423139228857,
+      "mass_g": 2.359648469264378,
+      "size_mm": [
+        45.01984582336124,
+        49.94296789669046,
+        3.0
+      ],
+      "bed_face": "-Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 1902.8348803053825
+    },
+    "SpindleGear": {
+      "volume_mm3": 7426.758705710219,
+      "mass_g": 9.209180795080673,
+      "size_mm": [
+        32.00000019999999,
+        31.92693540266626,
+        37.8000001
+      ],
+      "bed_face": "+Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 7421.807351856951
+    },
+    "Pinion": {
+      "volume_mm3": 3865.982243228661,
+      "mass_g": 4.79381798160354,
+      "size_mm": [
+        31.926935402666317,
+        32.00000019999467,
+        11.400000100000305
+      ],
+      "bed_face": "-Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 3863.36019950168
+    },
+    "HexClamp": {
+      "volume_mm3": 2543.1925391741597,
+      "mass_g": 3.153558748575958,
+      "size_mm": [
+        30.908580968057663,
+        30.310902055144766,
+        14.600000000000001
+      ],
+      "bed_face": "-Z",
+      "solids": 1,
+      "valid": true,
+      "watertight": true,
+      "consistent_winding": true,
+      "mesh_volume_mm3": 2542.841084298451
+    }
+  },
+  "assembly": {
+    "candidate_pairs": 150,
+    "press_fit_volumes_mm3": {
+      "XCarriage_Alt / Keeper insert 0": 8.275011316243564,
+      "XCarriage_Alt / Keeper insert 1": 8.275011316235968,
+      "XCarriage_Alt / Keeper insert 2": 8.275011316241798,
+      "XCarriage_Alt / Keeper insert 3": 8.275011316238736,
+      "Cartridge / Deck insert 0": 8.105309046261748,
+      "Cartridge / Deck insert 1": 8.105309046261768,
+      "Cartridge / Deck insert 2": 8.105309046261821,
+      "Cartridge / Case insert 0": 8.105309046261592,
+      "Cartridge / Case insert 1": 8.105309046261587,
+      "Cartridge / Case insert 2": 8.105309046261652,
+      "BearingCase / Ring insert 0": 8.10530904626158,
+      "BearingCase / Ring insert 1": 8.105309046261608,
+      "BearingCase / Ring insert 2": 8.10530904626157
+    },
+    "interferences_mm3": {},
+    "travel_mm3": {
+      "alt": {
+        "-75.0,-65.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        },
+        "-75.0,70.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        },
+        "125.0,-65.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        },
+        "125.0,70.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        }
+      },
+      "reference": {
+        "-75.0,-65.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        },
+        "-75.0,70.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        },
+        "125.0,-65.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        },
+        "125.0,70.0": {
+          "C-proxy": 0.0,
+          "rail": 0.0,
+          "2020": 0.0,
+          "H-envelope": 0.0,
+          "ZGantry": 0.0,
+          "X-StepperMount": 0.0,
+          "X-Idler-Housing": 0.0,
+          "X-Idler-Slider": 0.0
+        }
+      }
+    }
+  },
+  "slicing": {
+    "reference": {
+      "filament_g": 30.5,
+      "time_s": 14178,
+      "layers": 312,
+      "extruding_xy_moves": {
+        "Overhang wall": 270,
+        "Bridge": 233,
+        "Skirt": 23,
+        "Inner wall": 69503,
+        "Outer wall": 21538,
+        "Bottom surface": 200,
+        "Internal solid infill": 6981,
+        "Sparse infill": 29183,
+        "Internal Bridge": 639,
+        "Top surface": 495
+      },
+      "features_by_layer_z_mm": {
+        "Overhang wall": {
+          "9.2": {
+            "moves": 4,
+            "max_move_mm": 5.153,
+            "xy_bounds_mm": [
+              82.598,
+              104.842,
+              99.302,
+              109.995
+            ]
+          },
+          "9.4": {
+            "moves": 20,
+            "max_move_mm": 0.5123,
+            "xy_bounds_mm": [
+              83.026,
+              104.754,
+              98.874,
+              106.062
+            ]
+          },
+          "14.0": {
+            "moves": 12,
+            "max_move_mm": 1.55,
+            "xy_bounds_mm": [
+              114.175,
+              111.595,
+              115.725,
+              133.005
+            ]
+          },
+          "14.2": {
+            "moves": 8,
+            "max_move_mm": 0.426,
+            "xy_bounds_mm": [
+              114.176,
+              112.082,
+              115.725,
+              132.518
+            ]
+          },
+          "15.2": {
+            "moves": 8,
+            "max_move_mm": 2.14,
+            "xy_bounds_mm": [
+              116.15,
+              111.189,
+              118.332,
+              133.411
+            ]
+          },
+          "15.4": {
+            "moves": 18,
+            "max_move_mm": 0.8397,
+            "xy_bounds_mm": [
+              117.096,
+              111.73,
+              118.388,
+              132.87
+            ]
+          },
+          "17.2": {
+            "moves": 10,
+            "max_move_mm": 0.62,
+            "xy_bounds_mm": [
+              160.92,
+              143.03,
+              161.54,
+              145.239
+            ]
+          },
+          "23.8": {
+            "moves": 15,
+            "max_move_mm": 1.096,
+            "xy_bounds_mm": [
+              149.052,
+              143.03,
+              150.148,
+              145.176
+            ]
+          },
+          "26.4": {
+            "moves": 6,
+            "max_move_mm": 2.55,
+            "xy_bounds_mm": [
+              155.864,
+              143.03,
+              158.836,
+              145.58
+            ]
+          },
+          "26.6": {
+            "moves": 7,
+            "max_move_mm": 1.832,
+            "xy_bounds_mm": [
+              156.434,
+              143.03,
+              158.266,
+              145.58
+            ]
+          },
+          "30.6": {
+            "moves": 10,
+            "max_move_mm": 0.726,
+            "xy_bounds_mm": [
+              160.867,
+              143.03,
+              161.593,
+              145.224
+            ]
+          },
+          "34.0": {
+            "moves": 12,
+            "max_move_mm": 1.55,
+            "xy_bounds_mm": [
+              114.175,
+              111.595,
+              115.725,
+              133.005
+            ]
+          },
+          "34.2": {
+            "moves": 8,
+            "max_move_mm": 0.426,
+            "xy_bounds_mm": [
+              114.175,
+              112.082,
+              115.725,
+              132.518
+            ]
+          },
+          "34.8": {
+            "moves": 8,
+            "max_move_mm": 0.708,
+            "xy_bounds_mm": [
+              125.816,
+              141.029,
+              149.524,
+              142.58
+            ]
+          },
+          "35.2": {
+            "moves": 8,
+            "max_move_mm": 2.14,
+            "xy_bounds_mm": [
+              116.15,
+              111.189,
+              118.332,
+              133.411
+            ]
+          },
+          "35.4": {
+            "moves": 18,
+            "max_move_mm": 0.8397,
+            "xy_bounds_mm": [
+              117.096,
+              111.73,
+              118.388,
+              132.87
+            ]
+          },
+          "36.4": {
+            "moves": 8,
+            "max_move_mm": 2.139,
+            "xy_bounds_mm": [
+              125.106,
+              143.005,
+              150.234,
+              145.197
+            ]
+          },
+          "36.6": {
+            "moves": 20,
+            "max_move_mm": 0.91,
+            "xy_bounds_mm": [
+              125.684,
+              143.982,
+              149.656,
+              145.249
+            ]
+          },
+          "39.2": {
+            "moves": 4,
+            "max_move_mm": 5.153,
+            "xy_bounds_mm": [
+              82.598,
+              104.842,
+              99.302,
+              109.995
+            ]
+          },
+          "39.4": {
+            "moves": 20,
+            "max_move_mm": 0.5123,
+            "xy_bounds_mm": [
+              83.026,
+              104.754,
+              98.874,
+              106.062
+            ]
+          },
+          "47.8": {
+            "moves": 6,
+            "max_move_mm": 1.55,
+            "xy_bounds_mm": [
+              136.41,
+              144.03,
+              138.93,
+              145.58
+            ]
+          },
+          "48.0": {
+            "moves": 4,
+            "max_move_mm": 1.642,
+            "xy_bounds_mm": [
+              136.849,
+              144.03,
+              138.491,
+              145.58
+            ]
+          },
+          "57.8": {
+            "moves": 8,
+            "max_move_mm": 0.708,
+            "xy_bounds_mm": [
+              125.816,
+              141.03,
+              149.524,
+              142.58
+            ]
+          },
+          "59.4": {
+            "moves": 8,
+            "max_move_mm": 2.139,
+            "xy_bounds_mm": [
+              125.106,
+              143.005,
+              150.234,
+              145.197
+            ]
+          },
+          "59.6": {
+            "moves": 20,
+            "max_move_mm": 0.91,
+            "xy_bounds_mm": [
+              125.684,
+              143.982,
+              149.656,
+              145.249
+            ]
+          }
+        },
+        "Bridge": {
+          "9.4": {
+            "moves": 54,
+            "max_move_mm": 5.5167,
+            "xy_bounds_mm": [
+              80.778,
+              105.984,
+              101.635,
+              110.336
+            ]
+          },
+          "15.4": {
+            "moves": 36,
+            "max_move_mm": 6.5098,
+            "xy_bounds_mm": [
+              115.64,
+              109.049,
+              117.173,
+              135.64
+            ]
+          },
+          "35.4": {
+            "moves": 36,
+            "max_move_mm": 6.5098,
+            "xy_bounds_mm": [
+              115.64,
+              109.049,
+              117.173,
+              135.64
+            ]
+          },
+          "36.6": {
+            "moves": 20,
+            "max_move_mm": 5.88,
+            "xy_bounds_mm": [
+              122.881,
+              142.639,
+              152.459,
+              143.906
+            ]
+          },
+          "36.8": {
+            "moves": 9,
+            "max_move_mm": 4.386,
+            "xy_bounds_mm": [
+              155.077,
+              142.675,
+              159.463,
+              143.747
+            ]
+          },
+          "39.4": {
+            "moves": 50,
+            "max_move_mm": 5.5188,
+            "xy_bounds_mm": [
+              80.939,
+              106.134,
+              101.635,
+              110.336
+            ]
+          },
+          "59.6": {
+            "moves": 21,
+            "max_move_mm": 6.4191,
+            "xy_bounds_mm": [
+              122.881,
+              142.639,
+              152.299,
+              143.903
+            ]
+          },
+          "60.6": {
+            "moves": 7,
+            "max_move_mm": 4.267,
+            "xy_bounds_mm": [
+              135.617,
+              142.675,
+              139.884,
+              143.747
+            ]
+          }
+        }
+      },
+      "gcode_sha256": "425afa606513d656342c798425e6a73aa1038399a6bc498d6458e887b3ae579d",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": []
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/parts_print/X-Carriage_print.step: printing fdm: 29769 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.8, p05 2, median 5 mm; support ~1034.65 mm3",
+      "stl_sha256": "d69c5915c1ed6178bcbdda8fa2a1dd0ecbc9a42b199c14aabc2b6c117afc486b"
+    },
+    "XCarriage_Alt": {
+      "filament_g": 32.01,
+      "time_s": 14820,
+      "layers": 322,
+      "extruding_xy_moves": {
+        "Overhang wall": 0,
+        "Bridge": 160,
+        "Skirt": 28,
+        "Inner wall": 71090,
+        "Outer wall": 21853,
+        "Bottom surface": 261,
+        "Internal solid infill": 6626,
+        "Sparse infill": 32187,
+        "Internal Bridge": 591,
+        "Top surface": 550
+      },
+      "features_by_layer_z_mm": {
+        "Bridge": {
+          "10.4": {
+            "moves": 46,
+            "max_move_mm": 4.221,
+            "xy_bounds_mm": [
+              82.17,
+              106.61,
+              101.391,
+              110.538
+            ]
+          },
+          "15.0": {
+            "moves": 2,
+            "max_move_mm": 4.4,
+            "xy_bounds_mm": [
+              116.604,
+              110.605,
+              116.612,
+              135.005
+            ]
+          },
+          "18.2": {
+            "moves": 7,
+            "max_move_mm": 4.654,
+            "xy_bounds_mm": [
+              159.278,
+              143.39,
+              163.932,
+              144.461
+            ]
+          },
+          "24.8": {
+            "moves": 7,
+            "max_move_mm": 4.839,
+            "xy_bounds_mm": [
+              148.145,
+              143.391,
+              152.984,
+              144.463
+            ]
+          },
+          "28.6": {
+            "moves": 7,
+            "max_move_mm": 2.636,
+            "xy_bounds_mm": [
+              155.983,
+              143.39,
+              158.619,
+              144.461
+            ]
+          },
+          "31.6": {
+            "moves": 7,
+            "max_move_mm": 4.098,
+            "xy_bounds_mm": [
+              159.851,
+              143.39,
+              163.949,
+              144.461
+            ]
+          },
+          "35.0": {
+            "moves": 2,
+            "max_move_mm": 4.4,
+            "xy_bounds_mm": [
+              116.607,
+              110.605,
+              116.61,
+              135.005
+            ]
+          },
+          "38.0": {
+            "moves": 14,
+            "max_move_mm": 3.397,
+            "xy_bounds_mm": [
+              124.867,
+              143.39,
+              151.973,
+              144.461
+            ]
+          },
+          "40.4": {
+            "moves": 46,
+            "max_move_mm": 4.221,
+            "xy_bounds_mm": [
+              82.17,
+              106.61,
+              101.391,
+              110.538
+            ]
+          },
+          "61.0": {
+            "moves": 14,
+            "max_move_mm": 4.413,
+            "xy_bounds_mm": [
+              124.707,
+              143.39,
+              152.12,
+              144.461
+            ]
+          },
+          "62.4": {
+            "moves": 8,
+            "max_move_mm": 4.208,
+            "xy_bounds_mm": [
+              136.396,
+              143.39,
+              140.604,
+              144.461
+            ]
+          }
+        }
+      },
+      "gcode_sha256": "f6766cd5ac98aa348394a90b09bced2401e4234016116daea49ebdbddbfff06c",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": []
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/XCarriage_Alt_print.step: printing fdm: 32450.5 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.95, p05 1.77, median 5 mm; support ~0 mm3",
+      "stl_sha256": "d4929bce1c4ae1d32d65522f45373240c259160bf6a02b9cafa99358e81785d3"
+    },
+    "Keeper": {
+      "filament_g": 1.54,
+      "time_s": 765,
+      "layers": 49,
+      "extruding_xy_moves": {
+        "Overhang wall": 0,
+        "Bridge": 0,
+        "Skirt": 35,
+        "Inner wall": 8297,
+        "Outer wall": 2837,
+        "Bottom surface": 93,
+        "Internal solid infill": 1333,
+        "Sparse infill": 2034,
+        "Internal Bridge": 245,
+        "Top surface": 87
+      },
+      "features_by_layer_z_mm": {},
+      "gcode_sha256": "60b6414eeb8645222fcb84dd8998fd74006f67f79475ba15bd1e799048b78961",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": []
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/Keeper_print.step: printing fdm: 1528.76 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.9, p05 3.9713, median 6 mm; support ~0 mm3",
+      "stl_sha256": "23a0007fdfc76cd1163627c245387dc40b028d83f9da2adb62b189308435657c"
+    },
+    "Cartridge": {
+      "filament_g": 6.15,
+      "time_s": 2830,
+      "layers": 62,
+      "extruding_xy_moves": {
+        "Overhang wall": 0,
+        "Bridge": 151,
+        "Skirt": 40,
+        "Inner wall": 41118,
+        "Outer wall": 15378,
+        "Bottom surface": 390,
+        "Internal solid infill": 2634,
+        "Sparse infill": 7070,
+        "Internal Bridge": 272,
+        "Top surface": 144
+      },
+      "features_by_layer_z_mm": {
+        "Bridge": {
+          "4.4": {
+            "moves": 151,
+            "max_move_mm": 7.104,
+            "xy_bounds_mm": [
+              116.609,
+              115.823,
+              135.177,
+              136.366
+            ]
+          }
+        }
+      },
+      "gcode_sha256": "a3420d1ef7a98f4a4d6f2e18633d1d6a42791b0a66372af60a6ac83b615c7c77",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": [
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 13.2 mm2 ceiling, 4.1 mm span - bridges, no support needed",
+            "area": 13.202543126711099,
+            "location": [
+              28.278325736146776,
+              16.30923099315242,
+              4.200000000000004
+            ]
+          },
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 13.2 mm2 ceiling, 4.1 mm span - bridges, no support needed",
+            "area": 13.202543126711099,
+            "location": [
+              28.27832573614489,
+              29.729230993153152,
+              4.200000000000002
+            ]
+          },
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 13.2 mm2 ceiling, 4.1 mm span - bridges, no support needed",
+            "area": 13.202543126711099,
+            "location": [
+              16.64832573614575,
+              23.01923099315046,
+              4.200000000000003
+            ]
+          }
+        ]
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/Cartridge_print.step: printing fdm: 6875.33 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.9, p05 2.55, median 6.4 mm; support ~164.43 mm3",
+      "stl_sha256": "82cf7b31f1b98c7511b7810a34965b9ea65246a29b8e4aa5440717b322572557"
+    },
+    "BearingCase": {
+      "filament_g": 9.33,
+      "time_s": 4522,
+      "layers": 86,
+      "extruding_xy_moves": {
+        "Overhang wall": 0,
+        "Bridge": 0,
+        "Skirt": 38,
+        "Inner wall": 86262,
+        "Outer wall": 37350,
+        "Bottom surface": 266,
+        "Internal solid infill": 5356,
+        "Sparse infill": 6092,
+        "Internal Bridge": 402,
+        "Top surface": 295
+      },
+      "features_by_layer_z_mm": {},
+      "gcode_sha256": "f37fd3e99e1bdf85d13c5892ef63541b5a76d794f2018599ce39a2168edbb6c6",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": []
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/BearingCase_print.step: printing fdm: 8463.31 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.57, p05 2.07, median 3 mm; support ~0 mm3",
+      "stl_sha256": "2044b5927342e82ef8018a1803575c9a6be8f7da6f82a975336fbfa21bcb010f"
+    },
+    "Retainer": {
+      "filament_g": 2.18,
+      "time_s": 1021,
+      "layers": 15,
+      "extruding_xy_moves": {
+        "Overhang wall": 0,
+        "Bridge": 0,
+        "Skirt": 46,
+        "Inner wall": 20301,
+        "Outer wall": 6773,
+        "Bottom surface": 373,
+        "Internal solid infill": 3171,
+        "Sparse infill": 1576,
+        "Internal Bridge": 168,
+        "Top surface": 189
+      },
+      "features_by_layer_z_mm": {},
+      "gcode_sha256": "8e55b6aafacc8364ebc64e3d5039fbce3f14e25c3d2147804d56960114ab796c",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": []
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/Retainer_print.step: printing fdm: 1902.94 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 2.5, p05 3, median 3 mm; support ~0 mm3",
+      "stl_sha256": "a2a3c5ea207d873a682b4b9bc780b3f155334d525d9f938db7c8a11de5712886"
+    },
+    "SpindleGear": {
+      "filament_g": 8.46,
+      "time_s": 4132,
+      "layers": 189,
+      "extruding_xy_moves": {
+        "Overhang wall": 0,
+        "Bridge": 0,
+        "Skirt": 61,
+        "Inner wall": 55518,
+        "Outer wall": 23867,
+        "Bottom surface": 276,
+        "Internal solid infill": 4066,
+        "Sparse infill": 2970,
+        "Internal Bridge": 283,
+        "Top surface": 216
+      },
+      "features_by_layer_z_mm": {},
+      "gcode_sha256": "9692d4af5b24fd751f9ae79b9113fa36cbadcf19bd83dca7c0819a08c4dcb041",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": []
+      },
+      "cad": "FAILED Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/SpindleGear_print.step: 30 error(s); printing fdm: 7426.76 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.6011, p05 1.6022, median 2.9022 mm; support ~0 mm3; failed: printing.wall_unsupported x30",
+      "stl_sha256": "8a1ea3b0e1fd4e5c133fc7209f3780af5ce593235e4ba6e7c3c7e28cc5b0126f"
+    },
+    "Pinion": {
+      "filament_g": 3.65,
+      "time_s": 1681,
+      "layers": 57,
+      "extruding_xy_moves": {
+        "Overhang wall": 14,
+        "Bridge": 0,
+        "Skirt": 61,
+        "Inner wall": 27432,
+        "Outer wall": 12543,
+        "Bottom surface": 244,
+        "Internal solid infill": 1580,
+        "Sparse infill": 3109,
+        "Internal Bridge": 299,
+        "Top surface": 90
+      },
+      "features_by_layer_z_mm": {
+        "Overhang wall": {
+          "10.0": {
+            "moves": 14,
+            "max_move_mm": 1.0675,
+            "xy_bounds_mm": [
+              117.627,
+              127.771,
+              123.198,
+              132.804
+            ]
+          }
+        }
+      },
+      "gcode_sha256": "ccf92ec8c0ad57ac9db918f425b141e682cab1b9c56f170788822809f6241779",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": [
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+            "area": 3.895678554119693,
+            "location": [
+              12.905228874478038,
+              22.614212092207953,
+              9.750000100000001
+            ]
+          },
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+            "area": 3.8956785541227275,
+            "location": [
+              9.846290701897704,
+              19.95989537102887,
+              9.750000100000001
+            ]
+          }
+        ]
+      },
+      "cad": "FAILED Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/Pinion_print.step: 30 error(s); printing fdm: 3865.98 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.6011, p05 1.5527, median 4.8 mm; support ~25.68 mm3; failed: printing.wall_unsupported x30",
+      "stl_sha256": "39c8455d55f40b2c0c8f38c036c5c7fc216a62a12a1e6cecf9eb0bf0cbca5b7d"
+    },
+    "HexClamp": {
+      "filament_g": 3.06,
+      "time_s": 1376,
+      "layers": 73,
+      "extruding_xy_moves": {
+        "Overhang wall": 14,
+        "Bridge": 0,
+        "Skirt": 43,
+        "Inner wall": 20182,
+        "Outer wall": 11759
+      },
+      "features_by_layer_z_mm": {
+        "Overhang wall": {
+          "5.8": {
+            "moves": 14,
+            "max_move_mm": 1.2674,
+            "xy_bounds_mm": [
+              114.58,
+              131.824,
+              120.282,
+              137.008
+            ]
+          }
+        }
+      },
+      "gcode_sha256": "e5b21d628d52ff7b0c1e53288f1988f2e2b2e31a29ddf6274c7b021b8113cfe7",
+      "augura": {
+        "error": 0,
+        "warning": 0,
+        "findings": [
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+            "area": 3.8956785541183208,
+            "location": [
+              9.414015276471755,
+              25.909735025342776,
+              5.650000000000006
+            ]
+          },
+          {
+            "kind": "bridge",
+            "severity": "info",
+            "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+            "area": 3.895678554124087,
+            "location": [
+              6.355077103891418,
+              23.25541830416369,
+              5.650000000000006
+            ]
+          }
+        ]
+      },
+      "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/HexClamp_print.step: printing fdm: 2543.19 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.2, p05 1.62, median 2.72 mm; support ~25.78 mm3",
+      "stl_sha256": "bf19c5a8cf9c8b1ace3a8e910930a54fad46c1fae177b6f2b9e88f529e2c148d"
+    }
+  }
+}

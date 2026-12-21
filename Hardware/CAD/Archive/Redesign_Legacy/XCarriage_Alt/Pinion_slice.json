@@ -1,0 +1,62 @@
+{
+  "filament_g": 3.65,
+  "time_s": 1681,
+  "layers": 57,
+  "extruding_xy_moves": {
+    "Overhang wall": 14,
+    "Bridge": 0,
+    "Skirt": 61,
+    "Inner wall": 27432,
+    "Outer wall": 12543,
+    "Bottom surface": 244,
+    "Internal solid infill": 1580,
+    "Sparse infill": 3109,
+    "Internal Bridge": 299,
+    "Top surface": 90
+  },
+  "features_by_layer_z_mm": {
+    "Overhang wall": {
+      "10.0": {
+        "moves": 14,
+        "max_move_mm": 1.0675,
+        "xy_bounds_mm": [
+          117.627,
+          127.771,
+          123.198,
+          132.804
+        ]
+      }
+    }
+  },
+  "gcode_sha256": "ccf92ec8c0ad57ac9db918f425b141e682cab1b9c56f170788822809f6241779",
+  "augura": {
+    "error": 0,
+    "warning": 0,
+    "findings": [
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+        "area": 3.895678554119693,
+        "location": [
+          12.905228874478038,
+          22.614212092207953,
+          9.750000100000001
+        ]
+      },
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+        "area": 3.8956785541227275,
+        "location": [
+          9.846290701897704,
+          19.95989537102887,
+          9.750000100000001
+        ]
+      }
+    ]
+  },
+  "cad": "FAILED Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/Pinion_print.step: 30 error(s); printing fdm: 3865.98 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 0.6011, p05 1.5527, median 4.8 mm; support ~25.68 mm3; failed: printing.wall_unsupported x30",
+  "stl_sha256": "39c8455d55f40b2c0c8f38c036c5c7fc216a62a12a1e6cecf9eb0bf0cbca5b7d"
+}

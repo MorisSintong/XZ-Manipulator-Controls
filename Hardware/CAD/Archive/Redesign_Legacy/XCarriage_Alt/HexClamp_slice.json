@@ -1,0 +1,57 @@
+{
+  "filament_g": 3.06,
+  "time_s": 1376,
+  "layers": 73,
+  "extruding_xy_moves": {
+    "Overhang wall": 14,
+    "Bridge": 0,
+    "Skirt": 43,
+    "Inner wall": 20182,
+    "Outer wall": 11759
+  },
+  "features_by_layer_z_mm": {
+    "Overhang wall": {
+      "5.8": {
+        "moves": 14,
+        "max_move_mm": 1.2674,
+        "xy_bounds_mm": [
+          114.58,
+          131.824,
+          120.282,
+          137.008
+        ]
+      }
+    }
+  },
+  "gcode_sha256": "e5b21d628d52ff7b0c1e53288f1988f2e2b2e31a29ddf6274c7b021b8113cfe7",
+  "augura": {
+    "error": 0,
+    "warning": 0,
+    "findings": [
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+        "area": 3.8956785541183208,
+        "location": [
+          9.414015276471755,
+          25.909735025342776,
+          5.650000000000006
+        ]
+      },
+      {
+        "kind": "bridge",
+        "severity": "info",
+        "message": "Flat 3.9 mm2 ceiling, 2.9 mm span - bridges, no support needed",
+        "area": 3.895678554124087,
+        "location": [
+          6.355077103891418,
+          23.25541830416369,
+          5.650000000000006
+        ]
+      }
+    ]
+  },
+  "cad": "OK Hardware/CAD/Archive/Redesign_Legacy/XCarriage_Alt/parts_print/HexClamp_print.step: printing fdm: 2543.19 mm3, 1 body(ies); overhangs under 45 deg 0 mm2; walls min 1.2, p05 1.62, median 2.72 mm; support ~25.78 mm3",
+  "stl_sha256": "bf19c5a8cf9c8b1ace3a8e910930a54fad46c1fae177b6f2b9e88f529e2c148d"
+}

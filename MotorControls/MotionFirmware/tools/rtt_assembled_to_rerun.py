@@ -10,7 +10,7 @@
 
 Features:
 - Real Siemens NX CAD 3D Digital Twin (/gantry3d): loads color-preserving kinematic GLBs built
-  from Hardware/CAD/FullAsm.stpx (static 40x40 Z column + rail + top bearing + Z stepper/AS5600,
+  from Hardware/CAD/Archive/Baseline/FullAsm.stpx (static 40x40 Z column + rail + top bearing + Z stepper/AS5600,
   spinning T8x8 leadscrew + flexible coupler, gliding Z carriage + cantilevered X boom + X motor,
   sliding X-Carriage saddle + R NEMA-11 stepper, and counter-rotating meshing 20T gold spur gears
   + yawing hexagonal gripper with index marker), plus soft-limit workspace wireframe, live amber
@@ -323,7 +323,7 @@ def log_static_cad_scene(cad_glb_dir: Path, cal: dict) -> None:
 
 
 def log_static_procedural_gantry(cal: dict) -> tuple[float, float]:
-    """Fallback lightweight box gantry if Hardware/CAD/glb/*.glb has not been built."""
+    """Fallback lightweight box gantry if Hardware/CAD/Archive/glb/*.glb has not been built."""
     rr.log("/gantry3d", rr.ViewCoordinates.RIGHT_HAND_Z_UP, static=True)
     x_tr = max(cal["X"]["travel_mm"], 80.0) * 1e-3
     z_tr = max(cal["Z"]["travel_mm"], 80.0) * 1e-3
@@ -666,7 +666,7 @@ def main() -> int:
         default=Path("docs/testing/records/rtt_assembled_full_diagnostics_20261210"),
     )
     ap.add_argument("--out", type=Path, default=None)
-    ap.add_argument("--cad-glb-dir", type=Path, default=Path("Hardware/CAD/glb"))
+    ap.add_argument("--cad-glb-dir", type=Path, default=Path("Hardware/CAD/Archive/glb"))
     args = ap.parse_args()
     out_rrd = args.out or (
         args.record_dir / "rtt_assembled_full_diagnostics_20261210.rrd"
