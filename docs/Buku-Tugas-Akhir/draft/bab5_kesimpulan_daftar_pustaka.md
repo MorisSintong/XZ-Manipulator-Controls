@@ -30,27 +30,25 @@ Saran berikut disusun menurut urutan prioritas berdasarkan temuan pada Bab IV.
 
 # DAFTAR PUSTAKA {.unnumbered}
 
-<!-- Penomoran [1]-[6] mengikuti Bab I ([6] = YOLO26). [7], [9], [11] diperbaiki; [24]-[34] ditambahkan. Tahun terbit/edisi standar [25]-[34] perlu dikonfirmasi terhadap edisi yang benar-benar dirujuk sebelum pencetakan. -->
-
 [1] M. R. Islam *et al.*, "Deep learning and computer vision techniques for enhanced quality control in manufacturing processes," *IEEE Access*, vol. 12, pp. 121449–121479, 2024, doi: 10.1109/ACCESS.2024.3453664.
 
 [2] J. A. B. Susa, E. Mariquina, M. L. Tria, C. M. Adolfo, and J. C. Castro, "Cap-Eye-citor: A machine vision inference approach of capacitor detection for PCB automatic optical inspection," in *Proc. 2020 IEEE 7th Int. Conf. Eng. Technol. Appl. Sci. (ICETAS)*, Kuala Lumpur, Malaysia, Dec. 2020, pp. 1–5, doi: 10.1109/ICETAS51660.2020.9484182.
 
 [3] Z. Ren, F. Fang, N. Yan, and Y. Wu, "State of the art in defect detection based on machine vision," *Int. J. Precis. Eng. Manuf.-Green Technol.*, vol. 9, no. 2, pp. 661–691, Mar. 2022, doi: 10.1007/s40684-021-00343-6.
 
-[4] N. Hütten, M. Alves Gomes, F. Hölken, K. Andricevic, R. Meyes, and T. Meisen, "Deep learning for automated visual inspection in manufacturing and maintenance: A survey of open-access papers," *Appl. Syst. Innov.*, vol. 7, no. 1, p. 11, Jan. 2024, doi: 10.3390/asi7010011.
+[4] N. Hütten, M. Alves Gomes, F. Hölken, K. Andricevic, R. Meyes, and T. Meisen, "Deep learning for automated visual inspection in manufacturing and maintenance: A survey of open-access papers," *Appl. Syst. Innov.*, vol. 7, no. 1, Art. no. 11, Jan. 2024, doi: 10.3390/asi7010011.
 
-[5] M. Mazzetto, M. Teixeira, É. O. Rodrigues, and D. Casanova, "Deep learning models for visual inspection on automotive assembling line," *Int. J. Adv. Eng. Res. Sci.*, vol. 7, no. 3, pp. 473–494, 2020, doi: 10.22161/ijaers.74.56.
+[5] M. Mazzetto, M. Teixeira, É. O. Rodrigues, and D. Casanova, "Deep learning models for visual inspection on automotive assembling line," *Int. J. Adv. Eng. Res. Sci.*, vol. 7, no. 4, pp. 473–494, Apr. 2020, doi: 10.22161/ijaers.74.56.
 
-[6] G. Jocher, J. Qiu, M. Liu, S. Lyu, F. C. Akyon, and M. E. Kalfaoglu, "Ultralytics YOLO26: Unified real-time end-to-end vision models," arXiv:2606.03748, Jun. 2, 2026, doi: 10.48550/arXiv.2606.03748.
+[6] G. Jocher, J. Qiu, M. Liu, S. Lyu, F. C. Akyon, and M. E. Kalfaoglu, "Ultralytics YOLO26: Unified real-time end-to-end vision models," arXiv:2606.03748, Jun. 2026, doi: 10.48550/arXiv.2606.03748.
 
-[7] M. Hussain, "YOLO-v1 to YOLO-v8, the rise of YOLO and its complementary nature toward digital manufacturing and industrial defect detection," *Machines*, vol. 11, no. 7, p. 677, Jun. 2023, doi: 10.3390/machines11070677.
+[7] M. Hussain, "YOLO-v1 to YOLO-v8, the rise of YOLO and its complementary nature toward digital manufacturing and industrial defect detection," *Machines*, vol. 11, no. 7, Art. no. 677, Jun. 2023, doi: 10.3390/machines11070677.
 
-[8] H. N. Dera, E. Kapuya, P. Mlambo, K. Chihota, E. Chiweshe, and I. Chipuri, "Design and development of a Cartesian robot for PCB drilling: A systematic mechatronic approach," in *Proc. EAI Int. Conf. Res., Innov. Develop. Africa*, Victoria Falls, Zimbabwe, 2018, doi: 10.4108/eai.20-6-2017.2270836.
+[8] H. N. Dera, E. Kapuya, P. Mlambo, K. Chihota, E. Chiweshe, and I. Chipuri, "Design and development of a Cartesian robot for PCB drilling: A systematic mechatronic approach," in *Proc. EAI Int. Conf. Res., Innov. Develop. Africa (ACRID)*, Victoria Falls, Zimbabwe, Jun. 2017, pub. 2018, doi: 10.4108/eai.20-6-2017.2270836.
 
 [9] STMicroelectronics, "STM32H723VE STM32H723VG STM32H723ZE STM32H723ZG: Arm® Cortex®-M7 32-bit 550 MHz MCU, up to 1 MB flash, 564 KB RAM, Ethernet, USB, 3x FDCAN, graphics, 2x 16-bit ADCs," Datasheet DS13313, Rev. 5, May 2025. [Online]. Available: https://www.st.com/resource/en/datasheet/stm32h723ve.pdf
 
-[10] OMRON, "CP2E programmable controller datasheet." [Online]. Available: https://files.omron.eu/downloads/latest/datasheet/en/p145_cp2e_datasheet_en.pdf
+[10] OMRON Corporation, "CP2E CPU Unit Data Sheet," Cat. No. P145-E1-07. [Online]. Available: https://files.omron.eu/downloads/latest/datasheet/en/p145_cp2e_datasheet_en.pdf
 
 [11] V. V. Yevsieiev, I. S. Nevliudov, S. S. Maksymova, M. A. O. Omarov, and O. M. Klymenko, "Conveyor belt object identification: Mathematical, algorithmic, and software support," *Appl. Math. Inf. Sci.*, vol. 17, no. 6, pp. 1073–1088, Nov. 2023, doi: 10.18576/amis/170615.
 
@@ -58,44 +56,100 @@ Saran berikut disusun menurut urutan prioritas berdasarkan temuan pada Bab IV.
 
 [13] A. A. Muntashir, M. A. Rizky, and M. S. Nugroho, "Kendali motor stepper pada fast shot & slow shot valve die casting machine menggunakan PLC Omron," *J. Integrasi*, vol. 15, no. 2, pp. 163–170, Oct. 2023, doi: 10.30871/ji.v15i2.6506.
 
-[14] ams OSRAM, "AS5600: 12-bit programmable contactless potentiometer," Datasheet DS000365. [Online]. Available: https://look.ams-osram.com/m/7059eac7531a86fd/original/AS5600-DS000365.pdf
+[14] ams OSRAM / Infineon Technologies, "AS5600: 12-bit programmable contactless potentiometer," Datasheet DS000365, Rev. v1-06, Jun. 2018. [Online]. Available: https://www.infineon.com/part/AS5600
 
-[15] Z. Peng and C. Bi, "A position sensorless closed-loop control mode of a three-phase hybrid stepper motor," *Energies*, vol. 15, no. 3, p. 804, Jan. 2022, doi: 10.3390/en15030804.
+[15] Z. Peng and C. Bi, "A position sensorless closed-loop control mode of a three-phase hybrid stepper motor," *Energies*, vol. 15, no. 3, Art. no. 804, Jan. 2022, doi: 10.3390/en15030804.
 
-[16] Analog Devices, "TMC2240: 36 V 2 A RMS+ smart integrated stepper driver with S/D and SPI," Datasheet. [Online]. Available: https://www.analog.com/media/en/technical-documentation/data-sheets/tmc2240_datasheet.pdf
+[16] Analog Devices, "TMC2240: 36 V 2 A RMS+ smart integrated stepper driver with S/D and SPI," Datasheet 19-101548, Rev. 2, Nov. 2023. [Online]. Available: https://www.analog.com/media/en/technical-documentation/data-sheets/tmc2240_datasheet.pdf
 
 [17] M. Duan, D. Yoon, and C. E. Okwudire, "A limited-preview filtered B-spline approach to tracking control – With application to vibration-induced error compensation of a 3D printer," *Mechatronics*, vol. 56, pp. 287–296, Dec. 2018, doi: 10.1016/j.mechatronics.2017.09.002.
 
-[18] M. Erick, S. Fiestas, R. Sixto, and G. Prado, "Modeling and simulation of kinematics and trajectory planning of a Farmbot Cartesian robot," in *Proc. 2018 IEEE XXV Int. Conf. Electron., Elect. Eng. Comput. (INTERCON)*, Lima, Peru, Aug. 2018, pp. 1–4, doi: 10.1109/INTERCON.2018.8526399.
+[18] E. M. Fiestas Sorogastúa and R. S. Prado Gardini, "Modeling and simulation of kinematics and trajectory planning of a Farmbot Cartesian robot," in *Proc. 2018 IEEE XXV Int. Conf. Electron., Elect. Eng. Comput. (INTERCON)*, Lima, Peru, Aug. 2018, pp. 1–4, doi: 10.1109/INTERCON.2018.8526399.
 
-[19] M. Marconi, G. Palmieri, M. Callegari, and M. Germani, "Feasibility study and design of an automatic system for electronic components disassembly," *J. Manuf. Sci. Eng.*, vol. 141, no. 2, p. 021011, Feb. 2019, doi: 10.1115/1.4042006.
+[19] M. Marconi, G. Palmieri, M. Callegari, and M. Germani, "Feasibility study and design of an automatic system for electronic components disassembly," *J. Manuf. Sci. Eng.*, vol. 141, no. 2, Art. no. 021011, Feb. 2019, doi: 10.1115/1.4042006.
 
 [20] F. Gabriel, M. Fahning, J. Meiners, F. Dietrich, and K. Dröder, "Modeling of vacuum grippers for the design of energy efficient vacuum-based handling processes," *Prod. Eng.*, vol. 14, no. 5–6, pp. 545–554, Dec. 2020, doi: 10.1007/s11740-020-00990-9.
 
-[21] P. Jiang, J. Oaki, Y. Ishihara, and J. Ooga, "Multiple-object grasping using a multiple-suction-cup vacuum gripper in cluttered scenes," *Robotics*, vol. 13, no. 6, p. 85, May 2024, doi: 10.3390/robotics13060085.
+[21] P. Jiang, J. Oaki, Y. Ishihara, and J. Ooga, "Multiple-object grasping using a multiple-suction-cup vacuum gripper in cluttered scenes," *Robotics*, vol. 13, no. 6, Art. no. 85, May 2024, doi: 10.3390/robotics13060085.
 
-[22] G. Fontana, N. Iacono, S. P. Negri, and G. Papadia, "Design of a multi-mode hybrid micro-gripper for surface mount technology component assembly," *Micromachines*, vol. 14, no. 7, p. 1464, Jul. 2023, doi: 10.3390/mi14071464.
+[22] G. Fontana, N. Iacono, S. P. Negri, and G. Papadia, "Design of a multi-mode hybrid micro-gripper for surface mount technology component assembly," *Micromachines*, vol. 14, no. 7, Art. no. 1464, Jul. 2023, doi: 10.3390/mi14071464.
 
-[23] C. Zhao and Z. Hua, "Design of motor speed control system based on STM32 microcontroller," in *Proc. 2022 Int. Conf. Comput., Big-Data Eng. (ICCBE)*, Yunlin, Taiwan, May 2022, pp. 274–276, doi: 10.1109/ICCBE56101.2022.9888225.
+[23] C. Zhao and Z. Hua, "Design of motor speed control system based on STM32 microcontroller," in *Proc. 2022 Int. Conf. Comput., Big-Data and Eng. (ICCBE)*, Yunlin, Taiwan, May 2022, pp. 274–276, doi: 10.1109/ICCBE56101.2022.9888225.
 
 [24] T.-T.-H. Vu, D.-L. Pham, and T.-W. Chang, "A YOLO-based real-time packaging defect detection system," *Procedia Comput. Sci.*, vol. 217, pp. 886–894, 2023, doi: 10.1016/j.procs.2022.12.285.
 
-[25] *Metric ISO Trapezoidal Screw Threads*, DIN 103 (series), Deutsches Institut für Normung, Berlin, Germany.
+[25] *ISO Metric Trapezoidal Screw Thread — Parts 1–4*, DIN 103-1:1977–DIN 103-4:1977, Deutsches Institut für Normung, Berlin, Germany, Apr. 1977.
 
-[26] *ISO Metric Trapezoidal Screw Threads — Basic and Design Profiles*, ISO 2901:2016, International Organization for Standardization, Geneva, Switzerland, 2016.
+[26] *ISO Metric Trapezoidal Screw Threads — Basic and Design Profiles*, ISO 2901:2016, 3rd ed., International Organization for Standardization, Geneva, Switzerland, Sep. 2016.
 
-[27] *ISO Metric Trapezoidal Screw Threads — General Plan*, ISO 2902:2016, International Organization for Standardization, Geneva, Switzerland, 2016.
+[27] *ISO Metric Trapezoidal Screw Threads — General Plan*, ISO 2902:2016, 2nd ed., International Organization for Standardization, Geneva, Switzerland, Sep. 2016.
 
-[28] *ISO Metric Trapezoidal Screw Threads — Tolerances*, ISO 2903, International Organization for Standardization, Geneva, Switzerland.
+[28] *ISO Metric Trapezoidal Screw Threads — Tolerances*, ISO 2903:2016, 3rd ed., International Organization for Standardization, Geneva, Switzerland, Sep. 2016.
 
-[29] *ISO Metric Trapezoidal Screw Threads — Basic Dimensions*, ISO 2904:2020, International Organization for Standardization, Geneva, Switzerland, 2020.
+[29] *ISO Metric Trapezoidal Screw Threads — Basic Dimensions*, ISO 2904:2020, 2nd ed., International Organization for Standardization, Geneva, Switzerland, Jan. 2020.
 
-[30] *Synchronous Belt Drives — Belts — Part 1: Pitch Codes MXL, XL, L, H, XH and XXH — Metric and Inch Dimensions*, ISO 5296-1:1989, International Organization for Standardization, Geneva, Switzerland, 1989.
+[30] *Synchronous Belt Drives — Metric Pitch, Curvilinear Profile Systems G, H, R and S, Belts and Pulleys*, ISO 13050:2022, International Organization for Standardization, Geneva, Switzerland, 2022.
 
-[31] *Manipulating Industrial Robots — Performance Criteria and Related Test Methods*, ISO 9283:1998, International Organization for Standardization, Geneva, Switzerland, 1998.
+[31] *Manipulating Industrial Robots — Performance Criteria and Related Test Methods*, ISO 9283:1998, International Organization for Standardization, Geneva, Switzerland, Apr. 1998.
 
-[32] *Robots and Robotic Devices — Safety Requirements for Industrial Robots — Part 1: Robots*, ISO 10218-1, International Organization for Standardization, Geneva, Switzerland.
+[32] *Robotics — Safety Requirements — Part 1: Industrial Robots*, ISO 10218-1:2025, 3rd ed., International Organization for Standardization, Geneva, Switzerland, Feb. 2025.
 
-[33] *Motion/Position Control Motors, Controls, and Feedback Devices*, NEMA ICS 16, National Electrical Manufacturers Association, Rosslyn, VA, USA.
+[33] *Industrial Control and Systems: Motion/Position Control Motors, Controls, and Feedback Devices*, NEMA ICS 16-2001, National Electrical Manufacturers Association, Rosslyn, VA, USA, 2001.
 
-[34] *Acceptability of Electronic Assemblies*, IPC-A-610, IPC, Bannockburn, IL, USA.
+[34] *Acceptability of Electronic Assemblies*, IPC-A-610J (Rev. J), IPC, Bannockburn, IL, USA, Mar. 2024, Sec. 7.1.1 and Sec. 8.2.
+
+[35] STMicroelectronics, *RM0468: STM32H723/733, STM32H725/735 and STM32H730 Value Line Advanced Arm®-Based 32-Bit MCUs — Reference Manual*, Rev. 3, Dec. 2021. [Online]. Available: https://www.st.com/resource/en/reference_manual/rm0468-stm32h723733-stm32h725735-and-stm32h730-value-line-advanced-armbased-32bit-mcus-stmicroelectronics.pdf
+
+[36] BIGTREETECH, *BIGTREETECH Octopus Pro V1.1 Hardware Schematics, Pinout, and User Manual*, GitHub Repository. [Online]. Available: https://github.com/bigtreetech/BIGTREETECH-OCTOPUS-Pro
+
+[37] R. Hartley and A. Zisserman, *Multiple View Geometry in Computer Vision*, 2nd ed. Cambridge, U.K.: Cambridge Univ. Press, 2004, ISBN 978-0-521-54051-3, doi: 10.1017/CBO9780511811685.
+
+[38] I. T. Jolliffe and J. Cadima, "Principal component analysis: A review and recent developments," *Philos. Trans. R. Soc. A*, vol. 374, no. 2065, Art. no. 20150202, Apr. 2016, doi: 10.1098/rsta.2015.0202.
+
+[39] Hangzhou Hikrobot Co., Ltd., *MV-CE050-30UC: 5.0 MP 1/2.5" CMOS USB3.0 Area Scan Camera — Product Specification Datasheet*. [Online]. Available: https://www.maxxvision.com/downloads/Cameras/USB30/Hikrobot/Hikrobot_MV-CE050-30UC.pdf
+
+[40] SEGGER Microcontroller GmbH, *UM08001: J-Link / J-Trace User Guide* (Chapter: Real-Time Transfer — RTT). [Online]. Available: https://www.segger.com/downloads/jlink/UM08001
+
+[41] Modbus Organization, *MODBUS Messaging on TCP/IP Implementation Guide V1.0b*, Hopkinton, MA, USA: Modbus-IDA, Oct. 2006. [Online]. Available: https://www.modbus.org/file/secure/messagingimplementationguide.pdf
+
+[42] A. A. R. M. Abu Ebayyeh and A. Mousavi, "A review and analysis of automatic optical inspection and quality monitoring methods in electronics industry," *IEEE Access*, vol. 8, pp. 183192–183271, 2020, doi: 10.1109/ACCESS.2020.3029127.
+
+[43] J. He, L. Jiang, S. Zhang, R. Li, C. Xu, X. Liu, and Y. Shen, "Fast plug-in capacitors polarity detection with morphology and SVM fusion method in automatic optical inspection system," *Signal, Image Video Process.*, vol. 17, no. 5, pp. 2555–2563, Jul. 2023, doi: 10.1007/s11760-022-02472-0.
+
+[44] J. Fang, K. Xiong, C. Zhang, L. Shang, and G. Gao, "A hybrid optical detection algorithm for plug-in capacitor," in *Proc. Int. Conf. Frontiers Electron., Inf. Comput. Technol. (ICFEICT)*, Yangzhou, China, May 2021, pp. 1–4, doi: 10.1145/3474198.3478251.
+
+[45] C. Guo, X.-L. Lv, Y. Zhang, and M.-L. Zhang, "Improved YOLOv4-tiny network for real-time electronic component detection," *Sci. Rep.*, vol. 11, no. 1, Art. no. 22744, Nov. 2021, doi: 10.1038/s41598-021-02225-y.
+
+[46] J. Redmon, S. Divvala, R. Girshick, and A. Farhadi, "You only look once: Unified, real-time object detection," in *Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)*, Las Vegas, NV, USA, Jun. 2016, pp. 779–788, doi: 10.1109/CVPR.2016.91.
+
+[47] A. Wang, H. Chen, L. Liu, K. Chen, Z. Lin, J. Han, and G. Ding, "YOLOv10: Real-time end-to-end object detection," in *Adv. Neural Inf. Process. Syst. (NeurIPS)*, vol. 37, pp. 107984–108011, 2024, doi: 10.52202/079017-3429.
+
+[48] R. J. Prokop and A. P. Reeves, "A survey of moment-based techniques for unoccluded object representation and recognition," *CVGIP: Graph. Models Image Process.*, vol. 54, no. 5, pp. 438–460, Sep. 1992, doi: 10.1016/1049-9652(92)90027-U.
+
+[49] K. V. Mardia and P. E. Jupp, *Directional Statistics*. Chichester, U.K.: John Wiley & Sons, 1999, ISBN 978-0-471-95333-3, doi: 10.1002/9780470316979.
+
+[50] V. Nguyen, M. Carilli, S. B. Eryilmaz, V. Singh, M. Lin, N. Gimelshein, A. Desmaison, and E. Yang, "Accelerating PyTorch with CUDA graphs," *PyTorch Official Blog*, Oct. 26, 2021. [Online]. Available: https://pytorch.org/blog/accelerating-pytorch-with-cuda-graphs/
+
+[51] H.-C. Chuang, C.-W. Kung, L.-W. Chen, and S.-B. Jiang, "Nonlinear error correction for magnetic encoders," *IEEE Sensors J.*, vol. 23, no. 9, pp. 9129–9135, May 2023, doi: 10.1109/JSEN.2022.3214575.
+
+[52] H. X. Nguyen, T. N.-C. Tran, J. W. Park, N. V. P. Tran, and J. W. Jeon, "Improving the accuracy of battery-free multiturn absolute magnetic encoders by using a self-referencing lookup table algorithm," *IEEE Trans. Instrum. Meas.*, vol. 69, no. 8, pp. 5468–5477, Aug. 2020, doi: 10.1109/TIM.2019.2958006.
+
+[53] S. Derammelaere, F. Verbelen, and K. Stockman, "Open loop control of a stepping motor with step loss detection and stall detection using back-EMF based load angle estimation," in *Proc. IEEE/ASME Int. Conf. Adv. Intell. Mechatronics (AIM)*, Jul. 2014, pp. 788–793, doi: 10.1109/AIM.2014.6878175.
+
+[54] T. Emura and L. Wang, "A high-resolution interpolator for incremental encoders based on the quadrature PLL method," *IEEE Trans. Ind. Electron.*, vol. 47, no. 1, pp. 84–90, Feb. 2000, doi: 10.1109/41.824129.
+
+[55] P. Koopman and T. Chakravarty, "Cyclic redundancy code (CRC) polynomial selection for embedded networks," in *Proc. Int. Conf. Dependable Syst. Netw. (DSN)*, Florence, Italy, Jun.–Jul. 2004, pp. 145–154, doi: 10.1109/DSN.2004.1311885.
+
+[56] Z. M. Hughes and M. J. Pont, "Reducing the impact of task overruns in resource-constrained embedded systems in which a time-triggered software architecture is employed," *Trans. Inst. Meas. Control*, vol. 30, no. 5, pp. 427–450, Dec. 2008, doi: 10.1177/0142331207086183.
+
+[57] *Development of Mechatronic and Cyber-Physical Systems*, VDI/VDE Guideline 2206, Verein Deutscher Ingenieure (VDI), Berlin, Germany: Beuth Verlag, Nov. 2021. [Online]. Available: https://www.vdi.de/en/home/vdi-standards/details/vdivde-2206-development-of-mechatronic-and-cyber-physical-systems
+
+[58] R. G. Budynas and J. K. Nisbett, *Shigley's Mechanical Engineering Design*, 11th ed. New York, NY, USA: McGraw-Hill Education, 2020, ch. 8, sec. 8–2, ISBN 978-0-07-339821-1.
+
+[59] B. Wang, Y. Si, C. Chadha, J. T. Allison, and A. E. Patterson, "Nominal stiffness of GT-2 rubber-fiberglass timing belts for dynamic system modeling and design," *Robotics*, vol. 7, no. 4, Art. no. 75, Nov. 2018, doi: 10.3390/robotics7040075.
+
+[60] J. M. Chacón, M. A. Caminero, E. García-Plaza, and P. J. Núñez, "Additive manufacturing of PLA structures using fused deposition modelling: Effect of process parameters on mechanical properties and their optimal selection," *Mater. Des.*, vol. 124, pp. 143–157, Jun. 2017, doi: 10.1016/j.matdes.2017.03.065.
+
+[61] R. Torre and S. Brischetto, "Experimental characterization and finite element validation of orthotropic 3D-printed polymeric parts," *Int. J. Mech. Sci.*, vol. 219, Art. no. 107095, Apr. 2022, doi: 10.1016/j.ijmecsci.2022.107095.
+
+[62] N. Almtireen *et al.*, "PLC-controlled intelligent conveyor system with AI-enhanced vision for efficient waste sorting," *Appl. Sci.*, vol. 15, no. 3, Art. no. 1550, Feb. 2025, doi: 10.3390/app15031550.

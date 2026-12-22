@@ -19,13 +19,13 @@ Tabel 4.1 Ringkasan rangkaian pengujian dan statusnya.
 
 ## 4.1 Hasil Kualifikasi Sistem *Machine Vision* (2026-12-19)
 
-Kualifikasi sistem penglihatan dilaksanakan dalam tujuh fase pada kamera Hikrobot MV-CE050-30UC (USB3 Vision, MVS SDK), model `yolo26n` (`VisionSystem/03_Models/best.pt`, dilatih pada 2026-12-15), dan inferensi FP32 `torch.cuda.CUDAGraph` pada GPU NVIDIA GeForce GTX 1660 Ti. Konfigurasi produksi kamera adalah format `BayerGR8`, *binning* perangkat keras 2×2 pada resolusi 1296×972 piksel (100 % bidang pandang), waktu *exposure* 8 ms, dan penguatan 0 dB, yang tersimpan pada `camera_config.json` dan `UserSet1` kamera. Ambang *confidence* produksi adalah 0,55 dan ambang IoU adalah 0,45. Orientasi kontinu dihitung dengan konvensi kompas searah jarum jam, yaitu 0° apabila kaki kapasitor menghadap ke atas (orientasi benar), 90° ke kanan, 180° ke bawah, dan 270° ke kiri (`DEFAULT_SUDUT_REF = 0,0°`).
+Kualifikasi sistem penglihatan dilaksanakan dalam tujuh fase pada kamera Hikrobot MV-CE050-30UC (USB3 Vision, MVS SDK), model `yolo26n` (`VisionSystem/03_Models/best.pt`, dilatih pada 2026-12-15), dan inferensi FP32 `torch.cuda.CUDAGraph` pada GPU NVIDIA GeForce GTX 1660 Ti. Konfigurasi produksi kamera adalah format `BayerGR8`, *binning* perangkat keras 2×2 pada resolusi 1296×972 piksel (100 % bidang pandang), waktu *exposure* 8 ms, dan *gain* 0 dB, yang tersimpan pada `camera_config.json` dan `UserSet1` kamera. Ambang *confidence* produksi adalah 0,55 dan ambang IoU adalah 0,45. Orientasi kontinu dihitung dengan konvensi kompas searah jarum jam, yaitu 0° apabila kaki kapasitor menghadap ke atas (orientasi benar), 90° ke kanan, 180° ke bawah, dan 270° ke kiri (`DEFAULT_SUDUT_REF = 0,0°`).
 
 Kelas pada model yang dipakai bernama `Kapasitor_Elco_Orientas_Benar` (selanjutnya disebut `Elco_Benar`), `Kapasitor_Orientasi_Salah` (`Elco_Salah`), dan `Bukan_Kapasitor`. Sabuk kosong ditangani sebagai kondisi tanpa deteksi (`Null`) dan dibedakan dari objek asing `Bukan_Kapasitor`.
 
 ### 4.1.1 Karakterisasi Kamera dan *Throughput* Sistem
 
-Kamera menegosiasikan tautan USB 2.0 *High-Speed* dengan laju maksimum 37,5 MB/s sehingga resolusi penuh 5 MP (2592×1944) hanya mencapai 7,44 FPS pada `BayerGR8`. *Binning* perangkat keras 2×2 menurunkan muatan data empat kali lipat (5,04 MB menjadi 1,26 MB per *frame*) tanpa mengurangi bidang pandang, sekaligus meningkatkan sensitivitas sehingga penguatan dapat dikunci pada 0 dB. Hasil audit enam profil sensor disajikan pada Tabel 4.2.
+Kamera menegosiasikan tautan USB 2.0 *High-Speed* dengan laju maksimum 37,5 MB/s sehingga resolusi penuh 5 MP (2592×1944) hanya mencapai 7,44 FPS pada `BayerGR8`. *Binning* perangkat keras 2×2 menurunkan muatan data empat kali lipat (5,04 MB menjadi 1,26 MB per *frame*) tanpa mengurangi bidang pandang, sekaligus meningkatkan sensitivitas sehingga *gain* dapat dikunci pada 0 dB. Hasil audit enam profil sensor disajikan pada Tabel 4.2.
 
 Tabel 4.2 Hasil audit profil sensor kamera pada MVS SDK.
 
@@ -51,7 +51,7 @@ Tabel 4.3 Statistik uji *soak* 300 *frame* langsung (durasi 10,396 detik).
 | Anotasi dan tampilan (`disp_ms`) | 6,91 ms | 6,90 ms | 6,16 ms | 9,98 ms | 14,04 ms | 121,45 ms |
 | Total komputasi aktif | 20,05 ms | 15,97 ms | 16,18 ms | 27,46 ms | 32,81 ms | 253,17 ms |
 
-*Throughput* *end-to-end* terukur 28,86 FPS (97 % dari batas sensor 29,77 FPS) dengan nol paket USB hilang dan 300 dari 300 paket 18 *byte* CRC16 valid pada tingkat pengemasan. Dibandingkan dengan konfigurasi dasar pada 2026-12-12 (14,23 FPS pada CPU, ROI 1600×1400, *exposure* 25 ms, penguatan 8 dB), laju meningkat 2,03 kali. Nilai ini memenuhi acuan operasi ≥ 25 FPS, tetapi perlu dicatat bahwa pengemasan 18 *byte* pada uji ini diperiksa tanpa tautan serial ke STM32 (opsi `--no-uart` pada perintah reproduksi yang dicatat); verifikasi tautan serial langsung dijadwalkan pada pengujian INT-01 (subbab 4.5).
+*Throughput* *end-to-end* terukur 28,86 FPS (97 % dari batas sensor 29,77 FPS) dengan nol paket USB hilang dan 300 dari 300 paket 18 *byte* CRC16 valid pada tingkat pengemasan. Dibandingkan dengan konfigurasi dasar pada 2026-12-12 (14,23 FPS pada CPU, ROI 1600×1400, *exposure* 25 ms, *gain* 8 dB), laju meningkat 2,03 kali. Nilai ini memenuhi acuan operasi ≥ 25 FPS, tetapi perlu dicatat bahwa pengemasan 18 *byte* pada uji ini diperiksa tanpa tautan serial ke STM32 (opsi `--no-uart` pada perintah reproduksi yang dicatat); verifikasi tautan serial langsung dijadwalkan pada pengujian INT-01 (subbab 4.5).
 
 Pada sabuk kosong dengan rel logam mengilap di sisi kanan, ambang bawaan `--conf 0,40` menghasilkan 9 dari 300 *frame* (3,0 %) berisi deteksi sesaat `Bukan_Kapasitor` dengan *confidence* rendah (0,406 sampai 0,500), tanpa deteksi palsu `Elco` dan tanpa pemicu *tracker* palsu. Seluruh deteksi kapasitor nyata berada pada *confidence* 76,4 % sampai 89,6 %, sehingga ambang produksi dinaikkan menjadi 0,55. Dampak kenaikan ambang ini pada uji langsung dibahas pada subbab 4.1.4.
 
@@ -75,7 +75,7 @@ dengan $t_{\mathrm{eager}}$ adalah waktu inferensi rata-rata pada mode *eager* F
 
 ![Gambar 4.1 Perbandingan latensi inferensi mode *eager* dan *CUDA Graph* FP32.](../../testing/records/vision_system_full_qualification_20261219/fig_v3_inference_eager_vs_cudagraph.png)
 
-Pada Windows dengan model driver WDDM, eksekusi mode *eager* didominasi oleh biaya *queue* peluncuran ratusan kernel CUDA berukuran kecil. Penangkapan seluruh *forward pass* beserta *preprocessing* tensor ke dalam satu `CUDAGraph` menghilangkan biaya tersebut sehingga latensi turun dari 56,53 ms menjadi 10,30 ms. Standar deviasi turun 14 kali (10,14 ms menjadi 0,71 ms) dan hasil identik bit terhadap `model.predict()` FP32 (selisih maksimum kotak 0,000 px dan *confidence* 0,000000). Kestabilan latensi ini sama pentingnya dengan kecepatannya karena menentukan batas atas keterlambatan antara deteksi dan perintah gerak pada *conveyor tracker*. Pada kode, pascapemrosesan tetap memanggil `non_max_suppression` dengan parameter `--iou 0,45`; jalur *end-to-end* tanpa NMS hanya aktif apabila *checkpoint* yang dimuat mengekspos `end2end=True`.
+Pada Windows dengan model driver WDDM, eksekusi mode *eager* didominasi oleh biaya *queue* peluncuran ratusan kernel CUDA berukuran kecil. Penangkapan seluruh *forward pass* beserta *preprocessing* tensor ke dalam satu `CUDAGraph` menghilangkan biaya tersebut [50] sehingga latensi turun dari 56,53 ms menjadi 10,30 ms. Standar deviasi turun 14 kali (10,14 ms menjadi 0,71 ms) dan hasil identik bit terhadap `model.predict()` FP32 (selisih maksimum kotak 0,000 px dan *confidence* 0,000000). Kestabilan latensi ini sama pentingnya dengan kecepatannya karena menentukan batas atas keterlambatan antara deteksi dan perintah gerak pada *conveyor tracker*. Pada kode, pascapemrosesan tetap memanggil `non_max_suppression` dengan parameter `--iou 0,45`; jalur *end-to-end* tanpa NMS hanya aktif apabila *checkpoint* yang dimuat mengekspos `end2end=True`.
 
 ### 4.1.3 Re-kualifikasi Delapan Pose Kamera Nyata
 
@@ -156,7 +156,7 @@ dengan $N$ jumlah sudut uji, $\hat{\theta}_i$ sudut hasil estimasi (derajat), $\
 
 Tabel 4.8 Hasil *angle sweep* kontinu 360° (144 sampel).
 
-| Rezim uji | Jumlah sudut | MAE | RMSE | *Error* absolut maks. | Lulus ≤ ±2,5° | *Flip* polaritas | Rasio massa min. | Latensi rata-rata (P99) |
+| Kondisi uji | Jumlah sudut | MAE | RMSE | *Error* absolut maks. | Lulus ≤ ±2,5° | *Flip* polaritas | Rasio massa min. | Latensi rata-rata (P99) |
 |:--|:--:|--:|--:|--:|:--:|:--:|--:|--:|
 | Kontras standar | 72 | 0,038° | 0,044° | 0,070° | 72/72 (100 %) | 0 | 1,02× (cadangan kecerahan) | 3,25 ms (5,35 ms) |
 | Sabuk gelap di atas gelap | 72 | 0,149° | 0,184° | 0,370° | 72/72 (100 %) | 0 | 1,94× | 2,3 ms |
@@ -165,7 +165,7 @@ Seluruh 144 sampel berada jauh di dalam target ±2,5° pada Tabel 1.1 (*error* m
 
 ![Gambar 4.3 Akurasi sudut 360° dan perbandingan delapan pose sebelum dan sesudah model baru.](../../testing/records/vision_system_full_qualification_20261219/fig_v4_360_accuracy_and_8pose_before_after.png)
 
-### 4.1.7 Pelacak Konveyor, Homografi, dan Protokol UART 18 *Byte*
+### 4.1.7 *Tracker* Konveyor, Homografi, dan Protokol UART 18 *Byte*
 
 Ketiga komponen penghubung penglihatan ke gerak diuji pada Fase 6 dan hasilnya disajikan pada Tabel 4.9.
 
@@ -179,7 +179,7 @@ Tabel 4.9 Hasil uji *conveyor tracker*, kalibrasi homografi 3×3, dan protokol U
 | UART 18 *byte* CRC16-CCITT | 1.000 paket valid, *round-trip encode–decode* | 1.000/1.000 valid; *error* kuantisasi maks. 0,0499 mm dan 0,0500°; waktu *codec* rata-rata 11,3 µs |
 | UART 18 *byte* CRC16-CCITT | Injeksi korupsi satu *byte* pada seluruh posisi 0 sampai 17 | 500/500 ditolak oleh verifikator CRC16 dan *framing* |
 
-*Error* reproyeksi homografi 0,1192 mm (RMS) dan 0,2310 mm (maksimum) jauh lebih kecil daripada target *error* posisi ±0,2 mm pada tingkat RMS, tetapi *error* maksimum 0,2310 mm sedikit di atas ±0,2 mm. Selain itu, pengujian ini menggunakan grid 25 titik dengan *noise* yang disimulasikan (σ = 0,35 px), sehingga *error* kalibrasi pada kamera terpasang di atas konveyor sebenarnya harus diverifikasi ulang pada tahap integrasi (subbab 4.5). Pelacak konveyor bekerja dengan arah baku kiri ke kanan (`--flow-dir right`), melewatkan kelas `Elco_Benar` tanpa diambil secara baku (opsi `--pick-pass` menggantinya), dan menyimpan target pengambilan pada *queue* FIFO sisi PC (`deque(maxlen=16)`).
+*Error* reproyeksi homografi 0,1192 mm (RMS) dan 0,2310 mm (maksimum) jauh lebih kecil daripada target *error* posisi ±0,2 mm pada tingkat RMS, tetapi *error* maksimum 0,2310 mm sedikit di atas ±0,2 mm. Selain itu, pengujian ini menggunakan grid 25 titik dengan *noise* yang disimulasikan (σ = 0,35 px), sehingga *error* kalibrasi pada kamera terpasang di atas konveyor sebenarnya harus diverifikasi ulang pada tahap integrasi (subbab 4.5). *Tracker* konveyor bekerja dengan arah baku kiri ke kanan (`--flow-dir right`), melewatkan kelas `Elco_Benar` tanpa diambil secara baku (opsi `--pick-pass` menggantinya), dan menyimpan target pengambilan pada *queue* FIFO sisi PC (`deque(maxlen=16)`).
 
 ![Gambar 4.4 Audit *tracker*, homografi, dan protokol UART 18 *byte*.](../../testing/records/vision_system_full_qualification_20261219/fig_v5_tracker_homography_uart_audit.png)
 
@@ -258,7 +258,7 @@ Tahap 1 (`AGC` = 128) menunjukkan medan magnet jauh yang halus dengan distorsi h
 
 ### 4.2.2 LUT Flash 256-Bin pada MCU
 
-Tabel linearisasi 256-bin dengan pemulusan Fourier (`H = 6`) dibangkitkan langsung pada target (`cal_lut x 6` dan `cal_lut z 6`) dan disimpan pada Sektor 3 `CAL_FLASH` (`0x08060000`, 128 KB, 120 slot 1 KB). Isi LUT bertahan melewati reset keras (`AIRCR.SYSRESETREQ`) maupun pergantian profil firmware (`stallguard_cli` dan `motion_diagnostics`), dengan CRC `0x52123795` (X) dan `0x9ED869BB` (Z) pada sesi pengujian ini. Faktor reduksi INL didefinisikan
+Tabel linearisasi 256-bin dengan pemulusan Fourier (`H = 6`) dibangkitkan langsung pada target (`cal_lut x 6` dan `cal_lut z 6`) dan disimpan pada Sektor 3 `CAL_FLASH` (`0x08060000`, 128 KB, 120 slot 1 KB), mengikuti pendekatan kompensasi harmonik dan LUT langsung pada mikrokontroler [51], [52]. Isi LUT bertahan melewati reset keras (`AIRCR.SYSRESETREQ`) maupun pergantian profil firmware (`stallguard_cli` dan `motion_diagnostics`), dengan CRC `0x52123795` (X) dan `0x9ED869BB` (Z) pada sesi pengujian ini. Faktor reduksi INL didefinisikan
 
 $$R_{\mathrm{INL}} = \frac{\mathrm{INL}_{\mathrm{pra\text{-}LUT}}}{\mathrm{INL}_{\mathrm{pasca\text{-}LUT}}} \qquad (4.3)$$
 
@@ -300,7 +300,7 @@ Mode D memangkas latensi dari 1006 µs menjadi 304 µs (percepatan 3,31 kali) ka
 
 ### 4.2.4 Observer Kecepatan PLL 20 Hz
 
-Kecepatan sudut diestimasi oleh observer PLL orde dua teredam kritis dengan frekuensi 20 Hz. Pada keadaan diam, turunan selisih satu sampel mentah memiliki *noise* 35,64°/detik RMS (sumbu X) dan 3,42°/detik RMS (sumbu Z), sedangkan keluaran PLL hanya 0,617°/detik RMS dan 0,053°/detik RMS, yaitu penekanan 57,8 kali (X) dan 64,1 kali (Z). *Error* rata-rata pelacakan kecepatan pada sembilan titik setel dari −900 sampai +900°/detik (±2,5 putaran/detik) berada pada kisaran sempit berikut.
+Kecepatan sudut diestimasi oleh observer PLL orde dua teredam kritis dengan frekuensi 20 Hz untuk meredam amplifikasi *noise* diferensiasi diskrit pada sudut encoder terkuantisasi [54]. Pada keadaan diam, turunan selisih satu sampel mentah memiliki *noise* 35,64°/detik RMS (sumbu X) dan 3,42°/detik RMS (sumbu Z), sedangkan keluaran PLL hanya 0,617°/detik RMS dan 0,053°/detik RMS, yaitu penekanan 57,8 kali (X) dan 64,1 kali (Z). *Error* rata-rata pelacakan kecepatan pada sembilan titik setel dari −900 sampai +900°/detik (±2,5 putaran/detik) berada pada kisaran sempit berikut.
 
 Tabel 4.17 Akurasi pelacakan kecepatan observer PLL 20 Hz.
 
@@ -317,7 +317,7 @@ Pengambilan ulang *sweep* yang sama melalui SEGGER RTT kanal 1 (*buffer* 16 KB, 
 
 ## 4.3 Hasil Diagnostik Gerak dan Termal Berbasis SEGGER RTT (2026-12-08 dan 2026-12-10)
 
-Tiga sesi pengujian diagnostik dijalankan melalui SEGGER RTT kanal 1 (mode `NO_BLOCK_SKIP`, 32 KB, telemetri 500 Hz sampai 992 Hz) sehingga telemetri tidak lagi dibatasi polling UART sekitar 20 Hz. Kampanye 2026-12-08 dilaksanakan pada motor tanpa beban di meja uji, sedangkan sesi pengujian 2026-12-10 dilaksanakan pada *gantry* terpasang penuh (konfigurasi sebelum redesain CAD 2026-12-21). Ketiganya menghasilkan total 442.900 sampel dengan nol *drop* firmware (Tabel 4.18).
+Tiga sesi pengujian diagnostik dijalankan melalui SEGGER RTT kanal 1 (mode `NO_BLOCK_SKIP`, 32 KB, telemetri 500 Hz sampai 992 Hz) [40] sehingga telemetri tidak lagi dibatasi polling UART sekitar 20 Hz. Kampanye 2026-12-08 dilaksanakan pada motor tanpa beban di meja uji, sedangkan sesi pengujian 2026-12-10 dilaksanakan pada *gantry* terpasang penuh (konfigurasi sebelum redesain CAD 2026-12-21). Ketiganya menghasilkan total 442.900 sampel dengan nol *drop* firmware (Tabel 4.18).
 
 Tabel 4.18 Audit transport telemetri RTT pada tiga sesi pengujian.
 
@@ -336,7 +336,7 @@ Tiga siklus *homing* dua ujung dengan StallGuard4 dijalankan pada rakitan (Z: ma
 
 Tabel 4.19 Repeatabilitas rentang mekanik hasil tiga siklus *homing* dua ujung.
 
-| Sumbu | Rentang siklus 1 / 2 / 3 (encoder) | Rata-rata | Repeatabilitas 1σ (rentang) | Batas lunak | `enc_ratio` terkalibrasi (nominal 1,2800) |
+| Sumbu | Rentang siklus 1 / 2 / 3 (encoder) | Rata-rata | Repeatabilitas 1σ (rentang) | *Soft limit* | `enc_ratio` terkalibrasi (nominal 1,2800) |
 |:--|:--:|--:|--:|:--:|--:|
 | Z (T8×8) | 93,64 / 93,64 / 93,67 mm | 93,65 mm | **14,1 µm** (30,0 µm) | 5,00–88,67 mm | 1,2795 (99,96 %) |
 | X (GT2) | 223,76 / 224,29 / 223,99 mm | 224,01 mm | **217,0 µm** (530,0 µm) | 10,00–213,99 mm | 1,2789 (99,91 %) |
@@ -345,7 +345,7 @@ Penurunan StallGuard4 pada seluruh ujung berada pada margin deteksi yang jelas: 
 
 **Pembahasan jujur.** Sumbu Z menunjukkan konsistensi sangat baik (1σ 14,1 µm, rentang 30 µm), jauh di bawah kriteria konsistensi *homing* 0,1 mm pada perencanaan pengujian. Sumbu X **tidak memenuhi** kriteria tersebut: standar deviasi 0,217 mm dan rentang 0,530 mm melampaui 0,1 mm, dan rentang 0,530 mm bahkan melampaui target *error* posisi ±0,2 mm pada Tabel 1.1. Hasil ini tidak boleh disamarkan dengan repeatabilitas satu arah pada titik tengah (0,0 µm pada tiga dari tiga kunjungan, subbab 4.3.2), karena ukuran tersebut dijalankan dalam satu sesi setelah *homing* sehingga tidak mengandung variasi titik acuan *homing* antar-sesi.
 
-Konsekuensinya bersifat praktis. Batas lunak dan koordinat mutlak sumbu X ditetapkan dari hasil *homing*; apabila *homing* diulang, posisi mutlak sumbu X dapat bergeser hingga sekitar 0,5 mm terhadap sesi sebelumnya. Pergeseran ini jauh lebih besar daripada *error* homografi (RMS 0,1192 mm) dan akan langsung menurunkan akurasi penempatan jika koordinat konveyor dipetakan ke koordinat meja tanpa kompensasi. Penyebab dugaan (belum diverifikasi, tanpa pengukuran pembanding): titik pemicu StallGuard4 bergantung pada ambang `SG4_THRS` dan kelenturan sabuk GT2 yang mengubah titik deteksi benturan; sumbu Z memakai *leadscrew* kaku sehingga tidak mengalami variasi ini. Tindak lanjut yang diajukan adalah pengetatan `SG4_THRS` dan kecepatan pendekatan sumbu X, penambahan sensor batas atau *home offset* berbasis encoder, serta pengulangan pengukuran pada rakitan redesain dengan lebih dari tiga siklus (subbab 4.5.1).
+Konsekuensinya bersifat praktis. *Soft limit* dan koordinat mutlak sumbu X ditetapkan dari hasil *homing*; apabila *homing* diulang, posisi mutlak sumbu X dapat bergeser hingga sekitar 0,5 mm terhadap sesi sebelumnya. Pergeseran ini jauh lebih besar daripada *error* homografi (RMS 0,1192 mm) dan akan langsung menurunkan akurasi penempatan jika koordinat konveyor dipetakan ke koordinat meja tanpa kompensasi. Penyebab dugaan (belum diverifikasi, tanpa pengukuran pembanding): titik pemicu StallGuard4 bergantung pada ambang `SG4_THRS` dan kelenturan non-linear sabuk GT2 [59] yang mengubah titik deteksi benturan; sumbu Z memakai *leadscrew* kaku sehingga tidak mengalami variasi ini. Tindak lanjut yang diajukan adalah pengetatan `SG4_THRS` dan kecepatan pendekatan sumbu X, penambahan sensor batas atau *home offset* berbasis encoder, serta pengulangan pengukuran pada rakitan redesain dengan lebih dari tiga siklus (subbab 4.5.1).
 
 ![Gambar 4.7 Repeatabilitas *homing* dua ujung StallGuard4 dan rentang mekanik pada rakitan.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a1_homing_repeatability.png)
 
@@ -436,9 +436,9 @@ Sumbu Z merupakan yang terpanas: *plateau* 78,2 °C pada kondisi berbeban dengan
 
 ![Gambar 4.10 Soak termal berbeban dua menit pada tiga sumbu.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a5_loaded_thermal_soak.png)
 
-### 4.3.6 Siklus Ambil-dan-Taruh Tiga Sumbu Tersimulasi
+### 4.3.6 Siklus *Pick-and-Place* Tiga Sumbu Tersimulasi
 
-Enam siklus ambil-dan-taruh tersimulasi melibatkan gerak terkoordinasi X, Z, dan orientasi kontinu R (45,0° → 135,0° → 213,3° → 317,5° → 180,0° → 0,0°). Waktu siklus terukur 14,91; 14,94; 15,01; 15,01; 15,00; dan 15,02 detik, dengan rata-rata **14,98 detik** (4,0 pengambilan per menit; jitter siklus < 0,11 detik). Seluruh enam gerak sumbu R berakhir dengan *error* `MSCNT` +0 (0,0000°) sehingga tidak ada langkah hilang pada generator `TIM23`; suhu die R naik dari 37,4 menjadi 48,5 °C. *Stationary encoder RMS* pada Z saat X bergerak hanya 0,0352° (0,78 µm) dan pada X saat Z bergerak hanya 0,0020° (0,22 µm), yang menunjukkan kopling silang antarsumbu sangat rendah.
+Enam siklus *pick-and-place* tersimulasi melibatkan gerak terkoordinasi X, Z, dan orientasi kontinu R (45,0° → 135,0° → 213,3° → 317,5° → 180,0° → 0,0°). Waktu siklus terukur 14,91; 14,94; 15,01; 15,01; 15,00; dan 15,02 detik, dengan rata-rata **14,98 detik** (4,0 pengambilan per menit; jitter siklus < 0,11 detik). Seluruh enam gerak sumbu R berakhir dengan *error* `MSCNT` +0 (0,0000°) sehingga tidak ada langkah hilang pada generator `TIM23`; suhu die R naik dari 37,4 menjadi 48,5 °C. *Stationary encoder RMS* pada Z saat X bergerak hanya 0,0352° (0,78 µm) dan pada X saat Z bergerak hanya 0,0020° (0,22 µm), yang menunjukkan kopling silang antarsumbu sangat rendah.
 
 Tabel 4.25 Waktu siklus tiga sumbu tersimulasi dibandingkan target perancangan.
 
@@ -455,7 +455,7 @@ Tabel 4.25 Waktu siklus tiga sumbu tersimulasi dibandingkan target perancangan.
 
 **Target waktu siklus tidak tercapai.** Waktu siklus terukur sekitar 6 kali target 2,5 detik pada Tabel 1.1. Perlu ditegaskan bahwa angka ini adalah waktu gerak murni suatu siklus tersimulasi yang dijalankan dalam rangkaian karakterisasi (profil gerak dan jarak tempuh dipilih untuk pengukuran, bukan untuk optimasi waktu), tanpa konveyor, penglihatan, maupun vakum. Dengan demikian, waktu siklus terintegrasi akan lebih lama, bukan lebih singkat, dari angka ini kecuali profil gerak dioptimalkan. Perhitungan sederhana menunjukkan target 2,5 detik tidak dapat dicapai hanya dengan memperbaiki profil gerak pada kecepatan Z yang diuji: pada Z = 30 mm/detik (kecepatan tertinggi teruji), seluruh langkah 93,6 mm memerlukan sekitar 3,1 detik (93,6 / 30), sehingga target hanya realistis bila langkah Z efektif per siklus jauh lebih pendek daripada langkah penuh dan/atau kecepatan Z dinaikkan melampaui selubung teruji. Opsi lain adalah meninjau ulang target 2,5 detik terhadap langkah *pick-and-place* sebenarnya. Hal ini menjadi agenda optimasi pada Bab V.
 
-![Gambar 4.11 Siklus ambil-dan-taruh tiga sumbu tersimulasi pada rakitan.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a4_3axis_pick_place.png)
+![Gambar 4.11 Siklus *pick-and-place* tiga sumbu tersimulasi pada rakitan.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a4_3axis_pick_place.png)
 
 ## 4.4 Hasil Redesain CAD dan Studi Performa *Prior* vs. *After* (2026-12-21)
 
@@ -489,7 +489,7 @@ Analisis dijalankan dengan CalculiX (elemen tetrahedral kuadratik C3D10, jaring 
 
 $$\mathrm{SF}_{XY/Z} = \frac{\sigma_{\mathrm{ref}}}{\sigma_{\mathrm{puncak}}},\quad \sigma_{\mathrm{ref}}=50\ \mathrm{MPa}\ (XY),\ 25\ \mathrm{MPa}\ (Z) \qquad (4.4)$$
 
-dengan $\sigma_{\mathrm{puncak}}$ tegangan von Mises puncak pada titik integrasi (MPa), serta $\sigma_{\mathrm{ref}}$ batas *screen* untuk bidang cetak (XY) dan arah antarlapisan (Z). Skalar ini tidak menangkap anisotropi, kerapatan isian (*infill*), *creep*, pelunakan termal, gaya *preload*, gesekan, maupun kelelahan. Di atas titik luluh, solusi elastis hanya menandai risiko, bukan deformasi atau beban kegagalan sebenarnya.
+dengan $\sigma_{\mathrm{puncak}}$ tegangan von Mises puncak pada titik integrasi (MPa), serta $\sigma_{\mathrm{ref}}$ batas *screen* untuk bidang cetak (XY) dan arah antarlapisan (Z). Skalar ini tidak menangkap anisotropi antar-lapisan FDM yang dipengaruhi parameter cetak [60], [61], serta tidak memodelkan kerapatan isian (*infill*), *creep*, pelunakan termal, gaya *preload*, gesekan, maupun kelelahan. Di atas titik luluh, solusi elastis hanya menandai risiko, bukan deformasi atau beban kegagalan sebenarnya.
 
 Tabel 4.27 Hasil FEA tingkat halus berpasangan (*prior* → *after*).
 

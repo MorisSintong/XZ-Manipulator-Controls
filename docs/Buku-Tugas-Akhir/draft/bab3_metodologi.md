@@ -12,7 +12,7 @@ Telaah komponen dilakukan terhadap model YOLO26, kamera Hikrobot MV-CE050-30UC b
 
 ### 3.1.2 Alur Penelitian Model-V
 
-Penelitian disusun mengikuti model-V, yaitu setiap tingkat perancangan dipasangkan dengan tingkat verifikasi yang memiliki cakupan setara (Gambar 3.1). Sisi kiri V memuat kebutuhan, perancangan arsitektur, perancangan subsistem, dan implementasi (termasuk redesain CAD dan simulasi elemen hingga); sisi kanan V memuat kualifikasi subsistem pada meja uji (*bench*), pengujian antarmuka, dan kualifikasi sel terintegrasi.
+Penelitian disusun mengikuti model-V mekatronika yang mengacu pada pedoman VDI/VDE 2206 [57], yaitu setiap tingkat perancangan dipasangkan dengan tingkat verifikasi yang memiliki cakupan setara (Gambar 3.1). Sisi kiri V memuat kebutuhan, perancangan arsitektur, perancangan subsistem, dan implementasi (termasuk redesain CAD dan simulasi elemen hingga); sisi kanan V memuat kualifikasi subsistem pada meja uji (*bench*), pengujian antarmuka, dan kualifikasi sel terintegrasi.
 
 ![Gambar 3.1 Alur penelitian berbasis model-V: tingkat perancangan (kiri) dipasangkan dengan tingkat verifikasi (kanan).](figures/g3_1_vmodel.png){width=13cm}
 
@@ -47,7 +47,9 @@ Setiap hasil yang dilaporkan pada Bab IV diberi salah satu dari empat jenjang bu
 
 ### 3.2.1 Perencanaan Dataset dan Definisi Kelas
 
-Dataset dirancang untuk melatih detektor yang membedakan kapasitor elektrolit berorientasi benar, kapasitor elektrolit berorientasi salah, dan benda lain yang tidak boleh diproses sebagai kapasitor elektrolit. Model terpasang menggunakan tiga kelas deteksi. Kondisi sabuk konveyor kosong tidak didefinisikan sebagai kelas, melainkan sebagai keadaan *Null* (tidak ada deteksi di atas ambang *confidence*). Citra sabuk kosong tetap dimasukkan ke dataset sebagai citra negatif tanpa anotasi agar detektor belajar menolak tekstur sabuk, pantulan rel logam, dan bayangan.
+Dataset dirancang untuk melatih detektor yang membedakan kapasitor elektrolit berorientasi benar, kapasitor elektrolit berorientasi salah, dan benda lain yang tidak boleh diproses sebagai kapasitor elektrolit (Gambar 3.2). Model terpasang menggunakan tiga kelas deteksi. Kondisi sabuk konveyor kosong tidak didefinisikan sebagai kelas, melainkan sebagai keadaan *Null* (tidak ada deteksi di atas ambang *confidence*). Citra sabuk kosong tetap dimasukkan ke dataset sebagai citra negatif tanpa anotasi agar detektor belajar menolak tekstur sabuk, pantulan rel logam, dan bayangan.
+
+![Gambar 3.2 *Flowchart* perancangan akuisisi *dataset* dan pengelolaan *dataset*.](figures/orig/g3_orig_dataset_flowchart.png){width=10cm}
 
 Table: Tabel 3.2 Pemetaan kelas deteksi, kode kelas protokol, dan aksi sistem.
 
@@ -62,7 +64,7 @@ Catatan: ejaan `Orientas` pada nama kelas model dipertahankan sebagaimana tertan
 
 ### 3.2.2 Konfigurasi Kamera dan Area Akuisisi
 
-Citra diakuisisi menggunakan kamera industri Hikrobot MV-CE050-30UC (sensor 5 MP, USB3 Vision) melalui MVS SDK. Pada instalasi terpasang, tautan USB dinegosiasikan pada USB 2.0 *High-Speed* dengan `DeviceMaxThroughput` sebesar 37,5 MB/s. Pada tautan ini, resolusi penuh 5 MP (2592×1944) hanya mencapai 7,44 FPS (`BayerGR8`) atau 2,48 FPS (`BGR8Packed`), sehingga tidak memenuhi kebutuhan laju *frame*. Karena itu digunakan *binning* piksel perangkat keras 2×2 (`BinningHorizontal=2`, `BinningVertical=2`) yang menurunkan muatan data empat kali (5,04 MB menjadi 1,26 MB per *frame*) dengan medan pandang (*field of view*) tetap utuh pada resolusi 1296×972, sekaligus meningkatkan sensitivitas sensor sehingga penguatan (*gain*) dapat dikunci pada 0 dB.
+Citra diakuisisi menggunakan kamera industri Hikrobot MV-CE050-30UC (sensor 5 MP, USB3 Vision) [39] melalui MVS SDK. Pada instalasi terpasang, tautan USB dinegosiasikan pada USB 2.0 *High-Speed* dengan `DeviceMaxThroughput` sebesar 37,5 MB/s. Pada tautan ini, resolusi penuh 5 MP (2592×1944) hanya mencapai 7,44 FPS (`BayerGR8`) atau 2,48 FPS (`BGR8Packed`), sehingga tidak memenuhi kebutuhan laju *frame*. Karena itu digunakan *binning* piksel perangkat keras 2×2 (`BinningHorizontal=2`, `BinningVertical=2`) yang menurunkan muatan data empat kali (5,04 MB menjadi 1,26 MB per *frame*) dengan medan pandang (*field of view*) tetap utuh pada resolusi 1296×972, sekaligus meningkatkan sensitivitas sensor sehingga *gain* dapat dikunci pada 0 dB.
 
 Table: Tabel 3.3 Konfigurasi akuisisi citra yang dipakai untuk dataset dan operasi.
 
@@ -102,7 +104,9 @@ Orientasi referensi lama (kaki menghadap bawah sebagai referensi) telah digantik
 
 ### 3.2.4 Matriks Variasi dan Distribusi Dataset
 
-Matriks variasi dirancang agar dataset merepresentasikan kondisi operasional dan tidak sekadar banyak secara jumlah. Variasi sudut mencakup pose ortogonal ($0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$) dan pose diagonal ($45^\circ$, $135^\circ$, $225^\circ$, $315^\circ$). Pose diagonal dimasukkan secara khusus karena kualifikasi awal 12 Desember 2026 mengungkap kegagalan deteksi pada seluruh pose diagonal (0 dari 4) pada model sebelumnya. Sudut antara (misalnya $30^\circ$, $60^\circ$, $120^\circ$, $150^\circ$) ditambahkan sebagai variasi pelengkap. Setiap objek fisik diberi kode identitas agar penggunaannya pada *training*, *validation*, dan *testing* dapat ditelusuri.
+Matriks variasi dirancang agar dataset merepresentasikan kondisi operasional dan tidak sekadar banyak secara jumlah. Variasi sudut mencakup pose ortogonal ($0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$) dan pose diagonal ($45^\circ$, $135^\circ$, $225^\circ$, $315^\circ$), dengan contoh variasi orientasi kapasitor ditunjukkan pada Gambar 3.3. Pose diagonal dimasukkan secara khusus karena kualifikasi awal 12 Desember 2026 mengungkap kegagalan deteksi pada seluruh pose diagonal (0 dari 4) pada model sebelumnya. Sudut antara (misalnya $30^\circ$, $60^\circ$, $120^\circ$, $150^\circ$) ditambahkan sebagai variasi pelengkap. Setiap objek fisik diberi kode identitas agar penggunaannya pada *training*, *validation*, dan *testing* dapat ditelusuri.
+
+![Gambar 3.3 Contoh variasi orientasi kapasitor pada akuisisi *dataset*: (a) orientasi 90°, (b) orientasi 0°, dan (c) orientasi 60°.](figures/orig/g3_orig_capacitor_orientations.png){width=10cm}
 
 Table: Tabel 3.5 Variasi parameter dataset.
 
@@ -165,7 +169,7 @@ Dataset uji generalisasi dirancang tersendiri menggunakan kapasitor fisik yang t
 
 ### 3.2.9 Kalibrasi Homografi Piksel ke Milimeter
 
-Konversi koordinat piksel $(u, v)$ menjadi koordinat bidang konveyor $(X, Y)$ dalam milimeter dilakukan di sisi PC oleh `PixelToConveyorMapper` menggunakan homografi $3\times3$ (`homography.json`), bukan oleh mikrokontroler:
+Konversi koordinat piksel $(u, v)$ menjadi koordinat bidang konveyor $(X, Y)$ dalam milimeter dilakukan di sisi PC oleh `PixelToConveyorMapper` menggunakan homografi $3\times3$ (`homography.json`) [37], bukan oleh mikrokontroler:
 
 $$\begin{bmatrix} x' \\ y' \\ w \end{bmatrix} = \mathbf{H} \begin{bmatrix} u \\ v \\ 1 \end{bmatrix}, \qquad X = \frac{x'}{w}, \quad Y = \frac{y'}{w} \qquad (3.2)$$
 
@@ -175,9 +179,9 @@ dengan $\mathbf{H}$ adalah matriks homografi $3\times3$ hasil kalibrasi. Kalibra
 
 ### 3.3.1 Gambaran Umum
 
-*Pipeline* *machine vision* (Gambar 3.2) berjalan di PC dan berurutan sebagai: akuisisi kamera, deteksi YOLO26n, ekstraksi orientasi dan polaritas dari ROI, pelacakan pada konveyor, keputusan QC, konversi koordinat dengan homografi, *queue* FIFO, dan pengiriman *frame* biner ke STM32.
+*Pipeline* *machine vision* (Gambar 3.4) berjalan di PC dan berurutan sebagai: akuisisi kamera, deteksi YOLO26n, ekstraksi orientasi dan polaritas dari ROI, pelacakan pada konveyor, keputusan QC, konversi koordinat dengan homografi, *queue* FIFO, dan pengiriman *frame* biner ke STM32.
 
-![Gambar 3.2 Arsitektur pipeline machine vision dari akuisisi kamera hingga pengiriman *frame* ke STM32.](figures/g3_2_vision_pipeline.png){width=14cm}
+![Gambar 3.4 Arsitektur *pipeline* *machine vision* dari akuisisi kamera hingga pengiriman *frame* ke STM32.](figures/g3_2_vision_pipeline.png){width=14cm}
 
 ### 3.3.2 Akuisisi *Frame*
 
@@ -185,11 +189,13 @@ Kamera dioperasikan melalui MVS SDK pada konfigurasi Tabel 3.3. Penangkap *frame
 
 ### 3.3.3 Pelatihan Model
 
-Model deteksi yang dipakai adalah `yolo26n` (varian *nano*), dilatih pada 15 Desember 2026 dan tersimpan sebagai `VisionSystem/03_Models/best.pt`. Pelatihan dilakukan dengan skrip `1_train.py` memakai *transfer learning* dari bobot pralatih (argumen `--model`), optimizer AdamW dengan laju belajar awal `lr0 = 0,001`, peluruhan bobot `5×10⁻⁴`, augmentasi *mosaic* 1,0 dan *mixup* 0,1 dengan `close_mosaic = 10`, *epoch* baku 100 dengan *early stopping* (`patience = 30`), ukuran masukan 640 piksel, dan ukuran *batch* baku 16 pada GPU. Hiperparameter ini dipilih untuk mengurangi *overfitting* pada dataset berukuran terbatas. Evaluasi *offline* dilakukan dengan `2_evaluate.py` pada *test split* (Subbab 3.7.1).
+Model deteksi yang dipakai adalah `yolo26n` (varian *nano*), dilatih pada 15 Desember 2026 dan tersimpan sebagai `VisionSystem/03_Models/best.pt`, mengikuti alur pelatihan pada Gambar 3.5. Pelatihan dilakukan dengan skrip `1_train.py` memakai *transfer learning* dari bobot pralatih (argumen `--model`), optimizer AdamW dengan laju belajar awal `lr0 = 0,001`, peluruhan bobot `5×10⁻⁴`, augmentasi *mosaic* 1,0 dan *mixup* 0,1 dengan `close_mosaic = 10`, *epoch* baku 100 dengan *early stopping* (`patience = 30`), ukuran masukan 640 piksel, dan ukuran *batch* baku 16 pada GPU. Hiperparameter ini dipilih untuk mengurangi *overfitting* pada dataset berukuran terbatas. Evaluasi *offline* dilakukan dengan `2_evaluate.py` pada *test split* (Subbab 3.7.1).
+
+![Gambar 3.5 *Flowchart* pelatihan model YOLO26.](figures/orig/g3_orig_yolo26_training.png){width=10cm}
 
 ### 3.3.4 Inferensi, Ambang *Confidence*, dan Akselerasi CUDA Graph
 
-Inferensi memakai kelas `_FastYOLODetector` yang menangkap seluruh *forward pass* beserta *preprocess* tensor ke dalam `torch.cuda.CUDAGraph` pada presisi FP32 di GPU NVIDIA GeForce GTX 1660 Ti. Pada Windows (WDDM), mode *eager* PyTorch didominasi *overhead* peluncuran ratusan kernel CUDA kecil; penangkapan graf menghilangkan *overhead* tersebut. Pada pengukuran 100 iterasi per mode, latensi turun dari 56,53 ms (*eager* FP32) menjadi 10,30 ms (rata-rata; P99 12,09 ms), atau percepatan $5{,}49\times$, dengan keluaran bit-identik terhadap `model.predict()` FP32 (selisih kotak 0,000 piksel dan selisih *confidence* 0,000000). Presisi FP16 tidak dipakai karena hanya mempercepat $1{,}06\times$ dan mengubah keluaran.
+Inferensi memakai kelas `_FastYOLODetector` yang menangkap seluruh *forward pass* beserta *preprocess* tensor ke dalam `torch.cuda.CUDAGraph` [50] pada presisi FP32 di GPU NVIDIA GeForce GTX 1660 Ti. Pada Windows (WDDM), mode *eager* PyTorch didominasi *overhead* peluncuran ratusan kernel CUDA kecil; penangkapan graf menghilangkan *overhead* tersebut [50]. Pada pengukuran 100 iterasi per mode, latensi turun dari 56,53 ms (*eager* FP32) menjadi 10,30 ms (rata-rata; P99 12,09 ms), atau percepatan $5{,}49\times$, dengan keluaran bit-identik terhadap `model.predict()` FP32 (selisih kotak 0,000 piksel dan selisih *confidence* 0,000000). Presisi FP16 tidak dipakai karena hanya mempercepat $1{,}06\times$ dan mengubah keluaran.
 
 Table: Tabel 3.7 Parameter deteksi YOLO26n pada operasi.
 
@@ -212,7 +218,7 @@ Sudut kontinu dan polaritas dihitung dari ROI di dalam kotak HBB, melalui langka
 
 1. **ROI berpadding (`extract_padded_roi`).** ROI diperluas dengan margin minimum `min_pad = 8` piksel (atau rasio terhadap sisi pendek kotak, mana yang lebih besar) sehingga tepi ROI selalu memuat sabuk murni. Langkah ini ditambahkan setelah pengujian fisik mengungkap bahwa pada kotak vertikal ketat (88×291 piksel) bodi gelap menyentuh tiga sisi ROI dan pergeseran kotak sebesar satu piksel dapat membalik polaritas $180^\circ$.
 2. **Segmentasi.** Mask latar-beda (`BG_DIFF`) dihitung terhadap warna sabuk di tepi ROI. Mask diterima bila fraksi sentuh tepi `bg_border_frac < 0,72`; bila tidak, digunakan *fallback* ambang Otsu.
-3. **Sumbu utama (PCA).** Dari momen pusat mask, sudut sumbu utama bodi adalah
+3. **Sumbu utama (PCA).** Dari momen pusat mask [38], [48], sudut sumbu utama bodi adalah
 $$\varphi = \tfrac{1}{2}\operatorname{atan2}\!\left(2\mu_{11},\ \mu_{20}-\mu_{02}\right) \qquad (3.3)$$
 dengan $\mu_{pq}$ adalah momen pusat orde $(p,q)$ dari mask dan $\varphi$ adalah sudut sumbu utama (radian).
 4. **Polaritas (`taper_mass`).** Mask dibagi dua pada pusat massa sepanjang sumbu utama; kaki yang tipis menghasilkan massa lebih kecil pada satu ujung. Rasio massa $r_m = m_{\max}/m_{\min}$ antara dua ujung dipakai: bila $r_m \ge 1{,}45$ (bodi lebar dengan kaki tipis), arah kaki ditetapkan dari ujung bermassa lebih kecil dan sudut dihitung melalui Persamaan (3.1); bila $r_m < 1{,}45$ (misalnya ROI sintetis atau kaki terpotong), digunakan isyarat kecerahan sebagai cadangan.
@@ -220,7 +226,7 @@ dengan $\mu_{pq}$ adalah momen pusat orde $(p,q)$ dari mask dan $\varphi$ adalah
 
 ### 3.3.6 *Conveyor Tracker*, Keputusan QC, *Queue* FIFO, dan Protokol
 
-`ConveyorTracker` (`conveyor_tracker.py`) adalah *tracker* sentroid empat arah (`down`, `up`, `right`, `left`) dengan arah aliran baku *kiri ke kanan* (`--flow-dir right`). Pelacak memicu keputusan **satu kali** (*one-shot*) ketika sentroid melintasi garis inspeksi yang tegak lurus arah aliran, dengan mekanisme `untrigger(max_retries=5)` agar objek yang gagal dikirim dapat dicoba ulang tanpa duplikasi. Sudut akhir tiap objek diperoleh sebagai **median sirkular** (`circular_median_deg`) atas riwayat sudut berjendela `--angle-window 5`, sehingga satu *frame* pembalikan polaritas $180^\circ$ dan lompatan batas $359{,}5^\circ/0{,}5^\circ$ diredam.
+`ConveyorTracker` (`conveyor_tracker.py`) adalah *tracker* sentroid empat arah (`down`, `up`, `right`, `left`) dengan arah aliran baku *kiri ke kanan* (`--flow-dir right`). *Tracker* memicu keputusan **satu kali** (*one-shot*) ketika sentroid melintasi garis inspeksi yang tegak lurus arah aliran, dengan mekanisme `untrigger(max_retries=5)` agar objek yang gagal dikirim dapat dicoba ulang tanpa duplikasi. Sudut akhir tiap objek diperoleh sebagai **median sirkular** (`circular_median_deg`) [49] atas riwayat sudut berjendela `--angle-window 5`, sehingga satu *frame* pembalikan polaritas $180^\circ$ dan lompatan batas $359{,}5^\circ/0{,}5^\circ$ diredam.
 
 Deviasi $\delta$ dan koreksi CW $\kappa$ terhadap referensi dihitung sebagai
 
@@ -255,27 +261,27 @@ Nilai *confidence* deteksi tidak termasuk dalam isi *frame*; *confidence* hanya 
 
 ### 3.4.1 Arsitektur Elektrikal
 
-Pengendali gerak adalah papan BIGTREETECH SKR Octopus Pro V1.1 bermikrokontroler STM32H723ZET6 (inti Cortex-M7, 400 MHz; Flash aplikasi 384 KB dan `CAL_FLASH` 128 KB; RAM 128 KB DTCM dan 320 KB D1). Papan NUCLEO-F446RE yang digunakan pada tahap perencanaan awal telah diarsipkan; Nucleo hanya dapat dipakai sebagai probe SWD J-Link OB eksternal untuk pemrograman dan RTT. Papan ini menyediakan soket penggerak, konektor motor, konektor sensor, dan keluaran MOSFET daya, sehingga pengabelan SPI ke penggerak dilakukan di dalam papan dan tidak memerlukan kabel SPI antarmodul. Gambar 3.3 merangkum interkoneksi antar-perangkat.
+Pengendali gerak adalah papan BIGTREETECH SKR Octopus Pro V1.1 [36] bermikrokontroler STM32H723ZET6 (inti Cortex-M7, 400 MHz; Flash aplikasi 384 KB dan `CAL_FLASH` 128 KB; RAM 128 KB DTCM dan 320 KB D1) [9], [35]. Papan NUCLEO-F446RE yang digunakan pada tahap perencanaan awal telah diarsipkan; Nucleo hanya dapat dipakai sebagai probe SWD J-Link OB eksternal untuk pemrograman dan RTT. Papan ini menyediakan soket driver, konektor motor, konektor sensor, dan keluaran MOSFET daya, sehingga pengabelan SPI ke driver dilakukan di dalam papan dan tidak memerlukan kabel SPI antarmodul. Gambar 3.6 merangkum interkoneksi antar-perangkat.
 
-![Gambar 3.3 Arsitektur elektrikal sistem: STM32H723 pada SKR Octopus Pro V1.1 dengan *driver* TMC2240, *encoder* AS5600, sensor, relai terisolasi ke PLC, dan tautan serial ke PC.](figures/g3_3_electrical.png){width=14cm}
+![Gambar 3.6 Arsitektur elektrikal sistem: STM32H723 pada SKR Octopus Pro V1.1 dengan *driver* TMC2240, *encoder* AS5600, sensor, relai terisolasi ke PLC, dan tautan serial ke PC.](figures/g3_3_electrical.png){width=14cm}
 
-Catu daya sistem adalah 24 V DC yang masuk melalui `MAIN POWER` pada papan SKR (batas masukan papan 28 V). Pemilih suplai motor untuk setiap soket penggerak yang dipakai ditetapkan pada `MAIN POWER`; rel `MOTOR_POWER` terpisah tidak digunakan. Penggerak tidak boleh disuplai dari dua sumber sekaligus. Catu daya dirujuk pada model visual LRS-350-24; peringkat unit fisik terpasang diverifikasi pada saat komisioning. Referensi 0 V catu daya, papan SKR, sensor, dan sisi pemicu relai dihubungkan pada satu referensi bersama (*common*), sedangkan domain lapangan PLC dipisahkan melalui relai (Subbab 3.4.5). Rel logika 3,3 V untuk *encoder* disuplai dari regulator papan.
+Catu daya sistem adalah 24 V DC yang masuk melalui `MAIN POWER` pada papan SKR (batas masukan papan 28 V). Pemilih suplai motor untuk setiap soket driver yang dipakai ditetapkan pada `MAIN POWER`; rel `MOTOR_POWER` terpisah tidak digunakan. Driver tidak boleh disuplai dari dua sumber sekaligus. Catu daya dirujuk pada model visual LRS-350-24; peringkat unit fisik terpasang diverifikasi pada saat komisioning. Referensi 0 V catu daya, papan SKR, sensor, dan sisi pemicu relai dihubungkan pada satu referensi bersama (*common*), sedangkan domain lapangan PLC dipisahkan melalui relai (Subbab 3.4.5). Rel logika 3,3 V untuk *encoder* disuplai dari regulator papan.
 
-### 3.4.2 Penggerak Motor TMC2240 (SPI1)
+### 3.4.2 Driver Motor TMC2240 (SPI1)
 
-Tiga *driver* TMC2240 modul BTT/MKS dipasang pada soket penggerak papan dan dikonfigurasi pada mode SPI melalui jumper di bawah soket. Ketiga penggerak berbagi satu bus `SPI1` (Tabel 3.9) dengan *chip-select* terpisah. Laju SPI 3,125 MHz berada di bawah batas 10 MHz pada lembar data TMC2240.
+Tiga *driver* TMC2240 modul BTT/MKS dipasang pada soket driver papan dan dikonfigurasi pada mode SPI melalui jumper di bawah soket. Ketiga driver berbagi satu bus `SPI1` (Tabel 3.9) dengan *chip-select* terpisah. Laju SPI 3,125 MHz berada di bawah batas 10 MHz pada lembar data TMC2240.
 
 Table: Tabel 3.9 Konfigurasi bus `SPI1` ke *driver* TMC2240.
 
 | Sinyal | Pin STM32 | Keterangan |
 |:--|:-:|:--|
-| SCK | PA5 | Bus bersama tiga penggerak |
-| MISO | PA6 | Bus bersama tiga penggerak |
-| MOSI | PA7 | Bus bersama tiga penggerak |
+| SCK | PA5 | Bus bersama tiga driver |
+| MISO | PA6 | Bus bersama tiga driver |
+| MOSI | PA7 | Bus bersama tiga driver |
 | Mode, laju | Mode 3, 3,125 MHz | Di bawah batas 10 MHz |
 | CS | Per sumbu (Tabel 3.10) | Aktif-rendah, dijaga HIGH saat *boot* |
 
-Table: Tabel 3.10 Pemetaan penggerak, soket, dan pin tiap sumbu. Indeks firmware berbeda dari nomor soket fisik.
+Table: Tabel 3.10 Pemetaan driver, soket, dan pin tiap sumbu. Indeks firmware berbeda dari nomor soket fisik.
 
 | Sumbu | Motor | Soket | Indeks firmware / *timer* | STEP | DIR | ENN (aktif-rendah) | CS | DIAG |
 |:--|:--|:--|:-:|:-:|:-:|:-:|:-:|:--|
@@ -283,7 +289,7 @@ Table: Tabel 3.10 Pemetaan penggerak, soket, dan pin tiap sumbu. Indeks firmware
 | Z | NEMA 17 6627T92 | `MOTOR1` | 0 / `TIM2` | PG0 | PG1 | PF15 | PD11 | PG9 (`STOP1`) |
 | R ($\theta$) | NEMA 11 28×28×34 mm | `MOTOR2_1` | 2 / `TIM23` | PF11 | PG3 | PG5 | PC6 | PG10 (`STOP2`) |
 
-Pin kontrol motor tersebar pada port C, D, F, dan G. Pin `ENN` bersifat aktif-rendah dan dikendalikan oleh perangkat lunak: pada saat *boot* ketiga penggerak dalam keadaan nonaktif (`ENN` HIGH dan CS HIGH), penggerak diaktifkan oleh firmware setelah inisialisasi, dan penggerak dinonaktifkan kembali pada penanganan kegagalan (`Error_Handler`/`fault_safe_shutdown`). Rancangan awal yang mengikat `EN` ke GND (penggerak selalu aktif) tidak dipakai. Motor R adalah NEMA 11 sumbu rotasi *open-loop* tanpa *encoder*; sumbu ini bukan servo PWM.
+Pin kontrol motor tersebar pada port C, D, F, dan G. Pin `ENN` bersifat aktif-rendah dan dikendalikan oleh perangkat lunak: pada saat *boot* ketiga driver dalam keadaan nonaktif (`ENN` HIGH dan CS HIGH), driver diaktifkan oleh firmware setelah inisialisasi, dan driver dinonaktifkan kembali pada penanganan kegagalan (`Error_Handler`/`fault_safe_shutdown`). Rancangan awal yang mengikat `EN` ke GND (driver selalu aktif) tidak dipakai. Motor R adalah NEMA 11 sumbu rotasi *open-loop* tanpa *encoder*; sumbu ini bukan servo PWM.
 
 ### 3.4.3 *Encoder* Magnetik AS5600
 
@@ -306,7 +312,7 @@ Nonlinearitas AS5600 dikoreksi dengan tabel pencarian (*lookup table*, LUT) harm
 
 ### 3.4.4 Antarmuka Host dan Debug
 
-PC berkomunikasi dengan STM32 melalui salah satu dari dua transport pada *frame* yang sama (Tabel 3.8). Penerima `USART2` memakai interupsi RXNE ke *buffer* melingkar 256 byte; DMA tidak digunakan pada jalur ini (DMA1 Stream0/1 hanya dipakai pada profil `motion_diagnostics`). Pemrograman dan telemetri memakai SWD dengan SEGGER RTT.
+PC berkomunikasi dengan STM32 melalui salah satu dari dua transport pada *frame* yang sama (Tabel 3.8). Penerima `USART2` memakai interupsi RXNE ke *buffer* melingkar 256 byte; DMA tidak digunakan pada jalur ini (DMA1 Stream0/1 hanya dipakai pada profil `motion_diagnostics`). Pemrograman dan telemetri memakai SWD dengan SEGGER RTT [40].
 
 Table: Tabel 3.12 Antarmuka host dan debug.
 
@@ -317,11 +323,11 @@ Table: Tabel 3.12 Antarmuka host dan debug.
 | SWD dan RTT | PA13 (SWDIO), PA14 (SWCLK), `NRST` | `J72` (SWD, 5 pin) | SEGGER J-Link atau probe-rs; RTT melalui SWDIO/SWCLK; SWO tidak tersedia |
 | LED status | `LD2`: PD15 | Indikator papan | *Heartbeat*; PA13 sengaja dibebaskan untuk SWD |
 
-RTT kanal 1 dikonfigurasi 32 KB pada mode `SEGGER_RTT_MODE_NO_BLOCK_SKIP` untuk telemetri 500 Hz tanpa memblokir *loop* gerak. Soket `MOTOR7` tidak boleh dipasangi penggerak selama SWD dipakai karena PA14 juga menggerakkan DIR penggerak 7.
+RTT kanal 1 dikonfigurasi 32 KB pada mode `SEGGER_RTT_MODE_NO_BLOCK_SKIP` untuk telemetri 500 Hz tanpa memblokir *loop* gerak. Soket `MOTOR7` tidak boleh dipasangi driver selama SWD dipakai karena PA14 juga menggerakkan DIR driver 7.
 
 ### 3.4.5 *Handshake* Diskret PLC, Sensor, dan Batas Isolasi
 
-Sinkronisasi dengan PLC OMRON CP2E dilakukan melalui sinyal diskret. Arah STM32 ke PLC menggunakan modul relai 4 kanal 24 V yang dipicu aktif-LOW (jumper H/L pada posisi L) dari terminal negatif keluaran MOSFET `J64` `HE0` sampai `HE3`. Terminal `+` tiap kanal terpasang permanen ke `V_FUSED` (24 V `MAIN POWER`), sehingga bahaya *back-feed* jumper `J58`–`J61` pada keluaran `FAN0`–`FAN3` tidak ada. Hanya terminal `HE−` yang disambung ke `IN1`–`IN4`; terminal `HE+` dan kontak NC relai dibiarkan kosong. Resistor *pull-down* 10 kΩ pada masukan penggerak MOSFET menjamin keadaan awal OFF saat *boot*. Keluaran GPIO HIGH menyalakan MOSFET sehingga masukan relai ditarik rendah (relai aktif).
+Sinkronisasi dengan PLC OMRON CP2E dilakukan melalui sinyal diskret. Arah STM32 ke PLC menggunakan modul relai 4 kanal 24 V yang dipicu aktif-LOW (jumper H/L pada posisi L) dari terminal negatif keluaran MOSFET `J64` `HE0` sampai `HE3`. Terminal `+` tiap kanal terpasang permanen ke `V_FUSED` (24 V `MAIN POWER`), sehingga bahaya *back-feed* jumper `J58`–`J61` pada keluaran `FAN0`–`FAN3` tidak ada. Hanya terminal `HE−` yang disambung ke `IN1`–`IN4`; terminal `HE+` dan kontak NC relai dibiarkan kosong. Resistor *pull-down* 10 kΩ pada masukan *gate* MOSFET menjamin keadaan awal OFF saat *boot*. Keluaran GPIO HIGH menyalakan MOSFET sehingga masukan relai ditarik rendah (relai aktif).
 
 Table: Tabel 3.13 Fungsi saluran diskret SKR dan PLC.
 
@@ -337,7 +343,7 @@ Table: Tabel 3.13 Fungsi saluran diskret SKR dan PLC.
 
 Arah PLC ke STM32 memakai kontak kering relai panel cadangan yang diisolasi dari 24 V dan tegangan jala: kontak COM dihubungkan ke GND (`J33` pin 2) dan NO ke `PG11` (`J33` pin 3), sedangkan pin 5 V (`J33` pin 1) tidak dipakai. Masukan `STOP3` memiliki *pull-up* 10 kΩ (R27) ke 3,3 V dan filter RC 100 Ω/0,1 µF (R31/C15); tegangan 5 V atau 24 V tidak boleh dialirkan ke `PG11`. Relai terbuka menghasilkan `PG11` HIGH (idle); relai tertutup menghasilkan LOW (aktif). Jumper `J19` (`DIAG3`) dilepas dan soket `MOTOR3` dikosongkan. Sensor induktif Z memakai `R46` (1 kΩ, 0,6 W) dan optokopler `EL357C` pada papan; sensor mendeteksi sisi blok Z yang bergerak melalui dudukan tetap `Z-Limit`.
 
-Tombol `B1` pada `J34` hanyalah penghenti firmware (*software-polled*/EXTI) dan **bukan** rangkaian keselamatan industri. E-Stop industri adalah rantai terpisah pada masukan PLC NC `0.02` dan jalur daya koil kontaktor. Perintah vakum pada `PA3` adalah **permintaan**: katup solenoid Venturi 12/24 V memerlukan keluaran PLC atau penggerak eksternal sesuai peringkat dengan proteksi *flyback* dan keadaan baku OFF, dan tidak boleh disambung langsung ke keluaran `HE`/`FAN`. Terminal PLC untuk katup vakum belum ditetapkan pada acuan ladder.
+Tombol `B1` pada `J34` hanyalah penghenti firmware (*software-polled*/EXTI) dan **bukan** rangkaian keselamatan industri. E-Stop industri adalah rantai terpisah pada masukan PLC NC `0.02` dan jalur daya koil kontaktor. Perintah vakum pada `PA3` adalah **permintaan**: katup solenoid Venturi 12/24 V memerlukan keluaran PLC atau driver eksternal sesuai peringkat dengan proteksi *flyback* dan keadaan baku OFF, dan tidak boleh disambung langsung ke keluaran `HE`/`FAN`. Terminal PLC untuk katup vakum belum ditetapkan pada acuan ladder.
 
 Table: Tabel 3.14 Batas isolasi galvanik dan domain referensi.
 
@@ -350,11 +356,11 @@ Table: Tabel 3.14 Batas isolasi galvanik dan domain referensi.
 
 ## 3.5 Perancangan Mekanikal dan Redesain CAD (Produksi 36T:36T)
 
-### 3.5.1 Konsep Struktur dan Penggerak
+### 3.5.1 Konsep Struktur dan Transmisi
 
-Manipulator dirancang bertipe T (*T-gantry*). Kolom sumbu Z menggunakan profil aluminium 4040 sepanjang 450 mm sebagai rangka dan penopang utama; lengan sumbu X (*boom*) adalah profil V-slot 2020 sepanjang 300 mm yang ditumpu pada satu ujung (kantilever) pada kolom Z melalui dua siku aluminium 90°. Rakitan acuan terpasang adalah `Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step`, sedangkan *frame donor* `redesign_full_asm.step` masih memuat kepala lama dan tidak digunakan sebagai acuan. Gambar 3.4 memperlihatkan perbandingan rakitan sebelum (*Prior*) dan sesudah (*After*) redesain.
+Manipulator dirancang bertipe T (*T-gantry*). Kolom sumbu Z menggunakan profil aluminium 4040 sepanjang 450 mm sebagai rangka dan penopang utama; lengan sumbu X (*boom*) adalah profil V-slot 2020 sepanjang 300 mm yang ditumpu pada satu ujung (kantilever) pada kolom Z melalui dua siku aluminium 90°. Rakitan acuan terpasang adalah `Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step`, sedangkan *frame donor* `redesign_full_asm.step` masih memuat kepala lama dan tidak digunakan sebagai acuan. Gambar 3.7 memperlihatkan perbandingan rakitan sebelum (*Prior*) dan sesudah (*After*) redesain.
 
-![Gambar 3.4 Perbandingan rakitan manipulator XZ sebelum dan sesudah redesain.](../../testing/records/cad_redesign_comparison_20261221/renders/compare_full_assembly.png){width=14cm}
+![Gambar 3.7 Perbandingan rakitan manipulator XZ sebelum dan sesudah redesain.](../../testing/records/cad_redesign_comparison_20261221/renders/compare_full_assembly.png){width=14cm}
 
 Table: Tabel 3.15 Komponen struktur dan transmisi terpasang.
 
@@ -364,8 +370,8 @@ Table: Tabel 3.15 Komponen struktur dan transmisi terpasang.
 | Boom X | Profil V-slot 2020 | 300 mm; dua siku aluminium 90° |
 | Pemandu Z | Rel `HGR15` dan blok `HGH15` | Pola baut blok 26×26 mm |
 | Pemandu X | Rel `MGN12` 300 mm dan blok `MGN12H` | Blok 45,4×27×10 mm; pola M3 20×20 mm (`MGN12C` hanya arsip) |
-| Penggerak Z | Ulir T8×8 dan tumpuan KFL08 | Ø8×300 mm, *pitch* 2 mm, empat *start*, *lead* 8 mm/putaran; mur flens kuningan dibalik; KFL08 Ø8, jarak lubang 36 mm (komponen beli, tidak didesain ulang) |
-| Penggerak X | Sabuk GT2, puli penggerak dan *idler* 20T | Lebar 6 mm, *pitch* 2 mm, 40 mm/putaran; langkah penegang 10 mm; ujung sabuk dijepit `Yoke`–`Rack` sepanjang tujuh *pitch* per ujung |
+| Transmisi Z | Ulir T8×8 dan tumpuan KFL08 | Ø8×300 mm, *pitch* 2 mm, empat *start*, *lead* 8 mm/putaran; mur flens kuningan dibalik; KFL08 Ø8, jarak lubang 36 mm (komponen beli, tidak didesain ulang) |
+| Transmisi X | Sabuk GT2, *pulley* utama dan *idler* 20T | Lebar 6 mm, *pitch* 2 mm, 40 mm/putaran; langkah penegang 10 mm; ujung sabuk dijepit `Yoke`–`Rack` sepanjang tujuh *pitch* per ujung |
 | Rotasi R | NEMA 11 dan roda gigi lurus 36T:36T | Modul 1, jarak pusat 36 mm, rasio 1:1; bantalan 6804-2RS (20×32×7 mm) × 2; poros motor Ø5×15 mm |
 | Vakum | Fitting `MPCF 06-01` (G1/8), cangkir FESTO `VASB-15-1/8-PUR-B` (1395671), selang PU Ø6 mm OD | Cangkir Ø15 mm; selang berbentuk *loop* untuk rotasi $\pm180^\circ$ |
 | Batas Z | Sensor induktif LJ12A3 pada dudukan `Z-Limit` | Dua sekrup M5×35, jarak vertikal 32 mm, celah lateral nominal 2 mm, indeks nominal Z −35 mm; titik picu aktual diverifikasi |
@@ -392,7 +398,7 @@ Table: Tabel 3.16 Kinematika, bentang gerak, dan parameter gerak baku tiap sumbu
 | Resolusi *encoder* (satu hitungan) | 9,77 µm | 1,95 µm | Tidak ada (*open-loop*) |
 | Bentang mekanis terukur (rata-rata tiga siklus) | 224,01 mm | 93,65 mm | Kontinu $\pm180^\circ$ |
 | Konstanta firmware | 224,0 mm | 93,6 mm | — |
-| Batas lunak baku (`xz_config.h`) | 10,0 sampai 213,9 mm | 5,0 sampai 88,6 mm | — |
+| *Soft limit* baku (`xz_config.h`) | 10,0 sampai 213,9 mm | 5,0 sampai 88,6 mm | — |
 | Kecepatan, percepatan baku | 100 mm/s, 1.000 mm/s² | 15 mm/s, 150 mm/s² | 360°/s, 1.200°/s², $V_{min}$ 15°/s |
 | Motor | NEMA 17 6627T91 | NEMA 17 6627T92 | NEMA 11 28×28×34 mm, arus 1.000 mA |
 
@@ -432,11 +438,11 @@ Massa tujuh bagian kepala adalah 57,85 g dan sembilan bagian rangka 228,78 g. Ke
 
 ### 3.5.4 Pembebanan Statik dan Dimensi Torsi Motor
 
-Verifikasi torsi disusun sebagai dimensi statik (*static sizing*) pada kasus beban yang dipakai juga pada studi FEA, bukan sebagai pengukuran torsi dinamis atau torsi *stall*. Pada sumbu Z, torsi minimum motor untuk mengangkat gaya aksial $F$ melalui ulir dengan *lead* $p$ dan efisiensi $\eta$ adalah
+Verifikasi torsi disusun sebagai dimensi statik (*static sizing*) pada kasus beban yang dipakai juga pada studi FEA, bukan sebagai pengukuran torsi dinamis atau torsi *stall*. Pada sumbu Z, torsi minimum motor untuk mengangkat gaya aksial $F$ melalui ulir dengan *lead* $p$ dan efisiensi $\eta$ mengikuti mekanika ulir daya (*power screw*) [58]:
 
 $$T_Z = \frac{F\,p}{2\pi\,\eta} \qquad (3.8)$$
 
-dengan $T_Z$ adalah torsi poros (N·m), $F = m\,a_{eff}$ adalah gaya aksial (N), $p = 0{,}008$ m adalah *lead*, dan $\eta$ adalah efisiensi ulir trapesium (diasumsikan 0,30). Kasus studi memakai massa terangkat $m = 2{,}21$ kg dan percepatan vertikal efektif $a_{eff} = 10{,}25665$ N/kg (gravitasi $9{,}80665$ ditambah $0{,}45$ m/s², yaitu tiga kali percepatan baku Z 150 mm/s²), sehingga $F = 22{,}67$ N dan $T_Z = 96{,}20$ N·mm $= 0{,}0962$ N·m. Terhadap torsi nominal motor 6627T92 sebesar 73 N·cm ($0{,}73$ N·m), torsi perlu ini setara sekitar 13% dari nilai nominal (cadangan sekitar 86,8%). Nilai torsi nominal tersebut tidak diverifikasi oleh BOM atau studi FEA dan harus dikonfirmasi dengan kurva torsi–kecepatan dan arus penggerak terpasang.
+dengan $T_Z$ adalah torsi poros (N·m), $F = m\,a_{eff}$ adalah gaya aksial (N), $p = 0{,}008$ m adalah *lead*, dan $\eta$ adalah efisiensi ulir trapesium (diasumsikan 0,30). Kasus studi memakai massa terangkat $m = 2{,}21$ kg dan percepatan vertikal efektif $a_{eff} = 10{,}25665$ N/kg (gravitasi $9{,}80665$ ditambah $0{,}45$ m/s², yaitu tiga kali percepatan baku Z 150 mm/s²), sehingga $F = 22{,}67$ N dan $T_Z = 96{,}20$ N·mm $= 0{,}0962$ N·m. Terhadap torsi nominal motor 6627T92 sebesar 73 N·cm ($0{,}73$ N·m), torsi perlu ini setara sekitar 13% dari nilai nominal (cadangan sekitar 86,8%). Nilai torsi nominal tersebut tidak diverifikasi oleh BOM atau studi FEA dan harus dikonfirmasi dengan kurva torsi–kecepatan dan arus driver terpasang.
 
 Pada sumbu X dengan sabuk GT2, kebutuhan torsi inersia ditentukan oleh massa translasi yang dipercepat $m$, percepatan $a$, dan jari-jari *pitch* puli $r_p = 40/(2\pi) = 6{,}366$ mm:
 
@@ -479,13 +485,13 @@ $$\varepsilon_{mesh} = 100\,\frac{\left|q_{halus}-q_{kasar}\right|}{q_{halus}}\;
 
 dengan $q$ adalah besaran yang ditinjau (perpindahan, tegangan puncak, atau P99). Hasil dibandingkan **per baris** (per fungsi), bukan sebagai konstanta pegas terarah. Studi juga memeriksa interferensi: perpotongan padat eksak di atas 0,001 mm³ dihitung antara bagian cetak dan antara bagian cetak dengan COTS pada pose terpasang (enam pasangan cetak–COTS: tiap rumah *encoder* terhadap motor dan PCB-nya, serta tutup terhadap rel pemandu dan KFL08), validitas dan kekedapan padat/mesh (padat valid, mesh kedap, konsisten, *manifold*), serta indikator geometri FDM (fraksi luas *overhang* dan fraksi normal beban terhadap lapisan).
 
-Keterbatasan metodologis dinyatakan secara eksplisit: dua tingkat mesh tidak membuktikan konvergensi, terutama untuk tegangan puncak dan P99; sambungan baut, kontak, *preload*, dan slip sambungan tidak dimodelkan (sadel dianggap terikat sempurna); material dimodelkan isotropik sehingga anisotropi, *creep*, kelelahan, suhu, *infill*, dan kerusakan tidak tertangkap; dan ambang 50/25 MPa adalah layar penyaringan, bukan kriteria kekuatan. Hasil studi **bukan persetujuan kekuatan struktural** maupun bukti kebebasan benturan sepanjang lintasan penuh. Pemeriksaan lanjutan sebelum operasi mencakup jalur *backing* sabuk (titik tengah 9,22 mm di atas garis singgung nominal) yang diverifikasi sepanjang lintasan, celah aksial magnet *encoder* (X 0 mm, Z 0,70 mm), tonjolan kepala sekrup Z (0,8 mm pada ruang 0,6 mm), panjang poros, dan kecocokan kopling.
+Keterbatasan metodologis dinyatakan secara eksplisit: dua tingkat mesh tidak membuktikan konvergensi, terutama untuk tegangan puncak dan P99; sambungan baut, kontak, *preload*, dan slip sambungan tidak dimodelkan (sadel dianggap terikat sempurna); material dimodelkan isotropik sehingga anisotropi antar-lapisan FDM tidak tertangkap [60], [61], dan efek parameter proses maupun *creep*, kelelahan, suhu, *infill*, dan kerusakan juga tidak dimodelkan; dan ambang 50/25 MPa adalah layar penyaringan, bukan kriteria kekuatan. Hasil studi **bukan persetujuan kekuatan struktural** maupun bukti kebebasan benturan sepanjang lintasan penuh. Pemeriksaan lanjutan sebelum operasi mencakup jalur *backing* sabuk (titik tengah 9,22 mm di atas garis singgung nominal) yang diverifikasi sepanjang lintasan, celah aksial magnet *encoder* (X 0 mm, Z 0,70 mm), tonjolan kepala sekrup Z (0,8 mm pada ruang 0,6 mm), panjang poros, dan kecocokan kopling.
 
 ## 3.6 Perancangan Sistem Pergerakan dan Sekuens Manipulator (`xz_firmware`)
 
 ### 3.6.1 Arsitektur Firmware dan Protokol
 
-Profil `xz_firmware` pada `MotorControls/MotionFirmware/Apps/xz_firmware/` adalah firmware C11 *bare-metal* berarsitektur *superloop* tanpa FreeRTOS. Pulsa STEP dibangkitkan oleh interupsi *timer* (`TIM2` untuk Z, `TIM5` untuk X, `TIM23` untuk R) dengan profil percepatan trapesium per langkah; SPI hanya dipakai untuk konfigurasi dan diagnostik TMC2240. Pengawas empat subsistem (`SEQ`, `ENCODER`, `PLC`, `COMMS`; periode 250 ms) memberi makan pengawas independen `IWDG1` (sekitar 1 s). Penerima `USART2` berbasis interupsi RXNE dengan *buffer* melingkar 256 byte; *frame* parsial dibuang bila jeda antarbyte melebihi 20 ms.
+Profil `xz_firmware` pada `MotorControls/MotionFirmware/Apps/xz_firmware/` adalah firmware C11 *bare-metal* berarsitektur *superloop* tanpa FreeRTOS [56]. Pulsa STEP dibangkitkan oleh interupsi *timer* (`TIM2` untuk Z, `TIM5` untuk X, `TIM23` untuk R) dengan profil percepatan trapesium per langkah; SPI hanya dipakai untuk konfigurasi dan diagnostik TMC2240 [16], [35]. Pengawas empat subsistem (`SEQ`, `ENCODER`, `PLC`, `COMMS`; periode 250 ms) memberi makan pengawas independen `IWDG1` (sekitar 1 s) [35], [56]. Penerima `USART2` berbasis interupsi RXNE dengan *buffer* melingkar 256 byte; *frame* parsial dibuang bila jeda antarbyte melebihi 20 ms, dan integritas paket diverifikasi dengan CRC16-CCITT [55].
 
 Paket `PICK` divalidasi secara berlapis: *framing*, CRC16-CCITT, rentang nilai, lalu keadaan mesin (ditolak bila sibuk, terkunci gagal, belum *homed*, atau `obj_id` duplikat pada jendela dedupe 2.000 ms). Keputusan penerimaan dan balasan dilakukan terpisah dari validitas *frame*. Balasan `STATUS` memuat keadaan, topeng *homed*, dan penghitung *error*; `ABORT` mengunci keadaan FAULT dan pemulihannya memerlukan `HOME` yang sehat.
 
@@ -497,15 +503,15 @@ Urutan keadaan setelah daya dinyalakan adalah
 
 `BOOT → UNHOMED → HOME → HOMING_Z → HOMING_X → RETURN_STANDBY → READY`.
 
-Homing menggunakan StallGuard4 pada TMC2240 dengan referensi *encoder* setelah penarikan (*retract*): sumbu Z di-*home* pada satu ujung (MIN, sisi atas) dan sumbu X pada kedua ujung (MIN dan MAX) untuk mengukur bentang. Batas lunak, validasi batas, dan penolakan paket saat sibuk, gagal, atau duplikat berlaku setelah *homed*. Koordinat awal ditentukan oleh *homing*, pencacah langkah menjadi acuan perintah, dan *encoder* berperan sebagai supervisi periodik (bukan pembacaan *blocking* pada setiap paket). Sumbu R tidak di-*home* secara keras; offset rotasi dicatat dan dikembalikan (*unwind*) pada `RETURN_STANDBY` agar selang vakum tidak terpuntir.
+Homing menggunakan StallGuard4 pada TMC2240 dengan referensi *encoder* setelah penarikan (*retract*): sumbu Z di-*home* pada satu ujung (MIN, sisi atas) dan sumbu X pada kedua ujung (MIN dan MAX) untuk mengukur bentang. *Soft limit*, validasi batas, dan penolakan paket saat sibuk, gagal, atau duplikat berlaku setelah *homed*. Koordinat awal ditentukan oleh *homing*, pencacah langkah menjadi acuan perintah, dan *encoder* berperan sebagai supervisi periodik (bukan pembacaan *blocking* pada setiap paket). Sumbu R tidak di-*home* secara keras; offset rotasi dicatat dan dikembalikan (*unwind*) pada `RETURN_STANDBY` agar selang vakum tidak terpuntir.
 
 ### 3.6.3 Sekuens `PICK`
 
-Setelah `PICK` valid diterima pada keadaan `READY`, FSM menjalankan urutan **sekuensial** pada Gambar 3.5, bukan gerak X dan Z simultan:
+Setelah `PICK` valid diterima pada keadaan `READY`, FSM menjalankan urutan **sekuensial** pada Gambar 3.8, bukan gerak X dan Z simultan:
 
 `MOVE_X_PICK → WAIT_PLC → MOVE_Z_PICK_DOWN → VACUUM_GRIP → MOVE_Z_PICK_UP → ROTATE_R → MOVE_X_PLACE → MOVE_Z_PLACE_DOWN → VACUUM_RELEASE → MOVE_Z_PLACE_UP → RETURN_STANDBY → READY`.
 
-![Gambar 3.5 Diagram keadaan sekuens PICK pada xz_firmware dan status saluran Ready (PA0).](figures/g3_4_fsm.png){width=14cm}
+![Gambar 3.8 Diagram keadaan sekuens PICK pada xz_firmware dan status saluran Ready (PA0).](figures/g3_4_fsm.png){width=14cm}
 
 Penjelasan urutan:
 
@@ -591,9 +597,9 @@ Table: Tabel 3.23 Protokol diagnostik RTT enam fase.
 
 | Fase | Pengujian | Prosedur | Metrik dan kriteria |
 |:-:|:--|:--|:--|
-| A1 | *Homing* StallGuard4 dua ujung dan repeatabilitas bentang | Tiga siklus *homing* dua ujung berturut-turut (Z `MAX→MIN` 12 mm/s, 600 mA; X `MIN→MAX` 60 mm/s, 500 mA); kalibrasi otomatis rasio *encoder* terhadap pembangkit langkah | Bentang rata-rata dan $1\sigma$ per sumbu; penurunan margin `SG4` pada batas keras; batas lunak terhitung; rasio *encoder* terkalibrasi terhadap nominal 1,2800 |
+| A1 | *Homing* StallGuard4 dua ujung dan repeatabilitas bentang | Tiga siklus *homing* dua ujung berturut-turut (Z `MAX→MIN` 12 mm/s, 600 mA; X `MIN→MAX` 60 mm/s, 500 mA); kalibrasi otomatis rasio *encoder* terhadap pembangkit langkah | Bentang rata-rata dan $1\sigma$ per sumbu; penurunan margin `SG4` pada batas keras; *soft limit* terhitung; rasio *encoder* terkalibrasi terhadap nominal 1,2800 |
 | A2 | Pelacakan simpul penuh berbeban, gravitasi, dan *backlash* | Lintasan penuh Z $10\leftrightarrow80$ mm pada 20 mm/s dan X $30\leftrightarrow194$ mm pada 150 mm/s; tiga pendekatan titik tengah dua arah | *Error* pelacakan tunak ($1\sigma$, p2p); lag transien puncak; repeatabilitas satu arah; histeresis dua arah; asimetri gravitasi `SG4` |
-| A3 | *Speed-acceleration envelope* berbeban | 12 kaki X (30–250 mm/s; 400–3.000 mm/s²) dan 10 kaki Z (6–30 mm/s; 100–450 mm/s²) di dalam batas lunak, naik bertahap hingga ambang | Tanpa `STEP_LOSS`; lag transien puncak lebih kecil daripada ambang pengawas 3,6° (dua langkah penuh) dengan margin; *error* kecepatan |
+| A3 | *Speed-acceleration envelope* berbeban | 12 kaki X (30–250 mm/s; 400–3.000 mm/s²) dan 10 kaki Z (6–30 mm/s; 100–450 mm/s²) di dalam *soft limit*, naik bertahap hingga ambang | Tanpa `STEP_LOSS`; lag transien puncak lebih kecil daripada ambang pengawas 3,6° (dua langkah penuh) dengan margin; *error* kecepatan |
 | A4 | Siklus ambil-dan-tempat tiga sumbu terkoordinasi | Enam siklus X+Z+R dengan orientasi R kontinu sembarang ($45{,}0^\circ$, $135{,}0^\circ$, $213{,}3^\circ$, $317{,}5^\circ$, $180{,}0^\circ$, $0{,}0^\circ$) | Waktu siklus (mean, jitter); *error* fase `MSCNT` sumbu R = 0; RMS *encoder* diam saat sumbu lain bergerak (dekopling struktural); stabilitas rel 24 V |
 | A5 | *Soak* termal dan ketahanan berbeban dua menit | 19 siklus resiprokal tiga sumbu kontinu (±124 s) | Suhu die TMC2240 awal-akhir dan $T_\infty$ terproyeksi dengan margin terhadap OTPW 120 °C; drift `SG4`; `MAG`/`AGC`; *error* balik stasioner; tanpa kegagalan |
 | A6 | EMI PWM saat diam dan penguncian-diri gravitasi Z | Rekaman diam di tengah langkah: 5 s `HOLD` (energized, `CS_ACTUAL = 15`) lalu 5 s `OFF` (`CS_ACTUAL = 0`) | Jitter $1\sigma$ X dan Z; pergeseran linear `HOLD→OFF`; penguncian-diri lulus bila pergeseran Z $<$ 250 µm tanpa *creep* |
