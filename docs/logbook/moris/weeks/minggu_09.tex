@@ -1,0 +1,98 @@
+% =============================================================================
+% Minggu 9 — 11 s.d. 16 Desember 2026
+% =============================================================================
+
+\logbookweekheader
+  {9}%
+  {11 -- 16 Desember 2026}%
+  {\textit{Hardening} Hikrobot MVS SDK, \textit{Enclosure} SKR Octopus, dan Redesain CAD Manipulator XZ v2 (\kode{build123d})}%
+  {\textit{Vision} SDK, Desain CAD \& DFM/FEA}%
+  {Memperkokoh integrasi kamera industri \texttt{Hikrobot MV-CE050-30UC}, merancang \textit{enclosure} elektronik \texttt{SKR Octopus}, dan merancang ulang komponen mekanik Manipulator XZ v2 siap cetak 3D.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {11 -- 12 Des 2026}
+    {Memperkuat integrasi kamera \textbf{Hikrobot MVS SDK} pada \kode{VisionSystem} (siklus \kode{MV\_\allowbreak CC\_\allowbreak Initialize/\allowbreak Finalize}, default \texttt{BayerGR8}, \texttt{LatestImagesOnly}, ROI \textit{offset}, kunci \textit{UserSet/WB}, \textit{circular-median angle smoothing}, dan alat \kode{interactive\_\allowbreak homography.py}); mengintegrasikan dukungan kamera industri tersebut ke sistem utama; serta merapikan figur kualifikasi 8-orientasi.}
+    {\kode{VisionSystem/}, \kode{vision\_\allowbreak camera\_\allowbreak orientation\_\allowbreak 20261212/}\par
+     \reffig{fig:w09-vision-enc}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {12 -- 14 Des 2026}
+    {Merancang \textit{enclosure} \textit{fanless} profil rendah \kode{SKR\_\allowbreak Enclosure} untuk \texttt{SKR Octopus Pro V1.1} (\kode{Tray.stl}, \kode{Hood.stl}, \kode{FitGauge.stl}) dengan bukaan terminal dan \textit{holder} \kode{Z-Limit}; serta menyusun \textit{exploded view} dan BOM komponen pengikat.}
+    {\kode{Hardware/\allowbreak CAD/\allowbreak SKR\_\allowbreak Enclosure/}\par
+     \reffig{fig:w09-vision-enc}}
+    {\statusselesai}
+
+  \kegiatan
+    {14 Des 2026}
+    {Merancang komponen cetak 3D awal: \textit{X-carriage} v2, kepala vakum $\theta$, \textit{idler tensioner} GT20; \textit{saddle} stepper NEMA-17 menara Z 45~cm (\kode{Z\_\allowbreak StepperMount}) + BOM Excel; serta dudukan atas sumbu Z 1-bagian (\kode{Z\_\allowbreak TopMount}) yang mempertahankan \textit{bearing} \texttt{KFL08} eksisting (adaptasi baut M6$\times$10 \& M5$\times$15) beserta panduan perakitan.}
+    {\kode{Hardware/\allowbreak CAD/}\par
+     \reffig{fig:w09-zmounts}}
+    {\statusselesai}
+
+  \kegiatan
+    {15 -- 16 Des 2026}
+    {Menyelesaikan redesain parametrik \textbf{Manipulator XZ v2} berbasis Python/\kode{build123d}: \kode{ZGantry} v2 (Option~A \textit{flipped T8 nut} + \textit{heat-set insert} M3$\times$3,0$\times$4,5), \textit{theta rotary-vacuum head} 8-bagian berbasis 2$\times$ \textit{bearing} \texttt{6804}, panduan perakitan \textit{exploded} 6-tahap (\kode{ASSEMBLY\_\allowbreak GUIDE.md}), serta BOM per tahap Stage~1--6 (\kode{Master\_\allowbreak BOM.csv}).}
+    {\kode{Hardware/\allowbreak CAD/\allowbreak Redesign/}, \kode{BOM/}\par
+     \reffig{fig:w09-cad-v2}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {16 Des 2026}
+    {Melebarkan slot keluar kabel AS5600 (\texttt{6,5$\times$18,0~mm}) dan port JST stepper (\texttt{25,6~mm}) pada \kode{Encoder-Housing-\{z,x\}}; menyesuaikan kedalaman \textit{insert} tab T8 dan GT2 agar mendukung baut M3$\times$8 maupun M3$\times$10 secara bergantian; serta meregenerasi seluruh \textit{file} STEP/STL dan laporan verifikasi.}
+    {\kode{Hardware/\allowbreak CAD/\allowbreak Redesign/}, \kode{verification\_\allowbreak report.json}\par
+     \reffig{fig:w09-enc}}
+    {\statusverifikasi}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Integrasi \textit{Vision} Industri:} Kamera \texttt{Hikrobot MV-CE050-30UC} terintegrasi penuh dengan pencegahan kejenuhan USB3 (\texttt{BayerGR8}), pengaman \textit{lifecycle} SDK, dan alat kalibrasi homografi 3$\times$3 interaktif.
+  \item \textbf{Verifikasi CAD XZ v2 (36 Komponen, 148 \textit{Solid}):} Pemeriksaan interferensi B-rep \kode{verify\_redesign.py} mencatat \textbf{0,000~mm$^3$ benturan} pada seluruh 5 pose \textit{swept-travel}, serta \textbf{0 \textit{error} / 0 \textit{warning}} pada audit DFM \kode{augura} untuk kedua \textit{housing encoder}.
+  \item \textbf{Kesiapan Manufaktur \& Perakitan:} Tersedia paket cetak STL/STEP berorientasi alas cetak, panduan visual \textit{exploded} 6-tahap, serta BOM per tahap yang direkonsiliasi 1:1.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Bukaan slot kabel pada desain awal \textit{housing encoder} AS5600 (\texttt{5,6$\times$11,2~mm}) terlalu sempit untuk rumah konektor \texttt{JST XHP-4} dan port JST stepper.}
+    {Slot kabel dilebarkan menjadi \texttt{6,5$\times$18,0~mm} (R2,5) dan port stepper diperlebar ke \texttt{25,6~mm} dengan tetap menjaga tebal dinding $\ge$1,63~mm.}
+  \itemkendala
+    {Ketersediaan baut M3$\times$8 dan M3$\times$10 di lapangan bisa bervariasi saat perakitan tab GT2 dan mur T8.}
+    {Geometri kantong \textit{insert} direvisi menjadi 5,00--5,20~mm grip ke lubang 6,00~mm sehingga kedua panjang baut mencapai \textit{engagement} kuningan penuh tanpa membentur dasar.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Merancang varian \kode{Z-Limit v2} \textit{open-truss} yang lebih ringan serta mengoptimasi \textit{carriage} sumbu X menjadi desain \textit{inline} \kode{X\_Carriage\_Optimal} (\texttt{36T:36T}).
+  \item Memigrasikan output relai vakum/PLC \kode{xz\_firmware} ke konektor \texttt{J64 (HE0--HE3)} dan menyelaraskan input \texttt{PG11} serta visualisasi \textit{wiring} 3D/2D.
+  \item Menjalankan studi perbandingan FEA Prior vs. After (\textbf{CalculiX C3D10}) dan menyusun revisi Buku Tugas Akhir Bab I--V.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfigpair[3.9cm]
+  {figures/w09_vision_mvs_overview.png}{Kualifikasi 8-orientasi kamera \texttt{Hikrobot MV-CE050-30UC}}
+  {figures/w09_skr_enclosure.png}{Render perakitan \kode{SKR\_Enclosure} \textit{fanless} Octopus Pro}
+  {Hasil integrasi modul kamera industri MVS SDK dan desain \textit{enclosure} elektronik profil rendah dengan bukaan terminal.}
+  {fig:w09-vision-enc}
+
+\logbookfigpair[3.9cm]
+  {figures/w09_ztop_mated.png}{Dudukan atas sumbu Z (\kode{Z\_TopMount}, \textit{bearing} \texttt{KFL08})}
+  {figures/w09_zstepper_mated.png}{\textit{Saddle} motor NEMA-17 menara Z (\kode{Z\_StepperMount})}
+  {Render terpasang dua dudukan utama sumbu Z generasi baru yang mempertahankan \textit{bearing} \texttt{KFL08} dan baut M6/M5 eksisting.}
+  {fig:w09-zmounts}
+
+\logbookfigpair[3.9cm]
+  {figures/w09_cad_v2_iso.png}{Render isometrik penuh redesain Manipulator XZ v2}
+  {figures/w09_stage3_exploded.png}{Panduan perakitan \textit{exploded} Stage~3 (\kode{ZGantry} \& penggerak X)}
+  {Desain parametrik Manipulator XZ v2 berbasis \kode{build123d} beserta dokumentasi perakitan \textit{exploded} (0,000~mm$^3$ interferensi).}
+  {fig:w09-cad-v2}
+
+\logbookfigpair[3.9cm]
+  {figures/w09_encoders_x.png}{\kode{Encoder-Housing-x} terpasang (slot JST \texttt{6,5$\times$18,0~mm})}
+  {figures/w09_encoders_z.png}{\kode{Encoder-Housing-z} terpasang (port stepper \texttt{25,6~mm})}
+  {Hasil revisi \textit{housing encoder} AS5600 sumbu X dan Z untuk keleluasaan kabel \texttt{JST XHP-4} (0 \textit{error} / 0 \textit{warning} DFM).}
+  {fig:w09-enc}

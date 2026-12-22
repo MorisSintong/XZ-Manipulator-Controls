@@ -1,0 +1,81 @@
+% =============================================================================
+% Minggu 1 — 18 s.d. 20 September 2026
+% =============================================================================
+
+\logbookweekheader
+  {1}%
+  {18 -- 20 September 2026}%
+  {Penataan Struktur Proyek, Integrasi Modul Awal, \textit{Driver} AS5600/TMC2240, dan \textit{Firmware} ESP32}%
+  {Struktur Proyek, \textit{Firmware} \& \textit{Driver} C}%
+  {Membangun struktur proyek terpadu bagi seluruh tim, mengintegrasikan kode awal subsistem \textit{vision}/PLC/\textit{motion}, serta menyiapkan fondasi \textit{driver} modular AS5600 dan TMC2240.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {18 Sep 2026}
+    {Menyiapkan kerangka direktori utama proyek \kode{XZ-Manipulator-Controls} untuk memisahkan subsistem kendali gerak (\kode{MotorControls/}), pemrosesan citra (\kode{VisionSystem/}), dan kontrol konveyor (\kode{Program\_\allowbreak Ladder/}) agar pekerjaan tim terorganisasi rapi.}
+    {\kode{MotorControls/}, \kode{VisionSystem/}, \kode{Program\_\allowbreak Ladder/}\par
+     \reffig{fig:w01-struktur}}
+    {\statusselesai}
+
+  \kegiatan
+    {19 Sep 2026}
+    {Mengintegrasikan modul \textit{computer vision} dan program \textit{ladder logic} PLC CX-Programmer dari anggota tim, serta menghapus salinan ganda program \kode{SERVO.ino} agar hanya tersisa satu versi acuan di dalam folder \kode{VisionSystem/}.}
+    {\kode{VisionSystem/}, \kode{Program\_\allowbreak Ladder/}\par
+     \reffig{fig:w01-struktur}}
+    {\statusselesai}
+
+  \kegiatan
+    {19 Sep 2026}
+    {Menambahkan \textit{firmware} ESP32 (\kode{SERVO.ino}) untuk koreksi sudut dan reorientasi servo melalui UART, skrip pengujian \textit{offline} \kode{TEST\_\allowbreak OFFLINE.bat}, rencana remediasi teknis \kode{REMEDIATION\_\allowbreak PLAN\_\allowbreak AI.md}, serta panduan standar pengembangan proyek.}
+    {\kode{VisionSystem/\allowbreak SERVO/\allowbreak SERVO.ino}, \kode{REMEDIATION\_\allowbreak PLAN\_\allowbreak AI.md}\par
+     \reffig{fig:w01-struktur} \reffig{fig:w01-orientasi}}
+    {\statusselesai}
+
+  \kegiatan
+    {20 Sep 2026}
+    {Menyiapkan fondasi \textit{driver} modular berbahasa C untuk \textit{encoder} magnetik \textbf{AS5600} (\textit{port} STM32 HAL \& CMSIS-RTOS2 beserta pengujian unit) dan \textit{driver} \textit{stepper} \textbf{TMC2240} (komunikasi SPI, CRC, dan proyek contoh STM32CubeIDE), sekaligus merapikan konfigurasi lingkungan kompilasi editor Zed dan \textit{clangd}.}
+    {\kode{MotorControls/\allowbreak Drivers/\allowbreak AS5600/}, \kode{TMC2240-Driver/}\par
+     \reffig{fig:w01-komponen}}
+    {\statusselesai}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Struktur Kolaborasi Tim:} Seluruh subsistem utama (\textit{vision}, kendali gerak, dan PLC) telah terintegrasi dalam satu struktur proyek yang konsisten dan mudah dinavigasi.
+  \item \textbf{Fondasi \textit{Driver} Embedded:} Modul \textit{driver} C untuk sensor sudut AS5600 dan \textit{driver} motor TMC2240 beserta proyek contoh dan konfigurasi \textit{build} CMake sudah siap dipakai sebagai dasar \textit{firmware}.
+  \item \textbf{Kesiapan Pengujian Awal:} Skrip uji \textit{offline} sistem \textit{vision} serta rencana perbaikan teknis akurasi sudut dan protokol komunikasi telah terdokumentasi.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Ditemukan duplikasi \textit{file} program \kode{SERVO.ino} pada folder akar dan folder \kode{VisionSystem/} setelah penggabungan pekerjaan beberapa anggota tim.}
+    {Salinan ganda dihapus dan satu lokasi acuan ditetapkan di dalam \kode{VisionSystem/SERVO/SERVO.ino}.}
+  \itemkendala
+    {File sementara hasil kompilasi lintas ekosistem (C/C++, Python/YOLO, dan CX-Programmer PLC) berpotensi memenuhi ruang penyimpanan proyek dan mengaburkan perubahan sumber.}
+    {Diterapkan aturan penyaringan artefak otomatis per subsistem agar hanya kode sumber dan konfigurasi penting yang disimpan.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Menyiapkan proyek \textit{firmware} utama \kode{MotionFirmware} berbasis \texttt{NUCLEO-STM32F446RE} dengan integrasi telemetri SEGGER RTT.
+  \item Memindahkan skrip pemrograman dan \textit{debugging} J-Link ke dalam subsistem \kode{MotionFirmware}.
+  \item Menyentralisasi seluruh dokumentasi arsitektur, protokol UART, \textit{wiring}, dan metodologi pengujian di direktori \kode{docs/}.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfig[6.1cm]{figures/w01_project_structure.png}
+  {Struktur terpadu tiga subsistem proyek dan diagram alur \textit{firmware} awal ESP32 (\kode{SERVO.ino}) dibandingkan target remediasi sudut kontinu $[0^\circ, 360^\circ)$.}
+  {fig:w01-struktur}
+
+\logbookfigpair[4.3cm]
+  {figures/w01_encoder_as5600.jpg}{Modul \textit{encoder} magnetik AS5600 (12-bit, I$^2$C)}
+  {figures/w01_driver_tmc2240.jpg}{Modul \textit{driver} motor \textit{stepper} TMC2240 (SPI)}
+  {Komponen utama subsistem kendali gerak yang disiapkan fondasi \textit{driver} C-nya pada Minggu~1.}
+  {fig:w01-komponen}
+
+\logbookfig[5.4cm]{figures/w01_capacitor_orientations.png}
+  {Acuan variasi orientasi polaritas komponen kapasitor sebagai dasar pengembangan modul \textit{vision}, \textit{firmware} ESP32, dan rencana remediasi sudut kontinu.}
+  {fig:w01-orientasi}

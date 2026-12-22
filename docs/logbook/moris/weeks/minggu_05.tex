@@ -1,0 +1,80 @@
+% =============================================================================
+% Minggu 5 — 16 s.d. 19 November 2026
+% =============================================================================
+
+\logbookweekheader
+  {5}%
+  {16 -- 19 November 2026}%
+  {Pengarsipan Artefak F446RE, \textit{Bring-Up} Stage~2 Tiga Motor 24~V (\texttt{X}, \texttt{Z}, $\theta$), dan Verifikasi Fase \texttt{MSCNT}}%
+  {\textit{Firmware} Kendali Gerak \& Pengujian 24~V}%
+  {Merapikan proyek dengan mengarsipkan artefak \texttt{NUCLEO-F446RE}, mengimplementasikan gerak trapesium sumbu rotasi $\theta$, serta menyelesaikan diagnostik 3-motor 24~V Stage~2.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {16 Nov 2026}
+    {Menambahkan \textit{datasheet} resmi vendor (\texttt{TMC2240 Rev 2} dan \texttt{AS5600 v1-06}) ke \kode{docs/\allowbreak hardware/\allowbreak Datasheets/} sebagai rujukan verifikasi register serta menghapus salinan duplikat.}
+    {\kode{docs/\allowbreak hardware/\allowbreak Datasheets/}\par
+     \reffig{fig:w05-health}}
+    {\statusselesai}
+
+  \kegiatan
+    {16 Nov 2026}
+    {Menghapus \textit{driver} usang \texttt{TMC2209} serta memindahkan seluruh artefak perangkat keras, \textit{datasheet}, dan contoh \textit{firmware} lama \texttt{NUCLEO-F446RE} ke direktori arsip \kode{legacy/} disertai pembaruan dokumentasi utama.}
+    {\kode{legacy/}, \kode{README.md}\par
+     \reffig{fig:w05-health}}
+    {\statusselesai}
+
+  \kegiatan
+    {19 Nov 2026}
+    {Menambahkan API pembacaan register \texttt{MSCNT} (10-bit) pada \textit{driver} \kode{tmc\_\allowbreak axis}; mengimplementasikan generator profil trapesium sumbu rotasi $\theta$ (\texttt{MOTOR2\_1}, \texttt{TMC2240 \#2}) dengan ambang hibrida \textit{SpreadCycle} ($>120^\circ$/s) dan pewaktuan langkah berbasis DWT bebas \textit{glitch}; serta memperluas alat diagnostik dan ekspor Rerun untuk 3 motor.}
+    {\kode{Apps/\allowbreak stallguard\_\allowbreak cli/}, alat diagnostik\par
+     \reffig{fig:w05-rotation}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {19 Nov 2026}
+    {Melaksanakan pengujian \textbf{Stage~2 Tiga Motor 24~V} melalui USB-C CDC (\texttt{COM11}): audit kesehatan 3 \textit{driver} TMC2240, 2$\times$ \textit{sensorless homing} Z/X, uji posisi linier \textit{soft-limit}, siklus simultan 12~s, verifikasi presisi sudut 17-titik motor rotasi $\theta$, serta ekspor rekaman interaktif Rerun (\kode{.rrd}, durasi 130,98~s).}
+    {\kode{docs/\allowbreak testing/\allowbreak records/\allowbreak stage2\_\allowbreak three\_\allowbreak motor\_\allowbreak bringup\_\allowbreak 20261119/}\par
+     \reffig{fig:w05-overview} \reffig{fig:w05-rotation}}
+    {\statusverifikasi}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Kesehatan 3 \textit{Driver} TMC2240 (24~V):} Bus \texttt{VM = 23,76--23,85~V}; suhu akhir Z \texttt{46,4\textdegree C}, X \texttt{42,3\textdegree C}, $\theta$ \texttt{43,3\textdegree C}; \texttt{GSTAT = 0x00} pada ketiga \textit{driver}; \textbf{0 \textit{fault}} dan \textbf{0 \textit{dropped frames}}.
+  \item \textbf{Repeatabilitas \textit{Homing} StallGuard4 (2$\times$ \textit{run}):} Sumbu Z mencapai \textbf{0,00~mm} (115,75~mm / 115,75~mm, 0~\textmu step) dan sumbu X mencapai \textbf{0,06~mm} (222,69~mm / 222,75~mm, 5~\textmu step).
+  \item \textbf{Presisi Sudut Rotasi $\theta$ (17 Titik):} Resolusi \texttt{0,1125\textdegree/\textmu step} (16~\textmu step + 1/256 \textit{MicroPlyer}); 16/16 langkah lanjutan menunjukkan \textbf{error fase listrik \texttt{MSCNT = 0,0000\textdegree}} (0~\textit{count}), dengan residu kuantisasi berada dalam pita setengah langkah $\pm 0,05625$\textdegree.
+  \item \textbf{Volume Data Terarsip:} 353 frame status, 2.559 frame SG4 50~Hz, 17 laporan \texttt{[ROT]}, dan rekaman \kode{.rrd} berdurasi 130,98~s.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Langkah pertama sumbu rotasi ($0^\circ \rightarrow +0,1125^\circ$) sempat mencatat selisih \texttt{MSCNT} sebesar $-13$~\textit{count} ($-0,0914$\textdegree).}
+    {Teridentifikasi sebagai efek penyesuaian awal fase saat peralihan dari keadaan diam; pada seluruh titik uji berikutnya (\#2 s.d. \#17) error fase \texttt{MSCNT} tepat \texttt{0,0000\textdegree}, sehingga mekanisme pewaktuan DWT dinyatakan stabil.}
+  \itemkendala
+    {File \textit{driver} dan skematik papan lama (\texttt{NUCLEO-F446RE} / \texttt{TMC2209}) berisiko membingungkan alur pengembangan aktif.}
+    {Seluruh artefak usang diarsipkan rapi ke \kode{legacy/} disertai penjelasan batas lingkup di \kode{legacy/README.md}.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Membangun profil \textit{firmware} terisolasi \kode{motion\_characterization} untuk karakterisasi objektif \textit{driver}, bus I$^2$C/SPI, dan \textit{jitter} pewaktuan \textit{step}.
+  \item Menyusun profil pasif \kode{as5600\_tuner} terintegrasi dengan \textbf{Scrutiny Embedded} melalui SEGGER RTT untuk perekaman \textit{noise} 500~Hz.
+  \item Menyiapkan skrip analisis FFT/PSD di \textbf{MATLAB} untuk menentukan konfigurasi filter perangkat keras AS5600 yang optimal.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfig[5.8cm]{figures/w05_stage2_health_summary.png}
+  {Ringkasan kuantitatif hasil uji Stage~2 tiga motor 24~V (diplot dari \kode{diag\_20261119\_211159.json}): profil termal/tegangan bus ketiga \textit{driver} TMC2240 dan repeatabilitas \textit{homing} 2-ujung.}
+  {fig:w05-health}
+
+\logbookfig[5.9cm]{figures/w05_stage2_overview.png}
+  {Grafik ringkasan diagnostik 3-motor 24~V Stage~2 (posisi/SG4 sumbu Z dan X, sudut $\theta$, fase \texttt{MSCNT}, serta profil suhu dan arus ketiga \textit{driver} TMC2240).}
+  {fig:w05-overview}
+
+\logbookfig[5.5cm]{figures/w05_stage2_rotation.png}
+  {Verifikasi presisi sudut 17-titik motor rotasi $\theta$: target vs. aktual, residu kuantisasi terhadap pita $\pm 0,05625^\circ$, dan verifikasi fase listrik internal \texttt{MSCNT}.}
+  {fig:w05-rotation}

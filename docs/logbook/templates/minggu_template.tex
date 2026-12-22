@@ -1,0 +1,72 @@
+% =============================================================================
+% TEMPLAT MINGGUAN KOSONG — Salin file ini ke weeks/minggu_XX.tex
+% Contoh: Copy-Item templates\minggu_template.tex weeks\minggu_11.tex
+%
+% Panduan penulisan:
+% - Gunakan \textmu, \textdegree, $\pm$, $\times$, $\rightarrow$, $\sigma$,
+%   $\theta$, $\varnothing$ (hindari karakter Unicode mentah).
+% - Simpan gambar bukti di folder figures/ (contoh: figures/w11_nama.png).
+% - Tautkan gambar dari tabel dengan \reffig{fig:wXX-label}.
+% - Gunakan \kode{path/file} untuk kode (sisipkan \allowbreak untuk path panjang).
+% - Status: \statusselesai, \statusverifikasi, \statusproses, \statuscatatan
+% =============================================================================
+
+\logbookweekheader
+  {XX}%                                  % Nomor minggu
+  {DD -- DD Bulan 2026}%                 % Periode tanggal
+  {Topik Utama Minggu Ini}%              % Topik utama (muncul di Daftar Isi)
+  {Firmware / Hardware / CAD / Dok}%     % Fokus kerja ringkas
+  {Tuliskan 1--2 kalimat target utama minggu ini secara terukur.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {DD Bln 2026}
+    {Uraian teknis aktivitas pertama secara jelas dan objektif (input, proses, antarmuka, dan hasil).}
+    {\kode{path/\allowbreak ke/\allowbreak artefak.c}\par \reffig{fig:wXX-bukti1}}
+    {\statusselesai}
+
+  \kegiatan
+    {DD Bln 2026}
+    {Uraian teknis aktivitas kedua beserta pengujian atau verifikasi yang dilakukan.}
+    {\kode{docs/\allowbreak testing/\allowbreak records/\allowbreak ...}\par \reffig{fig:wXX-bukti2}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {DD Bln 2026}
+    {Uraian aktivitas yang masih berlanjut ke minggu berikutnya.}
+    {\kode{path/\allowbreak lainnya}}
+    {\statusproses}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Capaian Utama:} Ringkas hasil paling penting minggu ini.
+  \item \textbf{Metrik Terukur:} Cantumkan angka nyata dari log atau laporan pengujian (tulis \texttt{[TBD]} bila belum diuji).
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Deskripsikan kendala teknis nyata yang ditemui selama pengerjaan.}
+    {Deskripsikan langkah perbaikan atau mitigasi yang dilakukan beserta hasilnya.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Rencana konkret 1 untuk minggu berikutnya.
+  \item Rencana konkret 2 untuk minggu berikutnya.
+  \item Rencana konkret 3 untuk minggu berikutnya.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfig[7.0cm]{figures/wXX_contoh.png}
+  {Deskripsi singkat bukti visual pertama beserta konteks pengujiannya.}
+  {fig:wXX-bukti1}
+
+\logbookfigpair[5.0cm]
+  {figures/wXX_kiri.png}{Keterangan subgambar kiri}
+  {figures/wXX_kanan.png}{Keterangan subgambar kanan}
+  {Deskripsi singkat perbandingan dua bukti visual kedua.}
+  {fig:wXX-bukti2}
