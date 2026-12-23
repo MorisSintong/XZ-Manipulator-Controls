@@ -33,7 +33,7 @@ OUT_DOCX = DRAFT_DIR / "TA-2026-v2.docx"
 # Polibatam A5 printable width: 14.8 - (2.5 + 1.8) = 10.5 cm
 TEXT_WIDTH_CM = 10.4
 MAX_IMG_WIDTH_CM = 10.0
-MAX_IMG_HEIGHT_CM = 11.8
+MAX_IMG_HEIGHT_CM = 12.2
 
 CHAPTER_FILES = [
     DRAFT_DIR / "bab1_pendahuluan.md",

@@ -1,68 +1,95 @@
-# /// script
-# requires-python = ">=3.12"
-# dependencies = ["matplotlib==3.11.2", "numpy==2.5.5"]
-# ///
-"""Render the five A5 plates beside this file: uv run generate_academic_figures.py."""
+"""Render Bab II at 100 mm: fig-kit run generate_academic_figures.py (Python 3.12+)."""
 
-from math import cos, radians, sin
+import csv
+import hashlib
+import json
+from binascii import crc_hqx
+from contextlib import chdir
+from math import cos, radians, sin, sqrt
 from pathlib import Path
+from statistics import mean
 from typing import Literal, final
 
-import numpy as np
+import figkit
+from matplotlib import rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
 
 OUT = Path(__file__).resolve().parent
+ROOT = OUT.parents[3]
+RECORD = Path('docs/testing/records/vision_system_full_qualification_20261219')
+STRESS = RECORD / 'phase6_tracker_homography_uart_stress.csv'
+ANGLES = RECORD / 'phase5_360_angle_sweep_144.csv'
+SUMMARY = RECORD / 'summary.json'
+VISION = Path('VisionSystem/04_Source_Code/utils')
+BOARD = Path('MotorControls/MotionFirmware/Apps/xz_firmware/Inc')
 DPI = 300
-# Draw in points at the actual 100 mm placement width. Oversample the PNG, not
-# the layout: placing a 7.5-inch image at 10 cm would otherwise halve the type.
 WIDTH = 100 * 72 / 25.4
-SCALE = 7.5 * 72 / WIDTH
-NAVY, INK, SLATE = "#1e3a5f", "#1e293b", "#334155"
-BLUE, TEAL, AMBER = "#2563eb", "#0f766e", "#b45309"
-LIGHT, ICE, MINT, SAND = "#f1f5f9", "#eaf2ff", "#e2f5f1", "#fff1dc"
-RULE, WHITE = "#94a3b8", "#ffffff"
+NAVY, INK, SLATE = '#1B365D', '#1E293B', '#475569'
+BLUE, TEAL, AMBER, RED = '#1D5FA7', '#0D7A6D', '#B86B14', '#B42318'
+LIGHT, ICE, MINT, SAND = '#F8FAFC', '#EEF4FC', '#EBF7F5', '#FDF4E7'
+RULE, GREY, WHITE = '#CBD5E1', '#94A3B8', '#FFFFFF'
 Point = tuple[float, float]
+
+
+def samples(path: Path) -> list[dict[str, str]]:
+    with (ROOT / path).open(encoding='utf-8-sig', newline='') as stream:
+        return list(csv.DictReader(stream))
+
+
+def decimal(value: float, digits: int = 2) -> str:
+    return f'{value:.{digits}f}'.replace('.', ',')
 
 
 @final
 class Plate:
-    """Top-left origin; later shapes cover earlier ones, as on tracing paper."""
+    """Draw in print points, with the origin at the top left of the page."""
 
     def __init__(self, height: float):
-        self.fig = Figure(figsize=(7.5, height * SCALE / 72), dpi=DPI, facecolor=WHITE)
+        # figkit.save adds 0.03 inches of padding on each side of the axes.
+        pad = 0.03 * 72
+        self.fig = Figure(figsize=((WIDTH - 2 * pad) / 72, (height - 2 * pad) / 72),
+                          dpi=DPI, facecolor=WHITE)
         self.canvas = FigureCanvasAgg(self.fig)
-        self.ax = self.fig.add_axes((0, 0, 1, 1), xlim=(0, WIDTH), ylim=(height, 0))
+        self.ax = self.fig.add_axes((0, 0, 1, 1), xlim=(pad, WIDTH - pad), ylim=(height - pad, pad))
         self.ax.set_axis_off()
 
     def text(self, x: float, y: float, s: str, color: str = INK, *,
-             size: float = 8.8, bold: bool = False,
+             size: float = 8.3, bold: bool = False,
              align: Literal['left', 'center', 'right'] = 'center') -> None:
-        _ = self.ax.text(x, y, s, color=color, fontsize=size * SCALE, fontfamily='DejaVu Sans',
+        _ = self.ax.text(x, y, s, color=color, fontsize=size, fontfamily=['IBM Plex Sans', 'DejaVu Sans'],
                          fontweight='bold' if bold else 'normal', ha=align, va='center',
                          linespacing=1.25, zorder=3)
 
+    def heading(self, y: float, title: str, detail: str = '') -> None:
+        self.text(5, y, title, NAVY, size=9.5, align='left', bold=True)
+        if detail:
+            self.text(278, y, detail, SLATE, align='right')
+
     def box(self, x: float, y: float, w: float, h: float, fill: str = WHITE,
             edge: str = SLATE, lw: float = 0.65) -> None:
-        _ = self.ax.add_patch(Rectangle((x, y), w, h, fc=fill, ec=edge, lw=lw * SCALE))
+        _ = self.ax.add_patch(Rectangle((x, y), w, h, fc=fill, ec=edge, lw=lw))
 
     def dot(self, x: float, y: float, r: float, fill: str, edge: str = 'none') -> None:
-        _ = self.ax.add_patch(Circle((x, y), r, fc=fill, ec=edge, lw=0.7 * SCALE))
+        _ = self.ax.add_patch(Circle((x, y), r, fc=fill, ec=edge, lw=0.7))
 
     def line(self, *points: Point, color: str = SLATE, lw: float = 0.7,
              dashed: bool = False, fill: str = 'none') -> None:
         _ = self.ax.add_patch(Polygon(points, closed=fill != 'none', facecolor=fill,
-                                      edgecolor=color, lw=lw * SCALE, joinstyle='round',
+                                      edgecolor=color, lw=lw, joinstyle='round',
                                       linestyle='--' if dashed else '-'))
+
+    def rule(self, y: float) -> None:
+        self.line((5, y), (278, y), color=RULE)
 
     def arrow(self, start: Point, end: Point, color: str = NAVY, *,
               both: bool = False, lw: float = 0.95) -> None:
         _ = self.ax.add_patch(FancyArrowPatch(start, end, arrowstyle='<|-|>' if both else '-|>',
-                                              color=color, mutation_scale=7.4 * SCALE,
-                                              shrinkA=0, shrinkB=0, lw=lw * SCALE))
+                                              color=color, mutation_scale=7.8,
+                                              shrinkA=0, shrinkB=0, lw=lw))
 
-    def save(self, stem: str) -> None:
+    def save(self, stem: str, source: Path, *references: Path) -> None:
         renderer = self.canvas.get_renderer()
         labels = self.ax.texts
         boxes = [text.get_window_extent(renderer) for text in labels]
@@ -72,227 +99,326 @@ class Plate:
             for j in range(i):
                 if box.overlaps(boxes[j]):
                     raise ValueError(f'{stem}: {labels[i].get_text()} / {labels[j].get_text()}')
-        self.canvas.print_png(OUT / f'{stem}.png')
-        print(stem, self.canvas.get_width_height())
+        with chdir(ROOT):
+            hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in references}
+            _ = figkit.save(self.fig, OUT / stem, formats=('pdf', 'png'), dpi=DPI,
+                            source_data=source, metadata={'references_sha256': hashes})
+        print(stem)
+
+
+def polar(center: Point, radius: float, angle: float) -> Point:
+    """Compass angle in the image plane: up is zero, clockwise is positive."""
+    a = radians(angle)
+    return center[0] + radius * sin(a), center[1] - radius * cos(a)
 
 
 def arc(center: Point, radius: float, start: float, end: float) -> list[Point]:
-    """Clockwise, measured from the right in the image plane."""
-    angles = np.deg2rad(np.linspace(start, end, 65))
-    return list(zip(center[0] + radius * np.cos(angles),
-                    center[1] + radius * np.sin(angles), strict=True))
+    return [polar(center, radius, start + (end - start) * i / 64) for i in range(65)]
+
+
+def capacitor(p: Plate) -> None:
+    # The shorter lead meets the cathode stripe. Image v increases downwards.
+    c = (78, 109)
+    a = radians(-35)
+    dx, dy = 1.28 * cos(a), 1.28 * sin(a)
+
+    def local(x: float, y: float) -> Point:
+        return c[0] + x * dx - y * dy, c[1] + x * dy + y * dx
+
+    def sleeve(x1: float, x2: float, y1: float, y2: float, fill: str) -> None:
+        p.line(local(x1, y1), local(x2, y1), local(x2, y2), local(x1, y2),
+               color='none', fill=fill)
+
+    for y, length in [(-7, 61), (7, 72)]:
+        p.line(local(24, y), local(length, y), color=SLATE, lw=2.6)
+        p.line(local(24, y - 0.4), local(length, y - 0.4), color=RULE, lw=0.8)
+    p.line(*(local(x, y) for x, y in [(-39, -13), (-36, -17), (26, -17), (30, -13),
+                                      (30, 13), (26, 17), (-36, 17), (-39, 13)]),
+           fill=NAVY, color=INK)
+    sleeve(-36, 26, -15, -13, '#42668D')
+    sleeve(-36, 26, -12, -4, MINT)
+    sleeve(-36, 26, 5, 11, '#284873')
+    sleeve(-36, 26, 13, 16, '#142C4B')
+    for x in (-30, -18, -6, 6, 18):
+        sleeve(x, x + 6, -9, -7.3, TEAL)
+    for x in (-36, 22, 26, 29):
+        p.line(local(x, -15 if x != 29 else -13), local(x, 15 if x != 29 else 13),
+               lw=1.2, color=GREY)
+    p.line((78, 33), c, (163, 109), dashed=True, color=GREY)
+    p.line(local(-53, 0), local(78, 0), lw=2.8, color=WHITE)
+    p.arrow(local(-53, 0), local(78, 0), BLUE, lw=1.4)
+    p.dot(*c, 2.7, WHITE, BLUE)
+    curve = arc(c, 57, 0, 55)
+    p.line(*curve[:-4], lw=3, color=WHITE)
+    p.line(*curve[:-4], lw=1.3, color=TEAL)
+    p.arrow(curve[-5], curve[-1], TEAL, lw=1.2)
+    p.text(78, 25, '0°', TEAL, bold=True, size=10)
+    p.text(111, 33, '+ψ = 55°', TEAL, bold=True, size=10)
+    p.text(*local(86, 0), 'e₁', BLUE, bold=True, size=11)
+    p.text(*local(61, -14), '−', NAVY, bold=True, size=11)
+    p.text(*local(72, 14), '+', NAVY, bold=True, size=11)
+    p.line((7, 78), (33, 78), local(-15, -8), lw=0.75)
+    p.dot(*local(-15, -8), 1.8, TEAL)
+    p.text(7, 70, 'Strip negatif', align='left', size=9)
+    p.arrow((12, 27), (43, 27), lw=0.85)
+    p.arrow((12, 27), (12, 50), lw=0.85)
+    p.text(50, 27, 'u', NAVY, bold=True, size=9)
+    p.text(21, 47, 'v', NAVY, bold=True, size=9)
+    p.text(170, 109, 'u', SLATE, size=9)
+    p.text(139, 122, 'θ = −35°', SLATE, size=9.5)
+    p.line(*arc(c, 47, 55, 90), color=SLATE)
+
+
+def grid(p: Plate, x: float, skew: bool) -> None:
+    # Illustrative projective grid and its rectified counterpart, not a camera calibration.
+    def point(i: int, j: int) -> Point:
+        t = j / 4
+        if skew:
+            t = 0.65 * t / (1 - 0.35 * t)
+        return x + (i - 2) * 18 * (0.65 + 0.35 * t if skew else 1), 31 + 64 * t
+
+    p.line(point(0, 0), point(4, 0), point(4, 4), point(0, 4), fill=LIGHT, color=GREY)
+    for i in range(1, 4):
+        p.line(point(i, 0), point(i, 4), color=GREY, lw=0.65)
+        p.line(point(0, i), point(4, i), color=GREY, lw=0.65)
+    for i in range(5):
+        for j in range(5):
+            p.dot(*point(i, j), 1.25, NAVY)
+    p.dot(*point(3, 1), 3.5, WHITE, TEAL)
+    p.dot(*point(3, 1), 1.9, TEAL)
+
+
+def homography() -> None:
+    p = Plate(134)
+    errors = [float(r['abs_err']) for r in samples(STRESS) if r['test_type'] == 'homography_3x3']
+    rms = sqrt(mean(e * e for e in errors))
+    for x, title, label, skew in [(44, 'Citra kamera', '(u, v) piksel', True),
+                                  (239, 'Bidang konveyor', '(X, Y) mm', False)]:
+        p.text(x, 14, title, NAVY, bold=True, size=9.4)
+        grid(p, x, skew)
+        p.text(x, 112, label, NAVY, bold=True, size=9.4)
+    p.text(141.5, 44, 'H (3 × 3)', BLUE, bold=True, size=11)
+    p.arrow((86, 59), (197, 59), BLUE, lw=1.5)
+    p.text(141.5, 74, 'λ[X, Y, 1]ᵀ = H[u, v, 1]ᵀ', size=9)
+    p.text(141.5, 105, f'RMS = {decimal(rms, 4)} mm', TEAL, bold=True, size=9.3)
+    p.text(141.5, 119, f'Uji sintetis: {len(errors)} titik', SLATE)
+    p.save('g2_1_homography_plane', STRESS)
 
 
 def orientation() -> None:
-    p = Plate(326)
-    # Bab II, equations 2.1–2.3: the centroid is mapped by H; PCA stays in image space.
-    p.box(4, 4, 275, 140, 'none', RULE)
-    p.arrow((15, 15), (62, 15))
-    p.arrow((15, 15), (15, 55))
-    p.text(69, 15, 'u', NAVY, bold=True)
-    p.text(15, 62, 'v', NAVY, bold=True)
-    p.text(35, 25, 'Citra', SLATE)
-    c = (133, 80)
-    a = radians(-35)
+    p = Plate(181)
+    capacitor(p)
+    for y, title, body in [
+        (22, 'Acuan 0°', 'Kaki ke atas (BENAR).'),
+        (57, 'Sumbu utama PCA', 'Dua arah: ±e₁.'),
+        (92, 'taper_mass ≥ 1,45', 'Ujung dengan massa\npiksel lebih kecil\nmenunjukkan kaki.'),
+        (148, 'Sudut kompas +ψ', 'Searah jarum jam (CW).'),
+    ]:
+        p.text(184, y, title, NAVY, bold=True, align='left', size=9.3)
+        p.text(184, y + (26 if '\n' in body else 14), body, align='left', size=8.5)
+    p.save('g2_2_elco_orientation_pca', VISION / 'angle_calculator.py')
 
-    def uv(s: float, t: float) -> Point:
-        return c[0] + s * cos(a) - t * sin(a), c[1] + s * sin(a) + t * cos(a)
 
-    # Sleeve, crimped base, negative stripe, and the unequal radial leads.
-    for offset, length in [(-9, 70), (9, 83)]:
-        p.line(uv(28, offset), uv(length, offset), color=SLATE, lw=2.1)
-    p.line(*(uv(s, t) for s, t in [(-43, -17), (-40, -20), (26, -20), (32, -17),
-                                     (32, 17), (26, 20), (-40, 20), (-43, 17)]),
-           fill=NAVY, color=INK)
-    p.line(uv(-41, -15), uv(30, -15), uv(30, -5), uv(-41, -5), fill=MINT, color=MINT)
-    for s in (-32, -15, 2, 19):
-        p.line(uv(s, -10), uv(s + 7, -10), color=NAVY, lw=1.6)
-    for s in (-40, 24, 28):
-        p.line(uv(s, -18), uv(s, 18), color=RULE, lw=0.9)
-    p.line((77, 50), (87, 50), uv(-18, -10), color=TEAL)
-    p.dot(*uv(-18, -10), 1.65, TEAL)
-    p.text(73, 50, 'Garis\nkatoda', TEAL, align='right', bold=True)
-    p.text(272, 16, 'Kaki Elco', NAVY, align='right', bold=True)
-    p.text(272, 37, 'Massa piksel\nlebih kecil', align='right')
-    p.line((221, 17), (196, 17), uv(69, -9))
-    p.line((22, 123), (61, 123), uv(-35, 14))
-    p.text(22, 133, 'Badan Elco', align='left')
-    p.line(c, (133, 56), color=MINT, dashed=True)
-    p.line((133, 56), (133, 13), color=TEAL, dashed=True)
-    p.line(c, (167, 80), color=ICE, dashed=True)
-    p.line((167, 80), (223, 80), color=SLATE, dashed=True)
-    p.line(uv(-61, 0), uv(86, 0), color=BLUE, lw=1.25)
-    p.arrow(uv(82, 0), uv(94, 0), BLUE, lw=1.25)
-    p.dot(*c, 2.5, WHITE, BLUE)
-    p.line(*arc(c, 45, -90, -35), color=TEAL, lw=1.1)
-    p.line(*arc(c, 48, -35, 0), color=AMBER, lw=1.1)
-    p.text(157, 30, 'ψ', TEAL, size=11, bold=True)
-    p.text(189, 64, 'θ', AMBER, size=11, bold=True)
-    p.text(271, 97, 'Sumbu utama PCA', BLUE, bold=True, align='right')
-    p.text(271, 112, 'θ = −35° terhadap u', align='right')
-    p.text(271, 128, 'ψ = 55° searah jarum jam', align='right')
-    p.text(37, 162, 'Pusat Elco', NAVY, bold=True)
-    p.text(37, 176, '(u, v) piksel')
-    p.arrow((70, 169), (97, 169))
-    p.box(99, 151, 83, 35, ICE, NAVY)
-    p.text(140.5, 162, 'Homografi', NAVY, bold=True)
-    p.text(140.5, 176, 'H  (3 × 3)')
-    p.arrow((184, 169), (208, 169))
-    p.text(244, 162, 'Konveyor', NAVY, bold=True)
-    p.text(244, 176, '(X, Y) mm')
-    p.line((4, 194), (279, 194), color=RULE)
-    for x, label in [(68, 'Lama: 4 arah'), (214, 'Kontinu: [0°, 360°)')]:
-        p.text(x, 205, label, NAVY, bold=True, size=9.2)
-        center = (x, 251)
-        p.dot(*center, 24, WHITE, RULE)
-        for dx, dy, angle in [(0, -32, '0°'), (39, 0, '90°'), (0, 32, '180°'), (-41, 0, '270°')]:
-            p.text(x + dx, 251 + dy, angle, SLATE)
-        if x == 68:
-            for dx, dy in [(0, -24), (24, 0), (0, 24), (-24, 0)]:
-                p.arrow(center, (x + dx, 251 + dy), SLATE)
+def angle_comparison() -> None:
+    p = Plate(170)
+    sweep = [float(r['abs_err_deg']) for r in samples(ANGLES)]
+    for x, discrete in [(71, True), (212, False)]:
+        c = (x, 78)
+        p.text(x, 12, '4 kelas diskret' if discrete else 'PCA kontinu [0°, 360°)',
+               NAVY, bold=True, size=9.5)
+        p.text(x, 30, '0°', SLATE)
+        p.dot(*c, 38, WHITE, GREY)
+        if discrete:
+            p.line(c, *arc(c, 38, 45, 135), fill=SAND, color=AMBER)
+            for angle in (0, 90, 180, 270):
+                p.arrow(c, polar(c, 37, angle), AMBER if angle == 90 else SLATE, lw=1.2)
+            for angle in (225, 315):
+                p.line(c, polar(c, 38, angle), color=GREY, dashed=True)
+            p.line(*arc(c, 25, 55, 90), color=AMBER, lw=1.2)
+            p.text(x + 52, 78, '90°', INK, bold=True, size=9)
         else:
-            p.line(center, *arc(center, 24, -105, -75), fill=MINT, color=TEAL)
-            p.line(*arc(center, 24, -105, -75), color=TEAL, lw=2.5)
-            p.arrow(center, (x + 24 * cos(a), 251 + 24 * sin(a)), BLUE, lw=1.4)
-            p.text(224, 261, '55°', BLUE, bold=True)
-        p.dot(*center, 1.35, NAVY)
-    p.line((4, 295), (279, 295), color=RULE)
-    p.text(68, 310, r'$\kappa = (\psi_{\mathrm{ref}} - \psi)\ \mathrm{mod}\ 360°$', NAVY, size=10)
-    p.text(210, 310, r'$\psi_{\mathrm{ref}} = 0°$  ·  Toleransi ±15°', TEAL, bold=True)
-    p.save('g2_1_elco_orientation_pca')
+            for angle in range(0, 360, 10):
+                p.line(polar(c, 32 if angle % 90 == 0 else 35, angle),
+                       polar(c, 38, angle), lw=0.7, color=SLATE)
+            p.line(c, polar(c, 32, 0), color=SLATE, dashed=True)
+            p.line(*arc(c, 25, 0, 55), color=TEAL, lw=1.25)
+        p.text(x + 45, 47, '55°', BLUE, bold=True, size=9)
+        p.arrow(c, polar(c, 38, 55), BLUE, lw=1.6)
+        p.dot(*c, 2.2, NAVY)
+    p.text(71, 134, 'Batas kuantisasi ±45°', NAVY, bold=True, size=9.3)
+    p.text(71, 153, '55° → 90° (error +35°)', size=9)
+    p.text(212, 134, 'Target |error| ≤ 2,5°', TEAL, bold=True, size=9.3)
+    p.text(212, 153, f'Maks. uji {decimal(max(sweep), 3)}° (n = {len(sweep)})', size=9)
+    p.save('g2_3_angle_discretization_vs_pca', ANGLES, VISION / 'angle_calculator.py')
 
 
 def yolo() -> None:
-    p = Plate(310)
-    p.text(5, 11, 'Ultralytics YOLO26n', NAVY, bold=True, size=10.5, align='left')
-    p.text(278, 11, 'Masukan RGB 640 × 640', align='right')
-    p.arrow((223, 19), (223, 31))
-    p.box(5, 33, 273, 59, LIGHT)
-    p.text(141.5, 45, 'Backbone  ·  CSPDarknet', NAVY, bold=True, size=9.5)
-    for x, level, n in [(52, 'P3', 80), (141.5, 'P4', 40), (231, 'P5', 20)]:
-        p.box(x - 37, 56, 74, 26, WHITE, NAVY)
-        p.text(x, 69, f'{level}   {n} × {n}', NAVY, bold=True)
-        p.arrow((x, 83), (x, 104), BLUE)
-    p.box(5, 106, 273, 40, ICE, BLUE)
-    p.text(141.5, 117, 'Neck  ·  PAN-FPN', NAVY, bold=True, size=9.5)
-    p.text(141.5, 133, 'Fusi fitur dua arah')
-    p.arrow((23, 133), (88, 133), BLUE, both=True)
-    p.arrow((195, 133), (260, 133), BLUE, both=True)
-    for x in (71, 212):
-        p.arrow((x, 147), (x, 168))
-    p.text(141.5, 158, 'Dual head', NAVY, bold=True)
-    for x, title, mode, details, color, fill in [
-        (71, 'Pelatihan', 'One-to-many', 'STAL  ·  MuSGD', NAVY, LIGHT),
-        (212, 'Inferensi', 'One-to-one', 'Tanpa NMS dan DFL', TEAL, MINT),
+    p = Plate(230)
+    p.heading(9, 'YOLO26n', 'Masukan RGB 640 × 640 × 3')
+    p.line((163, 9), (120, 9), (120, 20), (63, 20), color=SLATE)
+    p.arrow((63, 20), (63, 25), SLATE, lw=0.8)
+    p.text(63, 32, 'Backbone CSPDarknet', NAVY, bold=True)
+    p.text(203, 32, 'Fusi PAN-FPN', NAVY, bold=True)
+    p.text(63, 43, 'C3k2 · SPPF · C2PSA', SLATE)
+    p.text(160, 44, 'Top-down', BLUE)
+    p.text(244, 44, 'Bottom-up', TEAL)
+    # P3/8, P4/16, P5/32 (ultralytics/cfg/models/26/yolo26.yaml, layers 4/6/10).
+    for i, size in enumerate((80, 40, 20)):
+        y = 65 + i * 33
+        half = 11 - 2.5 * i
+        for d in (4, 2, 0):
+            p.box(23 - half + d, y - half - d, 2 * half, 2 * half, ICE, BLUE, 0.65)
+        for k in (-0.5, 0, 0.5):
+            p.line((23 + k * half, y - half), (23 + k * half, y + half), color=GREY, lw=0.4)
+            p.line((23 - half, y + k * half), (23 + half, y + k * half), color=GREY, lw=0.4)
+        p.text(45, y, f'P{i + 3}', NAVY, bold=True, align='left')
+        p.text(68, y, f'{size} × {size}', align='left')
+        p.arrow((108, y), (137, y), SLATE, lw=0.8)
+        p.box(138, y - 8, 44, 16, ICE, BLUE)
+        p.text(160, y, 'P5' if i == 2 else 'Concat', BLUE, bold=True, size=8)
+        p.arrow((183, y), (221, y), SLATE, lw=0.8)
+        p.box(222, y - 8, 44, 16, MINT, TEAL)
+        p.text(244, y, 'P3' if i == 0 else 'Concat', TEAL, bold=True, size=8)
+        p.line((266, y), (275, y), color=NAVY)
+        p.dot(275, y, 1.4, NAVY)
+        if i != 2:
+            p.arrow((23, y + half + 1), (23, y + 33 - half - 2.5), SLATE, lw=0.8)
+            p.arrow((160, y + 24), (160, y + 9), BLUE)
+            p.arrow((244, y + 9), (244, y + 24), TEAL)
+            p.text(147, y + 16.5, '×2', BLUE, size=8)
+            p.text(257, y + 16.5, '÷2', TEAL, size=8)
+    p.line((275, 65), (275, 154), (70, 154), color=NAVY, lw=0.95)
+    p.text(6, 154, 'Dual Head', NAVY, bold=True, align='left', size=9)
+    p.dot(212, 154, 1.5, NAVY)
+    for x, title, mode, detail, fill, color in [
+        (70, 'Pelatihan', 'One-to-many · STAL', 'Makalah: MuSGD\nPenelitian ini: AdamW', LIGHT, NAVY),
+        (212, 'Inferensi', 'One-to-one · end-to-end', 'Tanpa NMS dan DFL\nBounding box, skor, kelas', MINT, TEAL),
     ]:
-        p.box(x - 66, 170, 132, 47, fill, color)
-        p.text(x, 180, title, color, bold=True, size=9.5)
-        p.text(x, 194, mode)
-        p.text(x, 207, details)
-    p.text(71, 229, 'Optimasi model TA: AdamW', SLATE)
-    p.arrow((212, 218), (212, 237), TEAL)
-    p.line((5, 239), (278, 239), color=RULE)
-    p.text(6, 250, 'Inferensi FP32 pada GTX 1660 Ti', NAVY, size=9.5, bold=True, align='left')
-    for y, mode, ms, color in [(268, 'Eager', 56.53, SLATE), (285, 'CUDA Graph', 10.30, TEAL)]:
-        p.text(6, y, mode, color, bold=True, align='left')
-        p.box(78, y - 4, 139 * ms / 56.53, 8, color, 'none')
-        p.text(277, y, f'{ms:.2f} ms'.replace('.', ','), color, align='right', bold=True)
-    p.text(141.5, 299, 'CUDA Graph: 97,1 FPS  ·  Percepatan 5,49×', TEAL, bold=True)
-    p.save('g2_2_yolo26_architecture')
+        p.arrow((x, 154), (x, 166))
+        p.box(x - 65, 167, 130, 57, fill, color)
+        p.text(x, 178, title, color, bold=True, size=9.3)
+        p.text(x, 191, mode)
+        p.text(x, 210, detail, SLATE, size=8)
+    p.save('g2_4_yolo26_architecture', VISION.parent / '1_train.py')
 
 
 def controller() -> None:
-    p = Plate(330)
-    for x, title, body in [(71, 'PC host', 'USART2 / USB-CDC\n18 byte · CRC16'),
-                           (212, 'SEGGER RTT', 'Kanal 1 · 500 Hz\nTelemetri biner')]:
-        p.box(x - 66, 4, 132, 46, LIGHT)
-        p.text(x, 14, title, NAVY, bold=True, size=9.5)
-        p.text(x, 33, body)
-    p.arrow((71, 51), (71, 67), both=True)
-    p.arrow((212, 67), (212, 51), TEAL)
-    p.box(5, 68, 273, 83, WHITE, NAVY)
-    p.box(5, 68, 273, 19, NAVY, NAVY)
-    p.text(141.5, 77.5, 'SKR Octopus Pro V1.1  ·  STM32H723ZET6', WHITE, bold=True, size=9.5)
-    p.text(141.5, 97, 'Arm Cortex-M7  ·  400 MHz')
-    p.text(141.5, 110, 'Flash 512 KB  ·  RAM 564 KB')
-    p.line((14, 119), (269, 119), color=RULE, lw=0.5)
-    p.text(141.5, 128, 'Superloop kooperatif + ISR', NAVY, bold=True)
-    p.text(141.5, 141, 'Watchdog 4 subsistem: SEQ, encoder, PLC, COMMS')
-    p.arrow((71, 152), (71, 168), BLUE)
-    p.arrow((212, 152), (212, 168), TEAL, both=True)
-    for x, title, desc, fill, color in [
-        (71, '3 × TMC2240', 'SPI1: konfigurasi\nSTEP/DIR: gerak\nSumbu X, Z, R', ICE, NAVY),
-        (212, '2 × AS5600', 'I²C1 (X) · I²C4 (Z)\nResolusi 12 bit\nLUT Flash 256 bin', MINT, TEAL),
-    ]:
-        p.box(x - 66, 169, 132, 59, fill, color)
-        p.text(x, 179, title, color, bold=True, size=9.5)
-        p.text(x, 205, desc)
-    p.text(5, 242, 'STM32', NAVY, bold=True, align='left')
-    p.text(141, 242, 'Relai 24 V', AMBER, bold=True)
-    p.text(278, 242, 'OMRON CP2E', NAVY, bold=True, align='right')
-    p.line((5, 250), (278, 250), color=RULE)
-    for y, pin, desc, plc in [(260, 'J64/HE0−', 'Ready', '0.05'), (274, 'J64/HE1−', 'Vakum', '0.06'),
-                              (288, 'J33/PG11', 'Kontak kering', '100.01')]:
-        p.text(6, y, pin, align='left')
-        p.text(141, y, desc, AMBER)
-        p.text(277, y, plc, align='right')
-        for x1, x2 in [(51, 98), (184, 231)]:
-            if pin == 'J33/PG11':
-                x1, x2 = x2, x1
-            p.arrow((x1, y), (x2, y), AMBER)
-    p.text(141.5, 303, 'Isolasi galvanik  ·  HE2 dan HE3 cadangan', SLATE)
-    p.line((5, 312), (278, 312), color=RULE)
-    p.text(141.5, 321, 'E-Stop → PG15                 Z-probe → PC5', NAVY, bold=True)
-    p.save('g2_3_stm32_octopus_system')
+    p = Plate(334)
+    for x, name, detail in [(70, 'PC host', 'USART2 · PD5/PD6\natau USB-CDC · PA11/PA12'),
+                            (213, 'SEGGER RTT', 'SWD · J72\nCh1 · 500 Hz (diagnostik)')]:
+        p.box(x - 65, 4, 130, 40, LIGHT, GREY)
+        p.text(x, 13, name, NAVY, size=9.3, bold=True)
+        p.text(x, 31, detail)
+    p.arrow((70, 45), (70, 58), both=True)
+    p.arrow((213, 58), (213, 45))
+    p.box(5, 59, 273, 49, ICE, NAVY, 0.9)
+    # Schematic package, not a physical pin map.
+    for i in range(8):
+        offset = 69.5 + i * 4
+        for a, b in ((10, 15), (45, 50)):
+            p.line((a, offset), (b, offset), color=SLATE, lw=1.4)
+            p.line((offset - 53.5, a + 53.5), (offset - 53.5, b + 53.5), color=SLATE, lw=1.4)
+    p.box(15, 68.5, 30, 30, NAVY, INK)
+    p.dot(18, 71.5, 1, WHITE)
+    p.text(30, 84, 'M7', WHITE, size=10, bold=True)
+    p.text(163, 70, 'SKR Octopus Pro V1.1', NAVY, size=10.5, bold=True)
+    p.text(163, 84, 'STM32H723ZET6 · 400 MHz', NAVY, size=9, bold=True)
+    p.text(163, 98, 'Flash 512 KB    /    RAM 564 KB')
+    p.arrow((70, 109), (70, 121), BLUE, both=True)
+    p.arrow((213, 109), (213, 121), TEAL, both=True)
+    p.box(5, 122, 130, 74, ICE, BLUE)
+    p.box(148, 122, 130, 74, MINT, TEAL)
+    p.text(70, 133, '3 × TMC2240', BLUE, bold=True, size=9.4)
+    p.text(70, 146, 'SPI1 + STEP/DIR')
+    p.text(213, 133, '2 × AS5600', TEAL, bold=True, size=9.4)
+    p.text(213, 146, '12 bit · alamat 0x36')
+    for x in (5, 148):
+        p.line((x + 6, 155), (x + 124, 155), color=RULE)
+    for y, axis, socket, timer in [(163, 'X', 'MOTOR0', 'TIM5'), (176, 'Z', 'MOTOR1', 'TIM2'),
+                                    (189, 'R', 'MOTOR2_1', 'TIM23')]:
+        p.text(16, y, axis, BLUE, bold=True)
+        p.text(26, y, timer, align='left')
+        p.arrow((55, y), (66, y), BLUE, lw=0.75)
+        p.text(72, y, socket, align='left')
+    for y, axis, bus, pins in [(163, 'X', 'I²C1', 'PB8/PB9'), (176, 'Z', 'I²C4', 'PB6/PB7')]:
+        p.text(159, y, axis, TEAL, bold=True)
+        p.text(173, y, bus, align='left')
+        p.arrow((202, y), (215, y), TEAL, both=True, lw=0.75)
+        p.text(222, y, pins, align='left')
+    p.text(213, 189, 'LUT 256 bin · Flash MCU', TEAL, bold=True)
+    p.heading(210, 'Interlock PLC 24 V', 'Isolasi galvanik')
+    p.rule(220)
+    p.text(5, 230, 'STM32', NAVY, bold=True, align='left')
+    p.text(144, 230, 'Relay 4 kanal', NAVY, bold=True)
+    p.text(278, 230, 'OMRON CP2E', NAVY, bold=True, align='right')
+    p.box(102, 239, 84, 35, SAND, AMBER)
+    for y, pin, channel, address in [(248, 'J64  HE0−/PA0', 'CH1', '0.05   Ready'),
+                                     (265, 'J64  HE1−/PA3', 'CH2', '0.06   Vacuum')]:
+        p.text(5, y, pin, align='left')
+        p.arrow((75, y), (101, y), AMBER, lw=0.85)
+        p.text(118, y, channel, NAVY, bold=True)
+        p.line((136, y - 6), (136, y + 6), color=AMBER, dashed=True)
+        p.line((142, y), (150, y), (168, y - 5), color=SLATE, lw=0.9)
+        p.line((170, y), (180, y), color=SLATE)
+        for x in (150, 170):
+            p.dot(x, y, 1.15, WHITE, SLATE)
+        p.arrow((187, y), (207, y), AMBER, lw=0.85)
+        p.text(213, y, address, align='left')
+    p.text(5, 287, 'J33/PG11', NAVY, bold=True, align='left')
+    p.arrow((100, 287), (56, 287), SLATE)
+    p.text(144, 287, 'Kontak kering')
+    p.arrow((207, 287), (188, 287), SLATE)
+    p.text(213, 287, '100.01', NAVY, bold=True, align='left')
+    p.rule(300)
+    p.text(6, 316, 'E-Stop firmware', RED, bold=True, align='left', size=8)
+    p.arrow((82, 316), (94, 316), RED)
+    p.text(98, 316, 'J34/PG15', align='left')
+    p.text(151, 316, 'Z-Probe', NAVY, bold=True, align='left')
+    p.arrow((195, 316), (207, 316))
+    p.text(213, 316, 'J40/PC5', align='left')
+    p.save('g2_5_stm32_octopus_system', Path('docs/hardware/wiring.md'), BOARD / 'xz_board.h',
+           Path('docs/testing/records/as5600_post_lut_verified_20261208/README.md'))
 
 
 def uart() -> None:
-    p = Plate(306)
-    p.text(5, 11, 'UART  ·  18 byte', NAVY, size=10.5, bold=True, align='left')
-    p.text(278, 11, '115.200 bit/s  ·  8N1  ·  little-endian', align='right')
-    # Frame order: VisionSystem/04_Source_Code/utils/uart_protocol.py, Tabel 2.5.
-    p.text(5, 30, 'Offset byte pada frame PICK', NAVY, align='left', bold=True)
-    for i in range(18):
-        x = 7 + i * 15
-        p.text(x + 7.5, 45, str(i), SLATE, size=8.6)
+    p = Plate(132)
+    body = bytes.fromhex('AA 55 01 01 00 01 DC 05 E8 03 00 00 00 00')
+    crc = crc_hqx(body, 0xFFFF)
+    frame = body + crc.to_bytes(2, 'little') + b'\r\n'
+    duration = decimal(1000 * len(frame) * 10 / 115200)
+    p.heading(12, 'Frame PICK', f'Little-endian · 115.200 bit/s 8N1 · {duration} ms/frame')
     fields = [
-        ('Sync', 'Sync', 2, '0xAA 0x55', ICE, NAVY),
-        ('C', 'C · cmd', 1, 'PICK = 0x01', LIGHT, SLATE),
-        ('ID', 'ID · obj_id', 2, 'ID objek', LIGHT, SLATE),
-        ('K', 'K · class_id', 1, 'ID kelas', LIGHT, SLATE),
-        ('X', 'X', 2, '0,1 mm', MINT, TEAL), ('Y', 'Y', 2, '0,1 mm', MINT, TEAL),
-        ('ψ', 'ψ · angle', 2, '0,1°', MINT, TEAL), ('κ', 'κ · corr', 2, '0,1°', MINT, TEAL),
-        ('CRC', 'CRC16', 2, 'Byte 0–13', SAND, AMBER),
-        ('Akhir', 'Akhir · CR/LF', 2, '0x0D 0x0A', ICE, NAVY),
+        ('Sync', 2, ICE, NAVY), ('C', 1, LIGHT, SLATE), ('ID', 2, LIGHT, SLATE),
+        ('K', 1, LIGHT, SLATE), ('X', 2, ICE, BLUE), ('Y', 2, ICE, BLUE),
+        ('ψ', 2, MINT, TEAL), ('κ', 2, MINT, TEAL), ('CRC', 2, SAND, AMBER), ('Akhir', 2, ICE, NAVY),
     ]
-    p.line((7, 75), (7, 79), (217, 79), (217, 75), color=AMBER)
-    p.text(112, 88, 'CRC16-CCITT-FALSE atas byte 0–13', AMBER)
-    p.box(5, 100, 273, 17, NAVY, 'none')
-    for x, text in [(45, 'Field'), (111, 'Offset'), (162, 'Byte'), (235, 'Isi / skala')]:
-        p.text(x, 108.5, text, WHITE, bold=True)
-    start = 0
-    for i, (abbr, field, n, unit, fill, edge) in enumerate(fields):
-        p.box(7 + start * 15, 52, n * 15, 19, fill, edge)
-        p.text(7 + (start + n / 2) * 15, 61.5, abbr, edge, bold=True, size=8.6)
-        y = 124 + 12.6 * i
-        if i % 2 == 0:
-            p.box(5, y - 6.3, 273, 12.6, LIGHT, 'none')
-        p.text(10, y, field, align='left')
-        p.text(111, y, str(start) if n == 1 else f'{start}–{start + n - 1}', NAVY, bold=True)
-        p.text(162, y, str(n), SLATE)
-        p.text(235, y, unit)
-        start += n
-    p.line((5, 245), (278, 245), color=RULE)
-    p.text(141.5, 256, 'Waktu kirim: (18 × 10 bit) / 115.200 bit/s = 1,56 ms', NAVY, bold=True)
-    p.text(141.5, 274, 'Uji codec PICK  ·  Rata-rata 11,3 µs', TEAL, bold=True, size=9.5)
-    p.text(141.5, 291, '1.000/1.000 valid  ·  500/500 paket korup ditolak')
-    p.save('g2_4_uart18_frame')
+    for i, byte in enumerate(frame):
+        x = 14 + 15 * i
+        p.text(x, 32, str(i), SLATE, size=8)
+        p.box(x - 7.5, 60, 15, 18, WHITE, GREY, 0.5)
+        p.text(x, 69, f'{byte:02X}', size=8.5)
+    offset = 0
+    for key, n, fill, edge in fields:
+        p.box(6.5 + offset * 15, 40, n * 15, 20, fill, edge)
+        p.text(6.5 + (offset + n / 2) * 15, 50, key, edge, bold=True, size=8.6)
+        offset += n
+    p.line((6.5, 81), (6.5, 87), (216.5, 87), (216.5, 81), color=AMBER, lw=0.9)
+    p.arrow((216.5, 87), (231.5, 87), AMBER)
+    p.text(111.5, 98, 'CRC16-CCITT-FALSE atas byte 0–13', NAVY, bold=True, size=9)
+    p.text(231.5, 98, f'0x{crc:04X}', NAVY, bold=True, size=9)
+    codec = json.loads((ROOT / SUMMARY).read_bytes())['phase6_tracker_homography_uart']['uart_18b_crc16']
+    avg = decimal(codec['codec_latency_us']['mean'], 1)
+    ok = f"{codec['roundtrip_passed']:,}/{codec['roundtrip_total']:,}".replace(',', '.')
+    rejected = f"{codec['corruption_rejected']}/{codec['corruption_total']}"
+    p.text(141.5, 119, f'Uji codec {avg} µs ({ok} valid, {rejected} rusak ditolak)', SLATE, size=8.6)
+    p.save('g2_6_uart18_frame', SUMMARY, VISION / 'uart_protocol.py', BOARD / 'xz_protocol.h')
 
 
 if __name__ == '__main__':
-    orientation()
-    yolo()
-    controller()
-    uart()
-    # g3_4_kinematics_axes.png is rendered directly from the production STEP assembly
-    # by generate_g3_4_cad_kinematics.py (run via Tools\build123d\Scripts\python.exe).
+    with rc_context({'pdf.fonttype': 42, 'pdf.use14corefonts': False}):
+        homography()
+        orientation()
+        angle_comparison()
+        yolo()
+        controller()
+        uart()

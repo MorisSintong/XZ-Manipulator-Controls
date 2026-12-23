@@ -1,0 +1,15 @@
+{
+  "outputs": [
+    "g2_6_uart18_frame.pdf",
+    "g2_6_uart18_frame.png"
+  ],
+  "dpi": 300,
+  "source_data": "docs\\testing\\records\\vision_system_full_qualification_20261219\\summary.json",
+  "source_sha256": "5410e43897e3df5b9c7b807167d760e20c1e06a10e1095c54c08a8187304a8d0",
+  "metadata": {
+    "references_sha256": {
+      "VisionSystem/04_Source_Code/utils/uart_protocol.py": "cc9ed3c5ec7bf07e5bc767573e10eee2fadd32fbbe84bc88fe6869edc68d4cbd",
+      "MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_protocol.h": "79b7423da9662d4ced0636d538ff93d60f61470b0f996234b974754c42af2837"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "outputs": [
+    "g2_1_homography_plane.pdf",
+    "g2_1_homography_plane.png"
+  ],
+  "dpi": 300,
+  "source_data": "docs\\testing\\records\\vision_system_full_qualification_20261219\\phase6_tracker_homography_uart_stress.csv",
+  "source_sha256": "6750f8763f4c7235c64f4ad8c35b565f55ab9ac6b71b8c99ac790e52e2137c30",
+  "metadata": {
+    "references_sha256": {}
+  }
+}

@@ -39,13 +39,15 @@ Y = \frac{h_{21}u + h_{22}v + h_{23}}{h_{31}u + h_{32}v + h_{33}}
 \qquad \text{(2.1)}
 $$
 
-dengan $(u, v)$ adalah koordinat pusat massa objek pada citra (piksel), $(X, Y)$ adalah koordinat pada bidang konveyor (mm), $\lambda$ adalah faktor skala homogen (tanpa satuan), dan $h_{ij}$ adalah elemen matriks $\mathbf{H}$ (tanpa satuan, ditentukan hingga faktor skala sehingga memiliki delapan derajat kebebasan). Delapan derajat kebebasan tersebut dapat ditentukan dari empat pasangan titik non-kolinear atau lebih; pada kasus lebih dari empat pasangan, solusi dicari secara kuadrat terkecil dan *error* residunya dilaporkan sebagai *error* akar rata-rata kuadrat (RMS) dalam milimeter. Pada sistem ini, kalibrasi menggunakan titik acuan piksel–milimeter dan menghasilkan *error* RMS sebesar 0,1192 mm. Apabila kamera tegak lurus terhadap bidang konveyor, matriks tereduksi menjadi skala per sumbu ditambah *offset*, yang tersedia pula sebagai mode alternatif pada perangkat lunak. Perhitungan pemetaan dilakukan pada komputer *host*, bukan pada mikrokontroler; paket perintah yang dikirim ke mikrokontroler telah memuat koordinat dalam satuan 0,1 mm (Subbab 2.9).
+dengan $(u, v)$ adalah koordinat pusat massa objek pada citra (piksel), $(X, Y)$ adalah koordinat pada bidang konveyor (mm), $\lambda$ adalah faktor skala homogen (tanpa satuan), dan $h_{ij}$ adalah elemen matriks $\mathbf{H}$ (tanpa satuan, ditentukan hingga faktor skala sehingga memiliki delapan derajat kebebasan). Delapan derajat kebebasan tersebut dapat ditentukan dari empat pasangan titik non-kolinear atau lebih; pada kasus lebih dari empat pasangan, solusi dicari secara kuadrat terkecil dan *error* residunya dilaporkan sebagai *error* akar rata-rata kuadrat (RMS) dalam milimeter. Pada sistem ini, kalibrasi menggunakan titik acuan piksel–milimeter dan menghasilkan *error* RMS sebesar 0,1192 mm (Gambar 2.1). Apabila kamera tegak lurus terhadap bidang konveyor, matriks tereduksi menjadi skala per sumbu ditambah *offset*, yang tersedia pula sebagai mode alternatif pada perangkat lunak. Perhitungan pemetaan dilakukan pada komputer *host*, bukan pada mikrokontroler; paket perintah yang dikirim ke mikrokontroler telah memuat koordinat dalam satuan 0,1 mm (Subbab 2.9).
+
+![Gambar 2.1 Transformasi homografi bidang 3×3 dari koordinat piksel citra $(u, v)$ ke koordinat metrik bidang konveyor $(X, Y)$ dengan error RMS 0,1192 mm.](figures/g2_1_homography_plane.png)
 
 ### 2.2.2 Estimasi Sudut Orientasi dengan PCA
 
-![Gambar 2.1 Skema polaritas kapasitor elektrolitik (Elco), transformasi homografi 3×3 dari citra ke bidang konveyor, estimasi sudut orientasi kontinu PCA, dan perbandingan dengan diskretisasi 4-kelas.](figures/g2_1_elco_orientation_pca.png)
+![Gambar 2.2 Konvensi orientasi kapasitor elektrolitik (Elco), sumbu utama PCA, penentuan polaritas ujung kaki melalui rasio massa (`taper_mass`), dan sudut kompas searah jarum jam.](figures/g2_2_elco_orientation_pca.png)
 
-Estimasi orientasi dilakukan pada ROI berpenyangga (`extract_padded_roi`) di sekeliling *bounding box* horizontal (HBB) hasil deteksi, sebagaimana diilustrasikan pada Gambar 2.1. Bidang latar diestimasi dari piksel tepi ROI sehingga selisih terhadap latar (`BG_DIFF`) memisahkan badan kapasitor dari permukaan konveyor tanpa terganggu variasi iluminasi linear. Dari citra selisih diperoleh momen citra $m_{pq}$ dan momen pusat $\mu_{pq}$, dengan pusat massa $\bar{x} = m_{10}/m_{00}$ dan $\bar{y} = m_{01}/m_{00}$. Sumbu utama (komponen utama pertama) distribusi massa membentuk sudut terhadap sumbu $x$ citra sebesar [38]:
+Estimasi orientasi dilakukan pada ROI berpenyangga (`extract_padded_roi`) di sekeliling *bounding box* horizontal (HBB) hasil deteksi, sebagaimana diilustrasikan pada Gambar 2.2. Bidang latar diestimasi dari piksel tepi ROI sehingga selisih terhadap latar (`BG_DIFF`) memisahkan badan kapasitor dari permukaan konveyor tanpa terganggu variasi iluminasi linear. Dari citra selisih diperoleh momen citra $m_{pq}$ dan momen pusat $\mu_{pq}$, dengan pusat massa $\bar{x} = m_{10}/m_{00}$ dan $\bar{y} = m_{01}/m_{00}$. Sumbu utama (komponen utama pertama) distribusi massa membentuk sudut terhadap sumbu $x$ citra sebesar [38]:
 
 $$
 \theta = \frac{1}{2}\,\operatorname{atan2}\!\left(2\mu_{11},\; \mu_{20} - \mu_{02}\right)
@@ -63,7 +65,9 @@ $$
 \qquad \text{(2.3)}
 $$
 
-dengan $\psi$ adalah sudut orientasi kompas kapasitor (derajat), $\psi_{\mathrm{ref}} = 0{,}0^\circ$ adalah sudut referensi orientasi benar (kaki menghadap ke atas), dan $\kappa$ adalah koreksi CW (derajat) dengan $0^\circ \le \kappa < 360^\circ$. Sebelum dikirim ke mikrokontroler, koreksi dilipat ke rentang bertanda $[-180^\circ, +180^\circ]$, sehingga sumbu $R$ selalu memutar melalui jalur terpendek dan koreksi tidak terbatas pada kelipatan $90^\circ$ maupun $180^\circ$ (Subbab 2.9 dan 2.11). Karena PCA menghasilkan sudut kontinu, estimator dapat menangani orientasi diagonal; ketahanannya terhadap pembalikan $180^\circ$ antarbingkai diperkuat oleh median sirkular pada *tracker*, yaitu nilai kandidat sudut yang meminimalkan $\sum_j \min\!\left(|a-b_j|,\, 360^\circ - |a-b_j|\right)$ terhadap sampel $b_j$ (Subbab 2.4.2).
+dengan $\psi$ adalah sudut orientasi kompas kapasitor (derajat), $\psi_{\mathrm{ref}} = 0{,}0^\circ$ adalah sudut referensi orientasi benar (kaki menghadap ke atas), dan $\kappa$ adalah koreksi CW (derajat) dengan $0^\circ \le \kappa < 360^\circ$. Sebelum dikirim ke mikrokontroler, koreksi dilipat ke rentang bertanda $[-180^\circ, +180^\circ]$, sehingga sumbu $R$ selalu memutar melalui jalur terpendek dan koreksi tidak terbatas pada kelipatan $90^\circ$ maupun $180^\circ$ (Subbab 2.9 dan 2.11). Karena PCA menghasilkan sudut kontinu, estimator dapat menangani orientasi diagonal tanpa *error* kuantisasi 4 kelas (Gambar 2.3); ketahanannya terhadap pembalikan $180^\circ$ antarbingkai diperkuat oleh median sirkular pada *tracker*, yaitu nilai kandidat sudut yang meminimalkan $\sum_j \min\!\left(|a-b_j|,\, 360^\circ - |a-b_j|\right)$ terhadap sampel $b_j$ (Subbab 2.4.2).
+
+![Gambar 2.3 Perbandingan kuantisasi sudut 4 kelas diskret (±45°) dengan estimasi sudut kontinu PCA pada rentang [0°, 360°).](figures/g2_3_angle_discretization_vs_pca.png)
 
 ## 2.3 YOLO26 dan Strategi Optimasi Inferensi
 
@@ -78,9 +82,9 @@ dengan $(x_{1,i}, y_{1,i})$ dan $(x_{2,i}, y_{2,i})$ adalah sudut kiri-atas dan 
 
 ### 2.3.1 Arsitektur dan Inovasi YOLO26
 
-![Gambar 2.2 Arsitektur Ultralytics YOLO26n dengan dual head bebas NMS/DFL, pelatihan AdamW pada dataset kapasitor, serta jalur inferensi CUDA Graph FP32.](figures/g2_2_yolo26_architecture.png)
+![Gambar 2.4 Arsitektur Ultralytics YOLO26n dengan backbone CSPDarknet, fusi PAN-FPN, dan dual head bebas NMS/DFL.](figures/g2_4_yolo26_architecture.png)
 
-YOLO26 adalah generasi terbaru keluarga YOLO yang dikembangkan oleh Ultralytics dan dipublikasikan dalam makalah "Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models" [6] (Gambar 2.2). Model ini memperkenalkan empat inovasi utama.
+YOLO26 adalah generasi terbaru keluarga YOLO yang dikembangkan oleh Ultralytics dan dipublikasikan dalam makalah "Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models" [6] (Gambar 2.4). Model ini memperkenalkan empat inovasi utama.
 
 1. **Inferensi *end-to-end* bebas NMS.** Desain *dual-head* memungkinkan inferensi tanpa *post-processing* *Non-Maximum Suppression* (NMS). Pada versi YOLO terdahulu, NMS merupakan operasi pasca-inferensi yang membatasi kecepatan dan sulit dioptimalkan pada perangkat keras khusus. Eliminasinya menurunkan latensi dan menyederhanakan *pipeline* inferensi [6].
 2. **Kepala deteksi tanpa DFL.** *Distribution Focal Loss* (DFL) dihilangkan sehingga kepala deteksi lebih ringan dengan rentang regresi yang tidak dibatasi, tanpa mengorbankan akurasi regresi *bounding box* [6].
@@ -138,9 +142,9 @@ Satu benda tampil pada banyak *frame* sehingga diperlukan *tracker* yang menetap
 
 ## 2.5 Mikrokontroler STM32H723ZET6 dan Papan SKR Octopus Pro V1.1
 
-![Gambar 2.3 Arsitektur sistem pengendali gerak berbasis SKR Octopus Pro V1.1 (STM32H723ZET6 @ 400 MHz) yang menggantikan papan NUCLEO-F446RE.](figures/g2_3_stm32_octopus_system.png)
+![Gambar 2.5 Arsitektur sistem pengendali gerak berbasis SKR Octopus Pro V1.1 (STM32H723ZET6 @ 400 MHz) yang menggantikan papan NUCLEO-F446RE.](figures/g2_5_stm32_octopus_system.png)
 
-Pengendali gerak sistem ini adalah mikrokontroler **STM32H723ZET6** dari STMicroelectronics yang terpasang pada papan **BIGTREETECH SKR Octopus Pro V1.1** (Gambar 2.3). STM32H723 termasuk seri STM32H7 berinti Arm Cortex-M7 32-bit dengan unit titik mengambang dan memori terintegrasi yang besar [9], [35]. Kombinasi ini menggantikan konfigurasi awal berbasis papan NUCLEO-F446RE (Cortex-M4); perangkat keras dan contoh F446RE kini diarsipkan, dan modul NUCLEO hanya dapat dipakai sebagai probe SWD (bagian ST-LINK) dengan target F446RE dipisahkan. Perlu dicatat bahwa varian yang digunakan adalah STM32H723**ZE**T6 (Flash fisik 512 KB), bukan varian dengan Flash 1 MB.
+Pengendali gerak sistem ini adalah mikrokontroler **STM32H723ZET6** dari STMicroelectronics yang terpasang pada papan **BIGTREETECH SKR Octopus Pro V1.1** (Gambar 2.5). STM32H723 termasuk seri STM32H7 berinti Arm Cortex-M7 32-bit dengan unit titik mengambang dan memori terintegrasi yang besar [9], [35]. Kombinasi ini menggantikan konfigurasi awal berbasis papan NUCLEO-F446RE (Cortex-M4); perangkat keras dan contoh F446RE kini diarsipkan, dan modul NUCLEO hanya dapat dipakai sebagai probe SWD (bagian ST-LINK) dengan target F446RE dipisahkan. Perlu dicatat bahwa varian yang digunakan adalah STM32H723**ZE**T6 (Flash fisik 512 KB), bukan varian dengan Flash 1 MB.
 
 Dengan konfigurasi CubeMX proyek, osilator eksternal (HSE) berfrekuensi 25 MHz digunakan untuk menghasilkan frekuensi sistem (SYSCLK) **400 MHz**, dengan HCLK 200 MHz serta APB1 dan APB2 masing-masing 100 MHz. Frekuensi ini adalah nilai konfigurasi aktual, bukan frekuensi maksimum yang diizinkan keluarga perangkat. Tabel 2.2 merangkum peta memori yang digunakan oleh *linker script* proyek.
 
@@ -283,9 +287,9 @@ dengan $T_{\text{paket}}$ adalah waktu transmisi satu paket (ms). Nilai ini jauh
 
 ### 2.9.1 Format Paket Perintah
 
-![Gambar 2.4 Struktur bingkai protokol UART biner 18 byte dengan preamble 0xAA 0x55, koordinat metrik, sudut kontinu, CRC16-CCITT-FALSE, dan penutup CR/LF.](figures/g2_4_uart18_frame.png)
+![Gambar 2.6 Struktur bingkai protokol UART biner 18 byte (Frame PICK) dengan preamble 0xAA 0x55, payload little-endian, CRC16-CCITT-FALSE, dan penutup CR/LF.](figures/g2_6_uart18_frame.png)
 
-Gambar 2.4 dan Tabel 2.5 menyajikan susunan byte paket perintah (*host* ke STM32). Seluruh bidang multibyte berformat *little-endian*.
+Gambar 2.6 dan Tabel 2.5 menyajikan susunan byte paket perintah (*host* ke STM32). Seluruh bidang multibyte berformat *little-endian*.
 
 Tabel 2.5 Susunan byte paket perintah 18 byte.
 

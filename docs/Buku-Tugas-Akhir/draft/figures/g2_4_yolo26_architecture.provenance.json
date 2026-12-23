@@ -1,0 +1,12 @@
+{
+  "outputs": [
+    "g2_4_yolo26_architecture.pdf",
+    "g2_4_yolo26_architecture.png"
+  ],
+  "dpi": 300,
+  "source_data": "VisionSystem\\04_Source_Code\\1_train.py",
+  "source_sha256": "a38c6215d06fd6495837e863374c437152f5f247b11ba632c8a6b02d38faf641",
+  "metadata": {
+    "references_sha256": {}
+  }
+}
