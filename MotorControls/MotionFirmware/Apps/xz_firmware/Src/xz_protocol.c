@@ -74,7 +74,8 @@ bool xz_proto_cmd_valid(const xz_cmd_t *cmd)
 {
     return (cmd != NULL)
         && (cmd->command_type >= XZ_CMD_PICK) && (cmd->command_type <= XZ_CMD_HOME)
-        && (cmd->class_id <= XZ_FRAME_CLASS_MAX)
+        && ((cmd->class_id & XZ_FRAME_CLASS_RESERVED) == 0U)
+        && (xz_proto_class_base(cmd->class_id) <= XZ_FRAME_CLASS_MAX)
         && (cmd->angle_01deg < XZ_FRAME_ANGLE_LIMIT)
         && (cmd->corr_01deg >= XZ_FRAME_CORR_MIN) && (cmd->corr_01deg <= XZ_FRAME_CORR_MAX);
 }

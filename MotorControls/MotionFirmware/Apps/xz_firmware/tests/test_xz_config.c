@@ -73,6 +73,18 @@ static void test_rejects_unsafe_depths(void)
     EXPECT_INVALID(cfg_.place_reject_x_01mm = cfg_.x_min_01mm - 1);
     EXPECT_INVALID(cfg_.standby_x_01mm = cfg_.x_max_01mm + 1);
     EXPECT_VALID(cfg_.safe_z_01mm = 200; cfg_.pick_depth_01mm = 400; cfg_.place_z_01mm = 200);
+    /* Per-size pick-depth overrides: bucket 0 must be 0; nonzero 1..3 must lie in [safe_z, z_max]. */
+    EXPECT_INVALID(cfg_.safe_z_01mm = 200; cfg_.pick_depth_01mm = 400; cfg_.place_z_01mm = 200;
+                   cfg_.pick_depth_by_size_01mm[XZ_SIZE_DEFAULT] = 450);
+    EXPECT_INVALID(cfg_.safe_z_01mm = 200; cfg_.pick_depth_01mm = 400; cfg_.place_z_01mm = 200;
+                   cfg_.pick_depth_by_size_01mm[XZ_SIZE_SMALL] = 150);
+    EXPECT_INVALID(cfg_.safe_z_01mm = 200; cfg_.pick_depth_01mm = 400; cfg_.place_z_01mm = 200;
+                   cfg_.pick_depth_by_size_01mm[XZ_SIZE_LARGE] = cfg_.z_max_01mm + 1);
+    EXPECT_INVALID(cfg_.pick_depth_by_size_01mm[XZ_SIZE_MEDIUM] = -10);
+    EXPECT_VALID(cfg_.safe_z_01mm = 200; cfg_.pick_depth_01mm = 500; cfg_.place_z_01mm = 200;
+                 cfg_.pick_depth_by_size_01mm[XZ_SIZE_SMALL] = 650;
+                 cfg_.pick_depth_by_size_01mm[XZ_SIZE_MEDIUM] = 600;
+                 cfg_.pick_depth_by_size_01mm[XZ_SIZE_LARGE] = 550);
 }
 
 static void test_rejects_zero_and_excessive_timeouts(void)

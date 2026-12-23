@@ -975,6 +975,44 @@ static void test_live_pick_class0_non_elco_rejects_without_rotation(void)
     run_live_pick(XZ_CLASS_NON_ELCO, 900, REJECT_X_STEPS, 0);
 }
 
+static void test_live_pick_uses_size_bucket_depth(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    s->cfg.pick_depth_by_size_01mm[XZ_SIZE_SMALL] = 700;
+    s->cfg.pick_depth_by_size_01mm[XZ_SIZE_LARGE] = 450;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    const uint8_t cls_small = xz_proto_pack_class(XZ_CLASS_GOOD, XZ_SIZE_SMALL);
+    const xz_cmd_t pick_small = cmd_pick(11U, cls_small, PICK_X_01MM, 0);
+    sim_submit(s, &pick_small);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    bool saw_small_z = false;
+    for (uint32_t i = 0U; (i < s->move_count) && (i < SIM_MAX_MOVES); ++i) {
+        if ((s->moves[i].axis == XZ_AXIS_Z) && (s->moves[i].value == 700 * XZ_Z_STEPS_PER_01MM)) {
+            saw_small_z = true;
+        }
+    }
+    XZ_CHECK(saw_small_z);
+
+    const uint32_t moves_before_large = s->move_count;
+    const uint8_t cls_large = xz_proto_pack_class(XZ_CLASS_REVERSED, XZ_SIZE_LARGE);
+    const xz_cmd_t pick_large = cmd_pick(12U, cls_large, PICK_X_01MM, 900);
+    sim_submit(s, &pick_large);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    bool saw_large_z = false;
+    for (uint32_t i = moves_before_large; (i < s->move_count) && (i < SIM_MAX_MOVES); ++i) {
+        if ((s->moves[i].axis == XZ_AXIS_Z) && (s->moves[i].value == 450 * XZ_Z_STEPS_PER_01MM)) {
+            saw_large_z = true;
+        }
+    }
+    XZ_CHECK(saw_large_z);
+    expect_clean_sim(s);
+}
+
 static void test_dry_run_never_energizes_vacuum_or_descends(void)
 {
     sim_t *s = &g_sim;
@@ -1810,6 +1848,7 @@ int main(void)
     XZ_RUN(test_live_pick_class2_elco_terbalik_rotates_then_passes);
     XZ_RUN(test_live_pick_class2_negative_rotation);
     XZ_RUN(test_live_pick_class0_non_elco_rejects_without_rotation);
+    XZ_RUN(test_live_pick_uses_size_bucket_depth);
     XZ_RUN(test_dry_run_never_energizes_vacuum_or_descends);
     XZ_RUN(test_plc_wait_timeout_cancels_without_fault);
     XZ_RUN(test_duplicate_and_busy_picks_are_rejected);

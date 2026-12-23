@@ -189,8 +189,15 @@ static void emit_command_result(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t comma
                                 const uint16_t *flags)
 {
     xz_diag_phase_t ph[XZ_REPLY_PHASES] = {{0}};
+    int32_t requested_pick_z = s->cfg->pick_depth_01mm;
+    if (cmd != NULL) {
+        int32_t selected_z = 0;
+        if (xz_kin_select_pick_depth(cmd->class_id, s->cfg, &selected_z) == XZ_OK) {
+            requested_pick_z = selected_z;
+        }
+    }
     const int32_t requested[XZ_REPLY_PHASES] = {
-        (cmd != NULL) ? (int32_t)cmd->x_01mm : 0, s->cfg->pick_depth_01mm, s->cfg->safe_z_01mm
+        (cmd != NULL) ? (int32_t)cmd->x_01mm : 0, requested_pick_z, s->cfg->safe_z_01mm
     };
     uint8_t phase_count = 0U;
     for (uint8_t i = 0U; i < XZ_REPLY_PHASES; ++i) {
@@ -523,12 +530,14 @@ static uint32_t plan_pick(const xz_seq_t *s, const xz_cmd_t *cmd, xz_pick_plan_t
 {
     const xz_config_t *cfg = s->cfg;
     int32_t bin_x = 0;
+    int32_t pick_z = 0;
     bool needs_rotate = false;
-    if (xz_kin_select_bin(cmd->class_id, cfg, &bin_x, &needs_rotate) != XZ_OK) {
+    if ((xz_kin_select_bin(cmd->class_id, cfg, &bin_x, &needs_rotate) != XZ_OK)
+        || (xz_kin_select_pick_depth(cmd->class_id, cfg, &pick_z) != XZ_OK)) {
         return XZ_DIAG_CONFIG_INVALID;
     }
     plan->pick_x_01mm = cmd->x_01mm;
-    plan->pick_z_01mm = cfg->dry_run ? cfg->safe_z_01mm : cfg->pick_depth_01mm;
+    plan->pick_z_01mm = cfg->dry_run ? cfg->safe_z_01mm : pick_z;
     plan->place_x_01mm = bin_x;
     plan->place_z_01mm = cfg->dry_run ? cfg->safe_z_01mm : cfg->place_z_01mm;
     if (!xz_kin_x_within_limits(cfg, plan->pick_x_01mm)

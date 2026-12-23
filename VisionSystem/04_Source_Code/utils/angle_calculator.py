@@ -230,6 +230,30 @@ def _filter_small_components(mask: np.ndarray, min_area: int) -> np.ndarray:
     return keep[labels]
 
 
+def extract_padded_roi_with_origin(
+    frame: np.ndarray,
+    bbox: tuple[int, int, int, int],
+    *,
+    min_pad: int = 8,
+    pad_ratio: float = 0.06,
+) -> tuple[np.ndarray, tuple[int, int]]:
+    """
+    Potong ROI ber-margin beserta titik asal `(px1, py1)` pada koordinat frame penuh.
+    """
+    fh, fw = frame.shape[:2]
+    x1, y1, x2, y2 = bbox
+    bw = x2 - x1
+    bh = y2 - y1
+    if bw < 5 or bh < 5 or x2 <= 0 or y2 <= 0 or x1 >= fw or y1 >= fh:
+        return frame[0:0, 0:0], (0, 0)
+    pad = max(min_pad, round(pad_ratio * min(bw, bh)))
+    px1 = max(0, x1 - pad)
+    py1 = max(0, y1 - pad)
+    px2 = min(fw, x2 + pad)
+    py2 = min(fh, y2 + pad)
+    return frame[py1:py2, px1:px2], (px1, py1)
+
+
 def extract_padded_roi(
     frame: np.ndarray,
     bbox: tuple[int, int, int, int],
@@ -244,18 +268,10 @@ def extract_padded_roi(
     `_fit_robust_border_diff` (BG_DIFF) tidak terganggu oleh bodi kapasitor yang
     menempel ketat pada 3 sisi bounding box vertikal/horizontal.
     """
-    fh, fw = frame.shape[:2]
-    x1, y1, x2, y2 = bbox
-    bw = x2 - x1
-    bh = y2 - y1
-    if bw < 5 or bh < 5 or x2 <= 0 or y2 <= 0 or x1 >= fw or y1 >= fh:
-        return frame[0:0, 0:0]
-    pad = max(min_pad, round(pad_ratio * min(bw, bh)))
-    px1 = max(0, x1 - pad)
-    py1 = max(0, y1 - pad)
-    px2 = min(fw, x2 + pad)
-    py2 = min(fh, y2 + pad)
-    return frame[py1:py2, px1:px2]
+    roi, _ = extract_padded_roi_with_origin(
+        frame, bbox, min_pad=min_pad, pad_ratio=pad_ratio
+    )
+    return roi
 
 
 def _border_touch_fraction(mask: np.ndarray) -> float:
@@ -461,6 +477,76 @@ def analisis_sudut_kontur(
 
     sudut_norm = normalisasi_sudut_360(math.degrees(math.atan2(ux, -uy)))
 
+    # Estimasi diameter bodi kapasitor (deteksi plateau bodi kontinu sepanjang rentang,
+    # tahan rotasi & tidak terpengaruh panjang kaki meskipun kaki >> bodi)
+    inv_s = 1.0 / scale
+    s_oriented = s if lead_is_pos else -s
+    vx, vy = -uy, ux
+    t_perp = (xs.astype(np.float32) - cx) * vx + (ys.astype(np.float32) - cy) * vy
+    n_bins = 24
+    bin_edges = np.linspace(s_body + 0.02 * span, s_body + 0.98 * span, n_bins + 1)
+    bin_step = max(1.0, float(bin_edges[1] - bin_edges[0]))
+    slices: list[tuple[int, float, float, float]] = []
+    for b_idx in range(n_bins):
+        sel = (s_oriented >= bin_edges[b_idx]) & (s_oriented <= bin_edges[b_idx + 1])
+        cnt = int(np.count_nonzero(sel))
+        if cnt >= 2:
+            t_slice = np.sort(t_perp[sel])
+            t_min_b = float(t_slice[0])
+            t_max_b = float(t_slice[-1])
+            w_b = t_max_b - t_min_b
+            max_gap = float(np.max(np.diff(t_slice))) if t_slice.size >= 2 else 0.0
+            fill_ratio = cnt / max(1.0, (w_b + 1.0) * bin_step)
+            # Hanya terima irisan bodi padat (bukan dua kaki terpisah dengan celah kosong di tengah)
+            if fill_ratio >= 0.55 and max_gap <= max(2.5, 0.20 * w_b):
+                slices.append(
+                    (
+                        b_idx,
+                        w_b,
+                        0.5 * (t_min_b + t_max_b),
+                        0.5 * float(bin_edges[b_idx] + bin_edges[b_idx + 1]),
+                    )
+                )
+
+    body_diameter_px: float | None = None
+    body_edge_pts_roi: tuple[tuple[float, float], tuple[float, float]] | None = None
+    if slices:
+        w_peak = max(item[1] for item in slices)
+        if w_peak >= 3.0:
+            body_thresh = 0.72 * w_peak
+            runs: list[list[tuple[int, float, float, float]]] = []
+            cur_run: list[tuple[int, float, float, float]] = []
+            for item in slices:
+                if item[1] >= body_thresh:
+                    if cur_run and item[0] == cur_run[-1][0] + 1:
+                        cur_run.append(item)
+                    else:
+                        if cur_run:
+                            runs.append(cur_run)
+                        cur_run = [item]
+                else:
+                    if cur_run:
+                        runs.append(cur_run)
+                        cur_run = []
+            if cur_run:
+                runs.append(cur_run)
+
+            valid_runs = [r for r in runs if len(r) >= 3]
+            if valid_runs:
+                # Pilih plateau kontinu terpanjang; jika seri, pilih yang terdekat ke sisi bodi
+                best_run = max(valid_runs, key=lambda r: (len(r), -r[0][0]))
+                core = best_run[1:-1] if len(best_run) >= 5 else best_run
+                med_w = float(np.median([item[1] for item in core]))
+                med_t = float(np.median([item[2] for item in core]))
+                med_s = float(np.median([item[3] for item in core]))
+                half_w = 0.5 * med_w
+                body_diameter_px = med_w * inv_s
+                p1_x = (cx + ux * med_s + vx * (med_t - half_w)) * inv_s
+                p1_y = (cy + uy * med_s + vy * (med_t - half_w)) * inv_s
+                p2_x = (cx + ux * med_s + vx * (med_t + half_w)) * inv_s
+                p2_y = (cy + uy * med_s + vy * (med_t + half_w)) * inv_s
+                body_edge_pts_roi = ((float(p1_x), float(p1_y)), (float(p2_x), float(p2_y)))
+
     result: dict[str, Any] = {
         "angle_deg": sudut_norm,
         "method": f"{mask_name}+{pol_cue}",
@@ -471,6 +557,8 @@ def analisis_sudut_kontur(
         "n_lead": n_lead,
         "n_body": n_body,
         "mass_ratio": mass_ratio,
+        "body_diameter_px": body_diameter_px,
+        "body_edge_pts_roi": body_edge_pts_roi,
     }
     if collect_debug:
         inv_s = 1.0 / scale
@@ -538,12 +626,41 @@ def hitung_sudut_kontur(roi_bgr: np.ndarray) -> float:
     return float(analisis_sudut_kontur(roi_bgr, collect_debug=False)["angle_deg"])
 
 
+def estimate_body_diameter_mm(
+    analysis: dict[str, Any] | None,
+    roi_origin: tuple[int, int],
+    coord_mapper: Any,
+) -> float | None:
+    """
+    Proyeksikan kedua titik tepi bodi kapasitor dari ROI ke koordinat dunia (mm)
+    untuk memperoleh estimasi diameter bodi (tinggi di atas sabuk saat rebah).
+    """
+    if analysis is None or coord_mapper is None:
+        return None
+    edge_pts = analysis.get("body_edge_pts_roi")
+    if edge_pts is None:
+        return None
+    (x1_r, y1_r), (x2_r, y2_r) = edge_pts
+    ox, oy = roi_origin
+    try:
+        p1_mm = coord_mapper.pixel_to_mm(x1_r + ox, y1_r + oy)
+        p2_mm = coord_mapper.pixel_to_mm(x2_r + ox, y2_r + oy)
+    except (ValueError, TypeError):
+        return None
+    d_mm = math.hypot(p2_mm[0] - p1_mm[0], p2_mm[1] - p1_mm[1])
+    if not (math.isfinite(d_mm) and d_mm > 0.0):
+        return None
+    return float(d_mm)
+
+
 def evaluasi_qc_dan_servo(
     class_id: int,
     class_name: str,
     roi_bgr: np.ndarray | None = None,
     sudut_manual: float | None = None,
     sudut_ref: float = DEFAULT_SUDUT_REF,
+    *,
+    analysis: dict[str, Any] | None = None,
 ):
     """
     Menentukan status QC, deviasi sudut, koreksi putaran micro-servo (CW),
@@ -567,8 +684,10 @@ def evaluasi_qc_dan_servo(
 
     if sudut_manual is not None:
         sudut_deteksi = sudut_manual
-    elif roi_bgr is not None and roi_bgr.size > 0 and roi_bgr.shape[0] >= 5 and roi_bgr.shape[1] >= 5:
-        diag = analisis_sudut_kontur(roi_bgr)
+    elif analysis is not None or (
+        roi_bgr is not None and roi_bgr.size > 0 and roi_bgr.shape[0] >= 5 and roi_bgr.shape[1] >= 5
+    ):
+        diag = analysis if analysis is not None else analisis_sudut_kontur(roi_bgr)  # type: ignore[arg-type]
         if diag.get("method") in {"invalid", "flat_fallback", "empty_mask", "degenerate_span"}:
             return (
                 None,

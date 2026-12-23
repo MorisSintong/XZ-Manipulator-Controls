@@ -46,4 +46,12 @@ bool xz_kin_z_within_limits(const xz_config_t *cfg, int32_t z_01mm);
 XZ_NODISCARD xz_err_t xz_kin_select_bin(uint8_t class_id, const xz_config_t *cfg,
                                         int32_t *out_x_01mm, bool *out_needs_rotate);
 
+/**
+ * Resolve pick depth (0.1 mm) for the size bucket encoded in class_id bits 4..5.
+ * Falls back to cfg->pick_depth_01mm when the bucket slot is 0.
+ * Returns XZ_ERR_RANGE (output untouched) for invalid class_id bytes.
+ */
+XZ_NODISCARD xz_err_t xz_kin_select_pick_depth(uint8_t class_id, const xz_config_t *cfg,
+                                               int32_t *out_z_01mm);
+
 #endif /* XZ_KINEMATICS_H */

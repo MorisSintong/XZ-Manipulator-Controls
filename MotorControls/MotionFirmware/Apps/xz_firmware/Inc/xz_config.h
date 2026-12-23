@@ -49,6 +49,13 @@ _Static_assert(((uint32_t)XZ_R_STEPS_NUM * (uint32_t)XZ_R_01DEG_PER_REV)
 #define XZ_DEDUPE_WINDOW_MAX_MS     600000U
 #define XZ_TIMEOUT_MAX_MS           0x7FFFFFFFU /* keep wrap-safe comparisons valid */
 
+/* ---- Discrete capacitor size buckets (packed in class_id bits 4..5) ------ */
+#define XZ_SIZE_DEFAULT             0U
+#define XZ_SIZE_SMALL               1U
+#define XZ_SIZE_MEDIUM              2U
+#define XZ_SIZE_LARGE               3U
+#define XZ_SIZE_BUCKET_COUNT        4U
+
 /* ---- Build-time overridable defaults ------------------------------------- */
 #ifndef XZ_DEFAULT_CONFIG_ID
 #define XZ_DEFAULT_CONFIG_ID                1
@@ -79,6 +86,16 @@ _Static_assert(((uint32_t)XZ_R_STEPS_NUM * (uint32_t)XZ_R_01DEG_PER_REV)
 #endif
 #ifndef XZ_DEFAULT_PICK_DEPTH_01MM
 #define XZ_DEFAULT_PICK_DEPTH_01MM          XZ_DEFAULT_SAFE_Z_01MM
+#endif
+/* 0 = inherit pick_depth_01mm; nonzero overrides must lie in [safe_z, z_max]. */
+#ifndef XZ_DEFAULT_PICK_DEPTH_SMALL_01MM
+#define XZ_DEFAULT_PICK_DEPTH_SMALL_01MM    0
+#endif
+#ifndef XZ_DEFAULT_PICK_DEPTH_MEDIUM_01MM
+#define XZ_DEFAULT_PICK_DEPTH_MEDIUM_01MM   0
+#endif
+#ifndef XZ_DEFAULT_PICK_DEPTH_LARGE_01MM
+#define XZ_DEFAULT_PICK_DEPTH_LARGE_01MM    0
 #endif
 #ifndef XZ_DEFAULT_PLACE_Z_01MM
 #define XZ_DEFAULT_PLACE_Z_01MM             XZ_DEFAULT_SAFE_Z_01MM
@@ -136,7 +153,8 @@ typedef struct {
     int32_t z_max_01mm;
 
     int32_t safe_z_01mm;          /**< Travel height for every X/R move. */
-    int32_t pick_depth_01mm;      /**< Z at which the nozzle grips the part. */
+    int32_t pick_depth_01mm;      /**< Default Z at which the nozzle grips the part. */
+    int32_t pick_depth_by_size_01mm[XZ_SIZE_BUCKET_COUNT]; /**< Per-bucket Z overrides (0 = inherit pick_depth_01mm). */
     int32_t place_z_01mm;         /**< Z at which the part is released into a bin. */
     int32_t place_pass_x_01mm;    /**< X of the pass (good / re-oriented) bin. */
     int32_t place_reject_x_01mm;  /**< X of the reject bin. */

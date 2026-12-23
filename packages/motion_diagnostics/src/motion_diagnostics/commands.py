@@ -28,7 +28,9 @@ class Command:
         ):
             raise ValueError("identity/coordinates outside wire bounds")
         if (
-            self.class_id not in (0, 1, 2)
+            not 0 <= self.class_id <= 0xFF
+            or (self.class_id & 0xC0) != 0
+            or (self.class_id & 0x0F) not in (0, 1, 2)
             or not 0 <= self.angle_01deg < 3600
             or not -1800 <= self.corr_01deg <= 1800
         ):

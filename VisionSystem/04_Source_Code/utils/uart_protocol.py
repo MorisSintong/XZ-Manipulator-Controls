@@ -77,6 +77,9 @@ class PixelToConveyorMapper:
             raise ValueError(
                 f"Matriks homography harus berukuran (3, 3) dan finite, diterima shape={arr.shape}."
             )
+        svals = np.linalg.svd(arr, compute_uv=False)
+        if svals[0] <= 0.0 or (svals[-1] / svals[0]) < 1e-9:
+            raise ValueError("Matriks homography singular / tidak invertibel (rank < 3).")
         self.homography = arr
         self._h = tuple(arr.ravel().tolist())
 
@@ -218,61 +221,132 @@ class PixelToConveyorMapper:
         return x_mm, y_mm
 
 
-def encode_detection_packet(obj_id: int, class_id: int, x_mm: float, y_mm: float, angle_deg: float, servo_correction_deg: float) -> bytes:
-    """Encode a detection/pick command packet with CRC16."""
+SIZE_BUCKET_DEFAULT = 0
+SIZE_BUCKET_SMALL = 1
+SIZE_BUCKET_MEDIUM = 2
+SIZE_BUCKET_LARGE = 3
+SIZE_BUCKET_NAMES = {
+    SIZE_BUCKET_DEFAULT: "DEFAULT",
+    SIZE_BUCKET_SMALL: "SMALL",
+    SIZE_BUCKET_MEDIUM: "MEDIUM",
+    SIZE_BUCKET_LARGE: "LARGE",
+}
+DEFAULT_SIZE_SMALL_MAX_MM = 8.5
+DEFAULT_SIZE_MEDIUM_MAX_MM = 12.5
+
+
+def pack_class_and_size(class_id: int, size_bucket: int = SIZE_BUCKET_DEFAULT) -> int:
+    """Pack base class_id (bits 0..3) and size_bucket (bits 4..5) into one wire byte."""
+    if class_id not in (0, 1, 2):
+        raise ValueError(f"class_id harus 0..2, diterima {class_id}")
+    if size_bucket not in (0, 1, 2, 3):
+        raise ValueError(f"size_bucket harus 0..3, diterima {size_bucket}")
+    return (class_id & 0x0F) | ((size_bucket & 0x03) << 4)
+
+
+def unpack_class_and_size(wire_class: int) -> tuple[int, int]:
+    """Unpack wire class byte into (base_class, size_bucket)."""
+    return (wire_class & 0x0F), ((wire_class >> 4) & 0x03)
+
+
+def classify_diameter_bucket(
+    diameter_mm: float | None,
+    *,
+    small_max_mm: float = DEFAULT_SIZE_SMALL_MAX_MM,
+    medium_max_mm: float = DEFAULT_SIZE_MEDIUM_MAX_MM,
+) -> int:
+    """Map measured capacitor body diameter (mm) to discrete size bucket (0..3)."""
+    if not (
+        math.isfinite(small_max_mm)
+        and math.isfinite(medium_max_mm)
+        and 0.0 < small_max_mm < medium_max_mm
+    ):
+        raise ValueError(
+            f"Ambang ukuran tidak valid: small_max_mm={small_max_mm}, medium_max_mm={medium_max_mm}"
+        )
+    if diameter_mm is None or not (math.isfinite(diameter_mm) and diameter_mm > 0.0):
+        return SIZE_BUCKET_DEFAULT
+    if diameter_mm <= small_max_mm:
+        return SIZE_BUCKET_SMALL
+    if diameter_mm <= medium_max_mm:
+        return SIZE_BUCKET_MEDIUM
+    return SIZE_BUCKET_LARGE
+
+
+def encode_detection_packet(
+    obj_id: int,
+    class_id: int,
+    x_mm: float,
+    y_mm: float,
+    angle_deg: float,
+    servo_correction_deg: float,
+    size_bucket: int = SIZE_BUCKET_DEFAULT,
+) -> bytes:
+    """Encode an 18-byte detection/pick command packet with CRC16."""
     header = b'\xAA\x55'
     msg_type = 0x01
-    
+
+    wire_class = (
+        pack_class_and_size(class_id, size_bucket)
+        if size_bucket != SIZE_BUCKET_DEFAULT
+        else class_id
+    )
+
     # Scale and cast
     x_val = round(x_mm * 10)
     y_val = round(y_mm * 10)
     angle_val = round(angle_deg * 10)
     servo_val = round(servo_correction_deg * 10)
-    
+
     # <B H B h h h h
     # B = msg_type (1)
     # H = obj_id (2)
-    # B = class_id (1)
+    # B = class_id (1; bits 0..3 base class, bits 4..5 size bucket)
     # h = x (2)
     # h = y (2)
     # h = angle (2)
     # h = servo (2)
     # Total payload: 12 bytes. + 2 header bytes = 14 bytes to CRC
-    payload = struct.pack('<B H B h h h h', msg_type, obj_id, class_id, x_val, y_val, angle_val, servo_val)
-    
+    payload = struct.pack('<B H B h h h h', msg_type, obj_id, wire_class, x_val, y_val, angle_val, servo_val)
+
     data_to_crc = header + payload
     crc = crc16_ccitt(data_to_crc)
-    
+
     crc_bytes = struct.pack('<H', crc)
     tail = b'\x0D\x0A'
-    
+
     return data_to_crc + crc_bytes + tail
 
 
 def decode_detection_packet(data: bytes) -> dict | None:
-    """Decode and verify CRC of a detection packet."""
+    """Decode and verify CRC of an 18-byte detection packet."""
     if len(data) != 18:
         return None
-        
+
     if data[0:2] != b'\xAA\x55':
         return None
-        
+
     if data[16:18] != b'\x0D\x0A':
         return None
-        
+
     data_to_crc = data[:14]
     expected_crc = struct.unpack('<H', data[14:16])[0]
-    
+
     actual_crc = crc16_ccitt(data_to_crc)
     if expected_crc != actual_crc:
         return None
-        
-    msg_type, obj_id, class_id, x_val, y_val, angle_val, servo_val = struct.unpack('<B H B h h h h', data[2:14])
-    
+
+    msg_type, obj_id, raw_class_id, x_val, y_val, angle_val, servo_val = struct.unpack('<B H B h h h h', data[2:14])
+    if (raw_class_id & 0xC0) != 0 or (raw_class_id & 0x0F) not in (0, 1, 2):
+        return None
+    base_class, size_bucket = unpack_class_and_size(raw_class_id)
+
     return {
         'msg_type': msg_type,
         'obj_id': obj_id,
-        'class_id': class_id,
+        'class_id': base_class,
+        'size_bucket': size_bucket,
+        'raw_class_id': raw_class_id,
         'x_mm': x_val / 10.0,
         'y_mm': y_val / 10.0,
         'angle_deg': angle_val / 10.0,
