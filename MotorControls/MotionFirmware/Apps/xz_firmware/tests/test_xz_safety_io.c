@@ -242,9 +242,35 @@ static void test_plc_ready_requires_every_condition(void)
     XZ_CHECK(!xz_plc_ready_compute(NULL));
 }
 
+static void test_plc_fresh_edge_rejects_stale_and_stuck_high(void)
+{
+    xz_plc_in_t plc = make_plc(0U);
+    hold(&plc, false, 0U, 20U);
+
+    /* Fresh rising edge within max_age_ms is accepted. */
+    hold(&plc, true, 20U, 30U); /* qualifies at t=28 */
+    XZ_CHECK(xz_plc_in_consume_fresh_edge(&plc, 50U, 100U));
+    XZ_CHECK(!xz_plc_in_consume_fresh_edge(&plc, 50U, 100U));
+
+    /* Stale edge older than max_age_ms is discarded. */
+    hold(&plc, false, 50U, 70U);
+    hold(&plc, true, 70U, 80U); /* qualifies at t=78 */
+    hold(&plc, false, 80U, 100U);
+    XZ_CHECK(!xz_plc_in_consume_fresh_edge(&plc, 250U, 100U));
+
+    /* Edge latched while sensor becomes stuck_high is invalidated even after release. */
+    hold(&plc, true, 250U, 400U); /* qualifies at 258, stuck_high at 358 */
+    XZ_CHECK(xz_plc_in_stuck_high(&plc));
+    hold(&plc, false, 400U, 420U); /* clears stuck_high, must NOT resurrect old edge */
+    XZ_CHECK(!xz_plc_in_stuck_high(&plc));
+    XZ_CHECK(!xz_plc_in_consume_fresh_edge(&plc, 420U, 500U));
+    XZ_CHECK(!xz_plc_in_consume_edge(&plc));
+}
+
 int main(void)
 {
     XZ_RUN(test_plc_init_validation);
+    XZ_RUN(test_plc_fresh_edge_rejects_stale_and_stuck_high);
     XZ_RUN(test_plc_boot_high_never_fabricates_trigger);
     XZ_RUN(test_plc_high_within_first_debounce_window_is_not_a_trigger);
     XZ_RUN(test_plc_rejects_sub_debounce_glitches);

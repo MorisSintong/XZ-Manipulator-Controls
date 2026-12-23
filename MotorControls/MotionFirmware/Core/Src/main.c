@@ -606,9 +606,15 @@ void Error_Handler(void)
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
   __disable_irq();
+  /* Disable all drivers (ENN HIGH) before lowering STEP so dedge=1 never steps. */
+  TMC_ENN0_GPIO_Port->BSRR  = (uint32_t)TMC_ENN0_Pin;
+  TMC_ENN1_GPIO_Port->BSRR  = (uint32_t)TMC_ENN1_Pin;
+  TMC_ENN2_GPIO_Port->BSRR  = (uint32_t)TMC_ENN2_Pin;
+  __DSB();
   TMC_STEP0_GPIO_Port->BSRR = (uint32_t)TMC_STEP0_Pin << 16U;
   TMC_STEP1_GPIO_Port->BSRR = (uint32_t)TMC_STEP1_Pin << 16U;
   TMC_STEP2_GPIO_Port->BSRR = (uint32_t)TMC_STEP2_Pin << 16U;
+  __DSB();
   fw_app_error_handler();
   while (1)
   {

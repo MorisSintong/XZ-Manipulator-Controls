@@ -1833,9 +1833,188 @@ static void test_move_issue_failure_latches_driver_fault(void)
     }
 }
 
+static void test_stale_plc_edge_older_than_timeout_is_discarded(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.plc_trigger_timeout_ms = 200U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Latch an edge while READY, then wait longer than plc_trigger_timeout_ms. */
+    s->plc_raw = true;
+    sim_run(s, 15U);
+    s->plc_raw = false;
+    sim_run(s, 300U);
+
+    const xz_cmd_t pick = cmd_pick(91U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &pick);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+    /* Stale edge must be rejected -> times out and cancels cleanly without descending. */
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 1000U));
+    XZ_CHECK_EQ(s->vac_rise, 0U);
+    const reply_rec_t *r = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK_BITS(reply_status(r), XZ_DIAG_CANCELLED);
+    expect_clean_sim(s);
+}
+
+static void test_abort_after_rotate_r_unwinds_hose_on_recovery_home(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    const xz_cmd_t pick = cmd_pick(92U, XZ_CLASS_REVERSED, PICK_X_01MM, 900);
+    sim_submit(s, &pick);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_MOVE_X_PLACE, 5000U));
+    XZ_CHECK_EQ(s->seq.r_offset_steps, 6400);
+
+    /* Abort during initial Z-parking substep of RETURN_STANDBY (before R unwind starts). */
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_RETURN_STANDBY, 5000U));
+    XZ_CHECK_EQ(s->seq.r_offset_steps, 6400);
+    const xz_cmd_t abort_cmd = {.command_type = XZ_CMD_ABORT, .obj_id = 0U};
+    sim_submit(s, &abort_cmd);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
+    XZ_CHECK(!s->seq.r_uncertain);
+    XZ_CHECK_EQ(s->seq.r_offset_steps, 6400);
+    /* Externally, known-offset fault MUST NOT request manual R neutralization. */
+    const reply_rec_t *r_known = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK((reply_status(r_known) & XZ_DIAG_R_NEUTRAL_REQUIRED) == 0U);
+
+    /* Ordinary HOME (obj_id == 0) is accepted and automatically unwinds R by -6400. */
+    const uint32_t moves_before = s->move_count;
+    sim_do_home(s);
+    bool saw_unwind = false;
+    for (uint32_t i = moves_before; (i < s->move_count) && (i < SIM_MAX_MOVES); ++i) {
+        if ((s->moves[i].axis == XZ_AXIS_R) && (s->moves[i].value == -6400)) {
+            saw_unwind = true;
+        }
+    }
+    XZ_CHECK(saw_unwind);
+    XZ_CHECK_EQ(s->seq.r_offset_steps, 0);
+    expect_clean_sim(s);
+}
+
+static void test_abort_mid_rotate_r_sets_uncertain_and_skips_blind_unwind(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    const xz_cmd_t pick = cmd_pick(93U, XZ_CLASS_REVERSED, PICK_X_01MM, 900);
+    sim_submit(s, &pick);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_ROTATE_R, 5000U));
+    /* Advance 1 tick so ROTATE_R issues the R move (substep == 1, R actively moving). */
+    sim_tick(s);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_ROTATE_R);
+    XZ_CHECK_EQ(s->seq.substep, 1U);
+
+    const xz_cmd_t abort_cmd = {.command_type = XZ_CMD_ABORT, .obj_id = 0U};
+    sim_submit(s, &abort_cmd);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
+    XZ_CHECK(s->seq.r_uncertain);
+    const reply_rec_t *r = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK_BITS(reply_status(r), XZ_DIAG_POSITION_UNCERTAIN | XZ_DIAG_R_NEUTRAL_REQUIRED);
+
+    /* Ordinary HOME (including any arbitrary correlation obj_id like 0xA55A) MUST be rejected. */
+    const xz_cmd_t unacked_home = {.command_type = XZ_CMD_HOME, .obj_id = 0xA55AU};
+    sim_submit(s, &unacked_home);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
+    const reply_rec_t *r_rej = last_reply(s, XZ_REPLY_STATUS);
+    XZ_CHECK_BITS(reply_status(r_rej), XZ_DIAG_REJECTED | XZ_DIAG_R_NEUTRAL_REQUIRED);
+
+    /* Acknowledged HOME (x_01mm/y_01mm == 'RN'/'OK') clears r_uncertain without blind-unwinding R. */
+    const uint32_t moves_before = s->move_count;
+    const xz_cmd_t acked_home = {
+        .command_type = XZ_CMD_HOME,
+        .obj_id = 77U,
+        .x_01mm = XZ_HOME_ACK_R_NEUTRAL_X,
+        .y_01mm = XZ_HOME_ACK_R_NEUTRAL_Y,
+    };
+    sim_submit(s, &acked_home);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    bool saw_r_move = false;
+    for (uint32_t i = moves_before; (i < s->move_count) && (i < SIM_MAX_MOVES); ++i) {
+        if (s->moves[i].axis == XZ_AXIS_R) {
+            saw_r_move = true;
+        }
+    }
+    XZ_CHECK(!saw_r_move);
+    XZ_CHECK(!s->seq.r_uncertain);
+    XZ_CHECK_EQ(s->seq.r_offset_steps, 0);
+    expect_clean_sim(s);
+}
+
+static void test_abort_mid_return_standby_r_unwind_sets_uncertain(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    const xz_cmd_t pick = cmd_pick(94U, XZ_CLASS_REVERSED, PICK_X_01MM, 900);
+    sim_submit(s, &pick);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_RETURN_STANDBY, 5000U));
+    /* Advance until RETURN_STANDBY enters substep 3 (R unwind move actively issued). */
+    bool reached_r_unwind = false;
+    for (uint32_t i = 0U; i < 2000U; ++i) {
+        sim_tick(s);
+        if ((s->seq.state == XZ_STATE_RETURN_STANDBY) && (s->seq.substep == 3U)) {
+            reached_r_unwind = true;
+            break;
+        }
+    }
+    XZ_CHECK(reached_r_unwind);
+
+    const xz_cmd_t abort_cmd = {.command_type = XZ_CMD_ABORT, .obj_id = 0U};
+    sim_submit(s, &abort_cmd);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
+    XZ_CHECK(s->seq.r_uncertain);
+    const reply_rec_t *r_unwind = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK_BITS(reply_status(r_unwind), XZ_DIAG_R_NEUTRAL_REQUIRED);
+
+    /* Ordinary HOME MUST be rejected; acknowledged HOME clears r_uncertain without blind-unwinding R. */
+    const xz_cmd_t unacked_home = {.command_type = XZ_CMD_HOME, .obj_id = 0xA55AU};
+    sim_submit(s, &unacked_home);
+    XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
+
+    const uint32_t moves_before = s->move_count;
+    const xz_cmd_t acked_home = {
+        .command_type = XZ_CMD_HOME,
+        .obj_id = 78U,
+        .x_01mm = XZ_HOME_ACK_R_NEUTRAL_X,
+        .y_01mm = XZ_HOME_ACK_R_NEUTRAL_Y,
+    };
+    sim_submit(s, &acked_home);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    bool saw_r_move = false;
+    for (uint32_t i = moves_before; (i < s->move_count) && (i < SIM_MAX_MOVES); ++i) {
+        if (s->moves[i].axis == XZ_AXIS_R) {
+            saw_r_move = true;
+        }
+    }
+    XZ_CHECK(!saw_r_move);
+    XZ_CHECK(!s->seq.r_uncertain);
+    XZ_CHECK_EQ(s->seq.r_offset_steps, 0);
+    expect_clean_sim(s);
+}
+
 int main(void)
 {
     XZ_RUN(test_init_requires_every_mandatory_op);
+    XZ_RUN(test_stale_plc_edge_older_than_timeout_is_discarded);
+    XZ_RUN(test_abort_after_rotate_r_unwinds_hose_on_recovery_home);
+    XZ_RUN(test_abort_mid_rotate_r_sets_uncertain_and_skips_blind_unwind);
+    XZ_RUN(test_abort_mid_return_standby_r_unwind_sets_uncertain);
     XZ_RUN(test_boot_drives_safe_outputs);
     XZ_RUN(test_invalid_config_parks_in_fault_and_refuses_everything);
     XZ_RUN(test_plc_trigger_required_but_missing_is_config_fault);

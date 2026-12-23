@@ -165,9 +165,27 @@
 #ifndef XZ_BOARD_WDG_DEADLINE_MS
 #define XZ_BOARD_WDG_DEADLINE_MS    250U
 #endif
-/** Bounded wait for a complete reply frame to enter the CDC TX FIFO. */
+/** 1: require calibrated, continuous AS5600 encoder feedback on X/Z (fail-safe
+ *  production default); 0: permit open-loop bench commissioning without encoders. */
+#ifndef XZ_BOARD_REQUIRE_ENCODERS
+#define XZ_BOARD_REQUIRE_ENCODERS   1
+#endif
+
+/** 0: E-Stop PG15 active-LOW (current Octopus Pro B1/STOP7 pull-up button);
+ *  1: fail-safe normally-closed active-HIGH (open circuit trips E-Stop). */
+#ifndef XZ_ESTOP_ACTIVE_HIGH
+#define XZ_ESTOP_ACTIVE_HIGH        0
+#endif
+
+/** 0: production default (IWDG1 keeps running on debugger halt);
+ *  1: commissioning-only freeze of IWDG1 when halted by SWD debugger. */
+#ifndef XZ_BOARD_DEBUG_FREEZE_IWDG
+#define XZ_BOARD_DEBUG_FREEZE_IWDG  0
+#endif
+
+/** Non-blocking CDC TX FIFO wait (0 ms prevents host backpressure delaying safety). */
 #ifndef XZ_BOARD_USB_TX_TIMEOUT_MS
-#define XZ_BOARD_USB_TX_TIMEOUT_MS  2U
+#define XZ_BOARD_USB_TX_TIMEOUT_MS  0U
 #endif
 /** Periodic RTT Ch 0 NDJSON status line period (ms; 0 disables periodic stat). */
 #ifndef XZ_BOARD_RTT_STAT_MS
@@ -176,9 +194,9 @@
 
 /* ---- NVIC priorities (lower = more urgent) ------------------------------------ */
 
-#define XZ_BOARD_IRQ_PRIO_TIM23     0U  /* R step timer */
-#define XZ_BOARD_IRQ_PRIO_TIM5      1U  /* X step timer */
-#define XZ_BOARD_IRQ_PRIO_TIM2      2U  /* Z step timer */
-#define XZ_BOARD_IRQ_PRIO_ESTOP     3U  /* PG15 E-Stop EXTI15_10 */
+#define XZ_BOARD_IRQ_PRIO_ESTOP     0U  /* PG15 E-Stop EXTI15_10 (highest urgency) */
+#define XZ_BOARD_IRQ_PRIO_TIM23     1U  /* R step timer */
+#define XZ_BOARD_IRQ_PRIO_TIM5      2U  /* X step timer */
+#define XZ_BOARD_IRQ_PRIO_TIM2      3U  /* Z step timer */
 
 #endif /* XZ_BOARD_H */

@@ -346,7 +346,11 @@ static int32_t mm_to_steps(const board_axis_t *a, float mm)
 
 static bool estop_pin_active(void)
 {
+#if XZ_ESTOP_ACTIVE_HIGH
+    return pin_read(B1_GPIO_Port, B1_Pin); /* fail-safe NC: open circuit / HIGH = E-Stop */
+#else
     return !pin_read(B1_GPIO_Port, B1_Pin); /* PG15, pull-up, active LOW */
+#endif
 }
 
 static bool estop_any(void)
@@ -540,22 +544,34 @@ static void stepgen_reset_axis(uint8_t hw)
 
 static void tmc_probe(void)
 {
+    const bool seq_faulted =
+        (g_seq.state == XZ_STATE_FAULT) || (g_seq.state == XZ_STATE_ESTOP);
     for (uint8_t hw = 0U; hw < HW_COUNT; ++hw) {
-        const board_axis_t *a = &g_axes[hw];
-        /* Only rewrite registers of a de-energized, idle driver. */
+        board_axis_t *a = &g_axes[hw];
+        /* Never reprobe a fault-latched axis while the sequencer is active so
+         * xz_seq_step() is guaranteed to observe and latch the fault first.
+         * Once parked in FAULT/ESTOP, safe de-energized reprobe recovers X/Z/R
+         * so an explicit HOME can succeed without deadlocking. */
+        if (a->fault_latched && !seq_faulted) {
+            continue;
+        }
         if (!driver_configured(hw) && !a->enabled && (a->home == HOME_IDLE)
             && !stepgen_busy(hw)) {
-            (void)tmc_axis_configure(hw, &a->cfg);
+            if (tmc_axis_configure(hw, &a->cfg) == TMC2240_OK) {
+                a->fault_latched = false;
+            }
         }
     }
 }
 
 static void axis_stop_unsafe(uint8_t hw)
 {
-    stepgen_halt(hw);
+    /* Disable driver ENN via GPIO first, then halt stepgen, and latch fault. */
     driver_enable(hw, false);
+    stepgen_halt(hw);
     g_axes[hw].homed = false;
     g_axes[hw].enc_cal = false;
+    g_axes[hw].fault_latched = true;
 }
 
 static void home_fail(uint8_t hw)
@@ -563,7 +579,6 @@ static void home_fail(uint8_t hw)
     board_axis_t *a = &g_axes[hw];
     axis_stop_unsafe(hw);
     a->home = HOME_IDLE;
-    a->fault_latched = true;
 }
 
 static void tmc_health_poll(void)
@@ -581,16 +596,17 @@ static void tmc_health_poll(void)
     case TMC_HEALTH_SPI:
     case TMC_HEALTH_RESET:
     case TMC_HEALTH_FAULT:
-        tmc_axis_mark_unconfigured(hw);
+        /* Stop local motion and raise ENN before any best-effort SPI write. */
         if (g_axes[hw].home != HOME_IDLE) {
             home_fail(hw);
         } else {
             axis_stop_unsafe(hw);
         }
+        tmc_axis_mark_unconfigured(hw);
         break;
     default:
-        tmc_axis_mark_unconfigured(hw);
         home_fail(hw);
+        tmc_axis_mark_unconfigured(hw);
         break;
     }
 }
@@ -682,8 +698,7 @@ static void follow_check(const board_enc_t *e)
     }
     ++a->follow_hits;
     if (a->follow_hits >= FOLLOW_HITS) {
-        axis_stop_unsafe(e->hw);
-        a->fault_latched = true; /* step loss */
+        axis_stop_unsafe(e->hw); /* step loss (latches fault_latched) */
     }
 }
 
@@ -722,6 +737,11 @@ static void encoder_check_stale(board_enc_t *e, uint32_t now_ms)
     if (e->seeded && (elapsed_ms(now_ms, e->last_ok_ms) >= XZ_BOARD_ENC_STALE_MS)) {
         e->seeded = false; /* unwrap continuity lost */
         ++e->epoch;
+#if XZ_BOARD_REQUIRE_ENCODERS
+        if (g_axes[e->hw].homed || stepgen_busy(e->hw)) {
+            axis_stop_unsafe(e->hw);
+        }
+#endif
     }
 }
 
@@ -729,6 +749,10 @@ static void encoder_service(uint32_t now_ms)
 {
     board_enc_t *ex = &g_enc[XZ_AXIS_X];
     board_enc_t *ez = &g_enc[XZ_AXIS_Z];
+    /* Check continuity expiration BEFORE accepting a new sample so a late read
+     * after >= XZ_BOARD_ENC_STALE_MS cannot silently erase a continuity break. */
+    encoder_check_stale(ex, now_ms);
+    encoder_check_stale(ez, now_ms);
     if (ex->configured && ez->configured) {
         const int32_t pos_x = stepgen_position(ex->hw);
         const int32_t pos_z = stepgen_position(ez->hw);
@@ -757,8 +781,6 @@ static void encoder_service(uint32_t now_ms)
             }
         }
     }
-    encoder_check_stale(ex, now_ms);
-    encoder_check_stale(ez, now_ms);
 }
 
 static void encoder_health_poll(uint32_t now_ms)
@@ -907,20 +929,16 @@ static void retract_begin(uint8_t hw, int8_t away, uint32_t now_ms, home_state_t
 }
 
 /* Encoder sign/ratio from the last retract; arms the step-loss watchdog. */
-static void calibrate_encoder(uint8_t hw, int32_t new_pos, uint32_t now_ms)
+static void calibrate_encoder(uint8_t hw, int32_t retract_ds, int32_t new_pos, uint32_t now_ms)
 {
     board_axis_t *a = &g_axes[hw];
     const board_enc_t *e = enc_for_hw(hw);
     a->enc_cal = false;
     if ((e == NULL) || !a->retract_enc_ok || !enc_fresh(e, now_ms)
-        || (e->epoch != a->retract_epoch)) {
+        || (e->epoch != a->retract_epoch) || (retract_ds == 0)) {
         return;
     }
-    const int32_t ds = stepgen_position(hw) - a->retract_pos;
-    if (ds == 0) {
-        return;
-    }
-    const float ratio = (float)(e->total_counts - a->retract_counts) / (float)ds;
+    const float ratio = (float)(e->total_counts - a->retract_counts) / (float)retract_ds;
     if (fabsf(fabsf(ratio) - ENC_COUNTS_PER_STEP) > (ENC_RATIO_TOL * ENC_COUNTS_PER_STEP)) {
         return; /* magnet/bus disagrees with the steps: run open loop */
     }
@@ -945,7 +963,9 @@ static void home_finish(uint8_t hw, uint32_t now_ms)
             return;
         }
     }
-    const int32_t new_pos = stepgen_position(hw) - a->p_min;
+    const int32_t cur_pos = stepgen_position(hw);
+    const int32_t retract_ds = cur_pos - a->retract_pos; /* pre-rebase frame matches retract_pos */
+    const int32_t new_pos = cur_pos - a->p_min;
     if ((travel <= 0) || !stepgen_set_position(hw, new_pos) || !restore_static_threshold(hw)
         || (tmc_axis_apply_profile(hw, AXIS_PROFILE_RUN, &a->cfg) != AXIS_HW_OK)) {
         home_fail(hw);
@@ -954,7 +974,13 @@ static void home_finish(uint8_t hw, uint32_t now_ms)
     a->travel_steps = travel;
     stepgen_set_limits(hw, 0, travel);
     (void)stepgen_take_limit_hit(hw);
-    calibrate_encoder(hw, new_pos, now_ms);
+    calibrate_encoder(hw, retract_ds, new_pos, now_ms);
+#if XZ_BOARD_REQUIRE_ENCODERS
+    if ((enc_for_hw(hw) != NULL) && !a->enc_cal) {
+        home_fail(hw); /* retract/encoder calibration failed: refuse unverified home */
+        return;
+    }
+#endif
     a->homed = true;
     home_enter(a, HOME_IDLE, now_ms);
 }
@@ -1360,7 +1386,17 @@ static bool op_axis_fault(void *ctx, xz_axis_t axis)
     if (!hw_index(axis, &hw)) {
         return true;
     }
-    return !driver_configured(hw) || g_axes[hw].fault_latched;
+    if (!driver_configured(hw) || g_axes[hw].fault_latched) {
+        return true;
+    }
+#if XZ_BOARD_REQUIRE_ENCODERS
+    const board_enc_t *e = enc_for_hw(hw);
+    if ((e != NULL) && g_axes[hw].homed
+        && (!e->configured || !g_axes[hw].enc_cal || (g_axes[hw].cal_epoch != e->epoch))) {
+        return true;
+    }
+#endif
+    return false;
 }
 
 static void op_abort_all_axes(void *ctx)
@@ -1594,7 +1630,9 @@ static void led_update(uint32_t now_ms)
 
 static bool iwdg1_start(void)
 {
-    DBGMCU->APB4FZ1 |= DBGMCU_APB4FZ1_DBG_IWDG1; /* freeze while halted by a debugger */
+#if XZ_BOARD_DEBUG_FREEZE_IWDG
+    DBGMCU->APB4FZ1 |= DBGMCU_APB4FZ1_DBG_IWDG1; /* commissioning-only debug freeze */
+#endif
     IWDG1->KR = IWDG_KEY_START;
     IWDG1->KR = IWDG_KEY_UNLOCK;
     IWDG1->PR = IWDG_PR_DIV32;
@@ -1636,8 +1674,7 @@ static void axes_service(uint32_t now_ms)
                 home_fail(hw);
             }
         } else if (stepgen_take_limit_hit(hw)) {
-            axis_stop_unsafe(hw); /* hard travel limit refused a step */
-            a->fault_latched = true;
+            axis_stop_unsafe(hw); /* hard travel limit refused a step (latches fault_latched) */
         } else {
             /* idle or positioning */
         }
@@ -1674,16 +1711,23 @@ static void tick_service(uint32_t now_ms)
 
     axes_service(now_ms);
 
-    bool estop = estop_pin_active();
-    if (g_estop_latched) {
-        estop = true;
-        g_estop_latched = false; /* the sequencer latches ESTOP from here on */
+    const uint32_t seq_now_ms = HAL_GetTick();
+    const bool estop = estop_pin_active() || g_estop_latched;
+    xz_seq_step(&g_seq, seq_now_ms, estop);
+    if (estop && !estop_pin_active()) {
+        /* Clear ISR latch and STEP inhibit only after sequencer has latched ESTOP
+         * and the physical E-Stop pin is confirmed released. */
+        const uint32_t primask = irq_save();
+        if (!estop_pin_active()) {
+            g_estop_latched = false;
+            stepgen_set_inhibit(false);
+        }
+        irq_restore(primask);
     }
-    xz_seq_step(&g_seq, now_ms, estop);
     xz_wdg_report(&g_wdg, XZ_WDG_BIT_SEQ);
 
-    led_update(now_ms);
-    rtt_service(now_ms);
+    led_update(seq_now_ms);
+    rtt_service(seq_now_ms);
 }
 
 /* ---- Interrupt callbacks ---------------------------------------------------------- */
@@ -1719,17 +1763,18 @@ void HAL_I2C_AbortCpltCallback(I2C_HandleTypeDef *hi2c)
     as5600_stm32_hal_on_error(port_for_i2c(hi2c));
 }
 
-/* PG15 (B1 / STOP7) falling edge: E-Stop. */
+/* PG15 (B1 / STOP7) E-Stop EXTI: inhibit all hazardous outputs first, then halt timers. */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
     if (GPIO_Pin != B1_Pin) {
         return;
     }
     g_estop_latched = true;
+    stepgen_set_inhibit(true);
+    safe_levels_bsrr();
     for (uint8_t hw = 0U; hw < HW_COUNT; ++hw) {
         stepgen_halt(hw);
     }
-    safe_levels_bsrr();
 }
 
 /* ---- fw_app.h entry points ----------------------------------------------------- */
@@ -1745,6 +1790,17 @@ void fw_app_init(void)
     HAL_NVIC_EnableIRQ(TIM2_IRQn);
     HAL_NVIC_EnableIRQ(TIM5_IRQn);
     HAL_NVIC_EnableIRQ(TIM23_IRQn);
+#if XZ_ESTOP_ACTIVE_HIGH
+    {
+        /* Reconfigure PG15 EXTI to rising edge so opening an NC circuit trips ISR immediately. */
+        GPIO_InitTypeDef g = {0};
+        g.Pin = B1_Pin;
+        g.Mode = GPIO_MODE_IT_RISING;
+        g.Pull = GPIO_PULLUP;
+        HAL_GPIO_Init(B1_GPIO_Port, &g);
+        __HAL_GPIO_EXTI_CLEAR_IT(B1_Pin);
+    }
+#endif
     HAL_NVIC_SetPriority(B1_EXTI_IRQn, XZ_BOARD_IRQ_PRIO_ESTOP, 0U);
     HAL_NVIC_EnableIRQ(B1_EXTI_IRQn);
     dwt_start();
@@ -1808,13 +1864,14 @@ void fw_app_poll(void)
     if (!g_initialized) {
         return;
     }
-    const uint32_t now_ms = HAL_GetTick();
-    comms_service(now_ms);
-    xz_wdg_report(&g_wdg, XZ_WDG_BIT_COMMS);
-    if (now_ms != g_last_tick_ms) {
-        g_last_tick_ms = now_ms;
-        tick_service(now_ms);
+    /* Safety tick runs before host comms so vacuum/E-Stop/SG4 deadlines are never delayed. */
+    const uint32_t tick_now_ms = HAL_GetTick();
+    if (tick_now_ms != g_last_tick_ms) {
+        g_last_tick_ms = tick_now_ms;
+        tick_service(tick_now_ms);
     }
+    comms_service(HAL_GetTick());
+    xz_wdg_report(&g_wdg, XZ_WDG_BIT_COMMS);
     if (xz_wdg_should_kick(&g_wdg, HAL_GetTick())) {
         IWDG1->KR = IWDG_KEY_RELOAD;
     }
@@ -1822,7 +1879,17 @@ void fw_app_poll(void)
 
 void fw_app_tim_irq(uint8_t motor)
 {
+    if (g_estop_latched) {
+        stepgen_halt(motor);
+        safe_levels_bsrr();
+        return;
+    }
     stepgen_irq_handler(motor);
+    if (g_estop_latched) {
+        /* If E-Stop EXTI preempted mid-step_toggle(), re-assert safe levels immediately. */
+        stepgen_halt(motor);
+        safe_levels_bsrr();
+    }
     __DSB(); /* UIF clear lands before exception return */
 }
 

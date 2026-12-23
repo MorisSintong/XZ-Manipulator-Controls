@@ -196,6 +196,12 @@ _Static_assert(XZ_REPLY_STATUS_LEN == 116U, "STATUS must be 116 bytes");
 #define XZ_DIAG_LIMIT_FAULT         (UINT32_C(1) << 15U)
 #define XZ_DIAG_CONFIG_INVALID      (UINT32_C(1) << 16U)
 #define XZ_DIAG_POSITION_UNCERTAIN  (UINT32_C(1) << 17U)
+/** Open-loop R nozzle was interrupted mid-motion; operator must manually return
+ *  the nozzle to neutral and acknowledge via HOME with (x_01mm, y_01mm) set to
+ *  (XZ_HOME_ACK_R_NEUTRAL_X, XZ_HOME_ACK_R_NEUTRAL_Y). obj_id stays correlation-only. */
+#define XZ_DIAG_R_NEUTRAL_REQUIRED  (UINT32_C(1) << 18U)
+#define XZ_HOME_ACK_R_NEUTRAL_X     ((int16_t)0x524E) /* 'RN' */
+#define XZ_HOME_ACK_R_NEUTRAL_Y     ((int16_t)0x4F4B) /* 'OK' */
 
 /* Per-phase axis_flags: identical values to motion_diagnostics PH_*. */
 #define XZ_PH_BEGUN        (1U << 0U)

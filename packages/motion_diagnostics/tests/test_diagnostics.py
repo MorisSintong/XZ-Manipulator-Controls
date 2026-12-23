@@ -431,7 +431,29 @@ def test_fault_bits_inhibit_readiness_and_success(bit):
 def test_fault_mask_matches_design_contract():
     from motion_diagnostics.status_bits import FAULT_BITS
 
-    assert FAULT_BITS == 0x0003E7E2
+    assert FAULT_BITS == 0x0007E7E2
+    assert not host_ready(3, StatusBits.R_NEUTRAL_REQUIRED)
+    assert not command_succeeded(StatusBits.SUCCESS | StatusBits.R_NEUTRAL_REQUIRED)
+
+
+def test_home_ack_r_neutral_packet_distinct_from_ordinary_home():
+    from motion_diagnostics.commands import (
+        HOME_ACK_R_NEUTRAL_X,
+        HOME_ACK_R_NEUTRAL_Y,
+        control_packet,
+        decode_command,
+        home_ack_r_neutral_packet,
+    )
+
+    ordinary = decode_command(control_packet(4, obj_id=0xA55A))
+    assert ordinary.command_type == 4
+    assert ordinary.obj_id == 0xA55A
+    assert (ordinary.x_01mm, ordinary.y_01mm) == (0, 0)
+
+    acked = decode_command(home_ack_r_neutral_packet(obj_id=42))
+    assert acked.command_type == 4
+    assert acked.obj_id == 42
+    assert (acked.x_01mm, acked.y_01mm) == (HOME_ACK_R_NEUTRAL_X, HOME_ACK_R_NEUTRAL_Y)
 
 
 @pytest.mark.parametrize("kind", [2, 3, 4])

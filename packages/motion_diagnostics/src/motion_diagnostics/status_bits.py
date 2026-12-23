@@ -22,6 +22,7 @@ class StatusBits(IntFlag):
     LIMIT_FAULT = 1 << 15
     CONFIG_INVALID = 1 << 16
     POSITION_UNCERTAIN = 1 << 17
+    R_NEUTRAL_REQUIRED = 1 << 18
 
 
 FAULT_BITS = (
@@ -37,6 +38,7 @@ FAULT_BITS = (
     | StatusBits.LIMIT_FAULT
     | StatusBits.CONFIG_INVALID
     | StatusBits.POSITION_UNCERTAIN
+    | StatusBits.R_NEUTRAL_REQUIRED
 )
 
 
