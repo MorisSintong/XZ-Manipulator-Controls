@@ -30,7 +30,6 @@ Saran berikut disusun menurut urutan prioritas berdasarkan temuan pada Bab IV.
 
 # DAFTAR PUSTAKA {.unnumbered}
 
-<!-- Penomoran [1]-[6] mengikuti Bab I ([6] = YOLO26). [7], [9], [11] diperbaiki; [24]-[34] ditambahkan. Tahun terbit/edisi standar [25]-[34] perlu dikonfirmasi terhadap edisi yang benar-benar dirujuk sebelum pencetakan. -->
 
 [1] M. R. Islam *et al.*, "Deep learning and computer vision techniques for enhanced quality control in manufacturing processes," *IEEE Access*, vol. 12, pp. 121449–121479, 2024, doi: 10.1109/ACCESS.2024.3453664.
 
@@ -99,3 +98,11 @@ Saran berikut disusun menurut urutan prioritas berdasarkan temuan pada Bab IV.
 [33] *Motion/Position Control Motors, Controls, and Feedback Devices*, NEMA ICS 16, National Electrical Manufacturers Association, Rosslyn, VA, USA.
 
 [34] *Acceptability of Electronic Assemblies*, IPC-A-610, IPC, Bannockburn, IL, USA.
+
+[35] STMicroelectronics, "RM0468 Reference manual: STM32H723/733, STM32H725/735 and STM32H730 Value line advanced Arm®-based 32-bit MCUs," Reference Manual RM0468, Rev. 3. [Online]. Available: https://www.st.com/resource/en/reference_manual/rm0468-stm32h723733-stm32h725735-and-stm32h730-value-line-advanced-armbased-32bit-mcus-stmicroelectronics.pdf
+
+[36] BIGTREETECH, "BIGTREETECH Octopus Pro V1.1 user manual and hardware schematic," Hardware Documentation. [Online]. Available: https://github.com/bigtreetech/BIGTREETECH-OCTOPUS-Pro
+
+[37] R. Hartley and A. Zisserman, *Multiple View Geometry in Computer Vision*, 2nd ed. Cambridge, U.K.: Cambridge Univ. Press, 2004, doi: 10.1017/CBO9780511811685.
+
+[38] I. T. Jolliffe and J. Cadima, "Principal component analysis: A review and recent developments," *Phil. Trans. R. Soc. A*, vol. 374, no. 2065, p. 20150202, Apr. 2016, doi: 10.1098/rsta.2015.0202.

@@ -352,9 +352,9 @@ Table: Tabel 3.14 Batas isolasi galvanik dan domain referensi.
 
 ### 3.5.1 Konsep Struktur dan Penggerak
 
-Manipulator dirancang bertipe T (*T-gantry*). Kolom sumbu Z menggunakan profil aluminium 4040 sepanjang 450 mm sebagai rangka dan penopang utama; lengan sumbu X (*boom*) adalah profil V-slot 2020 sepanjang 300 mm yang ditumpu pada satu ujung (kantilever) pada kolom Z melalui dua siku aluminium 90°. Rakitan acuan terpasang adalah `Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step`, sedangkan *frame donor* `redesign_full_asm.step` masih memuat kepala lama dan tidak digunakan sebagai acuan. Gambar 3.4 memperlihatkan perbandingan rakitan sebelum (*Prior*) dan sesudah (*After*) redesain.
+Manipulator dirancang bertipe T (*T-gantry*). Kolom sumbu Z menggunakan profil aluminium 4040 sepanjang 450 mm sebagai rangka dan penopang utama; lengan sumbu X (*boom*) adalah profil V-slot 2020 sepanjang 300 mm yang ditumpu pada satu ujung (kantilever) pada kolom Z melalui dua siku aluminium 90°. Rakitan acuan terpasang adalah `Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step`, sedangkan *frame donor* `redesign_full_asm.step` masih memuat kepala lama dan tidak digunakan sebagai acuan. Gambar 3.4 memperlihatkan skema kinematika dan kerangka koordinat manipulator kartesian tiga sumbu (X, Z, dan R) beserta zona pengambilan pada konveyor dan wadah sortasi; perbandingan rakitan fisik sebelum (*Prior*) dan sesudah (*After*) redesain disajikan pada Bab IV (Gambar 4.12).
 
-![Gambar 3.4 Perbandingan rakitan manipulator XZ sebelum dan sesudah redesain.](../../testing/records/cad_redesign_comparison_20261221/renders/compare_full_assembly.png){width=14cm}
+![Gambar 3.4 Skema kinematika dan kerangka koordinat manipulator kartesian tiga sumbu (X, Z, R) dengan transmisi GT2, lead screw T8×8, kepala X_Carriage_Optimal, encoder AS5600, dan end-effector vakum.](figures/g3_4_kinematics_axes.png)
 
 Table: Tabel 3.15 Komponen struktur dan transmisi terpasang.
 

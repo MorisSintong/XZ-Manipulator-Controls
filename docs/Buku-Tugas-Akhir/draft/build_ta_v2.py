@@ -932,14 +932,15 @@ def update_front_matter(doc: Document, abs_id: str, kw_id: str, abs_en: str, kw_
                 for t in p_el.iter(qn("w:t")):
                     if t.text and "20.. (tahun)" in t.text:
                         t.text = t.text.replace("20.. (tahun)", "2026")
-        # Redirect Daftar Gambar TOF fields from "Gambar 2." / "Gambar 3." -> "Gambar 3." / "Gambar 4."
-        for instr in el.iter(qn("w:instrText")):
-            if not instr.text:
-                continue
-            if '"Gambar 2."' in instr.text:
-                instr.text = instr.text.replace('"Gambar 2."', '"Gambar 3."')
-            elif '"Gambar 3."' in instr.text:
-                instr.text = instr.text.replace('"Gambar 3."', '"Gambar 4."')
+        # Keep Daftar Gambar TOF fields for "Gambar 2." & "Gambar 3.", and clone a "Gambar 4." TOF field after "Gambar 3."
+        for instr in list(el.iter(qn("w:instrText"))):
+            if instr.text and '"Gambar 3."' in instr.text:
+                p_g4 = copy.deepcopy(el)
+                for instr4 in p_g4.iter(qn("w:instrText")):
+                    if instr4.text and '"Gambar 3."' in instr4.text:
+                        instr4.text = instr4.text.replace('"Gambar 3."', '"Gambar 4."')
+                el.addnext(p_g4)
+                break
 
     # Remove everything from Pendahuluan through just before final <w:sectPr>
     if pend_idx is None:
