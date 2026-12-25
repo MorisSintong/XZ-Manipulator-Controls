@@ -1,0 +1,12 @@
+{
+  "figure": "g4_soak_latency",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/vision_system_full_qualification_20261219/phase2_live_stream_soak_300f.csv": "03b71d31a15d24bc89588b76c3a3f75adbc53f1d77c775bdb1a075d3d2d3f284"
+  },
+  "metrics": {
+    "n_frames": 300
+  }
+}

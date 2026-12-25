@@ -34,7 +34,14 @@ Posisi benda pada citra dinyatakan dalam koordinat piksel $(u, v)$, sedangkan ma
 \end{equation*}
 
 
-dengan $(u, v)$ adalah koordinat pusat massa objek pada citra (piksel), $(X, Y)$ adalah koordinat pada bidang konveyor (mm), $\lambda$ adalah faktor skala homogen (tanpa satuan), dan $h_{ij}$ adalah elemen matriks $\mathbf{H}$ (tanpa satuan, ditentukan hingga faktor skala sehingga memiliki delapan derajat kebebasan). Delapan derajat kebebasan tersebut dapat ditentukan dari empat pasangan titik non-kolinear atau lebih; pada kasus lebih dari empat pasangan, solusi dicari secara kuadrat terkecil dan \textit{error} residunya dilaporkan sebagai \textit{error} akar rata-rata kuadrat (RMS) dalam milimeter [37]. Pada sistem ini, kalibrasi menggunakan titik acuan piksel–milimeter dan menghasilkan \textit{error} RMS sebesar 0,1192 mm (Subbab 4.1.7). Apabila kamera tegak lurus terhadap bidang konveyor, matriks tereduksi menjadi skala per sumbu ditambah \textit{offset}, yang tersedia pula sebagai mode alternatif pada perangkat lunak. Perhitungan pemetaan dilakukan pada komputer \textit{host}, bukan pada mikrokontroler; paket perintah yang dikirim ke mikrokontroler telah memuat koordinat dalam satuan 0,1 mm (Subbab 2.9).
+dengan $(u, v)$ adalah koordinat pusat massa objek pada citra (piksel), $(X, Y)$ adalah koordinat pada bidang konveyor (mm), $\lambda$ adalah faktor skala homogen (tanpa satuan), dan $h_{ij}$ adalah elemen matriks $\mathbf{H}$ (tanpa satuan, ditentukan hingga faktor skala sehingga memiliki delapan derajat kebebasan). Delapan derajat kebebasan tersebut dapat ditentukan dari empat pasangan titik non-kolinear atau lebih; pada kasus lebih dari empat pasangan, solusi dicari secara kuadrat terkecil dan \textit{error} residunya dilaporkan sebagai \textit{error} akar rata-rata kuadrat (RMS) dalam milimeter [37]. Pada sistem ini, kalibrasi menggunakan titik acuan piksel–milimeter dan menghasilkan \textit{error} RMS sebesar 0,1192 mm (Subbab 4.1.7). Apabila kamera tegak lurus terhadap bidang konveyor, matriks tereduksi menjadi skala per sumbu ditambah \textit{offset}, yang tersedia pula sebagai mode alternatif pada perangkat lunak. Perhitungan pemetaan dilakukan pada komputer \textit{host}, bukan pada mikrokontroler; paket perintah yang dikirim ke mikrokontroler telah memuat koordinat dalam satuan 0,1 mm (Subbab 2.9). Hubungan geometri antara bidang citra miring dan bidang konveyor metrik melalui matriks homografi $\mathbf{H}$ diilustrasikan pada Gambar 2.2.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/g2_1_homography_plane.png}
+  \caption{Ilustrasi pemetaan proyektif (\textit{homography}) $3 \times 3$ dari koordinat piksel $(u, v)$ ke koordinat bidang konveyor $(X, Y)$ dalam milimeter}
+\end{figure}
+
 
 \subsection{Estimasi Sudut Orientasi dengan PCA}
 
@@ -45,7 +52,14 @@ Estimasi orientasi dilakukan pada ROI berpenyangga (\texttt{extract\_\allowbreak
 \end{equation*}
 
 
-dengan $\mu_{11}$, $\mu_{20}$, dan $\mu_{02}$ adalah momen pusat orde dua (piksel$^2$), dan $\theta$ adalah sudut sumbu utama (rad) pada sistem koordinat citra dengan sumbu $y$ ke bawah. Vektor satuan sumbu utama ialah $\mathbf{u} = (\cos\theta, \sin\theta)$. Karena PCA hanya menentukan sumbu tak berarah, ambiguitas $180^\circ$ diselesaikan dengan membandingkan massa piksel pada kedua sisi pusat. Setiap piksel diproyeksikan ke sumbu utama, $s_i = (x_i - \bar{x})u_x + (y_i - \bar{y})u_y$, dan kedua ujung sumbu (di luar zona tengah selebar 15\% dari rentang proyeksi) dibandingkan. Sisi yang bermassa lebih kecil, yakni sisi kaki yang meruncing (\texttt{taper\_\allowbreak{}mass}), ditetapkan sebagai ujung depan (\textit{lead}) apabila rasio massa sedikit-dikitnya 1,45; apabila rasio lebih kecil, kecerahan rata-rata kedua sisi digunakan sebagai penentu cadangan. Bila ujung depan berada pada sisi negatif, $\mathbf{u}$ dibalik tanda.
+dengan $\mu_{11}$, $\mu_{20}$, dan $\mu_{02}$ adalah momen pusat orde dua (piksel$^2$), dan $\theta$ adalah sudut sumbu utama (rad) pada sistem koordinat citra dengan sumbu $y$ ke bawah. Vektor satuan sumbu utama ialah $\mathbf{u} = (\cos\theta, \sin\theta)$. Karena PCA hanya menentukan sumbu tak berarah, ambiguitas $180^\circ$ diselesaikan dengan membandingkan massa piksel pada kedua sisi pusat. Setiap piksel diproyeksikan ke sumbu utama, $s_i = (x_i - \bar{x})u_x + (y_i - \bar{y})u_y$, dan kedua ujung sumbu (di luar zona tengah selebar 15\% dari rentang proyeksi) dibandingkan. Sisi yang bermassa lebih kecil, yakni sisi kaki yang meruncing (\texttt{taper\_\allowbreak{}mass}), ditetapkan sebagai ujung depan (\textit{lead}) apabila rasio massa sedikit-dikitnya 1,45; apabila rasio lebih kecil, kecerahan rata-rata kedua sisi digunakan sebagai penentu cadangan. Bila ujung depan berada pada sisi negatif, $\mathbf{u}$ dibalik tanda. Tahapan ekstraksi sumbu utama PCA pada ROI berpenyangga dan disambiguasi arah $180^\circ$ menggunakan rasio massa ujung ditunjukkan pada Gambar 2.3.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/g2_2_elco_orientation_pca.png}
+  \caption{Prinsip estimasi sudut orientasi kapasitor polar berbasis PCA pada ROI berpenyangga dan disambiguasi $180^\circ$ menggunakan rasio massa ujung (\texttt{taper\_\allowbreak{}mass})}
+\end{figure}
+
 
 Sudut dinyatakan dengan konvensi kompas searah jarum jam (CW), yaitu $0^\circ$ menunjuk ke atas citra, $90^\circ$ ke kanan, $180^\circ$ ke bawah, dan $270^\circ$ ke kiri. Koreksi yang diperlukan adalah putaran searah jarum jam dari sudut aktual menuju sudut referensi:
 
@@ -54,7 +68,14 @@ Sudut dinyatakan dengan konvensi kompas searah jarum jam (CW), yaitu $0^\circ$ m
 \end{equation*}
 
 
-dengan $\psi$ adalah sudut orientasi kompas kapasitor (derajat), $\psi_{\mathrm{ref}} = 0{,}0^\circ$ adalah sudut referensi orientasi benar (kaki menghadap ke atas), dan $\kappa$ adalah koreksi CW (derajat) dengan $0^\circ \le \kappa < 360^\circ$. Sebelum dikirim ke mikrokontroler, koreksi dilipat ke rentang bertanda $[-180^\circ, +180^\circ]$, sehingga sumbu $R$ selalu memutar melalui jalur terpendek dan koreksi tidak terbatas pada kelipatan $90^\circ$ maupun $180^\circ$ (Subbab 2.9 dan 2.11). Karena PCA menghasilkan sudut kontinu, estimator dapat menangani orientasi diagonal; ketahanannya terhadap pembalikan $180^\circ$ antarbingkai diperkuat oleh median sirkular [49] pada \textit{tracker}, yaitu nilai kandidat sudut yang meminimalkan $\sum_j \min\!\left(|a-b_j|,\, 360^\circ - |a-b_j|\right)$ terhadap sampel $b_j$ (Subbab 2.4.2).
+dengan $\psi$ adalah sudut orientasi kompas kapasitor (derajat), $\psi_{\mathrm{ref}} = 0{,}0^\circ$ adalah sudut referensi orientasi benar (kaki menghadap ke atas), dan $\kappa$ adalah koreksi CW (derajat) dengan $0^\circ \le \kappa < 360^\circ$. Sebelum dikirim ke mikrokontroler, koreksi dilipat ke rentang bertanda $[-180^\circ, +180^\circ]$, sehingga sumbu $R$ selalu memutar melalui jalur terpendek dan koreksi tidak terbatas pada kelipatan $90^\circ$ maupun $180^\circ$ (Subbab 2.9 dan 2.11). Karena PCA menghasilkan sudut kontinu, estimator dapat menangani orientasi diagonal; ketahanannya terhadap pembalikan $180^\circ$ antarbingkai diperkuat oleh median sirkular [49] pada \textit{tracker}, yaitu nilai kandidat sudut yang meminimalkan $\sum_j \min\!\left(|a-b_j|,\, 360^\circ - |a-b_j|\right)$ terhadap sampel $b_j$ (Subbab 2.4.2). Perbandingan resolusi estimasi sudut kontinu berbasis PCA terhadap pendekatan diskret empat kelas ditunjukkan pada Gambar 2.4.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/g2_3_angle_discretization_vs_pca.png}
+  \caption{Perbandingan estimasi sudut orientasi diskret empat kelas terhadap estimasi sudut kontinu berbasis PCA pada orientasi diagonal}
+\end{figure}
+
 
 \section{YOLO26 dan Strategi Optimasi Inferensi}
 
@@ -78,12 +99,12 @@ YOLO26 adalah generasi terbaru keluarga YOLO yang dikembangkan oleh Ultralytics 
   \item \textbf{STAL (\textit{Small-Target Aware Label Assignment}).} Strategi penugasan label ini menjamin setiap objek kecil memperoleh sedikitnya satu penugasan label positif selama pelatihan [6].
 \end{enumerate}
 
-Arsitektur terdiri atas tiga komponen: \textit{backbone} yang mengekstraksi peta fitur pada tiga tingkat resolusi (P3, P4, P5) untuk objek kecil, sedang, dan besar; \textit{neck} PAN-FPN yang menggabungkan informasi antar-skala secara dua arah (\textit{top-down} dan \textit{bottom-up}); dan \textit{dual head} yang terdiri atas \textit{training head} (penugasan label penuh saat pelatihan) serta \textit{inference head} yang dioptimalkan untuk keluaran langsung tanpa NMS [6] (Gambar 2.2). Varian yang dipakai pada penelitian ini adalah \texttt{yolo26n} (\textit{nano}), varian terkecil yang dipilih agar inferensi tetap cepat pada GPU kelas konsumen. Bobot terlatih yang digunakan (\texttt{best.pt}) dilatih pada 15 Desember 2026 (Subbab 3.3.3).
+Arsitektur terdiri atas tiga komponen: \textit{backbone} yang mengekstraksi peta fitur pada tiga tingkat resolusi (P3, P4, P5) untuk objek kecil, sedang, dan besar; \textit{neck} PAN-FPN yang menggabungkan informasi antar-skala secara dua arah (\textit{top-down} dan \textit{bottom-up}); dan \textit{dual head} yang terdiri atas \textit{training head} (penugasan label penuh saat pelatihan) serta \textit{inference head} yang dioptimalkan untuk keluaran langsung tanpa NMS [6] (Gambar 2.5). Varian yang dipakai pada penelitian ini adalah \texttt{yolo26n} (\textit{nano}), varian terkecil yang dipilih agar inferensi tetap cepat pada GPU kelas konsumen. Bobot terlatih yang digunakan dilatih pada 15 Desember 2026 (Subbab 3.3.3).
 
 \begin{figure}[H]
   \centering
-  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/orig/g2_2_yolo26_arch.png}
-  \caption{\textit{Flowchart} arsitektur YOLO26}
+  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/g2_4_yolo26_architecture.png}
+  \caption{Arsitektur jaringan deteksi objek YOLO26 beserta jalur inferensi \textit{end-to-end} tanpa NMS (\textit{backbone}, \textit{neck} PAN-FPN, dan \textit{dual head})}
 \end{figure}
 
 
@@ -94,7 +115,7 @@ Tabel 2.1 merangkum parameter yang memengaruhi akurasi dan kecepatan YOLO26 bese
 \begingroup
 \fontsize{7.5}{9.2}\selectfont\setlength{\tabcolsep}{3.5pt}
 \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
-\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1864\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3136\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1945\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3055\linewidth - 2\tabcolsep\relax}}
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1873\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3152\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1882\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3093\linewidth - 2\tabcolsep\relax}}
 \caption{Parameter pelatihan dan inferensi YOLO26 beserta nilai yang digunakan pada sistem}\\
 \toprule
 \rowcolor{TableHeaderBg} \textbf{Aspek} & \textbf{Parameter} & \textbf{Nilai pada sistem} & \textbf{Pengaruh terhadap akurasi dan kecepatan} \\
@@ -110,7 +131,7 @@ Tabel 2.1 merangkum parameter yang memengaruhi akurasi dan kecepatan YOLO26 bese
 \endfoot
 \bottomrule
 \endlastfoot
-Model & \texttt{model} & \texttt{yolo26n} (\texttt{best.pt}) & Bobot awal \textit{pretrained} (\textit{transfer learning}) meningkatkan akurasi pada dataset kecil; varian \textit{nano} menekan latensi \\
+Model & \texttt{model} & \texttt{yolo26n} & Bobot awal \textit{pretrained} (\textit{transfer learning}) meningkatkan akurasi pada dataset kecil; varian \textit{nano} menekan latensi \\
 Pelatihan & \texttt{epochs}, \texttt{patience} & 100, 30 & Lebih banyak \textit{epoch} mematangkan model; \textit{early stopping} mencegah pelatihan berlebih \\
 Pelatihan & \texttt{optimizer}, \texttt{lr0} & AdamW, 0,001 & Konvergensi lebih stabil pada dataset kecil; \textit{learning rate} awal terlalu besar menyebabkan tidak konvergen, terlalu kecil memperlambat pelatihan \\
 Pelatihan & \texttt{batch} & 16 & Gradien lebih stabil; disesuaikan dengan kapasitas VRAM \\
@@ -139,7 +160,7 @@ Pada GPU NVIDIA GeForce GTX 1660 Ti, latensi inferensi turun dari 56,53 ms (mode
 
 Konveyor adalah sistem mekanik yang memindahkan objek dari satu tempat ke tempat lain secara otomatis dan berkelanjutan. Konveyor banyak digunakan pada industri manufaktur untuk meningkatkan efisiensi produksi dan mengurangi keterlibatan manusia. Integrasi sensor dan kendali memungkinkan sortasi otomatis berbasis data secara \textit{real-time} [11], [12], [62].
 
-Pada tugas akhir ini, konveyor mengangkut kapasitor dari area masukan menuju area deteksi dan berakhir di area keluaran atau jig. Motor konveyor dikendalikan sepenuhnya oleh PLC (Subbab 2.7) dan berada di luar lingkar kendali mikrokontroler STM32: PLC menghidupkan dan menghentikan sabuk berdasarkan sensor, perintah \textit{start}/\textit{stop}, rangkaian \textit{emergency stop}, dan status siap dari manipulator. Jenis dan model motor konveyor ditetapkan berdasarkan perangkat terpasang pada sel kerja dan tidak dikonfirmasi dalam dokumentasi perancangan (\texttt{docs/\allowbreak{}hardware/\allowbreak{}bom\_\allowbreak{}and\_\allowbreak{}mechanics.md}). Pemisahan ini penting: dua sensor magnetik AS5600 pada sistem ini hanya dipasang pada sumbu translasi manipulator, yaitu $X$ dan $Z$, serta tidak digunakan untuk mengukur kecepatan sabuk atau posisi konveyor (Subbab 2.8). Posisi longitudinal benda pada konveyor tidak dikoreksi oleh sumbu manipulator tersendiri, tetapi dikendalikan dengan menghentikan sabuk pada posisi ambil (Subbab 2.7 dan 2.11).
+Pada tugas akhir ini, konveyor mengangkut kapasitor dari area masukan menuju area deteksi dan berakhir di area keluaran atau jig. Motor konveyor dikendalikan sepenuhnya oleh PLC (Subbab 2.7) dan berada di luar lingkar kendali mikrokontroler STM32: PLC menghidupkan dan menghentikan sabuk berdasarkan sensor, perintah \textit{start}/\textit{stop}, rangkaian \textit{emergency stop}, dan status siap dari manipulator. Jenis dan model motor konveyor ditetapkan berdasarkan perangkat terpasang pada sel kerja dan tidak dirinci pada dokumen spesifikasi mekanik manipulator. Pemisahan ini penting: dua sensor magnetik AS5600 pada sistem ini hanya dipasang pada sumbu translasi manipulator, yaitu $X$ dan $Z$, serta tidak digunakan untuk mengukur kecepatan sabuk atau posisi konveyor (Subbab 2.8). Posisi longitudinal benda pada konveyor tidak dikoreksi oleh sumbu manipulator tersendiri, tetapi dikendalikan dengan menghentikan sabuk pada posisi ambil (Subbab 2.7 dan 2.11).
 
 Manipulator tidak menggunakan pengendali posisi \textit{closed-loop} kontinu (PID/FOC) untuk mengoreksi posisi selama bergerak. Gerak dibangkitkan secara \textit{open-loop} melalui pulsa STEP/DIR ke \textit{driver} motor langkah, sedangkan encoder AS5600 menutup lingkar pengawasan (\textit{supervisory / fault-detection loop}) yang membandingkan gerak aktual terhadap langkah perintah dan menghentikan sumbu sambil mengunci \textit{fault} bila terdeteksi kehilangan langkah (Subbab 2.8).
 
@@ -153,7 +174,7 @@ Satu benda tampil pada banyak \textit{frame} sehingga diperlukan \textit{tracker
 
 \section{Mikrokontroler STM32H723ZET6 dan Papan SKR Octopus Pro V1.1}
 
-Pengendali gerak sistem ini adalah mikrokontroler \textbf{STM32H723ZET6} dari STMicroelectronics yang terpasang pada papan \textbf{BIGTREETECH SKR Octopus Pro V1.1} [36] (Gambar 2.3). STM32H723 termasuk seri STM32H7 berinti Arm Cortex-M7 32-bit dengan unit titik mengambang dan memori terintegrasi yang besar [9], [35]. Kombinasi ini menggantikan konfigurasi awal berbasis papan NUCLEO-F446RE (Cortex-M4); perangkat keras dan contoh F446RE kini diarsipkan, dan modul NUCLEO hanya dapat dipakai sebagai probe SWD (bagian ST-LINK) dengan target F446RE dipisahkan (Subbab 3.4.1). Perlu dicatat bahwa varian yang digunakan adalah STM32H723\textbf{ZE}T6 (Flash fisik 512 KB), bukan varian dengan Flash 1 MB [9].
+Pengendali gerak sistem ini adalah mikrokontroler \textbf{STM32H723ZET6} dari STMicroelectronics yang terpasang pada papan \textbf{BIGTREETECH SKR Octopus Pro V1.1} [36] (Gambar 2.6). STM32H723 termasuk seri STM32H7 berinti Arm Cortex-M7 32-bit dengan unit titik mengambang dan memori terintegrasi yang besar [9], [35]. Kombinasi ini menggantikan konfigurasi awal berbasis papan NUCLEO-F446RE (Cortex-M4); perangkat keras dan contoh F446RE kini diarsipkan, dan modul NUCLEO hanya dapat dipakai sebagai probe SWD (bagian ST-LINK) dengan target F446RE dipisahkan (Subbab 3.4.1). Perlu dicatat bahwa varian yang digunakan adalah STM32H723\textbf{ZE}T6 (Flash fisik 512 KB), bukan varian dengan Flash 1 MB [9].
 
 \begin{figure}[H]
   \centering
@@ -193,17 +214,24 @@ ITCM & 64 KB & Kode waktu-kritis \\
 \end{longtable}
 \endgroup
 
-Sumber: \textit{linker script} \texttt{STM32H723xE\_\allowbreak{}flash.ld} (Subbab 3.4.1).
+Sumber: konfigurasi peta memori \textit{linker} STM32H723ZET6 (Subbab 3.4.1).
 
-Pada papan SKR Octopus Pro V1.1 [36], mikrokontroler terhubung ke tiga modul driver TMC2240 melalui satu bus SPI bersama dan jalur STEP/DIR/EN tersendiri, serta mengeluarkan konektor untuk dua bus I\texorpdfstring{\textsuperscript{2}}{2}C encoder, port \textit{emergency stop} dan sensor, keluaran pemanas (\textit{heater}) yang dipakai sebagai keluaran sinyal diskret, serta antarmuka komunikasi UART dan USB (Subbab 3.4). Antarmuka komunikasi \textit{host} adalah USART2 (J26: PD5 sebagai TX dan PD6 sebagai RX, tingkat logika 3,3 V, 115200 bit/s, 8N1) atau USB-C CDC (PA11/PA12). Log diagnostik berformat NDJSON dikirim melalui SEGGER RTT [40] sehingga data biner protokol dan log manusia terpisah.
+Pada papan SKR Octopus Pro V1.1 [36], mikrokontroler terhubung ke tiga modul driver TMC2240 melalui satu bus SPI bersama dan jalur STEP/DIR/EN tersendiri, serta mengeluarkan konektor untuk dua bus I\texorpdfstring{\textsuperscript{2}}{2}C encoder, port \textit{emergency stop} dan sensor, keluaran pemanas (\textit{heater}) yang dipakai sebagai keluaran sinyal diskret, serta antarmuka komunikasi UART dan USB (Subbab 3.4). Antarmuka komunikasi \textit{host} adalah USART2 (J26: PD5 sebagai TX dan PD6 sebagai RX, tingkat logika 3,3 V, 115200 bit/s, 8N1) atau USB-C CDC (PA11/PA12). Log diagnostik berformat NDJSON dikirim melalui SEGGER RTT [40] sehingga data biner protokol dan log manusia terpisah. Diagram blok arsitektur perangkat keras STM32H723ZET6 pada papan SKR Octopus Pro V1.1 beserta antarmuka periferalnya disajikan pada Gambar 2.7.
 
-Perangkat lunak dikembangkan dengan STM32CubeMX untuk pembangkitan konfigurasi periferal dan \textit{Hardware Abstraction Layer} (HAL) STM32H7, bahasa C11, serta sistem \textit{build} CMake dengan kompilator GCC \texttt{arm-none-eabi-gcc}. Dua profil aplikasi tersedia pada proyek: \texttt{xz\_\allowbreak{}firmware} sebagai profil produksi yang dipilih eksplisit, dan \texttt{motion\_\allowbreak{}diagnostics} sebagai profil bawaan untuk diagnostik dan kualifikasi gerak (Subbab 3.6.1).
+\begin{figure}[H]
+  \centering
+  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/g2_5_stm32_octopus_system.png}
+  \caption{Diagram blok arsitektur perangkat keras STM32H723ZET6 pada papan BIGTREETECH SKR Octopus Pro V1.1 beserta antarmuka \textit{driver} TMC2240, \textit{encoder} AS5600, \textit{interlock} PLC, dan tautan komunikasi}
+\end{figure}
+
+
+Perangkat lunak dikembangkan dengan STM32CubeMX untuk pembangkitan konfigurasi periferal dan \textit{Hardware Abstraction Layer} (HAL) STM32H7, bahasa C11, serta sistem \textit{build} CMake dengan kompilator GCC \texttt{arm-none-eabi-gcc}. Dua profil aplikasi tersedia pada proyek: \texttt{xz\_\allowbreak{}firmware} sebagai profil desain final yang dipilih eksplisit, dan \texttt{motion\_\allowbreak{}diagnostics} sebagai profil bawaan untuk diagnostik dan kualifikasi gerak (Subbab 3.6.1).
 
 \section{Arsitektur Firmware \textit{Bare-Metal}, ISR, DMA, dan \textit{Watchdog}}
 
 \subsection{\textit{Superloop} Kooperatif}
 
-Firmware produksi (\texttt{xz\_\allowbreak{}firmware}) tidak memakai \textit{real-time operating system} (RTOS). Struktur programnya adalah \textit{superloop} kooperatif: fungsi \texttt{main()} menginisialisasi periferal, lalu berulang kali memanggil \texttt{fw\_\allowbreak{}app\_\allowbreak{}poll()}. Fungsi ini secara bergiliran melayani subsistem komunikasi, pembacaan encoder, pembacaan masukan PLC, dan \textit{sequencer} gerak berbasis mesin keadaan hingga (\textit{finite-state machine}, FSM). Pekerjaan yang terikat waktu secara keras tidak dilakukan di dalam \textit{superloop}, tetapi pada rutinitas layanan interupsi (\textit{interrupt service routine}, ISR) yang pendek [56]. Pendekatan kooperatif hibrida ini dipilih karena seluruh tugas bersifat periodik dan berdurasi pendek, waktu respons terburuk dapat dianalisis dari urutan pemanggilan, serta tidak ada kebutuhan \textit{preemption} antar-tugas [56]; \textit{real-time operating system} (RTOS) seperti FreeRTOS hanya dicatat sebagai opsi pengembangan lanjutan dan tidak dipakai pada firmware ini.
+Firmware desain final (\texttt{xz\_\allowbreak{}firmware}) tidak memakai \textit{real-time operating system} (RTOS). Struktur programnya adalah \textit{superloop} kooperatif: fungsi \texttt{main()} menginisialisasi periferal, lalu berulang kali memanggil \texttt{fw\_\allowbreak{}app\_\allowbreak{}poll()}. Fungsi ini secara bergiliran melayani subsistem komunikasi, pembacaan encoder, pembacaan masukan PLC, dan \textit{sequencer} gerak berbasis mesin keadaan hingga (\textit{finite-state machine}, FSM). Pekerjaan yang terikat waktu secara keras tidak dilakukan di dalam \textit{superloop}, tetapi pada rutinitas layanan interupsi (\textit{interrupt service routine}, ISR) yang pendek [56]. Pendekatan kooperatif hibrida ini dipilih karena seluruh tugas bersifat periodik dan berdurasi pendek, waktu respons terburuk dapat dianalisis dari urutan pemanggilan, serta tidak ada kebutuhan \textit{preemption} antar-tugas [56]; \textit{real-time operating system} (RTOS) seperti FreeRTOS hanya dicatat sebagai opsi pengembangan lanjutan dan tidak dipakai pada firmware ini.
 
 Layanan periodik di dalam \textit{superloop} dijalankan dengan periode tertentu: pengambilan sampel encoder setiap 2 ms, pemeriksaan kesehatan sensor setiap 100 ms, dan data encoder dianggap \textit{stale} bila lebih tua dari 50 ms (Subbab 3.4.3).
 
@@ -237,13 +265,13 @@ Tabel 2.3 merangkum sumber interupsi dan pembagian kerja antara ISR dan \textit{
 \end{longtable}
 \endgroup
 
-Sumber: dokumentasi arsitektur firmware dan kode sumber \texttt{xz\_\allowbreak{}board.c} (Subbab 3.6.1).
+Sumber: arsitektur firmware kendali manipulator (Subbab 3.6.1).
 
 Setiap driver sumbu memiliki \textit{hardware timer} sendiri [35] sehingga ketiga sumbu dapat bergerak serentak tanpa saling mengganggu. ISR pembangkit pulsa hanya memperbarui keadaan langkah; pemilihan perintah, validasi batas, dan penanganan kesalahan dilakukan di \textit{foreground}. Pada jalur UART, setiap byte yang tiba memicu interupsi RXNE dan disalin ke \textit{ring buffer} 256 byte; \textit{foreground} mengosongkan \textit{buffer} tersebut dan menyusun paket 18 byte. \textit{Buffer overflow} dan byte yang terbuang dihitung oleh penghitung kesalahan sehingga tidak terjadi kehilangan data tersembunyi.
 
 \subsection{DMA pada Profil Diagnostik}
 
-\textit{Direct Memory Access} (DMA) adalah fitur perangkat keras yang memindahkan data antara periferal dan memori tanpa keterlibatan CPU per byte [35]. Pada profil \texttt{motion\_\allowbreak{}diagnostics}, jalur UART memakai DMA: \texttt{DMA1\_\allowbreak{}Stream0} untuk penerimaan dan \texttt{DMA1\_\allowbreak{}Stream1} untuk pengiriman, sehingga CPU tidak menangani setiap byte pada aliran data diagnostik yang deras (Subbab 3.4.4). Pada profil produksi \texttt{xz\_\allowbreak{}firmware}, DMA tidak dipakai untuk jalur UART aplikasi karena paket perintah hanya 18 byte dengan laju rendah: pada 115200 bit/s, satu paket memerlukan sekitar 1,56 ms (Persamaan 2.7), sehingga ISR RXNE dan \textit{buffer} 256 byte sudah memadai dan lebih sederhana untuk dianalisis. Perbedaan kedua profil ini perlu dijelaskan secara eksplisit karena keduanya hidup berdampingan pada satu proyek.
+\textit{Direct Memory Access} (DMA) adalah fitur perangkat keras yang memindahkan data antara periferal dan memori tanpa keterlibatan CPU per byte [35]. Pada profil \texttt{motion\_\allowbreak{}diagnostics}, jalur UART memakai DMA: \texttt{DMA1\_\allowbreak{}Stream0} untuk penerimaan dan \texttt{DMA1\_\allowbreak{}Stream1} untuk pengiriman, sehingga CPU tidak menangani setiap byte pada aliran data diagnostik yang deras (Subbab 3.4.4). Pada profil desain final \texttt{xz\_\allowbreak{}firmware}, DMA tidak dipakai untuk jalur UART aplikasi karena paket perintah hanya 18 byte dengan laju rendah: pada 115200 bit/s, satu paket memerlukan sekitar 1,56 ms (Persamaan 2.7), sehingga ISR RXNE dan \textit{buffer} 256 byte sudah memadai dan lebih sederhana untuk dianalisis. Perbedaan kedua profil ini perlu dijelaskan secara eksplisit karena keduanya hidup berdampingan pada satu proyek.
 
 \subsection{\textit{Watchdog} Empat Subsistem}
 
@@ -253,7 +281,7 @@ Untuk mencegah kegagalan senyap (\textit{hang}), firmware menerapkan pengawasan 
 
 \subsection{PLC CP2E}
 
-\textit{Programmable Logic Controller} (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara \textit{real-time} [10], [62]. Sistem ini menggunakan PLC OMRON seri CP2E (Gambar 2.4) sebagai pengendali subsistem konveyor; \textit{file} proyek CX-Programmer (\texttt{Program\_\allowbreak{}Ladder/\allowbreak{}TUGAS\_\allowbreak{}AKHIR\_\allowbreak{}CX.cxp}) dikonfigurasi untuk perangkat CP2E. CP2E merupakan \textit{micro} PLC untuk mesin skala kecil hingga menengah yang menjalankan logika berulang melalui siklus \textit{scan} (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan \textit{Ladder Diagram} (LD) [10]. Varian CP2E berbeda pada jumlah I/O, catu daya, tipe keluaran, kapasitas program, dan fasilitas komunikasi, sehingga tipe lengkap perangkat terpasang ditetapkan setelah verifikasi label unit fisik [10].
+\textit{Programmable Logic Controller} (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara \textit{real-time} [10], [62]. Sistem ini menggunakan PLC OMRON seri CP2E (Gambar 2.8) sebagai pengendali subsistem konveyor; proyek \textit{ladder} CX-Programmer dikonfigurasi untuk perangkat CP2E. CP2E merupakan \textit{micro} PLC untuk mesin skala kecil hingga menengah yang menjalankan logika berulang melalui siklus \textit{scan} (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan \textit{Ladder Diagram} (LD) [10]. Varian CP2E berbeda pada jumlah I/O, catu daya, tipe keluaran, kapasitas program, dan fasilitas komunikasi, sehingga tipe lengkap perangkat terpasang ditetapkan setelah verifikasi label unit fisik [10].
 
 \begin{figure}[H]
   \centering
@@ -264,7 +292,7 @@ Untuk mencegah kegagalan senyap (\textit{hang}), firmware menerapkan pengawasan 
 
 \subsection{\textit{Interlock} Diskret antara STM32 dan PLC}
 
-PLC dan STM32 dihubungkan melalui sinyal I/O diskret 24 V yang terisolasi galvanik, tanpa jaringan data. Pemisahan tingkat tegangan diperlukan karena PLC bekerja pada 24 V, sedangkan I/O mikrokontroler bertegangan 3,3 V. Isolasi galvanik dicapai melalui relay 24 V dan kontak kering, bukan hubungan langsung. Tabel 2.4 merangkum jalur sinyal sel produksi.
+PLC dan STM32 dihubungkan melalui sinyal I/O diskret 24 V yang terisolasi galvanik, tanpa jaringan data. Pemisahan tingkat tegangan diperlukan karena PLC bekerja pada 24 V, sedangkan I/O mikrokontroler bertegangan 3,3 V. Isolasi galvanik dicapai melalui relay 24 V dan kontak kering, bukan hubungan langsung. Tabel 2.4 merangkum jalur sinyal sistem desain final.
 
 \begingroup
 \fontsize{6.8}{8.3}\selectfont\setlength{\tabcolsep}{2.8pt}
@@ -293,7 +321,7 @@ Batas $Z$ (sensor induktif PNP) & Sensor \texorpdfstring{$\rightarrow$}{->} STM3
 \end{longtable}
 \endgroup
 
-Sumber: dokumentasi perkabelan (\texttt{docs/\allowbreak{}hardware/\allowbreak{}wiring.md}) dan \texttt{Program\_\allowbreak{}Ladder/\allowbreak{}README.md} (Subbab 3.4.5).
+Sumber: spesifikasi perkabelan dan \textit{interlock} PLC sistem (Subbab 3.4.5).
 
 Urutan serah-terima (\textit{handshake}) pada saat manipulator melayani satu benda adalah sebagai berikut. (1) Apabila manipulator sudah menyelesaikan \textit{homing} dan dalam keadaan sehat, \texttt{PA0} bernilai tinggi pada keadaan \texttt{READY}, \texttt{MOVE\_\allowbreak{}X\_\allowbreak{}PICK}, dan \texttt{WAIT\_\allowbreak{}PLC} bila \textit{trigger} wajib, sehingga PLC mengetahui bahwa benda boleh diteruskan. (2) PLC menghentikan sabuk ketika sensor kedua mendeteksi benda pada posisi ambil, menunggu waktu stabilisasi (\textit{settling}), lalu mengaktifkan keluaran \texttt{100.01} sehingga \texttt{PG11} turun ke tingkat rendah. (3) Setelah \textit{debounce} 8 ms, \textit{sequencer} menurunkan sumbu $Z$ dan menurunkan \texttt{PA0}, yang menahan benda berikutnya di PLC sampai urutan \texttt{RETURN\_\allowbreak{}STANDBY} selesai. (4) Setelah manipulator kembali ke posisi siaga, \texttt{PA0} dinaikkan kembali dan PLC melanjutkan sabuk. \texttt{PA0} sengaja tidak diturunkan segera setelah paket PICK diterima, agar sabuk tidak berhenti sebelum benda tiba di posisi pengambilan; sumbu $X$ dapat bergerak ke posisi pra-pengambilan selagi sabuk masih berjalan. Apabila \textit{trigger} tidak datang dalam 10 detik, perintah dibatalkan dengan status \texttt{CANCELLED}, ID objek dilupakan, dan manipulator parkir kembali (Subbab 3.6.3).
 
@@ -314,7 +342,7 @@ PLC tidak dihubungkan ke jaringan sebagai perantara PC–aktuator; perannya terb
 
 \section{Encoder Magnetik AS5600 dan Kalibrasi LUT}
 
-AS5600 adalah encoder magnetik rotari absolut 12-bit yang dikembangkan oleh ams-OSRAM (kini bagian dari Infineon) [14] (Gambar 2.5). Sensor bekerja berdasarkan efek Hall untuk membaca sudut medan magnet diametral dari magnet yang diletakkan di atas chip tanpa kontak, dan mengukur putaran penuh $360^\circ$ dengan resolusi 12-bit, yaitu 4096 cacahan per putaran. Antarmuka I\texorpdfstring{\textsuperscript{2}}{2}C-nya menggunakan alamat 7-bit tetap \texttt{0x36}, sehingga dua sensor tidak dapat berbagi satu bus. Sensor ini tahan terhadap debu sehingga cocok untuk lingkungan industri [14]. Resolusi sudut dan resolusi linearnya adalah:
+AS5600 adalah encoder magnetik rotari absolut 12-bit yang dikembangkan oleh ams-OSRAM (kini bagian dari Infineon) [14] (Gambar 2.9). Sensor bekerja berdasarkan efek Hall untuk membaca sudut medan magnet diametral dari magnet yang diletakkan di atas chip tanpa kontak, dan mengukur putaran penuh $360^\circ$ dengan resolusi 12-bit, yaitu 4096 cacahan per putaran. Antarmuka I\texorpdfstring{\textsuperscript{2}}{2}C-nya menggunakan alamat 7-bit tetap \texttt{0x36}, sehingga dua sensor tidak dapat berbagi satu bus. Sensor ini tahan terhadap debu sehingga cocok untuk lingkungan industri [14]. Resolusi sudut dan resolusi linearnya adalah:
 
 \begin{figure}[H]
   \centering
@@ -352,7 +380,7 @@ Motor \textit{stepper} dapat kehilangan langkah bila beban melebihi torsi atau p
 \end{equation*}
 
 
-dengan $M$ adalah jumlah mikrolangkah per langkah penuh ($M = 128$ pada profil produksi sehingga $200\,M = 25.600$ mikrolangkah/putaran; Subbab 2.10), $\Delta E_{\text{aktual}}$ adalah selisih cacahan terukur, dan $e$ adalah \textit{error} pengikutan (cacahan). Dengan $M = 128$, $\Delta E_{\text{exp}} = 0{,}16\,\Delta S$ cacahan. Fungsi \texttt{follow\_\allowbreak{}check()} menghitung $e$ dan membandingkannya dengan batas yang memperhitungkan toleransi, kecepatan, dan \textit{lag} sensor; apabila batas dilampaui tiga sampel berturut-turut, sumbu dihentikan dan \textit{fault} ditahan (\textit{latched}) (Subbab 3.4.3). Mekanisme ini adalah verifikasi dan proteksi, bukan \textit{servo loop}: tidak ada pengendali PID yang mengoreksi posisi berdasarkan encoder, dan apabila validasi rasio cacahan terhadap langkah pada saat \textit{homing} gagal, sumbu beroperasi tanpa umpan balik. Karena itu, keberadaan encoder tidak menjamin presisi posisi mutlak, tetapi memberi kemampuan deteksi kehilangan langkah.
+dengan $M$ adalah jumlah mikrolangkah per langkah penuh ($M = 128$ pada desain final sehingga $200\,M = 25.600$ mikrolangkah/putaran; Subbab 2.10), $\Delta E_{\text{aktual}}$ adalah selisih cacahan terukur, dan $e$ adalah \textit{error} pengikutan (cacahan). Dengan $M = 128$, $\Delta E_{\text{exp}} = 0{,}16\,\Delta S$ cacahan. Fungsi \texttt{follow\_\allowbreak{}check()} menghitung $e$ dan membandingkannya dengan batas yang memperhitungkan toleransi, kecepatan, dan \textit{lag} sensor; apabila batas dilampaui tiga sampel berturut-turut, sumbu dihentikan dan \textit{fault} ditahan (\textit{latched}) (Subbab 3.4.3). Mekanisme ini adalah verifikasi dan proteksi, bukan \textit{servo loop}: tidak ada pengendali PID yang mengoreksi posisi berdasarkan encoder, dan apabila validasi rasio cacahan terhadap langkah pada saat \textit{homing} gagal, sumbu beroperasi tanpa umpan balik. Karena itu, keberadaan encoder tidak menjamin presisi posisi mutlak, tetapi memberi kemampuan deteksi kehilangan langkah.
 
 \section{Protokol Komunikasi Serial UART 18-Byte dan CRC16-CCITT}
 
@@ -401,9 +429,16 @@ Tabel 2.5 menyajikan susunan byte paket perintah (\textit{host} ke STM32). Selur
 \end{longtable}
 \endgroup
 
-Sumber: \texttt{xz\_\allowbreak{}protocol.h} dan \texttt{docs/\allowbreak{}architecture/\allowbreak{}communication\_\allowbreak{}protocol.md}.
+Sumber: spesifikasi protokol komunikasi serial sistem (Subbab 3.3.6).
 
-Sebagai contoh, \textit{frame} \texttt{AA 55 01 01 00 01 DC 05 E8 03 00 00 00 00 9A 74 0D 0A} merepresentasikan perintah \texttt{PICK} untuk objek 1, kelas 1, $X = 150{,}0$ mm, $Y = 100{,}0$ mm, sudut $0{,}0^\circ$, dan koreksi $0{,}0^\circ$, dengan CRC \texttt{0x749A}. Karena koordinat dan sudut dikirim sebagai bilangan bulat dalam satuan 0,1, \textit{error} kuantisasi maksimum adalah 0,05 mm dan 0,05°. \textit{Confidence} deteksi tidak menjadi bidang paket.
+Sebagai contoh, \textit{frame} \texttt{AA 55 01 01 00 01 DC 05 E8 03 00 00 00 00 9A 74 0D 0A} merepresentasikan perintah \texttt{PICK} untuk objek 1, kelas 1, $X = 150{,}0$ mm, $Y = 100{,}0$ mm, sudut $0{,}0^\circ$, dan koreksi $0{,}0^\circ$, dengan CRC \texttt{0x749A}. Karena koordinat dan sudut dikirim sebagai bilangan bulat dalam satuan 0,1, \textit{error} kuantisasi maksimum adalah 0,05 mm dan 0,05°. \textit{Confidence} deteksi tidak menjadi bidang paket. Tata letak bidang paket biner 18 \textit{byte} beserta contoh \textit{frame} tersebut diilustrasikan pada Gambar 2.10.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/g2_6_uart18_frame.png}
+  \caption{Struktur \textit{frame} biner protokol komunikasi UART 18 \textit{byte} (\textit{host} ke STM32) beserta pemetaan bidang \textit{little-endian} dan CRC-16/CCITT-FALSE}
+\end{figure}
+
 
 Bidang $Y$ merupakan posisi longitudinal pada konveyor, bukan koordinat sumbu $Z$ manipulator. Ketinggian aman, kedalaman pengambilan, dan ketinggian pelepasan sumbu $Z$ ditetapkan melalui konfigurasi firmware, dan sistem tidak mengestimasi ketinggian benda dari data citra dua dimensi (Subbab 3.3.6).
 
@@ -447,13 +482,13 @@ Empat perintah tersedia. \texttt{PICK} meminta pengambilan benda; \texttt{STATUS
 \end{longtable}
 \endgroup
 
-Sumber: \texttt{xz\_\allowbreak{}protocol.h} (Subbab 3.3.6).
+Sumber: spesifikasi protokol komunikasi serial sistem (Subbab 3.3.6).
 
 CRC respons dihitung dengan algoritme yang sama tetapi tidak mencakup \textit{preamble}. Pengujian perangkat lunak (bukan bukti pengiriman fisik) menunjukkan 1.000 dari 1.000 paket valid berhasil di-\textit{encode} dan di-\textit{decode}, 500 dari 500 paket rusak ditolak, \textit{error} kuantisasi maksimum 0,0499 mm dan 0,0500°, dan waktu rata-rata \textit{codec} 11,3 \texorpdfstring{$\mu$}{u}s (Subbab 4.1.7).
 
 \section{Driver Motor Stepper TMC2240 dan StallGuard4}
 
-TMC2240 adalah driver motor langkah (\textit{stepper}) cerdas yang dikembangkan oleh Trinamic Motion Control GmbH (kini bagian dari Analog Devices) dengan tegangan suplai 4,5–36 V [16] (Gambar 2.6). Chip mendukung \textit{microstepping} hingga 256 mikrolangkah per langkah penuh, mode SpreadCycle dan StealthChop untuk operasi senyap, antarmuka SPI untuk konfigurasi dan diagnostik, serta deteksi beban StallGuard4 [16]. Modul TMC2240 yang dipakai (BTT/MKS dengan $R_{\text{REF}} = 12$ k\texorpdfstring{$\Omega$}{Ohm}) berspesifikasi \textbf{3,0 A puncak / 2,1 A RMS} dan 4,5–36 V DC; perhatikan bahwa 3,0 A adalah arus puncak, bukan arus RMS, dan nilai ini merupakan kemampuan modul, bukan arus operasi yang dikonfigurasi (Subbab 3.4.2). Terdapat tiga modul, satu untuk setiap sumbu.
+TMC2240 adalah driver motor langkah (\textit{stepper}) cerdas yang dikembangkan oleh Trinamic Motion Control GmbH (kini bagian dari Analog Devices) dengan tegangan suplai 4,5–36 V [16] (Gambar 2.11). Chip mendukung \textit{microstepping} hingga 256 mikrolangkah per langkah penuh, mode SpreadCycle dan StealthChop untuk operasi senyap, antarmuka SPI untuk konfigurasi dan diagnostik, serta deteksi beban StallGuard4 [16]. Modul TMC2240 yang dipakai (BTT/MKS dengan $R_{\text{REF}} = 12$ k\texorpdfstring{$\Omega$}{Ohm}) berspesifikasi \textbf{3,0 A puncak / 2,1 A RMS} dan 4,5–36 V DC; perhatikan bahwa 3,0 A adalah arus puncak, bukan arus RMS, dan nilai ini merupakan kemampuan modul, bukan arus operasi yang dikonfigurasi (Subbab 3.4.2). Terdapat tiga modul, satu untuk setiap sumbu.
 
 \begin{figure}[H]
   \centering
@@ -464,7 +499,7 @@ TMC2240 adalah driver motor langkah (\textit{stepper}) cerdas yang dikembangkan 
 
 \subsection{Dua Jalur: SPI dan STEP/DIR}
 
-Penting dibedakan dua jalur pengendalian. \textbf{SPI1} (\texttt{PA5}/\texttt{PA6}/\texttt{PA7}, mode 3, 3,125 MHz) digunakan hanya untuk mengonfigurasi arus, mode \textit{chopper}, dan membaca status diagnosis. \textbf{Gerakan} dihasilkan melalui jalur \textbf{STEP/DIR}: \textit{hardware timer} STM32H723 (\texttt{TIM5} untuk $X$, \texttt{TIM2} untuk $Z$, \texttt{TIM23} untuk $R$) [35] membangkitkan pulsa langkah dan driver menerjemahkan setiap pulsa menjadi satu mikrolangkah [16] (Subbab 3.4.2). Perintah gerak tidak dikirim melalui SPI. Pada profil produksi, 128 mikrolangkah per langkah penuh digunakan sehingga satu putaran motor 1,8° (200 langkah penuh) setara 25.600 mikrolangkah. Konversi mikrolangkah per satuan perpindahan adalah:
+Penting dibedakan dua jalur pengendalian. \textbf{SPI1} (\texttt{PA5}/\texttt{PA6}/\texttt{PA7}, mode 3, 3,125 MHz) digunakan hanya untuk mengonfigurasi arus, mode \textit{chopper}, dan membaca status diagnosis. \textbf{Gerakan} dihasilkan melalui jalur \textbf{STEP/DIR}: \textit{hardware timer} STM32H723 (\texttt{TIM5} untuk $X$, \texttt{TIM2} untuk $Z$, \texttt{TIM23} untuk $R$) [35] membangkitkan pulsa langkah dan driver menerjemahkan setiap pulsa menjadi satu mikrolangkah [16] (Subbab 3.4.2). Perintah gerak tidak dikirim melalui SPI. Pada desain final, 128 mikrolangkah per langkah penuh digunakan sehingga satu putaran motor 1,8° (200 langkah penuh) setara 25.600 mikrolangkah. Konversi mikrolangkah per satuan perpindahan adalah:
 
 \begin{equation*}
   k_{\mu} = \frac{200\,M}{L_{\text{rev}}} \qquad \text{(2.9)}
@@ -510,7 +545,7 @@ $R$ & NEMA 11 28\texorpdfstring{$\times$}{x}28\texorpdfstring{$\times$}{x}34 mm 
 \end{longtable}
 \endgroup
 
-Sumber: BOM, dokumentasi perangkat keras, dan konfigurasi firmware (\texttt{xz\_\allowbreak{}config.h}, Subbab 3.5.2).
+Sumber: spesifikasi perangkat keras dan konfigurasi parameter firmware (Subbab 3.5.2).
 
 Sumbu $R$ adalah motor langkah NEMA 11 yang beroperasi \textit{open-loop} dengan rasio 1:1. Sumbu ini tidak memakai servo mikro PWM. Koreksi sudut yang diterima dari \textit{host} dalam satuan 0,1° (bertanda dan terlipat ke \texorpdfstring{$\pm$}{+/-}180°) dikonversi menjadi mikrolangkah:
 
@@ -534,7 +569,7 @@ dengan $F_h$ adalah gaya penahan (N), $\Delta p$ adalah beda tekanan antara udar
 
 \subsection{Gerak, Urutan, dan Keselamatan}
 
-Profil kecepatan sumbu berbentuk trapesium (percepatan, kecepatan konstan, perlambatan). Parameter bawaan adalah sumbu $X$ 100 mm/s dan 1.000 mm/s\texorpdfstring{\textsuperscript{2}}{2}, sumbu $Z$ 15 mm/s dan 150 mm/s\texorpdfstring{\textsuperscript{2}}{2}, dan sumbu $R$ 360°/s dan 1.200°/s\texorpdfstring{\textsuperscript{2}}{2} (Subbab 3.5.2). Urutan satu siklus pengambilan adalah sebagai berikut. Sumbu $X$ bergerak ke posisi pengambilan pada ketinggian aman $Z$; kemudian \textit{sequencer} menunggu \textit{trigger} PLC; sumbu $Z$ turun, vakum dinyalakan, sumbu $Z$ naik; sumbu $R$ memutar benda sesuai koreksi; sumbu $X$ bergerak ke tempat penempatan yang ditetapkan (PASS atau REJECT), sumbu $Z$ turun, vakum dilepas, sumbu $Z$ naik; sistem kembali ke posisi siaga (sumbu $R$ dikembalikan ke nol agar selang vakum tidak terpuntir) dan \textit{READY} dinaikkan kembali. Gerak sumbu $X$ dan $Z$ tidak dilakukan serentak dalam siklus produksi, sehingga benturan dihindari dan sabuk dapat tetap berjalan selama pra-penempatan $X$.
+Profil kecepatan sumbu berbentuk trapesium (percepatan, kecepatan konstan, perlambatan). Parameter bawaan adalah sumbu $X$ 100 mm/s dan 1.000 mm/s\texorpdfstring{\textsuperscript{2}}{2}, sumbu $Z$ 15 mm/s dan 150 mm/s\texorpdfstring{\textsuperscript{2}}{2}, dan sumbu $R$ 360°/s dan 1.200°/s\texorpdfstring{\textsuperscript{2}}{2} (Subbab 3.5.2). Urutan satu siklus pengambilan adalah sebagai berikut. Sumbu $X$ bergerak ke posisi pengambilan pada ketinggian aman $Z$; kemudian \textit{sequencer} menunggu \textit{trigger} PLC; sumbu $Z$ turun, vakum dinyalakan, sumbu $Z$ naik; sumbu $R$ memutar benda sesuai koreksi; sumbu $X$ bergerak ke tempat penempatan yang ditetapkan (PASS atau REJECT), sumbu $Z$ turun, vakum dilepas, sumbu $Z$ naik; sistem kembali ke posisi siaga (sumbu $R$ dikembalikan ke nol agar selang vakum tidak terpuntir) dan \textit{READY} dinaikkan kembali. Gerak sumbu $X$ dan $Z$ tidak dilakukan serentak dalam siklus operasi desain final, sehingga benturan dihindari dan sabuk dapat tetap berjalan selama pra-penempatan $X$.
 
 Konfigurasi bawaan firmware bersifat aman: batas gerak belum dikonfirmasi (\texttt{bounds\_\allowbreak{}confirmed=false}), mode uji kering aktif (\texttt{dry\_\allowbreak{}run=true}), dan \textit{trigger} PLC wajib (\texttt{require\_\allowbreak{}plc\_\allowbreak{}trigger=true}); batas gerak yang dikonfigurasi adalah 10,0–213,9 mm untuk sumbu $X$ dan 5,0–88,6 mm untuk sumbu $Z$. Pada konfigurasi bawaan, perintah \texttt{PICK} ditolak; setelah batas dikonfirmasi tetapi \texttt{dry\_\allowbreak{}run} tetap aktif, sumbu $Z$ tidak turun dan vakum tidak menyala (Subbab 3.6.1).
 
@@ -726,12 +761,12 @@ Latensi, FPS, dan paritas bit \textit{CUDA Graph}; \textit{error} RMS \textit{ho
 \textit{Error} posisi pasca-LUT AS5600 ($\pm 0{,}0117$ mm pada $X$, $\pm 0{,}0019$ mm pada $Z$) & Terukur pada verifikasi 8 Desember 2026 & Subbab 4.2.2 (\texttt{as5600\_\allowbreak{}post\_\allowbreak{}lut\_\allowbreak{}verified\_\allowbreak{}20261208}) \\
 Arsitektur firmware, urutan FSM, konfigurasi ISR, \textit{watchdog} & Terdokumentasi dan diuji pada host (CTest) & Subbab 3.6 dan 3.7.4 (\texttt{xz\_\allowbreak{}firmware}) \\
 Kalibrasi StallGuard4 dan beban ISR pada 128 mikrolangkah; arah fisik $Z$ dan $R$ & Belum dikualifikasi sepenuhnya & Subbab 3.8.2 (\texttt{xz\_\allowbreak{}firmware}) \\
-Jalur sinyal I/O diskret dan spesifikasi \textit{interlock} produksi & Terdokumentasi sebagai spesifikasi; \textbf{berbeda} dari program \textit{ladder} tersimpan & Subbab 3.4.5 dan \texttt{Program\_\allowbreak{}Ladder/\allowbreak{}README.md} \\
-Program \textit{ladder} tersimpan (\texttt{TUGAS\_\allowbreak{}AKHIR\_\allowbreak{}CX.cxp}) & Tersimpan sebagai proyek lama dengan pemetaan I/O dan \textit{timer} yang berbeda dari spesifikasi produksi & Subbab 3.6.4 (\texttt{Program\_\allowbreak{}Ladder/\allowbreak{}TUGAS\_\allowbreak{}AKHIR\_\allowbreak{}CX.cxp}) \\
+Jalur sinyal I/O diskret dan spesifikasi \textit{interlock} desain final & Terdokumentasi sebagai spesifikasi; \textbf{berbeda} dari program \textit{ladder} tersimpan & Subbab 3.4.5 \\
+Program \textit{ladder} PLC tersimpan & Tersimpan sebagai proyek lama dengan pemetaan I/O dan \textit{timer} yang berbeda dari spesifikasi desain final & Subbab 3.6.4 \\
 Kesesuaian terhadap ISO 9283, ISO 10218-1 & Tidak diklaim & Subbab 2.12 \\
 Siklus fisik terpadu ambil–putar–tempatkan dengan konveyor dan PLC yang diselaraskan & Belum terbukti pada sel terpasang; kualifikasi lapangan diperlukan & Subbab 3.8.2 dan Subbab 4.5 \\
-Perilaku PLC terhadap benda kelas Elco benar yang dilewatkan tanpa \texttt{PICK} & Belum terselesaikan pada tingkat integrasi: benda tersebut tidak memicu siklus mikrokontroler, sedangkan rancangan \textit{ladder} menahan benda pada sensor kedua sampai \texttt{PA0} turun dan naik kembali; risiko \textit{deadlock} ini [INFERENSI] perlu diselaraskan dan diuji pada sel terpasang & Subbab 3.6.4 (\texttt{xz\_\allowbreak{}firmware} \& \texttt{Program\_\allowbreak{}Ladder/\allowbreak{}README.md}) \\
+Perilaku PLC terhadap benda kelas Elco benar yang dilewatkan tanpa \texttt{PICK} & Belum terselesaikan pada tingkat integrasi: benda tersebut tidak memicu siklus mikrokontroler, sedangkan rancangan \textit{ladder} menahan benda pada sensor kedua sampai \texttt{PA0} turun dan naik kembali; risiko \textit{deadlock} ini [INFERENSI] perlu diselaraskan dan diuji pada sel terpasang & Subbab 3.6.4 (firmware dan spesifikasi \textit{interlock} PLC) \\
 \end{longtable}
 \endgroup
 
-Program \textit{ladder} yang tersimpan dan spesifikasi \textit{interlock} produksi merupakan dua keadaan yang berbeda. Proyek yang tersimpan memakai pemetaan seperti \texttt{0.02} sebagai sensor A, \texttt{0.03} sebagai sensor B, \texttt{0.04} sebagai manipulator selesai, keluaran \texttt{100.00}–\texttt{100.04} sebagai keadaan siklus, dan \textit{timer} \texttt{TIM 000 \#100} serta \texttt{TIM 001 \#100}, sedangkan spesifikasi produksi memakai \texttt{0.05} untuk \textit{Ready}, \texttt{100.01} untuk \textit{trigger}, dan \textit{timer} \texttt{TIMH}. Selama keduanya belum diselaraskan, \texttt{0.05}, \texttt{100.01}, \texttt{TIMH}, dan siklus otomatis tidak boleh disebut sebagai implementasi program \textit{ladder} yang tersimpan (Subbab 3.6.4).
+Program \textit{ladder} yang tersimpan dan spesifikasi \textit{interlock} desain final merupakan dua keadaan yang berbeda. Proyek yang tersimpan memakai pemetaan seperti \texttt{0.02} sebagai sensor A, \texttt{0.03} sebagai sensor B, \texttt{0.04} sebagai manipulator selesai, keluaran \texttt{100.00}–\texttt{100.04} sebagai keadaan siklus, dan \textit{timer} \texttt{TIM 000 \#100} serta \texttt{TIM 001 \#100}, sedangkan spesifikasi desain final memakai \texttt{0.05} untuk \textit{Ready}, \texttt{100.01} untuk \textit{trigger}, dan \textit{timer} \texttt{TIMH}. Selama keduanya belum diselaraskan, \texttt{0.05}, \texttt{100.01}, \texttt{TIMH}, dan siklus otomatis tidak boleh disebut sebagai implementasi program \textit{ladder} yang tersimpan (Subbab 3.6.4).

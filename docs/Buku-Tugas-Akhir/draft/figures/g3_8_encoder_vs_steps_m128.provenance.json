@@ -1,0 +1,15 @@
+{
+  "figure": "g3_8_encoder_vs_steps_m128",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab3_sizing_figures.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/rtt_assembled_full_diagnostics_20261210/summary.json": "69f2f021636892d5b1b3edf3f14e679ea1d10b5d95d8d6b90d7f7c29f486ab60"
+  },
+  "metrics": {
+    "final_design_M": 128,
+    "final_design_cnt_per_ustep": 0.16,
+    "diag_M": 16,
+    "diag_cnt_per_ustep": 1.28
+  }
+}

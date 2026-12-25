@@ -1,0 +1,12 @@
+{
+  "figure": "g4_exposure_sweep",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/vision_system_full_qualification_20261219/phase1b_exposure_sweep.csv": "b25ee64526a3094c7cd9e7c96e32638b19fc5f37fba142029cc9afbc562cd0dd"
+  },
+  "metrics": {
+    "selected_ms": 8.0
+  }
+}

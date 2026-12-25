@@ -959,6 +959,7 @@ class DocBuilder:
         skip_images: bool = False,
         skip_tables: bool = False,
         include_gambar4: bool = False,
+        img_tier: int | None = None,
     ) -> list:
         """Render markdown lines to OOXML elements (zero Heading2/Heading3 created)."""
         elems: list = []
@@ -1013,7 +1014,7 @@ class DocBuilder:
                 if skip_images and not (include_gambar4 and cap.lower().startswith("gambar 4")):
                     continue
                 mw = re.search(r"width\s*=\s*(\d+(?:\.\d+)?)\s*cm", attrs, flags=re.IGNORECASE)
-                elems.extend(self.make_figure((DRAFT_DIR / rel).resolve(), cap, tier=tier, pref_w_cm=float(mw.group(1)) if mw else None))
+                elems.extend(self.make_figure((DRAFT_DIR / rel).resolve(), cap, tier=(img_tier if img_tier is not None else tier), pref_w_cm=float(mw.group(1)) if mw else None))
                 continue
             if s.startswith("|"):
                 rows, next_i = parse_md_table(lines, i)
@@ -1165,6 +1166,47 @@ def fix_caption_typo(p_el, old: str, new: str, highlight_mode: bool) -> None:
                 set_run_highlight(t.getparent(), "yellow")
 
 
+def refresh_seq_cached_numbers(body) -> None:
+    """Keep cached display digits inside Word SEQ fields sequential before F9 refresh."""
+    counters: dict[str, int] = {}
+    for p in body.iter(qn("w:p")):
+        state = None
+        instr_buf: list[str] = []
+        seq_name: str | None = None
+        for r in list(p):
+            if r.tag != qn("w:r"):
+                continue
+            fc = r.find(qn("w:fldChar"))
+            if fc is not None:
+                ft = fc.get(qn("w:fldCharType"))
+                if ft == "begin":
+                    state = "instr"
+                    instr_buf = []
+                    seq_name = None
+                elif ft == "separate":
+                    m = re.search(r"\bSEQ\s+([^\s\\]+)", "".join(instr_buf))
+                    if m:
+                        seq_name = m.group(1)
+                        counters[seq_name] = counters.get(seq_name, 0) + 1
+                        state = "result"
+                    else:
+                        state = None
+                elif ft == "end":
+                    state = None
+                    seq_name = None
+                continue
+            if state == "instr":
+                for it in r.findall(qn("w:instrText")):
+                    if it.text:
+                        instr_buf.append(it.text)
+            elif state == "result" and seq_name is not None:
+                for t in r.findall(qn("w:t")):
+                    if t.text and re.fullmatch(r"\s*\d+\s*", t.text):
+                        t.text = str(counters[seq_name])
+                        state = "done"
+                        break
+
+
 def extract_orig_fig_pair(slot: dict, caption_prefix: str) -> list:
     content = slot["content"]
     for idx, el in enumerate(content):
@@ -1287,7 +1329,7 @@ def insert_change_summary_before(doc: Document, builder: DocBuilder, target_el) 
         ["Encoder AS5600", "I2C1 & I2C3 (tanpa LUT)", "I2C1 & I2C4 + LUT Flash 256-bin + follow-check"],
         ["Vision Pipeline", "Rencana YOLOv26", "yolo26n + CUDA Graph (5,49×) + PCA + homografi 3×3"],
         ["Tabel 3.3–3.20", "Kosong / rencana STM32F446RE", "Diisi hasil aktual & pin SKR Octopus Pro; [TBD] jujur"],
-        ["Gambar", "26 gambar proposal", "14 asli dipertahankan, 6 diganti in-place, 6 usang dihapus, 18 Bab 4 baru"],
+        ["Gambar", "26 gambar proposal", "8 asli dipertahankan, 12 diganti in-place (diagram/CAD/FEA/RTT 600 DPI), 5 diagram Bab 2 baru, 6 usang dihapus, 30 Bab 4 baru"],
         ["Daftar Pustaka", "23 referensi", "62 referensi terverifikasi (sitasi & [10] dirapikan)"],
         ["Gaya Bahasa", "Beberapa istilah campuran", "100% sesuai STYLE_GUIDE.md (0 istilah terlarang)"],
     ]
@@ -1401,7 +1443,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         f'  <w:r><w:fldChar w:fldCharType="begin"/></w:r>'
         f'  <w:r><w:instrText xml:space="preserve"> TOC \\h \\z \\c "Gambar 4." </w:instrText></w:r>'
         f'  <w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-        f'  <w:r><w:t>Perbarui field (Ctrl+A → F9) untuk memuat Gambar 4.1–4.18</w:t></w:r>'
+        f'  <w:r><w:t>Perbarui field (Ctrl+A → F9) untuk memuat Gambar 4.1–4.30</w:t></w:r>'
         f'  <w:r><w:fldChar w:fldCharType="end"/></w:r>'
         f'</w:p>'
     )
@@ -1463,9 +1505,9 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     # -----------------------------------------------------------------------
     # BAB 2 (exact 16 existing H2 + 6 existing H3, ZERO new subheadings!)
     # -----------------------------------------------------------------------
-    comments.attach(get_slot("Tinjauan Pustaka")["el"], "Bab 2 diperbarui in-place pada 16 subbab asli (2.1–2.16) dan 6 sub-subbab asli (2.3.1–2.3.2, 2.14.1–2.14.4). Gambar asli 2.1, 2.2, 2.4, 2.5, 2.6 dipertahankan utuh; Gambar 2.3 diganti papan aktual SKR Octopus Pro V1.1.")
+    comments.attach(get_slot("Tinjauan Pustaka")["el"], "Bab 2 diperbarui in-place pada 16 subbab asli (2.1–2.16) dan 6 sub-subbab asli (2.3.1–2.3.2, 2.14.1–2.14.4). Foto perangkat keras asli (Gambar 2.1, 2.8, 2.9, 2.11) dipertahankan utuh; diagram YOLO26 (Gambar 2.5) dan foto papan pengendali (Gambar 2.6) diperbarui in-place; 5 diagram konseptual baru (Gambar 2.2–2.4, 2.7, 2.10) ditambahkan.")
 
-    def fill_b2(slot_prefix: str, keys: list[str], keep_figs: bool = False, skip_tables: bool = False, rename_to: str | None = None, comment: str | None = None, add_lines: list[str] | None = None):
+    def fill_b2(slot_prefix: str, keys: list[str], keep_figs: bool = False, skip_tables: bool = False, skip_images: bool = True, img_tier: int | None = None, rename_to: str | None = None, comment: str | None = None, add_lines: list[str] | None = None):
         sl = get_slot(slot_prefix)
         pool = collect_orig_text_pool(sl)
         if rename_to:
@@ -1475,33 +1517,29 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
             lines.extend(secs["bab2"].get(k, []))
         if add_lines:
             lines.extend(add_lines)
-        elems = b.render_lines(lines, tier=1, orig_pool=pool, skip_images=True, skip_tables=skip_tables)
+        elems = b.render_lines(lines, tier=1, orig_pool=pool, skip_images=skip_images, skip_tables=skip_tables, img_tier=img_tier)
         clear_and_fill_slot(sl, elems, keep_orig_figs=keep_figs, builder=b)
         if comment:
             comments.attach(sl["el"], comment)
         return sl
 
     fill_b2("2.1 ", ["2.1"], keep_figs=True)
-    fill_b2("2.2 ", ["2.2", "2.2.1", "2.2.2"], comment="Menambahkan penjelasan homografi 3×3 dan estimasi sudut kontinu PCA langsung di dalam 2.2 (tanpa subbab baru).")
+    fill_b2("2.2 ", ["2.2", "2.2.1", "2.2.2"], skip_images=False, img_tier=2, comment="Menambahkan penjelasan homografi 3×3 dan estimasi sudut kontinu PCA beserta diagram baru Gambar 2.2–2.4 langsung di dalam 2.2 (tanpa subbab baru).")
     fill_b2("2.3 ", ["2.3"])
-    fill_b2("2.3.1", ["2.3.1"], keep_figs=True)
+    fill_b2("2.3.1", ["2.3.1"], keep_figs=False, skip_images=False, img_tier=1, comment="Diagram arsitektur YOLO26 (Gambar 2.5) diperbarui dengan diagram 300 DPI (menggantikan flowchart lama dengan salah ketik 'Ouput').")
+    b.stats["figures_swapped"] += 1
+    b.stats["figures_added"] -= 1
     fill_b2("2.3.2", ["2.3.2", "2.3.3"], comment="Memperbarui Tabel 2.1 dengan parameter aktual yolo26n dan menambahkan optimasi CUDA Graph FP32 (5,49×) di dalam 2.3.2.")
     fill_b2("2.4 ", ["2.4", "2.4.1", "2.4.2"])
 
-    # 2.5 STM32F446RE -> STM32H723ZET6 + swap Gambar 2.3 with SKR Octopus Pro V1.1 photo!
-    sl_25 = fill_b2(
-        "2.5 ", ["2.5"], keep_figs=False,
+    # 2.5 STM32F446RE -> STM32H723ZET6 + swap photo (Gambar 2.6) & add block diagram (Gambar 2.7)!
+    fill_b2(
+        "2.5 ", ["2.5"], keep_figs=False, skip_images=False, img_tier=1,
         rename_to="2.5 STM32H723ZET6 (SKR Octopus Pro V1.1)",
-        comment="Subbab & Gambar 2.3 diganti: dari Nucleo-STM32F446RE (rencana awal) menjadi STM32H723ZET6 pada papan BIGTREETECH SKR Octopus Pro V1.1.",
-    )
-    fig23 = b.make_figure(
-        DRAFT_DIR / "figures/orig/g2_3_skr_octopus_pro.jpg",
-        "Gambar 2.3 Papan Pengendali BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6).",
-        tier=1, pref_w_cm=9.8,
+        comment="Subbab & foto papan (Gambar 2.6) diganti dari Nucleo-STM32F446RE ke STM32H723ZET6 pada BIGTREETECH SKR Octopus Pro V1.1, dilengkapi diagram blok arsitektur perangkat keras baru (Gambar 2.7).",
     )
     b.stats["figures_swapped"] += 1
     b.stats["figures_added"] -= 1
-    insert_after(sl_25["el"], fig23)
 
     fill_b2("2.6 ", ["2.6.3"], comment="Diperbarui untuk STM32H723ZET6: DMA1_Stream0/1 dipakai di profil motion_diagnostics, sedangkan xz_firmware memakai ISR RXNE.")
     fill_b2(
@@ -1509,14 +1547,14 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         add_lines=["Catatan implementasi: pada tahap perencanaan awal diusulkan FreeRTOS, namun implementasi final menggunakan arsitektur *bare-metal* C11 *superloop* deterministik dengan interupsi *hardware timer* dan *watchdog* `IWDG1` empat subsistem untuk kesederhanaan verifikasi waktu-nyata."],
         comment="Teori RTOS dipertahankan sebagai pembanding; implementasi aktual beralih ke bare-metal superloop + hardware timer + IWDG1.",
     )
-    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller OMRON CP2E", comment="Gambar 2.4 asli dipertahankan; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PG11/PG15/PC5).")
-    sl_29 = fill_b2("2.9 ", ["2.8", "2.8.1", "2.8.2"], keep_figs=True, comment="Gambar 2.5 asli dipertahankan (typo caption A5600 → AS5600 diperbaiki); bus Z diperbarui I2C3 → I2C4, ditambah LUT Flash 256-bin & follow-check.")
+    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller OMRON CP2E", comment="Foto PLC asli (Gambar 2.8) dipertahankan; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PG11/PG15/PC5).")
+    sl_29 = fill_b2("2.9 ", ["2.8", "2.8.1", "2.8.2"], keep_figs=True, comment="Foto AS5600 asli (Gambar 2.9) dipertahankan (typo caption A5600 → AS5600 diperbaiki); bus Z diperbarui I2C3 → I2C4, ditambah LUT Flash 256-bin & follow-check.")
     for e in sl_29["el"].getparent():
         if p_style(e) == "Caption" and "A5600" in p_text(e):
             fix_caption_typo(e, "A5600", "AS5600", highlight_mode)
-    fill_b2("2.10 ", ["2.9", "2.9.1", "2.9.2", "2.9.3"], comment="Diperbarui dengan spesifikasi lengkap protokol biner UART 18 byte (0xAA 0x55, CRC16-CCITT-FALSE, respons D3 7E).")
+    fill_b2("2.10 ", ["2.9", "2.9.1", "2.9.2", "2.9.3"], skip_images=False, img_tier=2, comment="Diperbarui dengan spesifikasi lengkap protokol biner UART 18 byte (0xAA 0x55, CRC16-CCITT-FALSE, respons D3 7E) dan diagram struktur frame baru (Gambar 2.10).")
     fill_b2("2.11 ", ["2.7.3"], comment="Menjelaskan Modbus TCP/IP [41] dan alasan tidak dipakai pada sistem akhir (diganti I/O diskret 24 V terisolasi).")
-    fill_b2("2.12 ", ["2.10", "2.10.1", "2.10.2"], keep_figs=True, comment="Gambar 2.6 asli dipertahankan; memisahkan jalur konfigurasi SPI1 vs STEP/DIR hardware timer STM32H723 [35] dan StallGuard4 [16] vs back-EMF [53].")
+    fill_b2("2.12 ", ["2.10", "2.10.1", "2.10.2"], keep_figs=True, comment="Foto TMC2240 asli (Gambar 2.11) dipertahankan; memisahkan jalur konfigurasi SPI1 vs STEP/DIR hardware timer STM32H723 [35] dan StallGuard4 [16] vs back-EMF [53].")
     fill_b2("2.13 ", ["2.11", "2.11.1", "2.11.2", "2.11.3"], comment="Diperbarui ke konfigurasi aktual XZ + R (NEMA 11 36T:36T menggantikan micro-servo PWM) dan catatan T8×8 self-locking.")
     fill_b2("2.14 ", ["2.12"])
     fill_b2("2.14.1", ["2.12.1"], comment="Audit sitasi: memisahkan ISO 13050:2022 [30] dari kekakuan non-linear profil GT2 [59].")
@@ -1529,7 +1567,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     # -----------------------------------------------------------------------
     # BAB 3 (exact 8 existing H2 + 44 existing H3, ZERO new subheadings!)
     # -----------------------------------------------------------------------
-    comments.attach(get_slot("Metodologi Penelitian")["el"], "Bab 3 diperbarui in-place di dalam seluruh 8 H2 (3.1–3.8) dan 44 H3 (3.1.1–3.8.8) asli tanpa subbab baru. Gambar 3.2, 3.3, 3.4, 3.5, 3.11–3.15 asli dipertahankan; 3.1, 3.6, 3.8, 3.10, 3.17 diperbarui in-place; gambar usang 3.7, 3.9, 3.16, 3.18–3.20 dihapus dengan komentar.")
+    comments.attach(get_slot("Metodologi Penelitian")["el"], "Bab 3 diperbarui in-place di dalam seluruh 8 H2 (3.1–3.8) dan 44 H3 (3.1.1–3.8.8) asli tanpa subbab baru. Gambar 3.2–3.5 asli dipertahankan; 3.1, 3.6, 3.7, 3.8–3.13 (CAD kinematika + 5 grafik perhitungan terverifikasi FEA CalculiX & RTT 500 Hz), dan 3.14 diperbarui in-place; gambar usang 3.7, 3.9, 3.16, 3.18–3.20 dihapus dengan komentar.")
 
     def fill_b3(slot_prefix: str, keys: list[str], keep_figs: bool = False, skip_tables: bool = False, rename_to: str | None = None, comment: str | None = None, swap_fig: tuple[str, str, float] | None = None, add_lines: list[str] | None = None):
         sl = get_slot(slot_prefix)
@@ -1582,7 +1620,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     fill_b3("3.3 ", ["3.3.1"], swap_fig=("figures/g3_2_vision_pipeline.png", "Gambar 3.6 Arsitektur pipeline machine vision dari akuisisi kamera hingga pengiriman frame ke STM32.", 10.0), comment="Gambar 3.6 diperbarui menjadi diagram arsitektur pipeline machine vision aktual.")
     fill_b3("3.3.1", ["3.3.2"])
     fill_b3("3.3.2", ["3.3.4"])
-    fill_b3("3.3.3", [], add_lines=["Ambang *confidence* produksi ditetapkan `--conf 0.55` setelah uji *soak* pada sabuk kosong menunjukkan 9/300 *frame* *blip* `Bukan_Kapasitor` pada `--conf 0.40` (Subbab 3.4.3 dan Bab 4)."])
+    fill_b3("3.3.3", [], add_lines=["Ambang *confidence* desain final ditetapkan `--conf 0.55` setelah uji *soak* pada sabuk kosong menunjukkan 9/300 *frame* *blip* `Bukan_Kapasitor` pada `--conf 0.40` (Subbab 3.4.3 dan Bab 4)."])
     fill_b3("3.3.4", [], add_lines=["Pascapemrosesan memanggil `non_max_suppression` dengan *flag* `end2end` dinamis mengikuti *backend* model dan ambang tumpang tindih `--iou 0.45` bila NMS diperlukan."])
     fill_b3("3.3.5", ["3.3.5"])
     fill_b3("3.3.6", ["3.3.6"])
@@ -1635,38 +1673,25 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     )
 
     # 3.5 Perancangan Elektrikal dan Mekanikal
-    fill_b3("3.5 ", [], comment="Gambar 3.7 lama (desain awal Nucleo/servo) dihapus karena digantikan Gambar 3.8 (elektrikal SKR) dan Gambar 3.10 (CAD redesain 36T:36T).", add_lines=["Perancangan elektrikal dan mekanikal diperbarui sepenuhnya mengikuti perangkat keras produksi: papan BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6), tiga driver TMC2240 (SPI1), dua encoder AS5600 (`I2C1` dan `I2C4`), serta struktur *T-gantry* redesain 16 bagian cetak PLA+ dengan sumbu R NEMA 11 rasio 1:1 (36T:36T)."])
+    fill_b3("3.5 ", [], comment="Gambar 3.7 lama (desain awal Nucleo/servo) dihapus karena digantikan Gambar 3.8 (elektrikal SKR) dan Gambar 3.10 (CAD redesain 36T:36T).", add_lines=["Perancangan elektrikal dan mekanikal diperbarui sepenuhnya mengikuti perangkat keras desain final: papan BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6), tiga driver TMC2240 (SPI1), dua encoder AS5600 (`I2C1` dan `I2C4`), serta struktur *T-gantry* redesain 16 bagian cetak PLA+ dengan sumbu R NEMA 11 rasio 1:1 (36T:36T)."])
     b.stats["figures_removed"] += 1
     fill_b3("3.5.1", ["3.4.1", "3.4.2", "3.4.3", "3.4.4", "3.4.5"], swap_fig=("figures/g3_3_electrical.png", "Gambar 3.8 Diagram elektrikal sistem SKR Octopus Pro V1.1 (STM32H723ZET6, TMC2240, AS5600, relai PLC 24 V).", 10.0), comment="Gambar 3.8 diperbarui & Gambar 3.9 lama dihapus; seluruh 6 tabel pin (Tabel 3.7–3.12) diperbarui dari STM32F446RE/SPI2/I2C3 ke STM32H723ZET6/SPI1/I2C4.")
     b.stats["figures_removed"] += 1
-    # Keep original theoretical plots 3.11-3.15, swap 3.10, remove obsolete 3.16 (servo)!
+    # Replace old Gambar 3.10-3.15 in-place with CAD kinematics + 5 FEA/RTT-verified sizing plots; remove obsolete 3.16 (servo)!
     sl_352 = get_slot("3.5.2")
-    kept_352_pairs = []
-    for pfx in ("Gambar 3. 11", "Gambar 3. 12", "Gambar 3. 13", "Gambar 3. 14", "Gambar 3. 15"):
-        pair = extract_orig_fig_pair(sl_352, pfx)
-        if pair:
-            kept_352_pairs.append(pair)
-            b.stats["figures_kept"] += 1
     b.stats["figures_removed"] += 1  # Gambar 3.16 (servo) removed
     lines_352 = []
     for k in ("3.5.1", "3.5.2", "3.5.3", "3.5.4", "3.5.5"):
         lines_352.extend(secs["bab3"].get(k, []))
-    elems_352 = b.render_lines(lines_352, tier=1, orig_pool=collect_orig_text_pool(sl_352), skip_images=True)
-    fig310 = b.make_figure(
-        (DRAFT_DIR / "../../testing/records/cad_redesign_comparison_20261221/renders/compare_full_assembly.png").resolve(),
-        "Gambar 3.10 Perbandingan rakitan mekanikal manipulator XZ sebelum (Prior) dan sesudah (After) redesain 36T:36T.",
-        tier=1, pref_w_cm=10.0,
-    )
-    b.stats["figures_swapped"] += 1
-    b.stats["figures_added"] -= 1
+    elems_352 = b.render_lines(lines_352, tier=1, orig_pool=collect_orig_text_pool(sl_352), skip_images=False, img_tier=1)
+    # All 6 images rendered inside 3.5.2 replace legacy Gambar 3.10-3.15 in-place
+    b.stats["figures_swapped"] += 6
+    b.stats["figures_added"] -= 6
     for el in sl_352["content"]:
         if el.getparent() is not None:
             el.getparent().remove(el)
-    final_352 = fig310 + elems_352
-    for pair in kept_352_pairs:
-        final_352.extend(pair)
-    insert_after(sl_352["el"], final_352)
-    comments.attach(sl_352["el"], "Gambar 3.10 diganti perbandingan CAD Prior vs After; Gambar 3.11–3.15 asli dipertahankan sebagai ilustrasi analitik awal; Gambar 3.16 (Rotasi Servo) dihapus karena digantikan motor stepper NEMA 11 36T:36T.")
+    insert_after(sl_352["el"], elems_352)
+    comments.attach(sl_352["el"], "Gambar mekanikal & grafik justifikasi Bab 3 (6 gambar) diperbarui in-place: render CAD kinematika 3-sumbu (rakitan CAD desain final) + 5 grafik analitik terverifikasi (defleksi boom V-slot 2020 FEA CalculiX C3D10, rasio step–encoder M=128 & RTT Fase A2, pemetaan posisi Z/X + LUT, kurva torsi T8×8 + self-locking Fase A6, dan margin torsi NEMA 17 + RTT Fase A3), menggantikan 5 grafik proposal lama yang bertentangan; Gambar 3.16 (Rotasi Servo) dihapus karena digantikan NEMA 11 36T:36T.")
 
     # 3.6 Perancangan Sistem Pergerakan Manipulator XZ
     fill_b3("3.6 ", ["3.6.1"], comment="Gambar 3.17 diganti diagram FSM xz_firmware; Gambar 3.18–3.20 lama dihapus karena telah disatukan dalam FSM sekuens PICK.")
@@ -1783,6 +1808,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     for el in bio_elems:
         sl_lamp["el"].addprevious(el)
 
+    refresh_seq_cached_numbers(body)
     doc.save(str(out_path))
     patch_docx_zip(out_path, comments)
     b.stats["comments"] = comments.count

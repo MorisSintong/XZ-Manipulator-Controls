@@ -1,0 +1,15 @@
+{
+  "figure": "g3_9_axis_position_mapping",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab3_sizing_figures.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/rtt_assembled_full_diagnostics_20261210/phase_a2_closed_loop_tracking.csv": "d9165807ca7c67856aeed63f8b75911bf2aaa638fb53446e4a6f11b432a235dd",
+    "docs/testing/records/rtt_assembled_full_diagnostics_20261210/summary.json": "69f2f021636892d5b1b3edf3f14e679ea1d10b5d95d8d6b90d7f7c29f486ab60",
+    "docs/testing/records/as5600_post_lut_verified_20261208/summary.json": "a55b8fd85444099ee2ec4141660357d1bc5796ff3ef905c0cd74f0aaa6eca3ac"
+  },
+  "metrics": {
+    "Z_um_per_cnt": 1.9531,
+    "X_um_per_cnt": 9.7656
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "figure": "g4_airgap_tradeoff",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/as5600_post_lut_verified_20261208/summary.json": "a55b8fd85444099ee2ec4141660357d1bc5796ff3ef905c0cd74f0aaa6eca3ac"
+  },
+  "metrics": {
+    "x_inl_post": 0.2109
+  }
+}

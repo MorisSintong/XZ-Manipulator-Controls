@@ -1,0 +1,14 @@
+{
+  "figure": "g3_7_leadscrew_torque_curve",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab3_sizing_figures.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/cad_redesign_comparison_20261221/results.json": "6e0976e5aa7f76ad9ce33cdebb8c4be0e5a522686178541b6702daa9b86d5955"
+  },
+  "metrics": {
+    "F_op_N": 22.67,
+    "eta_ref": 0.3,
+    "T_Z_op_Ncm": 9.621
+  }
+}

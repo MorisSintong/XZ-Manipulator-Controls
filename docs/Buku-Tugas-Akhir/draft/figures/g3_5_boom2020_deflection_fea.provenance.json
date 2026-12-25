@@ -1,0 +1,14 @@
+{
+  "figure": "g3_5_boom2020_deflection_fea",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab3_sizing_figures.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/Buku-Tugas-Akhir/draft/figures/boom_2020_fea_results.json": "95fe3a660e70a808de3df93adbff402c64a2159810c976dbc0afd12c46f67b86",
+    "Hardware/CAD/COTS/20x20_aluminium_vslot_extrusion.stp": "d959fa67030d2678bd4935a15c07d71885e07cedef8eead8e346ac3196c5e8a6"
+  },
+  "metrics": {
+    "Ixx_mm4": 7084.12,
+    "op_softlimit_fea_mm": 0.0481
+  }
+}

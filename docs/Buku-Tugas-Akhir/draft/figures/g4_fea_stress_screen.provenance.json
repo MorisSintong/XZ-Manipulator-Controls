@@ -1,0 +1,12 @@
+{
+  "figure": "g4_fea_stress_screen",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/cad_redesign_comparison_20261221/results.json": "6e0976e5aa7f76ad9ce33cdebb8c4be0e5a522686178541b6702daa9b86d5955"
+  },
+  "metrics": {
+    "flagged": 3
+  }
+}

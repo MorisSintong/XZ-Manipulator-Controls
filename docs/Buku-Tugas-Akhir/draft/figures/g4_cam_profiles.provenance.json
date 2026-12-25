@@ -1,0 +1,12 @@
+{
+  "figure": "g4_cam_profiles",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/vision_system_full_qualification_20261219/phase1_camera_sdk_profiles.csv": "de7d52525ccc622ad8fabe6349d01fe894b6505b815afc8eeb0bffdb0cc2d64d"
+  },
+  "metrics": {
+    "M6_fps": 29.68
+  }
+}

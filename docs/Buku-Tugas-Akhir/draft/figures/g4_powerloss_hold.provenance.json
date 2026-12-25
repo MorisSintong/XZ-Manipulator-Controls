@@ -1,0 +1,13 @@
+{
+  "figure": "g4_powerloss_hold",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/rtt_assembled_full_diagnostics_20261210/phase_a6_standstill_gravity_hold.csv": "b6756c866bf41661d45e1c3532e91c3fc3a2efbfadc72afe50e0182fc3bfbe47"
+  },
+  "metrics": {
+    "z_shift_um": -11.72,
+    "x_shift_um": -29.3
+  }
+}

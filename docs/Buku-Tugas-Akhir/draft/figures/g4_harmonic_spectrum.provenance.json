@@ -1,0 +1,12 @@
+{
+  "figure": "g4_harmonic_spectrum",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/as5600_post_lut_verified_20261208/comparison_pre_vs_post_lut.json": "2f20ec3c696a8388d52404248d282ea2c9afd9d76fa18d05c5f2216a56057ce7"
+  },
+  "metrics": {
+    "post_lut_max_deg": 0.017
+  }
+}

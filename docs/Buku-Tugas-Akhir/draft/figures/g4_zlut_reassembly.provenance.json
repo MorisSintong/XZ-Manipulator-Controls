@@ -1,0 +1,12 @@
+{
+  "figure": "g4_zlut_reassembly",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/rtt_assembled_full_diagnostics_20261210/summary.json": "69f2f021636892d5b1b3edf3f14e679ea1d10b5d95d8d6b90d7f7c29f486ab60"
+  },
+  "metrics": {
+    "reduction_x": 18.9
+  }
+}

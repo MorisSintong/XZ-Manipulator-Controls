@@ -33,7 +33,7 @@ Table: Tabel 3.1 Tahapan alur penelitian model-V dan jenis bukti yang dihasilkan
 
 Sistem terdiri atas tiga domain pengendali dengan tanggung jawab yang dipisahkan secara tegas.
 
-1. **PC *host* (VisionSystem, Python).** Mengakuisisi citra, menjalankan deteksi YOLO26n, mengestimasi sudut dan polaritas, melacak objek pada konveyor, mengonversi koordinat piksel menjadi milimeter melalui homografi 3×3, mengambil keputusan kendali mutu (QC), dan mengirim perintah ke STM32.
+1. **PC *host* (subsistem visi komputer, Python).** Mengakuisisi citra, menjalankan deteksi YOLO26n, mengestimasi sudut dan polaritas, melacak objek pada konveyor, mengonversi koordinat piksel menjadi milimeter melalui homografi 3×3, mengambil keputusan kendali mutu (QC), dan mengirim perintah ke STM32.
 2. **Pengendali gerak STM32H723ZET6 (SKR Octopus Pro V1.1).** Menjalankan firmware *bare-metal* C11 berarsitektur *superloop* (`fw_app_poll()`) tanpa sistem operasi *real-time*. Menjalankan *sequencer* manipulator, pembangkitan pulsa STEP melalui interupsi *timer* `TIM2`/`TIM5`/`TIM23`, supervisi *encoder*, dan *handshake* diskret dengan PLC.
 3. **PLC OMRON CP2E.** Mengendalikan konveyor (pengindeksan, penghentian, dan restart) melalui sensor jalur dan relai panel. PLC tidak menerima perintah dari PC; sinkronisasi PLC dan STM32 dilakukan melalui sinyal diskret 24 V yang terisolasi secara galvanik (Subbab 3.4.5). Dengan demikian, jalur Modbus TCP/IP yang semula dipertimbangkan pada tahap perencanaan tidak digunakan pada sistem final.
 
@@ -41,7 +41,7 @@ Alur operasi satu objek adalah sebagai berikut. Konveyor membawa kapasitor melew
 
 ### 3.1.4 Jenjang Bukti dan Analisis Data
 
-Setiap hasil yang dilaporkan pada Bab IV diberi salah satu dari empat jenjang bukti berikut: (i) pengukuran pada perangkat keras terpasang (kamera, SKR, motor, *encoder*); (ii) uji unit pada komputer *host* (CTest untuk firmware, `pytest` dan `verify_vision_system.py` untuk *VisionSystem*); (iii) simulasi (CalculiX); dan (iv) rancangan yang belum diverifikasi secara fisik. Analisis data meliputi statistik deskriptif (rata-rata, standar deviasi $1\sigma$, nilai P50/P95/P99, nilai maksimum), *error* sudut (MAE, RMSE, *error* maksimum), akurasi kelas, serta pembandingan hasil terhadap kriteria lulus yang ditetapkan pada Subbab 3.7 dan 3.8. Pembahasan membandingkan hasil dengan penelitian terdahulu pada Bab II dan menyatakan keterbatasan jenjang bukti pada setiap kesimpulan.
+Setiap hasil yang dilaporkan pada Bab IV diberi salah satu dari empat jenjang bukti berikut: (i) pengukuran pada perangkat keras terpasang (kamera, SKR, motor, *encoder*); (ii) uji unit pada komputer *host* (CTest untuk firmware serta rangkaian uji unit dan regresi otomatis berbasis `pytest` untuk subsistem visi komputer); (iii) simulasi (CalculiX); dan (iv) rancangan yang belum diverifikasi secara fisik. Analisis data meliputi statistik deskriptif (rata-rata, standar deviasi $1\sigma$, nilai P50/P95/P99, nilai maksimum), *error* sudut (MAE, RMSE, *error* maksimum), akurasi kelas, serta pembandingan hasil terhadap kriteria lulus yang ditetapkan pada Subbab 3.7 dan 3.8. Pembahasan membandingkan hasil dengan penelitian terdahulu pada Bab II dan menyatakan keterbatasan jenjang bukti pada setiap kesimpulan.
 
 ## 3.2 Perancangan Akuisisi dan Pengelolaan Dataset
 
@@ -70,14 +70,14 @@ Table: Tabel 3.3 Konfigurasi akuisisi citra yang dipakai untuk dataset dan opera
 
 | Parameter | Nilai | Keterangan |
 |:--|:--|:--|
-| Kamera, SDK | Hikrobot MV-CE050-30UC, MVS SDK | `camera_source.py` |
+| Kamera, SDK | Hikrobot MV-CE050-30UC, MVS SDK | Antarmuka akuisisi kamera MVS SDK |
 | Resolusi, *binning* | 1296×972, 2×2 perangkat keras | Medan pandang 100% |
 | Format piksel | `BayerGR8` | Fidelitas warna setara `BGR8Packed` (diverifikasi pada Fase 1) |
 | Waktu pencahayaan | 8000 µs (8 ms) | Titik kerja hasil *sweep* 2–15 ms |
 | *Gain* | 0,0 dB | Dikunci |
 | Keseimbangan putih | `Once` | Ditetapkan sekali saat inisialisasi |
 | Strategi *grab* | `LatestImagesOnly` (`grab_strategy="latest"`) | Hanya *frame* terbaru yang diproses |
-| Penyimpanan preset | `camera_config.json`, `UserSet1` (`UserSetDefault = UserSet1`) | Dipakai identik oleh akuisisi dataset dan operasi |
+| Penyimpanan preset | Berkas konfigurasi kamera dan memori internal `UserSet1` (`UserSetDefault = UserSet1`) | Dipakai identik oleh akuisisi dataset dan operasi |
 | Jarak kamera–sabuk | ±78 cm, kamera tegak lurus | Dibuat tetap pada *bracket* |
 
 Waktu pencahayaan 8 ms dipilih dari *sweep* 2 ms hingga 15 ms pada *binning* 2×2 dan *gain* 0 dB: pada rentang 2–10 ms laju *frame* bertahan penuh (±29,6 FPS), sedangkan pada 15 ms laju turun dan sabuk mulai silau. Waktu 8 ms memberikan kecerahan sedang, ketajaman tinggi, saturasi rendah, serta mencegah *motion blur* saat konveyor bergerak. Seluruh sesi akuisisi dataset menggunakan preset yang sama dengan operasi agar distribusi citra latih sama dengan distribusi citra saat sistem berjalan. Pencahayaan area akuisisi dipertahankan tetap dalam satu sesi; kondisi normal menjadi kondisi utama, dengan variasi sedikit redup dan sedikit terang yang masih realistis. Sabuk yang dipakai saat akuisisi sama dengan sabuk operasi.
@@ -126,7 +126,7 @@ Jumlah citra per kelas dijaga relatif seimbang. Jumlah video, *frame* terpilih, 
 
 ### 3.2.5 Prosedur Pengambilan Data dan Pengendalian Duplikasi
 
-Data diambil dalam beberapa sesi; setiap sesi mewakili satu kombinasi kelas, sudut, posisi, pencahayaan, dan kondisi gerak. Alat bantu `capture_dataset.py` menyimpan foto beserta metadata kecerahan dan ketajaman; metadata ini hanya menggambarkan kualitas citra dan tidak menggantikan verifikasi anotasi maupun pembagian dataset.
+Data diambil dalam beberapa sesi; setiap sesi mewakili satu kombinasi kelas, sudut, posisi, pencahayaan, dan kondisi gerak. Modul akuisisi dataset menyimpan foto beserta metadata kecerahan dan ketajaman; metadata ini hanya menggambarkan kualitas citra dan tidak menggantikan verifikasi anotasi maupun pembagian dataset.
 
 Video diekstraksi menjadi *frame* pada laju 3–5 *frame* per detik, tergantung kecepatan konveyor dan perubahan posisi objek. Sebagai contoh, video 5 detik pada 5 *frame* per detik menghasilkan sekitar 25 citra terpilih, lebih representatif daripada seluruh 150 *frame* pada 30 FPS yang hampir identik. *Frame* dengan posisi, sudut, pencahayaan, dan latar yang hampir identik tidak seluruhnya dipakai; hanya *frame* yang paling jelas dipertahankan, dan sisanya dipindahkan ke folder data ditolak. Pengendalian duplikasi bertujuan mencegah dataset tampak besar tetapi miskin variasi, serta mencegah hasil evaluasi tampak tinggi karena citra uji sangat mirip dengan citra latih. Seluruh *frame* dari satu video mewarisi identitas sesi yang sama sehingga dapat ditelusuri kembali ke video sumbernya.
 
@@ -153,7 +153,7 @@ Setiap citra layak diberi nama berdasarkan kelas, identitas objek, sudut, posisi
 
 ### 3.2.7 Anotasi dan Validasi Anotasi
 
-Anotasi menggunakan *bounding box* sejajar sumbu (*horizontal bounding box*, HBB) dalam format YOLO. Pada perencanaan awal penelitian ini dipertimbangkan *bounding box* berorientasi (*oriented bounding box*, OBB); namun implementasi final memisahkan dua tugas: detektor YOLO26n hanya menentukan lokasi dan kelas melalui HBB, sedangkan sudut kontinu dan polaritas diestimasi secara terpisah dari piksel ROI oleh `angle_calculator.py` (Subbab 3.3.5). Pemisahan ini membuat label anotasi tidak perlu memuat sudut sehingga kesalahan anotasi sudut tidak merambat ke detektor, dan sudut dapat diukur kontinu (resolusi sub-derajat) alih-alih dikuantisasi menjadi kelas.
+Anotasi menggunakan *bounding box* sejajar sumbu (*horizontal bounding box*, HBB) dalam format YOLO. Pada perencanaan awal penelitian ini dipertimbangkan *bounding box* berorientasi (*oriented bounding box*, OBB); namun implementasi final memisahkan dua tugas: detektor YOLO26n hanya menentukan lokasi dan kelas melalui HBB, sedangkan sudut kontinu dan polaritas diestimasi secara terpisah dari piksel ROI oleh modul kalkulasi orientasi berbasis PCA (Subbab 3.3.5). Pemisahan ini membuat label anotasi tidak perlu memuat sudut sehingga kesalahan anotasi sudut tidak merambat ke detektor, dan sudut dapat diukur kontinu (resolusi sub-derajat) alih-alih dikuantisasi menjadi kelas.
 
 Setiap kapasitor diberi kotak yang rapat mengikuti bodi dan kaki: tidak terlalu longgar (memasukkan latar yang tidak perlu) dan tidak memotong bagian penting. Penentuan kelas orientasi mengacu pada Tabel 3.4: bila arah kaki sesuai orientasi referensi (kaki menghadap atas, toleransi pada Subbab 3.3.6), kelas *Elco_Benar* diberikan; bila tidak, kelas *Elco_Salah*. Benda asing diberi kelas *Bukan_Kapasitor*. Citra sabuk kosong dipakai sebagai citra negatif tanpa anotasi.
 
@@ -163,17 +163,17 @@ Validasi anotasi dilakukan pada sampel dari setiap kelas dengan membandingkan an
 
 Dataset dibagi dengan rasio 80% *training*, 10% *validation*, dan 10% *testing*. Pembagian dilakukan **berdasarkan sesi**, bukan secara acak per *frame*: seluruh *frame* dari satu sesi hanya masuk satu kelompok. Pembagian acak per *frame* menimbulkan *data leakage*, yaitu *frame* yang hampir identik muncul pada *training* dan *testing* sehingga hasil evaluasi tampak tinggi tanpa menunjukkan kemampuan generalisasi. Bila memungkinkan, objek fisik pada *test set* juga dipisahkan dari objek pada *training set*. Distribusi sudut, posisi, dan pencahayaan pada setiap kelas diperiksa agar satu kelas tidak hanya berisi kondisi yang lebih mudah.
 
-Dataset kerja berada pada direktori `02_Dataset/Kapasitor_Labeling_1500.v1i.yolo26/` (konfigurasi `data.yaml`). Direktori `02_Dataset/` dikecualikan dari repositori Git; karena itu pengendalian versi dilakukan dengan penomoran dataset (misalnya `Dataset-v1.0`, `v1.1`, `v2.0`) yang dicatat pada rekapitulasi, dengan folder terpisah untuk video mentah, *frame* hasil ekstraksi, anotasi, *training*, *validation*, *testing*, metadata, dan data ditolak, serta salinan cadangan.
+Dataset kerja dikelola dalam struktur terpisah dengan pengendalian versi berbasis penomoran (misalnya `Dataset-v1.0`, `v1.1`, `v2.0`) yang dicatat pada rekapitulasi dataset, mencakup pengelompokan terpisah untuk video mentah, *frame* hasil ekstraksi, anotasi format YOLO, *training*, *validation*, *testing*, metadata, dan data ditolak, serta salinan cadangan.
 
 Dataset uji generalisasi dirancang tersendiri menggunakan kapasitor fisik yang tidak pernah muncul pada *training*, dengan variasi ukuran, warna, sudut, posisi, dan pencahayaan dalam batasan penelitian, untuk menguji apakah model mengenali karakteristik kapasitor dan bukan menghafal data latih.
 
 ### 3.2.9 Kalibrasi Homografi Piksel ke Milimeter
 
-Konversi koordinat piksel $(u, v)$ menjadi koordinat bidang konveyor $(X, Y)$ dalam milimeter dilakukan di sisi PC oleh `PixelToConveyorMapper` menggunakan homografi $3\times3$ (`homography.json`) [37], bukan oleh mikrokontroler:
+Konversi koordinat piksel $(u, v)$ menjadi koordinat bidang konveyor $(X, Y)$ dalam milimeter dilakukan di sisi PC oleh modul pemetaan koordinat menggunakan matriks homografi $3\times3$ hasil kalibrasi [37], bukan oleh mikrokontroler:
 
 $$\begin{bmatrix} x' \\ y' \\ w \end{bmatrix} = \mathbf{H} \begin{bmatrix} u \\ v \\ 1 \end{bmatrix}, \qquad X = \frac{x'}{w}, \quad Y = \frac{y'}{w} \qquad (3.2)$$
 
-dengan $\mathbf{H}$ adalah matriks homografi $3\times3$ hasil kalibrasi. Kalibrasi dilakukan dengan `calibrate_homography.py` atau `interactive_homography.py`: titik acuan pada bidang sabuk dengan koordinat fisik yang diukur dipasangkan dengan titik piksel pada citra, kemudian $\mathbf{H}$ diestimasi. Kualitas kalibrasi divalidasi menggunakan grid perspektif 25 titik pada bidang $200 \times 120$ mm; *error* reproyeksi dinyatakan sebagai nilai RMS, rata-rata, dan maksimum jarak antara titik terproyeksi dan titik acuan (Subbab 3.7.1, Fase 6). Penggunaan homografi, bukan asumsi kamera tegak lurus ideal, mengoreksi distorsi perspektif residual akibat pemasangan kamera.
+dengan $\mathbf{H}$ adalah matriks homografi $3\times3$ hasil kalibrasi. Kalibrasi homografi dilakukan melalui pencocokan titik acuan: titik acuan pada bidang sabuk dengan koordinat fisik yang diukur dipasangkan dengan titik piksel pada citra, kemudian $\mathbf{H}$ diestimasi. Kualitas kalibrasi divalidasi menggunakan grid perspektif 25 titik pada bidang $200 \times 120$ mm; *error* reproyeksi dinyatakan sebagai nilai RMS, rata-rata, dan maksimum jarak antara titik terproyeksi dan titik acuan (Subbab 3.7.1, Fase 6). Penggunaan homografi, bukan asumsi kamera tegak lurus ideal, mengoreksi distorsi perspektif residual akibat pemasangan kamera.
 
 ## 3.3 Arsitektur *Pipeline* *Machine Vision*
 
@@ -189,7 +189,7 @@ Kamera dioperasikan melalui MVS SDK pada konfigurasi Tabel 3.3. Penangkap *frame
 
 ### 3.3.3 Pelatihan Model
 
-Model deteksi yang dipakai adalah `yolo26n` (varian *nano*), dilatih pada 15 Desember 2026 dan tersimpan sebagai `VisionSystem/03_Models/best.pt`, mengikuti alur pelatihan pada Gambar 3.5. Pelatihan dilakukan dengan skrip `1_train.py` memakai *transfer learning* dari bobot pralatih (argumen `--model`), optimizer AdamW dengan laju belajar awal `lr0 = 0,001`, peluruhan bobot `5×10⁻⁴`, augmentasi *mosaic* 1,0 dan *mixup* 0,1 dengan `close_mosaic = 10`, *epoch* baku 100 dengan *early stopping* (`patience = 30`), ukuran masukan 640 piksel, dan ukuran *batch* baku 16 pada GPU. Hiperparameter ini dipilih untuk mengurangi *overfitting* pada dataset berukuran terbatas. Evaluasi *offline* dilakukan dengan `2_evaluate.py` pada *test split* (Subbab 3.7.1).
+Model deteksi yang dipakai adalah `yolo26n` (varian *nano*), dilatih pada 15 Desember 2026 mengikuti alur pelatihan pada Gambar 3.5. Pelatihan memakai *transfer learning* dari bobot pralatih, optimizer AdamW dengan laju belajar awal `lr0 = 0,001`, peluruhan bobot `5×10⁻⁴`, augmentasi *mosaic* 1,0 dan *mixup* 0,1 dengan `close_mosaic = 10`, *epoch* baku 100 dengan *early stopping* (`patience = 30`), ukuran masukan 640 piksel, dan ukuran *batch* baku 16 pada GPU. Hiperparameter ini dipilih untuk mengurangi *overfitting* pada dataset berukuran terbatas. Evaluasi *offline* dilakukan pada *test split* (Subbab 3.7.1).
 
 ![Gambar 3.5 *Flowchart* pelatihan model YOLO26.](figures/orig/g3_orig_yolo26_training.png){width=10cm}
 
@@ -201,7 +201,7 @@ Table: Tabel 3.7 Parameter deteksi YOLO26n pada operasi.
 
 | Parameter | Nilai | Alasan |
 |:--|:--|:--|
-| Model | `yolo26n` (`best.pt`) | Varian terkecil, memenuhi target laju *frame* |
+| Model | `yolo26n` | Varian terkecil, memenuhi target laju *frame* |
 | `imgsz` | 640 | Sama dengan ukuran latih |
 | `--conf` | 0,55 | Menekan *blip* *Bukan_Kapasitor* pada sabuk kosong |
 | `--iou` | 0,45 | Ambang IoU untuk jalur *non-maximum suppression* |
@@ -212,7 +212,7 @@ Ambang *confidence* dinaikkan dari 0,40 menjadi 0,55 berdasarkan *soak* 300 *fra
 
 Mengenai penindasan kotak ganda, arsitektur YOLO26 mendukung inferensi *end-to-end* tanpa *non-maximum suppression* (NMS) terpisah. Implementasi memeriksa secara dinamis apakah *checkpoint* yang dimuat menampilkan `end2end=True` dan meneruskan hasilnya ke `non_max_suppression(..., end2end=...)` Ultralytics dengan `--iou 0.45` sebagai cadangan kompatibilitas. Jalur *end-to-end* hanya aktif bila *checkpoint* mendukungnya; dengan demikian rancangan tidak bergantung pada asumsi bahwa NMS selalu ditiadakan.
 
-### 3.3.5 Estimasi Orientasi dan Polaritas (`angle_calculator.py`)
+### 3.3.5 Estimasi Orientasi dan Polaritas
 
 Sudut kontinu dan polaritas dihitung dari ROI di dalam kotak HBB, melalui langkah-langkah berikut.
 
@@ -226,7 +226,7 @@ dengan $\mu_{pq}$ adalah momen pusat orde $(p,q)$ dari mask dan $\varphi$ adalah
 
 ### 3.3.6 *Conveyor Tracker*, Keputusan QC, *Queue* FIFO, dan Protokol
 
-`ConveyorTracker` (`conveyor_tracker.py`) adalah *tracker* sentroid empat arah (`down`, `up`, `right`, `left`) dengan arah aliran baku *kiri ke kanan* (`--flow-dir right`). *Tracker* memicu keputusan **satu kali** (*one-shot*) ketika sentroid melintasi garis inspeksi yang tegak lurus arah aliran, dengan mekanisme `untrigger(max_retries=5)` agar objek yang gagal dikirim dapat dicoba ulang tanpa duplikasi. Sudut akhir tiap objek diperoleh sebagai **median sirkular** (`circular_median_deg`) [49] atas riwayat sudut berjendela `--angle-window 5`, sehingga satu *frame* pembalikan polaritas $180^\circ$ dan lompatan batas $359{,}5^\circ/0{,}5^\circ$ diredam.
+Modul pelacak konveyor (*conveyor tracker*) adalah *tracker* sentroid empat arah (`down`, `up`, `right`, `left`) dengan arah aliran baku *kiri ke kanan* (`--flow-dir right`). *Tracker* memicu keputusan **satu kali** (*one-shot*) ketika sentroid melintasi garis inspeksi yang tegak lurus arah aliran, dengan mekanisme `untrigger(max_retries=5)` agar objek yang gagal dikirim dapat dicoba ulang tanpa duplikasi. Sudut akhir tiap objek diperoleh sebagai **median sirkular** (`circular_median_deg`) [49] atas riwayat sudut berjendela `--angle-window 5`, sehingga satu *frame* pembalikan polaritas $180^\circ$ dan lompatan batas $359{,}5^\circ/0{,}5^\circ$ diredam.
 
 Deviasi $\delta$ dan koreksi CW $\kappa$ terhadap referensi dihitung sebagai
 
@@ -354,13 +354,13 @@ Table: Tabel 3.14 Batas isolasi galvanik dan domain referensi.
 | Sensor Z ke STM32 | Sensor PNP 12 V (`J38`) | `PC5` (3,3 V) | Optokopler `EL357C` pada papan |
 | Keselamatan | E-Stop industri: PLC `0.02` dan kontaktor | `B1`/`PG15` firmware | Rantai terpisah; `B1` bukan fungsi keselamatan |
 
-## 3.5 Perancangan Mekanikal dan Redesain CAD (Produksi 36T:36T)
+## 3.5 Perancangan Mekanikal dan Redesain CAD (Desain Final 36T:36T)
 
 ### 3.5.1 Konsep Struktur dan Transmisi
 
-Manipulator dirancang bertipe T (*T-gantry*). Kolom sumbu Z menggunakan profil aluminium 4040 sepanjang 450 mm sebagai rangka dan penopang utama; lengan sumbu X (*boom*) adalah profil V-slot 2020 sepanjang 300 mm yang ditumpu pada satu ujung (kantilever) pada kolom Z melalui dua siku aluminium 90°. Rakitan acuan terpasang adalah `Hardware/CAD/Wiring_Parts/xz_manipulator_full_optimal.step`, sedangkan *frame donor* `redesign_full_asm.step` masih memuat kepala lama dan tidak digunakan sebagai acuan. Gambar 3.7 memperlihatkan perbandingan rakitan sebelum (*Prior*) dan sesudah (*After*) redesain.
+Manipulator dirancang bertipe T (*T-gantry*). Kolom sumbu Z menggunakan profil aluminium 4040 sepanjang 450 mm sebagai rangka dan penopang utama; lengan sumbu X (*boom*) adalah profil V-slot 2020 sepanjang 300 mm yang ditumpu pada satu ujung (kantilever) pada kolom Z melalui dua siku aluminium 90°. Rakitan acuan yang digunakan adalah model CAD terpadu desain final dengan kepala `X_Carriage_Optimal`, sedangkan model rakitan antara sebelum integrasi kepala baru tidak digunakan sebagai acuan. Konfigurasi kinematika tiga sumbu ($X$, $Z$, dan $R$), jalur transmisi sabuk GT2 dan ulir T8×8, rincian rakitan kepala `X_Carriage_Optimal` dengan roda gigi lurus 36T:36T, serta ujung vakum ditunjukkan pada Gambar 3.7; perbandingan visual rakitan penuh sebelum (*Prior*) dan sesudah (*After*) redesain disajikan pada Bab IV (Gambar 4.22).
 
-![Gambar 3.7 Perbandingan rakitan manipulator XZ sebelum dan sesudah redesain.](../../testing/records/cad_redesign_comparison_20261221/renders/compare_full_assembly.png){width=14cm}
+![Gambar 3.7 Konfigurasi mekanikal dan sumbu kinematika manipulator XZ + R desain final: sumbu translasi X (sabuk GT2) dan Z (ulir T8×8), inset kepala `X_Carriage_Optimal` roda gigi lurus 36T:36T (rasio 1:1) dengan ujung vakum, serta ringkasan spesifikasi sumbu.](figures/g3_4_kinematics_axes.png){width=14cm}
 
 Table: Tabel 3.15 Komponen struktur dan transmisi terpasang.
 
@@ -376,17 +376,19 @@ Table: Tabel 3.15 Komponen struktur dan transmisi terpasang.
 | Vakum | Fitting `MPCF 06-01` (G1/8), cangkir FESTO `VASB-15-1/8-PUR-B` (1395671), selang PU Ø6 mm OD | Cangkir Ø15 mm; selang berbentuk *loop* untuk rotasi $\pm180^\circ$ |
 | Batas Z | Sensor induktif LJ12A3 pada dudukan `Z-Limit` | Dua sekrup M5×35, jarak vertikal 32 mm, celah lateral nominal 2 mm, indeks nominal Z −35 mm; titik picu aktual diverifikasi |
 
-Pada rancangan awal, pemandu dan mekanisme rotasi didasarkan pada blok `MGN15` dan servo mikro MG90S/SG90; komponen tersebut tidak digunakan pada rakitan produksi dan tidak menjadi dasar perhitungan pada bab ini. Perubahan blok X dari `MGN12C` menjadi `MGN12H` mengubah pola baut dan diakomodasi pada `Bridge`.
+Pada rancangan awal, pemandu dan mekanisme rotasi didasarkan pada blok `MGN15` dan servo mikro MG90S/SG90; komponen tersebut tidak digunakan pada rakitan desain final dan tidak menjadi dasar perhitungan pada bab ini. Perubahan blok X dari `MGN12C` menjadi `MGN12H` mengubah pola baut dan diakomodasi pada `Bridge`.
 
 Boom sumbu X ditumpu kantilever sehingga ujung bebasnya mengalami defleksi. Sebagai estimasi awal pada tahap perancangan, defleksi ujung kantilever dengan beban ujung $F$ dihitung sebagai
 
 $$\delta = \frac{F L^{3}}{3 E I} \qquad (3.6)$$
 
-dengan $\delta$ adalah defleksi ujung (m), $F$ adalah gaya beban ujung (N), $L$ adalah panjang bebas (m), $E$ adalah modulus Young aluminium ekstrusi (sekitar 69 GPa), dan $I$ adalah momen inersia area penampang (m⁴). Persamaan ini hanya dipakai sebagai estimasi orde-besaran dengan $I$ yang diambil dari lembar data profil V-slot terpasang; profil V-slot tidak disamakan dengan tabung persegi berdinding 1,5 mm. Penggunaan pemandu linear meningkatkan kekakuan tetapi tidak meniadakan deformasi, sehingga klaim kekakuan mutlak tidak digunakan.
+dengan $\delta$ adalah defleksi ujung (m), $F$ adalah gaya beban ujung (N), $L$ adalah panjang bebas (m), $E$ adalah modulus Young aluminium ekstrusi (sekitar 69 GPa), dan $I$ adalah momen inersia area penampang (m⁴). Persamaan ini hanya dipakai sebagai estimasi orde-besaran dengan $I$ yang diambil langsung dari penampang geometri CAD profil V-slot 2020 terpasang ($I_{xx} = 7.084{,}1\text{ mm}^4$, luas $170{,}71\text{ mm}^2$); profil V-slot tidak disamakan dengan tabung persegi berdinding 1,5 mm. Untuk memverifikasi estimasi analitik tersebut pada geometri V-slot sebenarnya, dilakukan simulasi FEA statik CalculiX 2.23 ber-elemen tetrahedral kuadratik lurus-sisi C3D10 (`163.889` elemen halus, selisih volume $0{,}068\%$, perubahan penghalusan perpindahan $\varepsilon_{\text{disp}} = 0{,}08\%$ terhadap mesh kasar `106.051` elemen). Hasil perbandingan kurva analitik dan titik FEA disajikan pada Gambar 3.8: pada beban operasi Tabel 3.18 ($F = 6{,}87\text{ N}$ dari massa kereta $0{,}67\text{ kg}$ dengan percepatan vertikal efektif $10{,}257\text{ m/s}^2$) di batas *soft limit* terjauh ($L = 213{,}9\text{ mm}$), defleksi vertikal FEA hanya $0{,}048\text{ mm}$ dengan tegangan puncak von Mises $3{,}44\text{ MPa}$ ($SF = 42{,}2$ terhadap luluh Al 6063-T5 $145\text{ MPa}$), dan pada ujung bebas penuh ($L = 300\text{ mm}$) sebesar $0{,}127\text{ mm}$ ($SF = 31{,}2$). Penggunaan pemandu linear meningkatkan kekakuan tetapi tidak meniadakan deformasi, sehingga klaim kekakuan mutlak tidak digunakan.
+
+![Gambar 3.8 Perbandingan defleksi kantilever profil aluminium V-slot 2020 antara analitik Euler-Bernoulli ($I_{xx} = 7.084{,}1\text{ mm}^4$) dan verifikasi FEA CalculiX 2.23 C3D10 (`163.889` elemen) beserta titik kerja Tabel 3.18.](figures/g3_5_boom2020_deflection_fea.png){width=13.5cm}
 
 ### 3.5.2 Kinematika dan Konversi Langkah
 
-Resolusi perintah ditentukan oleh 200 langkah penuh per putaran dan mikrostep 128 pada TMC2240, yaitu $200 \times 128 = 25.600$ mikrolangkah per putaran motor. Konstanta firmware (`xz_config.h`) dan batas gerak disajikan pada Tabel 3.16.
+Resolusi perintah ditentukan oleh 200 langkah penuh per putaran dan mikrostep 128 pada TMC2240, yaitu $200 \times 128 = 25.600$ mikrolangkah per putaran motor. Konstanta konfigurasi firmware dan batas gerak disajikan pada Tabel 3.16.
 
 Table: Tabel 3.16 Kinematika, bentang gerak, dan parameter gerak baku tiap sumbu.
 
@@ -398,7 +400,7 @@ Table: Tabel 3.16 Kinematika, bentang gerak, dan parameter gerak baku tiap sumbu
 | Resolusi *encoder* (satu hitungan) | 9,77 µm | 1,95 µm | Tidak ada (*open-loop*) |
 | Bentang mekanis terukur (rata-rata tiga siklus) | 224,01 mm | 93,65 mm | Kontinu $\pm180^\circ$ |
 | Konstanta firmware | 224,0 mm | 93,6 mm | — |
-| *Soft limit* baku (`xz_config.h`) | 10,0 sampai 213,9 mm | 5,0 sampai 88,6 mm | — |
+| *Soft limit* baku firmware | 10,0 sampai 213,9 mm | 5,0 sampai 88,6 mm | — |
 | Kecepatan, percepatan baku | 100 mm/s, 1.000 mm/s² | 15 mm/s, 150 mm/s² | 360°/s, 1.200°/s², $V_{min}$ 15°/s |
 | Motor | NEMA 17 6627T91 | NEMA 17 6627T92 | NEMA 11 28×28×34 mm, arus 1.000 mA |
 
@@ -406,13 +408,17 @@ Koordinat dalam firmware dinyatakan dalam satuan $0{,}1$ mm dan $0{,}1^\circ$ da
 
 $$N_X = 64\,x_{0{,}1\text{mm}},\qquad N_Z = 320\,z_{0{,}1\text{mm}},\qquad N_R = \operatorname{round}\!\left(\tfrac{64}{9}\,\kappa_{0{,}1^\circ}\right) \qquad (3.7)$$
 
-dengan $x_{0{,}1\text{mm}}$ dan $z_{0{,}1\text{mm}}$ adalah posisi dalam satuan 0,1 mm, $\kappa_{0{,}1^\circ}$ adalah koreksi sudut dalam satuan 0,1°, dan $N$ adalah jumlah mikrolangkah. Contoh: koreksi $90^\circ$ setara 6.400 mikrolangkah dan $180^\circ$ setara 12.800 mikrolangkah. Resolusi perintah ini tidak sama dengan akurasi posisi. Komentar konstanta pada `xz_config.h` yang masih menyebut 20T:20T tidak menjadi sumber geometri; rasio numerik tetap 1:1 dan perangkat produksi adalah 36T:36T.
+dengan $x_{0{,}1\text{mm}}$ dan $z_{0{,}1\text{mm}}$ adalah posisi dalam satuan 0,1 mm, $\kappa_{0{,}1^\circ}$ adalah koreksi sudut dalam satuan 0,1°, dan $N$ adalah jumlah mikrolangkah. Contoh: koreksi $90^\circ$ setara 6.400 mikrolangkah dan $180^\circ$ setara 12.800 mikrolangkah. Resolusi perintah ini tidak sama dengan akurasi posisi. Rasio transmisi sumbu R pada perangkat desain final tetap 1:1 dengan pasangan roda gigi lurus 36T:36T. Hubungan ekspektasi *count* *encoder* AS5600 terhadap jumlah pulsa *step* pada skala *microstepping* ($M = 16$ pada profil diagnostik RTT hingga $M = 128$ pada firmware desain final `xz_firmware`) ditunjukkan pada Gambar 3.9, sedangkan pemetaan posisi linear multi-putaran sumbu Z dan X beserta data RTT Fase A2 disajikan pada Gambar 3.10.
 
-### 3.5.3 Inventaris Bagian Cetak 3D Produksi (16 Bagian)
+![Gambar 3.9 Hubungan pulsa *step* terhadap ekspektasi *count* *encoder* AS5600 pada skala *microstepping* $M = 16$ hingga $M = 128$ (desain final: 25.600 µstep = 4.096 *count*).](figures/g3_8_encoder_vs_steps_m128.png){width=13cm}
 
-Set `Hardware/CAD/Production/` terdiri atas 16 bagian terfabrikasi, satu unit per rancangan: 9 bagian rangka dan 7 bagian kepala `X_Carriage_Optimal` varian `ratio_1_to_1` (36T:36T). Lima master bersama, *enclosure*, model pengabelan, dan komponen beli (COTS) tidak dihitung. Generator CAD berupa sumber Python/build123d. Massa pada Tabel 3.17 adalah massa padat-ekuivalen PLA+ (bukan taksiran *slicer*, massa bergerak, maupun massa mesin utuh).
+![Gambar 3.10 Pemetaan posisi linear sumbu Z (ulir T8×8, 1,95 µm/*count*) dan sumbu X (sabuk GT2 20T, 9,77 µm/*count*) terhadap *count* multi-putaran AS5600 beserta data RTT Fase A2.](figures/g3_9_axis_position_mapping.png){width=14cm}
 
-Table: Tabel 3.17 Daftar 16 bagian cetak produksi, fungsi, dan massa padat-ekuivalen PLA+.
+### 3.5.3 Inventaris Bagian Cetak 3D Desain Final (16 Bagian)
+
+Set komponen cetak 3D desain final terdiri atas 16 bagian terfabrikasi, satu unit per rancangan: 9 bagian rangka dan 7 bagian kepala `X_Carriage_Optimal` varian `ratio_1_to_1` (36T:36T). Lima bagian referensi bersama, *enclosure*, model pengabelan, dan komponen beli (COTS) tidak dihitung. Geometri CAD dibangkitkan secara parametrik menggunakan Python/build123d. Massa pada Tabel 3.17 adalah massa padat-ekuivalen PLA+ (bukan taksiran *slicer*, massa bergerak, maupun massa mesin utuh).
+
+Table: Tabel 3.17 Daftar 16 bagian cetak desain final, fungsi, dan massa padat-ekuivalen PLA+.
 
 | No | Kelompok | Bagian | Fungsi | Massa (g) |
 |:-:|:--|:--|:--|--:|
@@ -442,7 +448,9 @@ Verifikasi torsi disusun sebagai dimensi statik (*static sizing*) pada kasus beb
 
 $$T_Z = \frac{F\,p}{2\pi\,\eta} \qquad (3.8)$$
 
-dengan $T_Z$ adalah torsi poros (N·m), $F = m\,a_{eff}$ adalah gaya aksial (N), $p = 0{,}008$ m adalah *lead*, dan $\eta$ adalah efisiensi ulir trapesium (diasumsikan 0,30). Kasus studi memakai massa terangkat $m = 2{,}21$ kg dan percepatan vertikal efektif $a_{eff} = 10{,}25665$ N/kg (gravitasi $9{,}80665$ ditambah $0{,}45$ m/s², yaitu tiga kali percepatan baku Z 150 mm/s²), sehingga $F = 22{,}67$ N dan $T_Z = 96{,}20$ N·mm $= 0{,}0962$ N·m. Terhadap torsi nominal motor 6627T92 sebesar 73 N·cm ($0{,}73$ N·m), torsi perlu ini setara sekitar 13% dari nilai nominal (cadangan sekitar 86,8%). Nilai torsi nominal tersebut tidak diverifikasi oleh BOM atau studi FEA dan harus dikonfirmasi dengan kurva torsi–kecepatan dan arus driver terpasang.
+dengan $T_Z$ adalah torsi poros (N·m), $F = m\,a_{eff}$ adalah gaya aksial (N), $p = 0{,}008$ m adalah *lead*, dan $\eta$ adalah efisiensi ulir trapesium (diasumsikan 0,30). Kasus studi memakai massa terangkat $m = 2{,}21$ kg dan percepatan vertikal efektif $a_{eff} = 10{,}25665$ N/kg (gravitasi $9{,}80665$ ditambah $0{,}45$ m/s², yaitu tiga kali percepatan baku Z 150 mm/s²), sehingga $F = 22{,}67$ N dan $T_Z = 96{,}20$ N·mm $= 0{,}0962$ N·m. Terhadap torsi nominal motor 6627T92 sebesar 73 N·cm ($0{,}73$ N·m), torsi perlu ini setara sekitar 13% dari nilai nominal (cadangan sekitar 86,8%). Nilai torsi nominal tersebut tidak diverifikasi oleh BOM atau studi FEA dan harus dikonfirmasi dengan kurva torsi–kecepatan dan arus driver terpasang. Kurva torsi poros ulir daya T8×8 terhadap gaya aksial pada rentang efisiensi tipikal $\eta = 0{,}25$–$0{,}40$ beserta titik kerja Tabel 3.18 ($F = 22{,}67\text{ N}$, $T_Z = 9{,}62\text{ N·cm}$) ditunjukkan pada Gambar 3.11.
+
+![Gambar 3.11 Kurva torsi poros ulir daya T8×8 terhadap gaya aksial pada efisiensi $\eta = 0{,}25$–$0{,}40$ beserta titik kerja Tabel 3.18 ($F = 22{,}67\text{ N}$, $T_Z = 9{,}62\text{ N·cm}$) dan batas torsi nominal motor NEMA 17 `6627T92`.](figures/g3_7_leadscrew_torque_curve.png){width=13cm}
 
 Pada sumbu X dengan sabuk GT2, kebutuhan torsi inersia ditentukan oleh massa translasi yang dipercepat $m$, percepatan $a$, dan jari-jari *pitch* puli $r_p = 40/(2\pi) = 6{,}366$ mm:
 
@@ -457,7 +465,9 @@ Table: Tabel 3.18 Dimensi torsi statik pada kasus beban studi (bukan pengukuran)
 | Z (T8×8, $\eta = 0{,}30$) | 2,21 kg | 10,25665 m/s² | 22,67 N | 0,0962 N·m | 0,73 N·m (6627T92) |
 | X (GT2, $r_p = 6{,}366$ mm) | 0,67 kg | 3 m/s² | 2,01 N | 0,0128 N·m (inersia saja) | 0,52 N·m (6627T91) |
 
-Pada draf awal, perbandingan cadangan torsi memakai definisi berbeda untuk X dan Z (terhadap kebutuhan pada X, terhadap kapasitas pada Z). Pada rancangan final, cadangan dinyatakan dengan definisi tunggal, yaitu rasio torsi perlu terhadap torsi nominal, dan hanya sebagai acuan awal; klaim efisiensi sabuk GT2 lebih dari 95% tidak dipakai tanpa data. Perilaku penguncian-diri ulir T8 saat daya putus diverifikasi secara eksperimental pada Subbab 3.7.3 (fase A6), bukan diasumsikan dari efisiensi.
+Pada draf awal, perbandingan cadangan torsi memakai definisi berbeda untuk X dan Z (terhadap kebutuhan pada X, terhadap kapasitas pada Z). Pada rancangan final, cadangan dinyatakan dengan definisi tunggal, yaitu rasio torsi perlu terhadap torsi nominal, dan hanya sebagai acuan awal; klaim efisiensi sabuk GT2 lebih dari 95% tidak dipakai tanpa data. Perilaku penguncian-diri ulir T8 saat daya putus diverifikasi secara eksperimental pada Subbab 3.7.3 (fase A6), bukan diasumsikan dari efisiensi. Perbandingan dimensi torsi statik Tabel 3.18 terhadap torsi nominal motor NEMA 17 (`6627T91` dan `6627T92`) disajikan pada Gambar 3.12.
+
+![Gambar 3.12 Perbandingan kebutuhan torsi statik Tabel 3.18 terhadap torsi nominal motor NEMA 17 pada sumbu X (`6627T91`, inersia saja) dan sumbu Z (`6627T92`, $\eta = 0{,}30$).](figures/g3_6_motor_torque_margin.png){width=13cm}
 
 ### 3.5.5 Metodologi FEA PLA+ *Prior* terhadap *After* (CalculiX)
 
@@ -491,7 +501,7 @@ Keterbatasan metodologis dinyatakan secara eksplisit: dua tingkat mesh tidak mem
 
 ### 3.6.1 Arsitektur Firmware dan Protokol
 
-Profil `xz_firmware` pada `MotorControls/MotionFirmware/Apps/xz_firmware/` adalah firmware C11 *bare-metal* berarsitektur *superloop* tanpa FreeRTOS [56]. Pulsa STEP dibangkitkan oleh interupsi *timer* (`TIM2` untuk Z, `TIM5` untuk X, `TIM23` untuk R) dengan profil percepatan trapesium per langkah; SPI hanya dipakai untuk konfigurasi dan diagnostik TMC2240 [16], [35]. Pengawas empat subsistem (`SEQ`, `ENCODER`, `PLC`, `COMMS`; periode 250 ms) memberi makan pengawas independen `IWDG1` (sekitar 1 s) [35], [56]. Penerima `USART2` berbasis interupsi RXNE dengan *buffer* melingkar 256 byte; *frame* parsial dibuang bila jeda antarbyte melebihi 20 ms, dan integritas paket diverifikasi dengan CRC16-CCITT [55].
+Profil firmware desain final (`xz_firmware`) adalah perangkat lunak C11 *bare-metal* berarsitektur *superloop* tanpa FreeRTOS [56]. Pulsa STEP dibangkitkan oleh interupsi *timer* (`TIM2` untuk Z, `TIM5` untuk X, `TIM23` untuk R) dengan profil percepatan trapesium per langkah; SPI hanya dipakai untuk konfigurasi dan diagnostik TMC2240 [16], [35]. Pengawas empat subsistem (`SEQ`, `ENCODER`, `PLC`, `COMMS`; periode 250 ms) memberi makan pengawas independen `IWDG1` (sekitar 1 s) [35], [56]. Penerima `USART2` berbasis interupsi RXNE dengan *buffer* melingkar 256 byte; *frame* parsial dibuang bila jeda antarbyte melebihi 20 ms, dan integritas paket diverifikasi dengan CRC16-CCITT [55].
 
 Paket `PICK` divalidasi secara berlapis: *framing*, CRC16-CCITT, rentang nilai, lalu keadaan mesin (ditolak bila sibuk, terkunci gagal, belum *homed*, atau `obj_id` duplikat pada jendela dedupe 2.000 ms). Keputusan penerimaan dan balasan dilakukan terpisah dari validitas *frame*. Balasan `STATUS` memuat keadaan, topeng *homed*, dan penghitung *error*; `ABORT` mengunci keadaan FAULT dan pemulihannya memerlukan `HOME` yang sehat.
 
@@ -507,11 +517,11 @@ Homing menggunakan StallGuard4 pada TMC2240 dengan referensi *encoder* setelah p
 
 ### 3.6.3 Sekuens `PICK`
 
-Setelah `PICK` valid diterima pada keadaan `READY`, FSM menjalankan urutan **sekuensial** pada Gambar 3.8, bukan gerak X dan Z simultan:
+Setelah `PICK` valid diterima pada keadaan `READY`, FSM menjalankan urutan **sekuensial** pada Gambar 3.13, bukan gerak X dan Z simultan:
 
 `MOVE_X_PICK → WAIT_PLC → MOVE_Z_PICK_DOWN → VACUUM_GRIP → MOVE_Z_PICK_UP → ROTATE_R → MOVE_X_PLACE → MOVE_Z_PLACE_DOWN → VACUUM_RELEASE → MOVE_Z_PLACE_UP → RETURN_STANDBY → READY`.
 
-![Gambar 3.8 Diagram keadaan sekuens PICK pada xz_firmware dan status saluran Ready (PA0).](figures/g3_4_fsm.png){width=14cm}
+![Gambar 3.13 Diagram keadaan sekuens PICK pada xz_firmware dan status saluran Ready (PA0).](figures/g3_4_fsm.png){width=14cm}
 
 Penjelasan urutan:
 
@@ -540,7 +550,7 @@ Table: Tabel 3.20 Parameter waktu dan keselamatan *sequencer* firmware.
 
 ### 3.6.4 Interlock PLC dan Celah Integrasi *Pass-Through*
 
-Spesifikasi *handshake* PLC (`Program_Ladder/README.md`) menetapkan sensor penghenti kedua (Sensor 2), waktu tunda *coast* contoh `TIMH 0000 #0045` (450 ms, atau langsung bila sensor tepat di bawah boom), waktu stabilisasi `TIMH 0001 #0008` (80 ms), masukan `0.05` (*Ready*) dan `0.06` (vakum), keluaran `100.01` (pemicu), dan E-Stop NC `0.02`. Nilai `TIMH` adalah rancangan yang harus disetel berdasarkan jarak *coast* aktual, dan dibedakan dari kedua `TIM #100` pada proyek lama `TUGAS_AKHIR_CX.cxp`. Proyek lama tersebut belum sinkron dengan spesifikasi ladder Tahap 4 (antara lain me-*reset* `System_Run` saat DONE), sehingga ladder tersimpan harus diperbarui sebelum kualifikasi sel.
+Spesifikasi *handshake* PLC menetapkan sensor penghenti kedua (Sensor 2), waktu tunda *coast* contoh `TIMH 0000 #0045` (450 ms, atau langsung bila sensor tepat di bawah boom), waktu stabilisasi `TIMH 0001 #0008` (80 ms), masukan `0.05` (*Ready*) dan `0.06` (vakum), keluaran `100.01` (pemicu), dan E-Stop NC `0.02`. Nilai `TIMH` adalah rancangan yang harus disetel berdasarkan jarak *coast* aktual, dan dibedakan dari kedua `TIM #100` pada proyek *ladder* PLC versi sebelumnya. Proyek lama tersebut belum sinkron dengan spesifikasi ladder Tahap 4 (antara lain me-*reset* `System_Run` saat DONE), sehingga ladder tersimpan harus diperbarui sebelum kualifikasi sel.
 
 Terdapat satu persyaratan *interlock* pada integrasi. Secara baku *host* melewatkan *Elco_Benar* tanpa `PICK`, sedangkan rancangan *rung* ladder menahan setiap benda yang mengaktifkan Sensor 2 sambil menunggu transisi `PA0`. **[INFERENSI]** Benda kelas PASS yang tiba di Sensor 2 dapat menyebabkan konveyor *hold* tanpa siklus MCU yang menyelesaikannya (potensi *deadlock*). Jalur pintas (*bypass*) atau izin *skip* untuk PLC belum terlihat pada acuan. Persyaratan rancangan adalah salah satu dari: (a) mengaktifkan `--pick-pass` sehingga setiap benda menerima siklus lengkap, atau (b) menambahkan *bypass* pada ladder berdasarkan sinyal klasifikasi (saluran CH3/CH4, `PB0`/`PB11`, tersedia di perangkat keras tetapi logikanya belum diimplementasikan). Skenario pengujian INT-02 pertama memverifikasi bahwa objek PASS tidak menyebabkan *deadlock* (Subbab 3.8.2); status ini tidak dinyatakan terpecahkan sebelum diuji.
 
@@ -555,20 +565,20 @@ Table: Tabel 3.21 Protokol kualifikasi *vision* tujuh fase dan kriteria penilaia
 | Fase | Objek uji | Prosedur | Metrik dan kriteria |
 |:-:|:--|:--|:--|
 | 1 | Kamera dan MVS SDK | Audit enam profil sensor (`M1`–`M6`, 123 *frame* hidup); *sweep* waktu pencahayaan 2–15 ms pada *binning* 2×2 (120 *frame*); fidelitas warna `BayerGR8` vs `BGR8Packed`; siklus hidup SDK *open→read→release* lima kali | FPS terukur, *frame* hilang, kecerahan, ketajaman Laplacian, selisih kanal warna, tanpa kebocoran *handle* |
-| 2 | *Soak* langsung | 300 *frame* berturut-turut melalui *pipeline* produksi penuh (kamera, CUDA Graph, estimator sudut, *tracker*, *frame* 18 B CRC16, pratinjau 960×720) pada sabuk kosong | FPS *end-to-end* $\ge$ 25; paket hilang = 0; CRC16 valid 300/300; statistik `dt`, `yolo_ms` (mean, P50, P95, P99) |
+| 2 | *Soak* langsung | 300 *frame* berturut-turut melalui *pipeline* desain final penuh (kamera, CUDA Graph, estimator sudut, *tracker*, *frame* 18 B CRC16, pratinjau 960×720) pada sabuk kosong | FPS *end-to-end* $\ge$ 25; paket hilang = 0; CRC16 valid 300/300; statistik `dt`, `yolo_ms` (mean, P50, P95, P99) |
 | 3 | Mesin inferensi GPU | *Eager* FP32, *eager* FP16, dan CUDA Graph FP32; 100 iterasi per mode pada citra nyata 1296×972 menjadi 640×480 dengan `torch.cuda.synchronize()` per iterasi | Latensi mean/P99, percepatan, selisih kotak maksimum (px) dan *confidence*, kecocokan kelas |
 | 4 | Re-kualifikasi delapan pose nyata | Delapan pose $0^\circ$–$315^\circ$ (kelipatan $45^\circ$) dari citra kamera; pembanding baseline 12 Desember 2026; enam citra sintetis `tc01`–`tc06` sebagai uji tambahan | Deteksi 8/8; keputusan QC benar 8/8; sudut dan koreksi terhadap referensi $0^\circ$ atas; `mass_ratio` minimum |
 | 5 | Akurasi sudut $360^\circ$ | `analisis_sudut_kontur()` pada 72 sudut ($0^\circ$ hingga $355^\circ$, langkah $5^\circ$) pada dua kondisi kontras (standar dan *dark-on-dark*), total 144 sampel | MAE, RMSE, *error* maksimum; kelulusan $\le \pm2{,}5^\circ$ pada 144/144; *polarity flip* = 0 |
 | 6 | *Tracker*, homografi, UART | 100 objek × 40 *frame* dengan injeksi *glitch* $180^\circ$ dan batas $359{,}5^\circ/0{,}5^\circ$; grid homografi 25 titik $200\times120$ mm dengan *noise* piksel $\sigma = 0{,}35$ px; 1.000 paket UART valid dan 500 paket korup 1 byte pada posisi 0–17 | Pemicu *one-shot* 100/100 tanpa duplikat; glitch ditolak 100/100; RMS dan *error* maksimum homografi (mm); *round-trip* 1.000/1.000; korup ditolak 500/500; waktu codec |
 | 7 | Uji nyata terstruktur | Sepuluh skenario fisik (`RC-04`–`RC-07`; sabuk kosong, *Elco_Benar*, *Elco_Salah* pada delapan pose, *Bukan_Kapasitor*) × 50 *frame* hidup = 500 *frame* | Akurasi empat kelas (*Null*, *Elco_Benar*, *Elco_Salah*, *Bukan_Kapasitor*); *polarity flip*; repeatabilitas sudut ($1\sigma$); `mass_ratio` minimum; FPS; paket hilang dan CRC16 |
 
-Metrik klasifikasi *offline* pada *test split* dihitung dengan `2_evaluate.py` dari matriks konfusi (TP, FP, FN, TN):
+Metrik klasifikasi *offline* pada *test split* dihitung dari matriks konfusi (TP, FP, FN, TN):
 
 $$\text{Akurasi} = \frac{TP+TN}{TP+TN+FP+FN},\quad P = \frac{TP}{TP+FP},\quad R = \frac{TP}{TP+FN} \qquad (3.11)$$
 
 $$F_1 = \frac{2PR}{P+R},\qquad \text{mAP} = \frac{1}{N}\sum_{i=1}^{N} AP_i \qquad (3.12)$$
 
-dengan $P$ adalah presisi, $R$ adalah *recall*, $N$ adalah jumlah kelas, dan $AP_i$ adalah luas di bawah kurva *precision–recall* kelas ke-$i$. Dilaporkan dua varian mAP: mAP@0,5 (ambang IoU 0,5) dan mAP@0,5:0,95 (rata-rata ambang IoU 0,5 hingga 0,95). Matriks konfusi dilaporkan untuk tiga kelas deteksi dan, pada Fase 7, diperluas menjadi empat kelas dengan *Null*. Kualifikasi langsung pada kamera nyata melaporkan akurasi, *error* sudut, latensi, dan repeatabilitas; metrik mAP *offline* hanya dilaporkan bila `2_evaluate.py` dijalankan pada *test split*. Sebagai pelengkap, uji regresi perangkat lunak dijalankan melalui `verify_vision_system.py` dan `pytest` (sudut kontinu, pembingkaian UART CRC, dan *debounce* *tracker*).
+dengan $P$ adalah presisi, $R$ adalah *recall*, $N$ adalah jumlah kelas, dan $AP_i$ adalah luas di bawah kurva *precision–recall* kelas ke-$i$. Dilaporkan dua varian mAP: mAP@0,5 (ambang IoU 0,5) dan mAP@0,5:0,95 (rata-rata ambang IoU 0,5 hingga 0,95). Matriks konfusi dilaporkan untuk tiga kelas deteksi dan, pada Fase 7, diperluas menjadi empat kelas dengan *Null*. Kualifikasi langsung pada kamera nyata melaporkan akurasi, *error* sudut, latensi, dan repeatabilitas; metrik mAP *offline* hanya dilaporkan setelah evaluasi penuh dijalankan pada *test split*. Sebagai pelengkap, uji regresi perangkat lunak dijalankan secara otomatis melalui rangkaian uji verifikasi dan `pytest` (sudut kontinu, pembingkaian UART CRC, dan *debounce* *tracker*).
 
 ### 3.7.2 Pengujian AS5600 dan Kalibrasi LUT
 
@@ -591,7 +601,7 @@ Metrik INL dilaporkan dalam derajat dan µm linear melalui perkalian dengan jara
 
 ### 3.7.3 Diagnostik Gerak Terpasang melalui SEGGER RTT (Fase A1–A6)
 
-Diagnostik gerak lengkap dijalankan pada manipulator terpasang berbeban dengan tiga *driver* TMC2240 dan dua AS5600. Telemetri dialirkan melalui SEGGER RTT kanal 1 pada 500 Hz (`SEGGER_RTT_MODE_NO_BLOCK_SKIP`, 32 KB), diorkestrasi oleh `run_rtt_assembled_diagnostics.py` pada port COM terhubung dan probe J-Link. Kriteria transport adalah nol penjatuhan (*drop*) dari firmware pada seluruh sampel dan laju efektif mendekati 500 Hz.
+Diagnostik gerak lengkap dijalankan pada manipulator terpasang berbeban dengan tiga *driver* TMC2240 dan dua AS5600. Telemetri dialirkan melalui SEGGER RTT kanal 1 pada 500 Hz (`SEGGER_RTT_MODE_NO_BLOCK_SKIP`, 32 KB), diorkestrasi oleh skrip pengujian otomatis pada port serial terhubung dan probe J-Link. Kriteria transport adalah nol penjatuhan (*drop*) dari firmware pada seluruh sampel dan laju efektif mendekati 500 Hz.
 
 Table: Tabel 3.23 Protokol diagnostik RTT enam fase.
 
@@ -612,7 +622,7 @@ Uji unit firmware dijalankan di komputer *host* dengan CTest (*codec* protokol, 
 
 ### 3.7.5 Pengujian CAD dan FEA
 
-Pengujian CAD terdiri atas pemeriksaan geometri dan simulasi sesuai Subbab 3.5.5. Protokol dijalankan dengan `run_comparison_study.py` pada stasiun kerja CAD (FreeCAD 26.3, CalculiX 2.23, `f3d` 4.0.1 dengan OSMesa) menggunakan direktori kerja baru untuk mempertahankan *deck*, log, dan *file* `.dat`; `--charts-only` membaca ulang JSON yang tersimpan; hash masukan dan versi paket dicatat. Pemeriksaan yang dilakukan: validitas padat (16/16), kekedapan dan *manifold* mesh, interferensi (ambang 0,001 mm³), kesesuaian volume mesh terhadap STEP (≤ 0,46%), residu gaya dan momen, perubahan akibat penghalusan mesh (Persamaan 3.10), serta rekonstruksi kontur von Mises dan perpindahan pada skala bersama pasangan *Prior* dan *After*. Peringatan pembaca STEP lama dan tanda `check(True)` FreeCAD pada *file* dengan kurva konstruksi dicatat dan tidak diperbaiki; hasil ini bukan lolos diagnostik Boolean bersih.
+Pengujian CAD terdiri atas pemeriksaan geometri dan simulasi sesuai Subbab 3.5.5. Protokol dijalankan secara otomatis pada stasiun kerja CAD (FreeCAD 26.3, CalculiX 2.23, `f3d` 4.0.1 dengan OSMesa) dengan pengarsipan penuh masukan *mesh*, log *solver*, hasil numerik, hash geometri masukan, dan versi perangkat lunak demi keterulangan. Pemeriksaan yang dilakukan: validitas padat (16/16), kekedapan dan *manifold* mesh, interferensi (ambang 0,001 mm³), kesesuaian volume mesh terhadap STEP (≤ 0,46%), residu gaya dan momen, perubahan akibat penghalusan mesh (Persamaan 3.10), serta rekonstruksi kontur von Mises dan perpindahan pada skala bersama pasangan *Prior* dan *After*. Peringatan pembaca STEP lama dan tanda `check(True)` FreeCAD pada geometri yang memuat kurva konstruksi dicatat dan tidak diperbaiki; hasil ini bukan lolos diagnostik Boolean bersih.
 
 Table: Tabel 3.24 Ringkasan protokol pengujian CAD/FEA dan batas klaim.
 

@@ -1,0 +1,12 @@
+{
+  "outputs": [
+    "g2_2_elco_orientation_pca.pdf",
+    "g2_2_elco_orientation_pca.png"
+  ],
+  "dpi": 300,
+  "source_data": "VisionSystem\\04_Source_Code\\utils\\angle_calculator.py",
+  "source_sha256": "5782836d97963e910f61526bc702fcb8dbbf43dd4653c57b9f3876a447f87a9c",
+  "metadata": {
+    "references_sha256": {}
+  }
+}

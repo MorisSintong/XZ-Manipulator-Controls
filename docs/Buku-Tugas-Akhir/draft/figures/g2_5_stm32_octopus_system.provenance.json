@@ -1,0 +1,15 @@
+{
+  "outputs": [
+    "g2_5_stm32_octopus_system.pdf",
+    "g2_5_stm32_octopus_system.png"
+  ],
+  "dpi": 300,
+  "source_data": "docs\\hardware\\wiring.md",
+  "source_sha256": "08661ea7716f956d2750d3e7fd5900d108a954b0d8362ef7afee0765995c8ebb",
+  "metadata": {
+    "references_sha256": {
+      "MotorControls/MotionFirmware/Apps/xz_firmware/Inc/xz_board.h": "42f2a28e04290e1f1dca7cb023643363e92a2d65ed05860e16a7bcfc7d03cdd2",
+      "docs/testing/records/as5600_post_lut_verified_20261208/README.md": "f54c44fa7654563d70462168d06f38dade416c130c77deccd251229a81f566d9"
+    }
+  }
+}

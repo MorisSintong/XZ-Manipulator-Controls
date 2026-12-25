@@ -1,0 +1,14 @@
+{
+  "outputs": [
+    "g2_3_angle_discretization_vs_pca.pdf",
+    "g2_3_angle_discretization_vs_pca.png"
+  ],
+  "dpi": 300,
+  "source_data": "docs\\testing\\records\\vision_system_full_qualification_20261219\\phase5_360_angle_sweep_144.csv",
+  "source_sha256": "9d00166321083073cb3606f6796a0848946e98ab8937378a7ca9fe984d01991d",
+  "metadata": {
+    "references_sha256": {
+      "VisionSystem/04_Source_Code/utils/angle_calculator.py": "5782836d97963e910f61526bc702fcb8dbbf43dd4653c57b9f3876a447f87a9c"
+    }
+  }
+}

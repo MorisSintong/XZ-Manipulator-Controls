@@ -1,0 +1,12 @@
+{
+  "figure": "g4_8pose_compass",
+  "generator": "docs/Buku-Tugas-Akhir/draft/figures/generate_bab4_academic_charts.py",
+  "dpi_png": 600,
+  "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
+  "sources_sha256": {
+    "docs/testing/records/vision_system_full_qualification_20261219/phase4_real_8pose_requalification.csv": "68b094e8c382885cdf8af835da49cd2eb31eded47119a18afe2ae7c1fc558460"
+  },
+  "metrics": {
+    "pass": "8/8"
+  }
+}
