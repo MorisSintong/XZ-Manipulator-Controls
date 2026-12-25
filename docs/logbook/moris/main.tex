@@ -1,0 +1,111 @@
+% =============================================================================
+% main.tex — Dokumen Kompilasi Gabungan Logbook Tugas Akhir (Minggu 1 -- 10)
+% Engine: pdflatex (TeX Live 2026 / Overleaf)
+% =============================================================================
+\documentclass{polibatam-logbook}
+\input{metadata}
+
+\begin{document}
+
+% --- 1. Halaman Sampul ---
+\makelogbookcover
+
+% --- 2. Daftar Isi ---
+\tableofcontents
+
+% --- 3. Ringkasan Eksekutif Progres 10 Minggu ---
+\logbooksectiontitle{Ringkasan Eksekutif Minggu 1 -- 10}{18 September -- 22 Desember 2026}
+
+Dokumen ini merekam secara kronologis kontribusi teknis \textbf{Moris Sintong Hamonangan Limbong (NIM: 4212301036)} pada pengembangan prototipe Tugas Akhir \textbf{XZ-Manipulator-Controls}, meliputi perancangan perangkat keras dan \textit{wiring}, pengembangan \textit{firmware} kendali gerak STM32, diagnostik dan telemetri \textit{real-time}, serta perancangan dan simulasi mekanik CAD/FEA. Setiap laporan mingguan dilengkapi gambar bukti teknis berupa foto komponen, skematik elektrikal, diagram arsitektur, grafik pengujian empiris, dan render CAD/FEA.
+
+\vspace{4pt}
+\begin{tcolorbox}[
+  enhanced,
+  colback=SoftBg,
+  colframe=TableBorder,
+  borderline west={3pt}{0pt}{PolibatamNavy},
+  boxrule=0.5pt,
+  arc=1.5pt,
+  left=9pt, right=9pt, top=6pt, bottom=6pt
+]
+  \fontsize{8.2}{10.8}\selectfont
+  \begin{tabular}{@{}p{0.245\linewidth}@{\hspace{0.006\linewidth}}p{0.245\linewidth}@{\hspace{0.006\linewidth}}p{0.245\linewidth}@{\hspace{0.006\linewidth}}p{0.245\linewidth}@{}}
+    \textbf{\color{PolibatamNavy}Cakupan Subsistem} &
+    \textbf{\color{PolibatamNavy}Rentang Pengembangan} &
+    \textbf{\color{PolibatamNavy}Sampel RTT Tertinggi} &
+    \textbf{\color{PolibatamNavy}Komponen CAD \& FEA} \\
+    {\fontsize{13}{15}\selectfont\bfseries\color{PolibatamMaroon}4} bidang &
+    {\fontsize{13}{15}\selectfont\bfseries\color{PolibatamMaroon}10} minggu &
+    {\fontsize{13}{15}\selectfont\bfseries\color{PolibatamMaroon}218.007} @ 500~Hz &
+    {\fontsize{13}{15}\selectfont\bfseries\color{PolibatamMaroon}16} bagian / 36 \textit{run} \\
+    {\scriptsize\color{SubtleGray}(\textit{Hardware, Firmware}, Uji, CAD)} &
+    {\scriptsize\color{SubtleGray}(18 Sep -- 22 Des 2026)} &
+    {\scriptsize\color{SubtleGray}(0 \textit{drop}, 0 \textit{fault})} &
+    {\scriptsize\color{SubtleGray}(0~mm$^3$ interferensi)} \\
+  \end{tabular}
+\end{tcolorbox}
+
+\vspace{4pt}
+{\fontsize{9.2}{12}\selectfont\bfseries\color{PolibatamNavy}Peta Progres Mingguan (Minggu 1 -- 10)\par}
+\vspace{2pt}
+{\fontsize{7.9}{10.2}\selectfont
+\setlength{\tabcolsep}{3.8pt}%
+\renewcommand{\arraystretch}{1.26}%
+\begin{xltabular}{\textwidth}{%
+  >{\centering\arraybackslash}p{0.85cm}|
+  >{\raggedright\arraybackslash}p{2.35cm}|
+  >{\raggedright\arraybackslash}X|
+  >{\raggedright\arraybackslash}p{3.95cm}|
+  >{\centering\arraybackslash}p{1.9cm}
+}%
+  \rowcolor{PolibatamNavy}%
+  \textcolor{white}{\textbf{Mg.}} &
+  \textcolor{white}{\textbf{Periode}} &
+  \textcolor{white}{\textbf{Fokus \& Topik Utama}} &
+  \textcolor{white}{\textbf{Capaian Kunci Terukur}} &
+  \textcolor{white}{\textbf{Status}} \\
+  \endfirsthead
+  \rowcolor{PolibatamNavy}%
+  \textcolor{white}{\textbf{Mg.}} &
+  \textcolor{white}{\textbf{Periode}} &
+  \textcolor{white}{\textbf{Fokus \& Topik Utama (lanjutan)}} &
+  \textcolor{white}{\textbf{Capaian Kunci Terukur}} &
+  \textcolor{white}{\textbf{Status}} \\
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \textbf{1} & 18 -- 20 Sep 2026 & Penataan proyek, integrasi modul awal, ESP32 \kode{SERVO.ino}, fondasi \textit{driver} AS5600 \& TMC2240 & Struktur 3 subsistem aktif, \textit{driver} C siap pakai & \statusselesai \\ \hline
+  \textbf{2} & 27 -- 28 Sep 2026 & Setup \kode{MotionFirmware} (F446RE), SEGGER RTT, sentralisasi dokumentasi \kode{docs/} & Alur kerja \textit{debug} siap, dokumentasi tunggal & \statusselesai \\ \hline
+  \textbf{3} & 7 -- 18 Okt 2026 & Protokol UART 18-byte CRC16, emulasi HIL Renode, KiCad \kode{XZ-Controller} & 11/11 uji Renode HIL lulus (100\%) & \statusverifikasi \\ \hline
+  \textbf{4} & 11 -- 14 Nov 2026 & Migrasi \texttt{STM32H723ZET6} (\texttt{Octopus Pro}), \kode{Apps/}, TinyUSB, Stage~1 SG4 & 21 uji \kode{diag}, 6/6 gerak \texttt{0,00 mm}, 0 \textit{drop} & \statusverifikasi \\ \hline
+  \textbf{5} & 16 -- 19 Nov 2026 & Arsip F446RE, Stage~2 3-motor 24~V (\texttt{X, Z, $\theta$}), verifikasi \texttt{MSCNT} & Z \texttt{0,00 mm}, X \texttt{0,06 mm}, fase \texttt{MSCNT 0,0000\textdegree} & \statusverifikasi \\ \hline
+  \textbf{6} & 24 -- 29 Nov 2026 & \kode{motion\_\allowbreak characterization}, \kode{as5600\_\allowbreak tuner} + Scrutiny RTT, MATLAB FFT & Datalogger 500~Hz, \textit{mock} TCP H723 & \statusverifikasi \\ \hline
+  \textbf{7} & 1 -- 7 Des 2026 & Standardisasi QA kode, audit \textit{datasheet}, studi baseline \textit{air gap} AS5600 & Deteksi \texttt{AGC=128 (ML=1)} sumbu X & \statusverifikasi \\ \hline
+  \textbf{8} & 8 -- 10 Des 2026 & LUT Flash 256-bin, PLL 20~Hz, RTT Ch~1 500~Hz, Twin 3D, \kode{xz\_firmware} & 218.007 sampel 0 \textit{drop}, Z INL \texttt{18,9$\times$}, 6/6 uji & \statusverifikasi \\ \hline
+  \textbf{9} & 11 -- 16 Des 2026 & \textit{Hardening} MVS SDK, \kode{SKR\_Enclosure}, redesain CAD XZ v2 (\kode{build123d}) & 36 komponen, 0,000~mm$^3$ benturan, BOM 6 tahap & \statusverifikasi \\ \hline
+  \textbf{10} & 17 -- 22 Des 2026 & \kode{X\_\allowbreak Carriage\_\allowbreak Optimal} (\texttt{36T:36T}), I/O \texttt{J64}/\texttt{PG11}, FEA 36 \textit{run}, Buku TA & 0~mm$^3$ COTS, Top \texttt{$\sim$17$\times$}, 62 sitasi teraudit & \statusproses \\ \hline
+\end{xltabular}}
+
+\begin{ringkasanhasil}[Catatan Kejujuran Ruang Lingkup \& Status Kualifikasi Akhir]
+\begin{itemize}
+  \item \textbf{Terverifikasi pada Subsistem:} Protokol UART 18-byte CRC16, \textit{driver} AS5600/TMC2240, kalibrasi LUT Flash Sektor~3, diagnostik RTT 500~Hz rangka terpasang (218.007 sampel, 0 \textit{drop}), pengujian unit \kode{xz\_firmware} (6/6 lulus), serta audit geometri dan 36 simulasi FEA CalculiX C3D10.
+  \item \textbf{Masih Memerlukan Verifikasi Fisik (\texttt{[TBD]}):} Uji kontak klem/beban pada \kode{Z-StepperMount} (\texttt{74,09~MPa}) dan \kode{X-StepperMount} (\texttt{53,79~MPa}), verifikasi ruang kepala baut \textit{encoder} Z dan celah aksial \textit{encoder} X, pengaktifan penuh vakum/PLC (\texttt{dry\_run=false}, \texttt{bounds\_confirmed=true}), serta uji sortasi \textit{end-to-end} terintegrasi.
+  \item \textbf{Sumber Bukti Teknis:} Seluruh angka pengujian, skematik KiCad, grafik FFT/PSD MATLAB, tangkapan diagnostik SEGGER RTT, render CAD, dan kontur FEA berasal langsung dari dokumentasi dan rekaman pengujian proyek Tugas Akhir.
+\end{itemize}
+\end{ringkasanhasil}
+
+% --- 4. Isi Logbook Minggu 1 s.d. Minggu 10 ---
+\input{weeks/minggu_01}
+\input{weeks/minggu_02}
+\input{weeks/minggu_03}
+\input{weeks/minggu_04}
+\input{weeks/minggu_05}
+\input{weeks/minggu_06}
+\input{weeks/minggu_07}
+\input{weeks/minggu_08}
+\input{weeks/minggu_09}
+\input{weeks/minggu_10}
+
+\end{document}

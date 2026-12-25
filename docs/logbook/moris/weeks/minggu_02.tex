@@ -1,0 +1,114 @@
+% =============================================================================
+% Minggu 2 — 27 s.d. 28 September 2026
+% =============================================================================
+
+\logbookweekheader
+  {2}%
+  {27 -- 28 September 2026}%
+  {Setup Subsistem \kode{MotionFirmware} (STM32F446RE), Integrasi SEGGER RTT, dan Sentralisasi Dokumentasi}%
+  {\textit{Firmware} STM32 \& Dokumentasi}%
+  {Menyiapkan lingkungan \textit{build/flash/debug} STM32F446RE berbasis CMake/J-Link dengan SEGGER RTT, mengintegrasikan hasil kerja tim, serta menyentralisasi basis pengetahuan teknis di \kode{docs/}.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {27 Sep 2026}
+    {Membangun subsistem \kode{MotorControls/\allowbreak MotionFirmware/} untuk papan awal \texttt{NUCLEO-STM32F446RE} lengkap dengan integrasi telemetri \textbf{SEGGER RTT}, memindahkan skrip J-Link (\textit{flash, erase, reset, rtt, gdb}) ke dalam folder \textit{firmware}, serta menyesuaikan konfigurasi editor Zed dan \textit{clangd}.}
+    {\kode{MotorControls/\allowbreak MotionFirmware/}, skrip J-Link\par
+     \reffig{fig:w02-arsitektur}}
+    {\statusselesai}
+
+  \kegiatan
+    {27 Sep 2026}
+    {Menyempurnakan aturan kebersihan folder proyek (membuang \textit{file} cadangan sementara CX-Programmer \kode{.bak}/\kode{.opt} dan menyaring hasil uji besar) serta mendokumentasikan daftar \textit{toolchain} mikrokontroler yang digunakan tim.}
+    {\kode{AGENTS.md}, konfigurasi proyek\par
+     \reffig{fig:w02-arsitektur}}
+    {\statusselesai}
+
+  \kegiatan
+    {28 Sep 2026}
+    {Mengintegrasikan rencana pengujian skenario nyata (\textit{real-case testing plan}) serta pembaruan deteksi YOLO dari anggota tim ke dalam struktur proyek utama.}
+    {\kode{docs/\allowbreak testing/}, \kode{VisionSystem/}\par
+     \reffig{fig:w02-vmodel-cad}}
+    {\statusselesai}
+
+  \kegiatan
+    {28 Sep 2026}
+    {Merestrukturisasi seluruh dokumentasi proyek ke direktori terpusat \kode{docs/} (arsitektur sistem, protokol UART biner, spesifikasi \textit{wiring} utama, BOM mekanik, dan metodologi pengujian), memperbarui \kode{README.md} utama beserta panduan tiap subsistem, dan menghapus salinan \kode{wiring.md} ganda.}
+    {\kode{docs/\allowbreak architecture/}, \kode{docs/\allowbreak hardware/}, \kode{docs/\allowbreak testing/}\par
+     \reffig{fig:w02-docs}}
+    {\statusselesai}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Lingkungan \textit{Firmware} Siap Pakai:} Proyek \kode{MotionFirmware} (STM32F446RE) telah terhubung dengan alur kerja kompilasi, \textit{flashing}, dan telemetri RTT berbasis CMake, Ninja, dan J-Link.
+  \item \textbf{Basis Pengetahuan Terpusat:} Seluruh spesifikasi teknis kini berada di satu lokasi (\kode{docs/}) tanpa duplikasi dokumen \textit{wiring}, memudahkan koordinasi antara tim \textit{vision}, PLC, dan \textit{motion}.
+  \item \textbf{Integrasi Perencanaan Pengujian:} Rencana uji kasus nyata dan model awal YOLO dari rekan tim telah selaras dengan kerangka verifikasi V-Model.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Direktori hasil uji \kode{VisionSystem/\allowbreak 05\_\allowbreak Hasil\_\allowbreak Pengujian} dan \textit{file} cadangan CX-Programmer (\kode{.bak}, \kode{.opt}) sempat tercampur dengan dokumen sumber.}
+    {Pola penyaringan folder diperbaiki dan \textit{file} sementara dibersihkan sehingga ruang kerja kembali rapi.}
+  \itemkendala
+    {Dokumentasi spesifikasi \textit{wiring} dan panduan \textit{firmware} tersebar di beberapa folder subsistem sehingga rentan tidak sinkron.}
+    {Seluruh dokumentasi disentralisasi ke \kode{docs/} dan setiap README subsistem diarahkan ke satu referensi tunggal.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Mengimplementasikan \textit{parser} protokol UART biner 18-byte (\texttt{0xAA 0x55} + \texttt{CRC16-CCITT}) pada sisi STM32.
+  \item Membangun \textit{harness} emulasi \textit{hardware-in-the-loop} (HIL) berbasis Renode untuk menguji protokol UART secara otomatis sebelum \textit{bring-up} penuh.
+  \item Memigrasikan proyek skematik/PCB KiCad \kode{XZ-Controller} ke dalam struktur dokumentasi perangkat keras.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbooktikzfig{
+  \begin{tikzpicture}[
+    node distance=6mm and 7mm,
+    blk/.style={draw=PolibatamNavy, fill=SoftBg, rounded corners=2pt, thick, align=center, font=\scriptsize\sffamily, minimum height=10mm, minimum width=25mm},
+    plc/.style={draw=PolibatamMaroon, fill=RoseBg, rounded corners=2pt, thick, align=center, font=\scriptsize\sffamily, minimum height=10mm, minimum width=25mm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=PolibatamNavy},
+    darr/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick, color=PolibatamMaroon}
+  ]
+    \node[blk] (cam) {\textbf{Kamera Overhead}\\Citra Konveyor};
+    \node[blk, right=of cam] (vis) {\textbf{PC Host}\\YOLO + Sudut PCA};
+    \node[blk, right=of vis] (mcu) {\textbf{STM32 MCU}\\MotionFirmware};
+    \node[blk, right=of mcu] (drv) {\textbf{TMC2240 \& AS5600}\\Motor X, Z, $\theta$};
+    \node[plc, below=7mm of mcu] (plc) {\textbf{PLC OMRON}\\Konveyor \& Sensor};
+    \node[plc, right=of plc] (dbg) {\textbf{SEGGER J-Link}\\RTT \& Debug SWD};
+
+    \draw[arr] (cam) -- (vis);
+    \draw[arr] (vis) -- node[above, font=\tiny\sffamily]{UART 18B} node[below, font=\tiny\sffamily]{CRC16} (mcu);
+    \draw[arr] (mcu) -- node[above, font=\tiny\sffamily]{SPI / I$^2$C} (drv);
+    \draw[darr] (mcu) -- node[left, font=\tiny\sffamily]{\textit{Interlock}} (plc);
+    \draw[darr, dashed, color=SubtleGray] (mcu) -- (dbg);
+  \end{tikzpicture}
+}{Diagram blok arsitektur integrasi subsistem yang disusun dan disentralisasi pada dokumentasi \kode{docs/architecture/}.}{fig:w02-arsitektur}
+
+\logbookfigpair[4.6cm]
+  {figures/w02_vmodel.png}{Hierarki verifikasi pengujian V-Model (Level 1--4)}
+  {figures/w02_baseline_cad_iso.png}{Model CAD isometrik manipulator XZ generasi awal}
+  {Acuan metodologi pengujian terstruktur dan geometri mekanik awal (\textit{baseline}) sebagai landasan perancangan perangkat keras dan \textit{firmware}.}
+  {fig:w02-vmodel-cad}
+
+\logbooktikzfig{
+  \begin{tikzpicture}[
+    node distance=4.5mm and 5.5mm,
+    root/.style={draw=PolibatamMaroon, fill=PolibatamMaroon, text=white, rounded corners=2pt, font=\scriptsize\sffamily\bfseries, minimum height=7.5mm, minimum width=36mm, align=center},
+    dir/.style={draw=PolibatamNavy, fill=SoftBg, rounded corners=2pt, thick, font=\scriptsize\sffamily, align=center, minimum height=15mm, minimum width=46mm, inner sep=3pt},
+    sub/.style={draw=TableBorder, fill=NeutralBg, rounded corners=1.5pt, font=\fontsize{6.2}{7.8}\selectfont\sffamily, align=left, minimum height=11mm, inner sep=3pt}
+  ]
+    \node[root] (r) {docs/ (Basis Pengetahuan Tunggal)};
+    \node[dir, below=5.5mm of r, xshift=-52mm] (a) {\textbf{\color{PolibatamNavy}architecture/}\\system\_overview.md\\communication\_protocol.md\\motion\_diagnostics\_design.md};
+    \node[dir, below=5.5mm of r] (h) {\textbf{\color{PolibatamNavy}hardware/}\\wiring.md (tunggal)\\bom\_and\_mechanics.md\\Datasheets/};
+    \node[dir, below=5.5mm of r, xshift=52mm] (t) {\textbf{\color{PolibatamNavy}testing/}\\test\_methodology.md\\Perencanaan\_Test\_Realcase\\records/ (data empiris)};
+
+    \draw[thick, color=TableBorder] (r.south) -- ++(0,-2.6mm) -| (a.north);
+    \draw[thick, color=TableBorder] (r.south) -- (h.north);
+    \draw[thick, color=TableBorder] (r.south) -- ++(0,-2.6mm) -| (t.north);
+  \end{tikzpicture}
+}{Peta sentralisasi dokumentasi proyek di \kode{docs/} yang menggantikan salinan \kode{wiring.md} ganda dan menyatukan acuan antar subsistem.}{fig:w02-docs}

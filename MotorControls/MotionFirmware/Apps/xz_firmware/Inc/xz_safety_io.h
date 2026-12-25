@@ -28,6 +28,7 @@ typedef struct {
     uint32_t stuck_high_ms;
     uint32_t raw_change_ms;   /**< Time of the last raw level change. */
     uint32_t active_since_ms; /**< Time the stable level became active. */
+    uint32_t edge_time_ms;    /**< Time the currently latched rising edge qualified. */
     uint32_t glitch_count;    /**< Raw pulses shorter than debounce_ms. */
     uint32_t edge_count;      /**< Accepted rising stable edges. */
     bool raw;                 /**< Last raw sample. */
@@ -48,6 +49,12 @@ void xz_plc_in_sample(xz_plc_in_t *plc, bool raw_active, uint32_t now_ms);
 bool xz_plc_in_level(const xz_plc_in_t *plc);
 /** Return and clear the latched rising edge. */
 XZ_NODISCARD bool xz_plc_in_consume_edge(xz_plc_in_t *plc);
+/**
+ * Return and clear the latched rising edge only if it is not stuck-high and
+ * arrived within max_age_ms of now_ms (stale or stuck-high edges are discarded).
+ */
+XZ_NODISCARD bool xz_plc_in_consume_fresh_edge(xz_plc_in_t *plc, uint32_t now_ms,
+                                               uint32_t max_age_ms);
 /** True while the input has been stable-active for >= stuck_high_ms. */
 bool xz_plc_in_stuck_high(const xz_plc_in_t *plc);
 

@@ -8,7 +8,8 @@
  * The TMC2240 is configured with CHOPCONF.dedge = 1, so every STEP *edge* is a
  * step: the ISR toggles the pin once and no pulse-width timing is required.
  *
- * All functions except stepgen_irq_handler() are for thread (main loop) use.
+ * All functions except stepgen_irq_handler() and stepgen_set_inhibit() are for
+ * thread (main loop) use.
  */
 #ifndef STEPGEN_H
 #define STEPGEN_H
@@ -47,6 +48,10 @@ bool     stepgen_at_cruise(uint8_t ax);
 void     stepgen_set_limits(uint8_t ax, int32_t lo, int32_t hi);
 bool     stepgen_take_limit_hit(uint8_t ax);
 uint32_t stepgen_timer_hz(uint8_t ax);
+
+/** Atomically inhibit/permit physical STEP pin toggling inside stepgen_irq_handler().
+ *  ISR-safe (called from priority-0 E-Stop EXTI to prevent any post-E-Stop STEP edge). */
+void     stepgen_set_inhibit(bool inhibit);
 
 /** Call from TIMx_IRQHandler (update interrupt). */
 void     stepgen_irq_handler(uint8_t ax);

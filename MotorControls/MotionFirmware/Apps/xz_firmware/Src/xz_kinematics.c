@@ -70,7 +70,10 @@ xz_err_t xz_kin_select_bin(uint8_t class_id, const xz_config_t *cfg,
     if ((cfg == NULL) || (out_x_01mm == NULL) || (out_needs_rotate == NULL)) {
         return XZ_ERR_NULL;
     }
-    switch (class_id) {
+    if ((class_id & 0xC0U) != 0U) {
+        return XZ_ERR_RANGE;
+    }
+    switch (class_id & 0x0FU) {
     case XZ_CLASS_GOOD:
         *out_x_01mm = cfg->place_pass_x_01mm;
         *out_needs_rotate = false;
@@ -86,4 +89,19 @@ xz_err_t xz_kin_select_bin(uint8_t class_id, const xz_config_t *cfg,
     default:
         return XZ_ERR_RANGE;
     }
+}
+
+xz_err_t xz_kin_select_pick_depth(uint8_t class_id, const xz_config_t *cfg,
+                                  int32_t *out_z_01mm)
+{
+    if ((cfg == NULL) || (out_z_01mm == NULL)) {
+        return XZ_ERR_NULL;
+    }
+    if (((class_id & 0xC0U) != 0U) || ((class_id & 0x0FU) > XZ_CLASS_MAX)) {
+        return XZ_ERR_RANGE;
+    }
+    const uint8_t bucket = (uint8_t)((class_id >> 4U) & 0x03U);
+    const int32_t depth = (bucket == XZ_SIZE_DEFAULT) ? 0 : cfg->pick_depth_by_size_01mm[bucket];
+    *out_z_01mm = (depth != 0) ? depth : cfg->pick_depth_01mm;
+    return XZ_OK;
 }

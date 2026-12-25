@@ -1,0 +1,14 @@
+% =============================================================================
+% standalone_week.tex — Wrapper untuk mengompilasi 1 minggu menjadi PDF mandiri
+% Salin ke <nama>/standalone_week.tex
+% Contoh CLI via skrip bantu:
+%   powershell -ExecutionPolicy Bypass -File docs\logbook\build.ps1 -Member <nama> -Week 1
+% =============================================================================
+\documentclass[standalone]{polibatam-logbook}
+\input{metadata}
+
+\providecommand{\WeekFile}{weeks/minggu_01.tex}
+
+\begin{document}
+\input{\WeekFile}
+\end{document}

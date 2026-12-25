@@ -1,0 +1,26 @@
+% =============================================================================
+% main.tex — Dokumen Kompilasi Gabungan Logbook Tugas Akhir
+% Salin ke <nama>/main.tex lalu sesuaikan daftar \input{weeks/...}
+% =============================================================================
+\documentclass{polibatam-logbook}
+\input{metadata}
+
+\begin{document}
+
+% --- 1. Halaman Sampul ---
+\makelogbookcover
+
+% --- 2. Daftar Isi ---
+\tableofcontents
+
+% --- 3. Ringkasan Eksekutif (opsional, sesuaikan periode & isi) ---
+\logbooksectiontitle{Ringkasan Eksekutif Minggu 1 -- 10}{Bulan -- Bulan 2026}
+
+Tuliskan ringkasan singkat kontribusi teknis individu selama periode logbook beserta bukti visual utama.
+
+% --- 4. Isi Logbook Mingguan ---
+\input{weeks/minggu_01}
+% \input{weeks/minggu_02}
+% \input{weeks/minggu_03}
+
+\end{document}

@@ -1,0 +1,84 @@
+% =============================================================================
+% Minggu 7 — 1 s.d. 7 Desember 2026
+% =============================================================================
+
+\logbookweekheader
+  {7}%
+  {1 -- 7 Desember 2026}%
+  {Standardisasi Kualitas Kode, Audit \textit{Datasheet}, dan Studi Baseline \textit{Air Gap} AS5600}%
+  {Protokol, Standar QA \& Diagnostik AS5600}%
+  {Menyelaraskan protokol UART 18-byte dan dokumentasi terhadap \textit{datasheet} resmi, menstandarkan pemeriksaan kualitas kode, serta merekam baseline \textit{air gap} AS5600.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {1 Des 2026}
+    {Menyelaraskan skrip uji \kode{VisionSystem} (\kode{5\_\allowbreak test\_\allowbreak single\_\allowbreak image.py}, \kode{6\_\allowbreak test\_\allowbreak video.py}, \kode{test\_\allowbreak uart\_\allowbreak esp32.py}) agar seluruhnya mengirim \textit{frame} biner 18-byte via \kode{KoneksiUART.\allowbreak kirim\_\allowbreak deteksi()}, memperbaiki perhitungan \textit{centroid}, serta memperbaiki \kode{processBinaryPacket()} pada \kode{firmware\_\allowbreak esp32.ino} agar memakai \kode{fabsf(koreksi)} untuk sudut negatif.}
+    {\kode{VisionSystem/\allowbreak 04\_\allowbreak Source\_\allowbreak Code/}\par
+     \reffig{fig:w07-qa}}
+    {\statusselesai}
+
+  \kegiatan
+    {1 Des 2026}
+    {Melakukan audit menyeluruh dokumentasi terhadap \textit{datasheet}/manual resmi (\texttt{TMC2240}, \texttt{AS5600}, \texttt{BTT Octopus Pro V1.1}, \texttt{STM32H723}, dan PLC \texttt{OMRON}) serta memperluas panduan \textit{Quick Start} pada \kode{README.md}.}
+    {\kode{README.md}, \kode{docs/}\par
+     \reffig{fig:w07-qa}}
+    {\statusselesai}
+
+  \kegiatan
+    {2 Des 2026}
+    {Menyusun standar pemeriksaan otomatis kualitas kode lintas bahasa: resep tugas \kode{justfile}, linter/formatter Python (\kode{ruff.toml}, \kode{ty.toml}), pemformat C/C++ 4-spasi (\kode{.clang-format}), konsistensi akhir baris (\kode{.editorconfig}), serta integrasi uji unit host ke editor Zed.}
+    {\kode{justfile}, \kode{ruff.toml}, \kode{ty.toml}, \kode{.clang-format}\par
+     \reffig{fig:w07-qa}}
+    {\statusselesai}
+
+  \kegiatan
+    {6 -- 7 Des 2026}
+    {Memetakan pinout \textit{header} fisik AS5600 (\texttt{J73} dan \texttt{J43+J35 3,3~V} dengan pin 4 5~V dibiarkan kosong), menyelaraskan penugasan bus I$^2$C lintas profil \textit{firmware}, serta membangun alat \kode{as5600\_\allowbreak magnet\_\allowbreak study.py}.}
+    {\kode{wiring.md}, \kode{as5600\_\allowbreak magnet\_\allowbreak study.py}\par
+     \reffig{fig:w07-qa}}
+    {\statusselesai}
+
+  \kegiatan
+    {7 Des 2026}
+    {Merekam studi diagnostik baseline \textbf{AS5600 \textit{Weak-Magnet} (Tahap~1)} lintas 3 profil (\kode{stallguard\_\allowbreak cli}, \kode{as5600\_\allowbreak tuner}, dan \kode{motion\_\allowbreak characterization}) lengkap dengan \textit{cross-check} FFT \textbf{MATLAB R2025b} dan figur analisis.}
+    {\kode{docs/\allowbreak testing/\allowbreak records/\allowbreak as5600\_\allowbreak weak\_\allowbreak magnet\_\allowbreak baseline\_\allowbreak 20261206/}\par
+     \reffig{fig:w07-base}}
+    {\statusverifikasi}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Temuan Kritis \textit{Air Gap} Sumbu X (\texttt{I2C1/J73}):} Nilai \texttt{STATUS = 0x33} (\texttt{ML=1} pada 100\% putaran), \textbf{\texttt{AGC = 128} (jenuh 100\% FS, margin 0)}, dan \texttt{MAG = 1667,5} ($-21,5\%$ lebih lemah dibanding sumbu Z nominal \texttt{STATUS = 0x27}, \texttt{AGC = 71}, \texttt{MAG = 2124,5}).
+  \item \textbf{Dampak \textit{Noise} \& Gerbang Kualifikasi:} Pada \texttt{SF=2$\times$} 500~Hz, \textit{noise} RMS sumbu X \textbf{+36,3\% lebih tinggi} (\texttt{0,0797} vs. \texttt{0,0585 cnt}) dengan \textbf{1,86$\times$ lebih banyak lonjakan $\pm 1$~\textit{count}}; profil \kode{motion\_characterization} \textbf{menolak} sumbu X (\texttt{bad\_magnet\_status}).
+  \item \textbf{Wawasan Mekanis:} INL 360\textdegree{} sumbu X tetap rendah (\texttt{0,58\textdegree} P2P) sehingga masalah murni pada jarak aksial magnet, bukan eksentrisitas radial. Bus I$^2$C 400~kHz terkonfirmasi sehat (\texttt{496--506~\textmu s}, 0 \textit{error}).
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Pada pengujian awal, label sumbu X dan Z di \textit{firmware} sempat tertukar akibat colokan motor terbalik di papan Octopus Pro saat motor belum terpasang di rangka.}
+    {Seluruh dataset terstruktur, figur Python, dan keluaran MATLAB dinormalisasi ke pemetaan kanonis \kode{wiring.md} (\texttt{X = MOTOR0 + I2C1 J73}, \texttt{Z = MOTOR1 + I2C4 J43+J35}), sementara log serial mentah tetap dipertahankan utuh demi ketertelusuran.}
+  \itemkendala
+    {Pada \kode{firmware\_esp32.ino}, sudut koreksi bernilai negatif keliru diklasifikasikan sebagai \texttt{PASS} bukan \texttt{REORI}.}
+    {Perbandingan diganti menggunakan nilai mutlak \kode{fabsf(koreksi)}.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Memperbaiki jarak aksial magnet sumbu X melalui iterasi penyesuaian manual dan cetak ulang \textit{enclosure} 3D AS5600 baru.
+  \item Mengimplementasikan kalibrasi linierisasi \textbf{256-bin LUT} dengan penyimpanan permanen di STM32H7 Flash Sector 3 serta \textit{observer} kecepatan PLL orde-2 (20~Hz).
+  \item Meningkatkan jalur akuisisi data ke \textbf{SEGGER RTT Channel 1} biner 500~Hz \textit{zero-drop} dan merilis profil produksi Stage~4 \kode{xz\_firmware}.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfig[6.1cm]{figures/w07_qa_pipeline_and_pinout.png}
+  {Alur pemeriksaan kualitas kode otomatis (\kode{just verify}) dan peta pinout kanonis \textit{header} fisik \textit{encoder} AS5600 pada papan \texttt{SKR Octopus Pro V1.1}.}
+  {fig:w07-qa}
+
+\logbookfigpair[5.1cm]
+  {figures/w07_as5600_baseline_360.png}{Profil sudut 360\textdegree{} baseline (\texttt{AGC=128, ML=1} vs. \texttt{AGC=71})}
+  {figures/w07_as5600_filter_emi.png}{Efek \textit{slow filter}, histeresis \& EMI PWM 24~V}
+  {Hasil studi diagnostik baseline \textit{weak-magnet} AS5600 Tahap~1 yang mengonfirmasi saturasi \textit{air gap} aksial pada sumbu X.}
+  {fig:w07-base}

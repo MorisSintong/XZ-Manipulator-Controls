@@ -6,10 +6,12 @@ from .uart_protocol import encode_detection_packet
 
 
 def encode_runtime_detection_packet(
-    obj_id, class_id, x_mm, y_mm, angle_deg, servo_correction_deg
+    obj_id, class_id, x_mm, y_mm, angle_deg, servo_correction_deg, size_bucket=0
 ):
     if class_id not in (0, 1, 2):
         raise ValueError(f"unsupported vision class ID {class_id}")
+    if size_bucket not in (0, 1, 2, 3):
+        raise ValueError(f"unsupported size bucket {size_bucket}")
     if not all(math.isfinite(v) for v in (x_mm, y_mm, angle_deg, servo_correction_deg)):
         raise ValueError("non-finite vision coordinates/orientation/correction")
     angle_units = round(angle_deg * 10) % 3600
@@ -18,5 +20,11 @@ def encode_runtime_detection_packet(
     if correction_units > 1800:
         correction_units -= 3600
     return encode_detection_packet(
-        obj_id, class_id, x_mm, y_mm, angle_units / 10, correction_units / 10
+        obj_id,
+        class_id,
+        x_mm,
+        y_mm,
+        angle_units / 10,
+        correction_units / 10,
+        size_bucket=size_bucket,
     )

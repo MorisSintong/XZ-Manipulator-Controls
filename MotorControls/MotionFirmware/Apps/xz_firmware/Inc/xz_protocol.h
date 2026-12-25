@@ -8,7 +8,7 @@
  *   [0..1]  AA 55
  *   [2]     command_type 1=PICK 2=STATUS 3=ABORT 4=HOME
  *   [3..4]  obj_id        u16
- *   [5]     class_id      u8   0..2
+ *   [5]     class_id      u8   bits 0..3: class (0..2), bits 4..5: size bucket (0..3), bits 6..7: 0
  *   [6..7]  x_01mm        i16
  *   [8..9]  y_01mm        i16
  *   [10..11] angle_01deg  u16  0..3599
@@ -48,10 +48,30 @@ uint16_t xz_crc16_ccitt_update(uint16_t crc, uint8_t byte);
 #define XZ_CMD_ABORT         3U
 #define XZ_CMD_HOME          4U
 
-#define XZ_FRAME_CLASS_MAX   2U
-#define XZ_FRAME_ANGLE_LIMIT 3600U  /* exclusive */
-#define XZ_FRAME_CORR_MIN    (-1800)
-#define XZ_FRAME_CORR_MAX    1800
+#define XZ_FRAME_CLASS_MAX      2U
+#define XZ_FRAME_CLASS_MASK     0x0FU
+#define XZ_FRAME_SIZE_SHIFT     4U
+#define XZ_FRAME_SIZE_MASK      0x03U
+#define XZ_FRAME_CLASS_RESERVED 0xC0U
+#define XZ_FRAME_ANGLE_LIMIT    3600U  /* exclusive */
+#define XZ_FRAME_CORR_MIN       (-1800)
+#define XZ_FRAME_CORR_MAX       1800
+
+static inline uint8_t xz_proto_class_base(uint8_t wire_class)
+{
+    return (uint8_t)(wire_class & XZ_FRAME_CLASS_MASK);
+}
+
+static inline uint8_t xz_proto_size_bucket(uint8_t wire_class)
+{
+    return (uint8_t)((wire_class >> XZ_FRAME_SIZE_SHIFT) & XZ_FRAME_SIZE_MASK);
+}
+
+static inline uint8_t xz_proto_pack_class(uint8_t base_class, uint8_t size_bucket)
+{
+    return (uint8_t)((base_class & XZ_FRAME_CLASS_MASK)
+                     | ((size_bucket & XZ_FRAME_SIZE_MASK) << XZ_FRAME_SIZE_SHIFT));
+}
 
 /** Decoded, fully validated host command. */
 typedef struct {
@@ -176,6 +196,12 @@ _Static_assert(XZ_REPLY_STATUS_LEN == 116U, "STATUS must be 116 bytes");
 #define XZ_DIAG_LIMIT_FAULT         (UINT32_C(1) << 15U)
 #define XZ_DIAG_CONFIG_INVALID      (UINT32_C(1) << 16U)
 #define XZ_DIAG_POSITION_UNCERTAIN  (UINT32_C(1) << 17U)
+/** Open-loop R nozzle was interrupted mid-motion; operator must manually return
+ *  the nozzle to neutral and acknowledge via HOME with (x_01mm, y_01mm) set to
+ *  (XZ_HOME_ACK_R_NEUTRAL_X, XZ_HOME_ACK_R_NEUTRAL_Y). obj_id stays correlation-only. */
+#define XZ_DIAG_R_NEUTRAL_REQUIRED  (UINT32_C(1) << 18U)
+#define XZ_HOME_ACK_R_NEUTRAL_X     ((int16_t)0x524E) /* 'RN' */
+#define XZ_HOME_ACK_R_NEUTRAL_Y     ((int16_t)0x4F4B) /* 'OK' */
 
 /* Per-phase axis_flags: identical values to motion_diagnostics PH_*. */
 #define XZ_PH_BEGUN        (1U << 0U)

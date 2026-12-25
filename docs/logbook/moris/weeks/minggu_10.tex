@@ -1,0 +1,90 @@
+% =============================================================================
+% Minggu 10 — 17 s.d. 22 Desember 2026
+% =============================================================================
+
+\logbookweekheader
+  {10}%
+  {17 -- 22 Desember 2026}%
+  {Optimasi Head \kode{X\_Carriage\_Optimal} (\texttt{36T:36T}), Migrasi I/O Relai/PLC, Studi FEA Prior vs. After, dan Finalisasi Buku TA}%
+  {CAD/FEA, \textit{Wiring}/\textit{Firmware} \& Buku TA}%
+  {Menyelesaikan optimasi mekanik kepala \texttt{1:1}, memigrasikan I/O relai/PLC ke \texttt{J64}/\texttt{PG11} beserta visualisasi 3D/2D, mengevaluasi FEA 36 simulasi, serta memfinalisasi draf dan sitasi Buku TA.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {17 -- 19 Des 2026}
+    {Memilih kembali desain \kode{SKR\_\allowbreak Enclosure} profil rendah terbaik; merancang \kode{Z-Limit v2} \textit{open-truss} untuk \texttt{LJ12A3} (\texttt{26,11~g} PLA+, pangkas massa 47,4\%, rentang Z $-62..+119$~mm); mengembangkan \kode{X\_\allowbreak Carriage\_\allowbreak Optimal} \textit{inline} (klem GT2 simetris 4-baut, varian \texttt{36T:36T} dan \texttt{32T:40T}); menaikkan \kode{Yoke} $+1,65$~mm (\textit{clearance} \texttt{2,04~mm} ke \textit{boom} 2020); menyesuaikan lubang \textit{heat-set insert} $\varnothing$3,80~mm; dan menaikkan klem \kode{Pinion} ke M3$\times$12 SHCS + mur hex M3.}
+    {\kode{Hardware/\allowbreak CAD/\allowbreak Production/}\par
+     \reffig{fig:w10-head} \reffig{fig:w10-zlimit-fea}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {20 Des 2026}
+    {Menghapus \textit{key} V-slot di jalur sabuk dan melebarkan mulut sabuk \kode{X-Idler-Housing}; memperbaiki \textit{pre-position} sumbu X sebelum \texttt{WAIT\_PLC} dan \textit{hold} \texttt{PA8}; memperkokoh \textit{fallback} OpenCV/CUDA Graph di \kode{VisionSystem}; memigrasikan output relai ke konektor \texttt{J64 (HE0--HE3)} dan menyelaraskan \texttt{XZ\_PLC\_IN} ke \texttt{PG11} \textit{active-LOW}; serta membangun visualisasi \textit{wiring} 3D/2D interaktif termasuk lengkungan selang PU pneumatik.}
+    {\kode{Apps/\allowbreak xz\_\allowbreak firmware/}, \kode{docs/\allowbreak wiring-visualization/}\par
+     \reffig{fig:w10-elec}}
+    {\statusselesai}
+
+  \kegiatan
+    {21 Des 2026}
+    {Mengorganisasikan pustaka CAD menjadi \kode{Production/} (16 bagian cetak), \kode{COTS/}, dan \kode{Archive/}; beralih ke head \texttt{1:1} (\texttt{36T:36T}) pada visualisasi 3D; serta menyelesaikan \textbf{studi komparasi FEA Prior vs. After} (36 simulasi \textbf{CalculiX C3D10} PLA+, 2-level \textit{mesh refinement}) lengkap dengan 10 render 3D, kontur tegangan/defleksi, dan tabel CSV.}
+    {\kode{docs/\allowbreak testing/\allowbreak records/\allowbreak cad\_\allowbreak redesign\_\allowbreak comparison\_\allowbreak 20261221/}\par
+     \reffig{fig:w10-zlimit-fea} \reffig{fig:w10-fea}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {21 -- 22 Des 2026}
+    {Menyusun draf revisi Buku Tugas Akhir Bab~I--V (\kode{TA-2026}) beserta skrip pembangun DOCX/LaTeX (\kode{build\_\allowbreak ta\_\allowbreak v2.py}, \kode{build\_\allowbreak latex.py}), merumuskan \kode{STYLE\_\allowbreak GUIDE.md} terukur dari dokumen awal, serta melakukan audit dan penyelarasan \textbf{62 sitasi referensi} Bab~I--V.}
+    {\kode{docs/\allowbreak Buku-Tugas-Akhir/}\par
+     \reffig{fig:w10-elec}}
+    {\statusproses}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Audit B-Rep \& DFM (16 Bagian Produksi, 286,63~g PLA+ ekuivalen \textit{solid}):} Seluruh \textbf{16/16} \textit{solid} dan \textit{mesh} valid/\textit{watertight}/\textit{manifold}; interferensi cetak-ke-cetak \textbf{0/120 (0~mm$^3$)}; interferensi cetak-ke-COTS turun dari \textbf{3 benturan (83,218~mm$^3$) $\rightarrow$ 0~mm$^3$}.
+  \item \textbf{Perbandingan FEA CalculiX C3D10 (Prior $\rightarrow$ After):} \kode{ZaxisTopMount} \textbf{$\sim$17$\times$ lebih kaku} (\texttt{2.695} $\rightarrow$ \texttt{156~\textmu m}); \textit{saddle} \kode{X-Carriage} (\kode{Bridge+Yoke}) \textbf{5,15$\times$ lebih kaku} dan \textbf{26\% lebih ringan} (\texttt{49,79} $\rightarrow$ \texttt{36,77~g}, \texttt{93,75} $\rightarrow$ \texttt{18,19~\textmu m}); \kode{ZGantry} \textbf{17,8\% lebih ringan} dengan defleksi turun \textbf{40\%} (\texttt{376} $\rightarrow$ \texttt{226~\textmu m}); \kode{Rack} puncak tegangan turun \textbf{40\%} (\texttt{7,97} $\rightarrow$ \texttt{4,80~MPa}).
+  \item \textbf{Catatan Kritis Struktural (Bukan \textit{Sign-Off} Akhir):} Dua dudukan motor melampaui batas saring 50~MPa pada kondisi beban \textit{fixture} 3$\times$ akselerasi: \kode{Z-StepperMount} (\texttt{74,09~MPa}, SF XY \texttt{0,67}) dan \kode{X-StepperMount} (\texttt{53,79~MPa}, SF XY \texttt{0,93}), serta puncak lokal \kode{ZGantry} \texttt{27,85~MPa}. Diperlukan verifikasi kontak klem, \textit{preload}, dan celah aksial \textit{encoder} X sebelum operasi penuh.
+  \item \textbf{Dokumentasi \& Buku TA:} Visualisasi \textit{wiring} 3D/2D interaktif selesai, draf Bab~I--V tersinkronisasi dengan fakta teknis terbaru, dan 62 referensi sitasi telah diverifikasi.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Pada iterasi awal \kode{X\_Carriage\_Optimal}, sisi bawah \kode{Rack} hanya berjarak \texttt{0,39~mm} dari profil aluminium 2020 sehingga berpotensi menggesek saat bergerak.}
+    {Dudukan klem sabuk pada \kode{Yoke} dinaikkan $+1,65$~mm (memberi celah nominal \texttt{2,04~mm}) tanpa mengubah \kode{Bridge}, \kode{Wheel}, atau \kode{Pinion}, sehingga cukup mencetak ulang \kode{Yoke.stl} (\reffig{fig:w10-head}b).}
+  \itemkendala
+    {Tegangan puncak \textit{fixture} pada \kode{Z-StepperMount} dan \kode{X-StepperMount} masih melampaui ambang 50~MPa serta terdapat selisih ruang kepala baut \textit{encoder} Z (\texttt{0,8~mm} dalam ruang \texttt{0,6~mm}).}
+    {Temuan dicatat transparan pada laporan \kode{cad\_redesign\_comparison\_20261221} (tidak diklaim sebagai \textit{structural sign-off}) untuk ditindaklanjuti pada verifikasi fisik/penguatan geometri selanjutnya.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Memverifikasi jalur beban klem \kode{Z-StepperMount}/\kode{X-StepperMount}, jalur sabuk di bawah tegangan, dan celah aksial \textit{encoder} X/Z pada perakitan fisik.
+  \item Menyelesaikan uji integrasi penuh \textit{end-to-end} (\textit{VisionSystem} + \texttt{OMRON CP2E} + \kode{xz\_firmware} + vakum pneumatik) dan mengisi angka \texttt{[TBD]} pada Bab~IV.
+  \item Memfinalisasi tata letak akhir Buku Tugas Akhir (\kode{TA-2026}) untuk persiapan sidang akhir.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfigpair[3.8cm]
+  {figures/w10_head_1to1_iso.png}{Rakitan isometrik head \kode{X\_Carriage\_Optimal} \texttt{36T:36T}}
+  {figures/w10_boom_clearance.png}{Verifikasi celah \texttt{Rack} ke \textit{boom} 2020 (\texttt{2,04~mm})}
+  {Optimasi kepala putar-vakum \textit{inline} rasio 1:1 dan bukti ruang bebas \texttt{2,04~mm} setelah elevasi \kode{Yoke} $+1,65$~mm.}
+  {fig:w10-head}
+
+\logbookfigpair[3.8cm]
+  {figures/w10_zlimit_v2.png}{\kode{Z-Limit v2} \textit{open-truss} (\texttt{26,11~g}, $-47,4\%$ massa)}
+  {figures/w10_fea_saddle_plate.png}{Kontur FEA 3D \textit{saddle} \kode{X-Carriage} (Prior vs. After)}
+  {Desain ringan dudukan sensor \texttt{LJ12A3} serta bukti peningkatan kekakuan 5,15$\times$ dan penurunan massa 26\% pada \textit{saddle} \kode{X-Carriage}.}
+  {fig:w10-zlimit-fea}
+
+\logbookfigpair[3.8cm]
+  {figures/w10_cad_prior_after.png}{Perbandingan rakitan penuh Prior vs. After (16 bagian cetak)}
+  {figures/w10_fea_stress_sf.png}{Grafik tegangan von Mises dan faktor keamanan FEA}
+  {Hasil studi komparasi B-rep dan 36 simulasi FEA CalculiX C3D10 (PLA+) antara desain awal dan desain produksi terbaru.}
+  {fig:w10-fea}
+
+\logbookfig[4.1cm]{figures/w10_electrical_arch.png}
+  {Diagram arsitektur elektrikal terkini (suplai 24~V, \texttt{SKR Octopus Pro V1.1}, relai \texttt{J64 HE0--HE3}, input PLC \texttt{PG11}, dan isolasi \textit{optocoupler}) untuk dokumentasi \textit{wiring} dan Buku TA.}
+  {fig:w10-elec}

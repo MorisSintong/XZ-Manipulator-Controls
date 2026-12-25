@@ -1,0 +1,91 @@
+% =============================================================================
+% Minggu 4 — 11 s.d. 14 November 2026
+% =============================================================================
+
+\logbookweekheader
+  {4}%
+  {11 -- 14 November 2026}%
+  {Migrasi ke STM32H723ZET6 (\texttt{SKR Octopus Pro V1.1}), Arsitektur \kode{Apps/}, TinyUSB CDC, dan \textit{Bring-Up} Stage~1 StallGuard4}%
+  {\textit{Hardware}, \textit{Firmware} H723 \& Pengujian}%
+  {Menyatukan profil \textit{firmware} dalam \kode{Apps/}, memigrasikan sistem kendali gerak ke \texttt{STM32H723ZET6} (\texttt{SKR Octopus Pro V1.1}), serta menyelesaikan \textit{bring-up} Stage~1 StallGuard4 pada suplai 24~V.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {11 Nov 2026}
+    {Menambahkan lembar skematik \textit{optocoupler} I/O pada KiCad untuk isolasi sinyal 24~V; menyatukan \textit{firmware} ke 3 profil di bawah \kode{Apps/} (\kode{motion\_\allowbreak diagnostics}, \kode{stallguard\_\allowbreak cli}, \kode{z\_\allowbreak bounce\_\allowbreak emulation}) dengan lapisan inti bersama; membuat pustaka diagnostik Python dan CLI \kode{motion-diag}; serta memperketat batas \textit{pick} dan keamanan \textit{fault}.}
+    {\kode{Optocoupler-io.kicad\_\allowbreak sch}, \kode{Apps/}, CLI \kode{motion-diag}\par
+     \reffig{fig:w04-hw}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {12 Nov 2026}
+    {Memperbarui dokumen desain \textit{motion diagnostics} dan gambaran sistem; menambahkan referensi resmi papan \textbf{BIGTREETECH SKR Octopus Pro V1.1}; memigrasikan spesifikasi \textit{wiring} ke papan baru; serta merapikan penamaan sumbu motor.}
+    {\kode{BIGTREETECH-OCTOPUS-Pro/}, \kode{wiring.md}\par
+     \reffig{fig:w04-hw}}
+    {\statusselesai}
+
+  \kegiatan
+    {13 Nov 2026}
+    {Memigrasikan penuh \kode{MotionFirmware} dari \texttt{NUCLEO-F446RE} ke \texttt{STM32H723ZET6} (400~MHz) pada \texttt{SKR Octopus Pro V1.1}: konfigurasi \texttt{SPI1}, bus ganda \texttt{I2C1}/\texttt{I2C4}, \textit{timer stepgen} \texttt{TIM2}/\texttt{TIM5}, skrip \textit{flash} J-Link/DFU, serta audit menyeluruh dokumentasi dan uji emulasi.}
+    {\kode{MotorControls/\allowbreak MotionFirmware/}, \kode{docs/}\par
+     \reffig{fig:w04-mig}}
+    {\statusselesai}
+
+  \kegiatan
+    {14 Nov 2026}
+    {Menambahkan panduan \textit{debugging} SWD (koneksi dan sumber daya aman 24~V), mengintegrasikan modul \textbf{TinyUSB \texttt{USB\_\allowbreak OTG\_\allowbreak HS} CDC} portabel, serta menyusun peta jalan diagnostik AS5600 dan visualisasi data.}
+    {\kode{Drivers/}, \kode{docs/\allowbreak architecture/}\par
+     \reffig{fig:w04-mig}}
+    {\statusselesai}
+
+  \kegiatan
+    {14 Nov 2026}
+    {Menyelesaikan pengujian \textit{bring-up} \textbf{Stage~1 StallGuard4} pada suplai 24~V (sumbu Z \texttt{MOTOR1}, sumbu X \texttt{MOTOR0}, \textit{open-loop}), menyetel filter adaptif EMA Z (\texttt{ema\_shift=7}), membangun alat otomasi uji dan ekspor \textbf{Rerun 0.39.0} (\kode{.rrd}), serta mengarsipkan log dan grafik perbandingan.}
+    {\kode{docs/\allowbreak testing/\allowbreak records/\allowbreak stage1\_\allowbreak stallguard\_\allowbreak bringup\_\allowbreak 20261114/}\par
+     \reffig{fig:w04-stage1}}
+    {\statusverifikasi}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Migrasi Platform Berhasil:} Seluruh profil \textit{firmware} berjalan di \texttt{STM32H723ZET6} (\texttt{SKR Octopus Pro V1.1}) dengan dukungan USB-C CDC TinyUSB, J-Link SWD, dan pemulihan DFU; \textbf{21 uji unit} \kode{motion\_diagnostics} dan \textbf{3/3 uji unit} \kode{stallguard\_cli} lulus.
+  \item \textbf{\textit{Bring-Up} Stage~1 (\texttt{rerun\_ema7}):} \textbf{0 \textit{fault}} dan \textbf{0 \textit{dropped bytes}} pada konsol.
+  \item \textbf{Repeatabilitas \textit{Sensorless Homing} 2-Ujung:} Sumbu Z: \texttt{115,51 mm} / \texttt{115,78 mm} (\texttt{SG4} drop MAX \texttt{222--228/311--318}, MIN \texttt{243--247/344--347}); Sumbu X: \texttt{223,89 mm} / \texttt{224,12 mm}.
+  \item \textbf{Akurasi Gerak \textit{Soft-Limit}:} \textbf{6/6 target lulus} dengan \textit{commanded tracking error} \texttt{0,00 mm} (\texttt{Z}: 5,00 / 110,78 / 57,89~mm; \texttt{X}: 10,00 / 214,12 / 112,06~mm) serta uji siklus simultan \kode{mode soft} 12~s (1 siklus Z + 4 siklus X).
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Pada konfigurasi awal \texttt{ema\_shift=5} sumbu Z, pembacaan StallGuard4 terlalu sensitif terhadap riak beban vertikal saat mendekati batas atas.}
+    {Parameter ditingkatkan menjadi \texttt{ema\_shift=7} (\textit{run} \texttt{rerun\_ema7}), menghasilkan deteksi \textit{stall} kedua ujung yang konsisten tanpa pemicuan palsu (\reffig{fig:w04-stage1}b).}
+  \itemkendala
+    {Terdapat risiko keamanan daya saat menghubungkan \textit{probe} SWD bersamaan dengan suplai utama 24~V papan Octopus Pro.}
+    {Jumper \texttt{J68} dilepas dan prosedur koneksi daya/SWD didokumentasikan secara eksplisit.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Mengarsipkan artefak lama \texttt{NUCLEO-F446RE} ke direktori \kode{legacy/} dan menghapus \textit{driver} \texttt{TMC2209} yang tidak terpakai.
+  \item Mengaktifkan motor ketiga untuk sumbu rotasi $\theta$ (\texttt{MOTOR2\_1}, \texttt{TMC2240 \#2}) dan melakukan \textit{bring-up} Stage~2 pada suplai 24~V.
+  \item Memverifikasi presisi sudut mikrostep menggunakan pembacaan register fase listrik internal \texttt{MSCNT} 10-bit pada TMC2240.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfigpair[4.6cm]
+  {figures/w04_skr_octopus_pro.jpg}{Papan \texttt{BTT SKR Octopus Pro V1.1} (\texttt{STM32H723ZET6})}
+  {figures/w04_kicad_optocoupler.png}{Skematik KiCad isolasi \textit{optocoupler} I/O 24~V}
+  {Perangkat keras utama hasil migrasi ke arsitektur \texttt{STM32H723ZET6} beserta rangkaian isolasi sinyal I/O industri.}
+  {fig:w04-hw}
+
+\logbookfig[5.8cm]{figures/w04_migration_apps_arch.png}
+  {Perbandingan migrasi platform (\texttt{NUCLEO-F446RE} $\rightarrow$ \texttt{SKR Octopus Pro V1.1}) dan arsitektur multi-profil \kode{Apps/} dengan lapisan \kode{Core/} bersama.}
+  {fig:w04-mig}
+
+\logbookfigpair[4.6cm]
+  {figures/w04_stage1_overview.png}{Ringkasan gerak X/Z dan deteksi StallGuard4 (Stage~1)}
+  {figures/w04_stage1_z_ema.png}{Perbandingan filter Z: \texttt{ema\_shift=5} vs. \texttt{ema\_shift=7}}
+  {Bukti pengujian empiris \textit{bring-up} Stage~1 StallGuard4 pada suplai 24~V (0 \textit{fault}, 6/6 target \textit{soft-limit} tepat).}
+  {fig:w04-stage1}

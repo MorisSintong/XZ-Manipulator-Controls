@@ -50,6 +50,7 @@ void xz_plc_in_sample(xz_plc_in_t *plc, bool raw_active, uint32_t now_ms)
             plc->active_since_ms = now_ms;
             if (plc->armed) {
                 plc->edge_latched = true;
+                plc->edge_time_ms = now_ms;
                 ++plc->edge_count;
             }
         } else {
@@ -60,6 +61,7 @@ void xz_plc_in_sample(xz_plc_in_t *plc, bool raw_active, uint32_t now_ms)
     if (plc->stable_known && plc->stable
         && ((uint32_t)(now_ms - plc->active_since_ms) >= plc->stuck_high_ms)) {
         plc->stuck_high = true;
+        plc->edge_latched = false; /* invalidate edge; require fresh rising edge after release */
     }
 }
 
@@ -76,6 +78,18 @@ bool xz_plc_in_consume_edge(xz_plc_in_t *plc)
     const bool edge = plc->edge_latched;
     plc->edge_latched = false;
     return edge;
+}
+
+bool xz_plc_in_consume_fresh_edge(xz_plc_in_t *plc, uint32_t now_ms, uint32_t max_age_ms)
+{
+    if ((plc == NULL) || !plc->edge_latched) {
+        return false;
+    }
+    plc->edge_latched = false;
+    if (plc->stuck_high) {
+        return false;
+    }
+    return (uint32_t)(now_ms - plc->edge_time_ms) <= max_age_ms;
 }
 
 bool xz_plc_in_stuck_high(const xz_plc_in_t *plc)

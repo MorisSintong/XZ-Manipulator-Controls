@@ -1,0 +1,112 @@
+% =============================================================================
+% Minggu 3 — 7 s.d. 18 Oktober 2026
+% =============================================================================
+
+\logbookweekheader
+  {3}%
+  {7 -- 18 Oktober 2026}%
+  {Protokol UART Biner 18-Byte, Emulasi HIL Renode, dan Proyek KiCad \kode{XZ-Controller}}%
+  {\textit{Firmware} Protokol, Emulasi \& \textit{Hardware} KiCad}%
+  {Mengimplementasikan serta memverifikasi protokol komunikasi biner 18-byte pada STM32 melalui emulasi HIL Renode dan memigrasikan proyek skematik/PCB KiCad \kode{XZ-Controller}.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {7 Okt 2026}
+    {Mengimplementasikan modul \kode{vision\_\allowbreak uart\_\allowbreak protocol.c/.h} pada STM32F446RE untuk paket biner 18-byte (header \texttt{0xAA 0x55}, \textit{checksum} \texttt{CRC16-CCITT} polinomial \texttt{0x1021}, nilai awal \texttt{0xFFFF}), lengkap dengan \textit{circular ring buffer} berbasis interupsi \texttt{USART2}, pemulihan kondisi \textit{overrun}, dukungan \textit{heartbeat}, dan perintah ASCII lama.}
+    {\kode{MotorControls/\allowbreak MotionFirmware/}\par
+     \reffig{fig:w03-uart}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {7 Okt 2026}
+    {Membangun \textit{harness} emulasi \textit{headless} \textbf{Renode HIL} yang menjembatani \kode{sysbus.usart2} ke soket TCP \texttt{127.0.0.1:12345}, serta menyusun 11 kasus uji QA otomatis mencakup kondisi normal, \textit{fault injection}, \textit{burst stress}, dan simetri protokol.}
+    {\kode{MotorControls/\allowbreak Emulation/}, \kode{tests/\allowbreak emulation/}\par
+     \reffig{fig:w03-qa}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {18 Okt 2026}
+    {Memigrasikan proyek skematik/PCB \textbf{KiCad 10 \kode{XZ-Controller}} ke \kode{Hardware/\allowbreak XZ-Controller/} lengkap dengan tabel pustaka simbol lokal portabel; menambahkan sensor \textit{proximity} induktif 5~V 3-kabel pada pin \texttt{PC8} (\texttt{CN10} pin 2); serta merekonsiliasi \kode{wiring.md} terhadap manual resmi \texttt{UM1724}, \textit{silkscreen} modul TMC2240 v1.0, dan jumper R1 3,3~V AS5600.}
+    {\kode{Hardware/\allowbreak XZ-Controller/}, \kode{wiring.md}\par
+     \reffig{fig:w03-kicad}}
+    {\statusselesai}
+
+  \kegiatan
+    {18 Okt 2026}
+    {Mengkonsolidasikan direktori emulasi dan pengujian ke dalam \kode{MotorControls/}, menggabungkan \kode{Dokumentasi\_\allowbreak Testing/} ke \kode{docs/\allowbreak testing/}, menghapus \textit{file} ganda, serta memperbarui jalur dokumen usang, penugasan bus I$^2$C, dan \textit{pinout} pada dokumentasi.}
+    {\kode{MotorControls/}, \kode{docs/\allowbreak testing/}\par
+     \reffig{fig:w03-kicad}}
+    {\statusselesai}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Verifikasi Protokol UART (Renode HIL):} \textbf{11/11 pengujian otomatis lulus (100\%)} terhadap emulasi perangkat keras Renode secara langsung pada paket biner 18-byte, pemulihan paket korup, dan uji beban \textit{burst}.
+  \item \textbf{Integritas Desain Elektrik:} Proyek KiCad 10 \kode{XZ-Controller} telah terintegrasi portabel dan seluruh \textit{pinout} diselaraskan dengan manual resmi \texttt{UM1724} (perbaikan \texttt{PC2}, \texttt{PA13/PA14}, \texttt{PB3 SWO}, dan \textit{solder bridge}).
+  \item \textbf{Konsolidasi Struktur Proyek:} Seluruh kode embedded, \textit{driver}, emulasi, dan pengujian berada di bawah \kode{MotorControls/} dengan kelulusan 11/11 uji emulasi tetap terjaga.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Ketidaksesuaian beberapa pemetaan pin pada dokumentasi \textit{wiring} lama terhadap manual resmi \texttt{NUCLEO-F446RE} (\texttt{UM1724}) dan ketidakportabelan pustaka simbol KiCad antar komputer.}
+    {Seluruh pin diverifikasi ulang terhadap \texttt{UM1724} dan \textit{silkscreen} modul TMC2240 v1.0, serta proyek KiCad dilengkapi pustaka simbol relatif lokal.}
+  \itemkendala
+    {Potensi \textit{overrun} UART ketika host mengirim paket koordinat secara \textit{burst}.}
+    {Diterapkan \textit{circular ring buffer} berbasis interupsi dengan mekanisme pemulihan \textit{overrun} dan divalidasi lewat uji \textit{burst stress} di Renode.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Menambahkan lembar skematik \textit{optocoupler} I/O pada KiCad untuk isolasi sinyal 24~V dari PLC.
+  \item Memigrasikan arsitektur \textit{hardware} dan \textit{firmware} ke papan \texttt{BIGTREETECH SKR Octopus Pro V1.1} (\texttt{STM32H723ZET6}).
+  \item Menyatukan profil-profil \textit{firmware} ke dalam struktur modular \kode{Apps/} dan memulai \textit{bring-up} \textit{sensorless homing} StallGuard4.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbooktikzfig{
+  \begin{tikzpicture}[
+    byte/.style={draw=PolibatamNavy, fill=SoftBg, minimum height=9.5mm, font=\fontsize{6.2}{7.5}\selectfont\sffamily, align=center, inner sep=1.5pt},
+    hdr/.style={byte, fill=PolibatamMaroon!14, draw=PolibatamMaroon},
+    crc/.style={byte, fill=StatusDoneBg, draw=StatusDone},
+    dlm/.style={byte, fill=NeutralBg, draw=SubtleGray}
+  ]
+    \node[hdr, minimum width=1.45cm] (h) {\textbf{PRE}\\2B (\texttt{AA 55})};
+    \node[byte, right=0pt of h, minimum width=1.0cm] (cmd) {\textbf{TYPE}\\1B (\texttt{u8})};
+    \node[byte, right=0pt of cmd, minimum width=1.25cm] (id) {\textbf{OBJ\_ID}\\2B (\texttt{u16})};
+    \node[byte, right=0pt of id, minimum width=1.05cm] (cls) {\textbf{CLASS}\\1B (\texttt{u8})};
+    \node[byte, right=0pt of cls, minimum width=1.42cm] (x) {\textbf{POS\_X}\\2B (\texttt{i16})};
+    \node[byte, right=0pt of x, minimum width=1.42cm] (y) {\textbf{POS\_Y}\\2B (\texttt{i16})};
+    \node[byte, right=0pt of y, minimum width=1.42cm] (a) {\textbf{ANGLE}\\2B (\texttt{i16})};
+    \node[byte, right=0pt of a, minimum width=1.42cm] (cr) {\textbf{CORR}\\2B (\texttt{i16})};
+    \node[crc, right=0pt of cr, minimum width=1.65cm] (c) {\textbf{CRC16}\\2B (\texttt{0x1021})};
+    \node[dlm, right=0pt of c, minimum width=1.45cm] (d) {\textbf{DELIM}\\2B (\texttt{0D 0A})};
+
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of h] {B 0--1};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of cmd] {B 2};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of id] {B 3--4};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of cls] {B 5};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of x] {B 6--7};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of y] {B 8--9};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of a] {B 10--11};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of cr] {B 12--13};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of c] {B 14--15};
+    \node[font=\tiny\sffamily\color{SubtleGray}, below=1.2mm of d] {B 16--17};
+
+    \draw[{Bar[width=2.5mm]Stealth[length=1.8mm]}-{Stealth[length=1.8mm]Bar[width=2.5mm]}, color=StatusDone, thick] ([yshift=2mm]h.north west) -- ([yshift=2mm]cr.north east)
+      node[midway, above=0.6mm, font=\tiny\sffamily\bfseries\color{StatusDone}]{Cakupan CRC16-CCITT (Byte 0--13, init \texttt{0xFFFF}, \textit{little-endian})};
+
+    \node[draw=TableBorder, fill=NeutralBg, rounded corners=2pt, font=\scriptsize\sffamily, align=center, minimum width=13.5cm, below=6mm of x, xshift=1.5cm, inner sep=4pt]
+      {\textbf{Uji Emulasi Renode HIL (11/11 Lulus -- 100\%):} \texttt{Python Test Runner} $\leftrightarrow$ TCP \texttt{127.0.0.1:12345} $\leftrightarrow$ \texttt{sysbus.usart2} (\textit{ring buffer} + pemulihan \textit{overrun})};
+  \end{tikzpicture}
+}{Struktur tepat protokol UART biner 18-byte ber-\textit{checksum} \texttt{CRC16-CCITT} (\textit{little-endian}, 0,1~mm / 0,1\textdegree) beserta jalur uji emulasi Renode HIL (11/11 lulus).}{fig:w03-uart}
+
+\logbookfig[6.0cm]{figures/w03_emulation_qa_matrix.png}
+  {Matriks hasil pengujian otomatis emulasi HIL Renode terhadap 11 kasus uji protokol UART STM32 (bersumber dari \kode{test\_stm32\_uart\_emulation.py}).}
+  {fig:w03-qa}
+
+\logbookfig[6.6cm]{figures/w03_kicad_xz_controller.png}
+  {Ekspor skematik KiCad 10 proyek awal \kode{XZ-Controller} (STM32F446RE, \textit{driver} motor, sensor \textit{proximity} \texttt{PC8}, dan antarmuka \textit{encoder} AS5600).}
+  {fig:w03-kicad}

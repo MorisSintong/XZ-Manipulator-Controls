@@ -69,6 +69,24 @@ def parse_point_list(raw: str, label: str) -> list[Point]:
     return pts
 
 
+def _open_fitted_window(frame_w: int, frame_h: int) -> None:
+    """Buat jendela yang dapat diubah ukurannya dan muat di layar (hindari terpotong oleh skala DPI Windows)."""
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    screen_w, screen_h = 1280, 720
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            screen_w = int(user32.GetSystemMetrics(0))
+            screen_h = int(user32.GetSystemMetrics(1))
+        except Exception:
+            pass
+    # Sisakan ruang untuk title bar dan taskbar.
+    scale = min(0.95 * screen_w / frame_w, 0.82 * screen_h / frame_h, 1.0)
+    cv2.resizeWindow(WINDOW_NAME, max(320, int(frame_w * scale)), max(240, int(frame_h * scale)))
+
+
 def _safe_int_point(pt: np.ndarray) -> tuple[int, int] | None:
     if not np.all(np.isfinite(pt)) or np.any(np.abs(pt) > 1e6):
         return None
@@ -252,6 +270,7 @@ def _live_freeze(args: argparse.Namespace) -> np.ndarray | None:
     is_live = is_live_camera_source(cap)
     timeouts = 0
     print(f"[INFO] Kamera aktif: {cap.device_label}")
+    window_ready = False
     try:
         while True:
             ok, frame = cap.read()
@@ -267,6 +286,9 @@ def _live_freeze(args: argparse.Namespace) -> np.ndarray | None:
                     continue
                 raise RuntimeError("Gagal membaca frame dari sumber video/kamera.")
             timeouts = 0
+            if not window_ready:
+                _open_fitted_window(frame.shape[1], frame.shape[0])
+                window_ready = True
             view = frame.copy()
             cv2.rectangle(view, (0, 0), (view.shape[1], 30), COLOR_BANNER, -1)
             banner = f"PRATINJAU LIVE ({cap.backend_name.upper()}) | SPASI = bekukan frame | Q/ESC = keluar"
@@ -312,7 +334,7 @@ def _run_gui(args: argparse.Namespace, output: Path, overlay_out: Path) -> int:
     status = help_text
     view = _draw_clicking(frame, session, status)
     mapper: PixelToConveyorMapper | None = None
-    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    _open_fitted_window(frame.shape[1], frame.shape[0])
     cv2.setMouseCallback(WINDOW_NAME, session.on_mouse)
     print(f"[INFO] {help_text}")
 

@@ -18,6 +18,7 @@ import argparse
 import csv
 import io
 import json
+import math
 import sys
 import threading
 import time
@@ -35,8 +36,10 @@ from ultralytics import YOLO
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 
 from utils.angle_calculator import (
+    analisis_sudut_kontur,
+    estimate_body_diameter_mm,
     evaluasi_qc_dan_servo,
-    extract_padded_roi,
+    extract_padded_roi_with_origin,
     gambar_anotasi,
 )
 from utils.camera_source import (
@@ -46,7 +49,12 @@ from utils.camera_source import (
 from utils.conveyor_tracker import VALID_FLOW_DIRS, ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import (
+    DEFAULT_SIZE_MEDIUM_MAX_MM,
+    DEFAULT_SIZE_SMALL_MAX_MM,
+    SIZE_BUCKET_DEFAULT,
+    SIZE_BUCKET_NAMES,
     PixelToConveyorMapper,
+    classify_diameter_bucket,
     format_ascii_debug,
 )
 
@@ -80,6 +88,8 @@ VISION_EVENT_COLUMNS = [
     "px_y",
     "x_mm",
     "y_mm",
+    "diameter_mm",
+    "size_bucket",
     "angle_raw_deg",
     "angle_smoothed_deg",
     "angle_samples",
@@ -428,6 +438,19 @@ def detect_realtime(args):
         print_available_cameras(sdk_path=args.sdk_path)
         return
 
+    if not (
+        math.isfinite(args.size_small_max_mm)
+        and math.isfinite(args.size_medium_max_mm)
+        and 0.0 < args.size_small_max_mm < args.size_medium_max_mm
+    ):
+        print(
+            "[ERROR] Ambang bucket ukuran tidak valid: "
+            f"--size-small-max-mm={args.size_small_max_mm}, "
+            f"--size-medium-max-mm={args.size_medium_max_mm} "
+            "(harus finite dengan 0 < small < medium)"
+        )
+        sys.exit(2)
+
     model_path = Path(args.weights)
     if not model_path.exists():
         print(f"[ERROR] Bobot model tidak ditemukan: {model_path}")
@@ -673,7 +696,14 @@ def detect_realtime(args):
                 frame_detections = []
                 for (x1, y1, x2, y2), cls_id, conf_val in raw_boxes:
                     cls_name = class_names.get(cls_id, str(cls_id))
-                    roi = extract_padded_roi(frame, (x1, y1, x2, y2))
+                    roi, roi_origin = extract_padded_roi_with_origin(frame, (x1, y1, x2, y2))
+                    nama_lower = cls_name.lower()
+                    is_elco = ("benar" in nama_lower) or ("salah" in nama_lower)
+                    diag = (
+                        analisis_sudut_kontur(roi)
+                        if is_elco and roi.size > 0 and roi.shape[0] >= 5 and roi.shape[1] >= 5
+                        else None
+                    )
                     (
                         sudut_act,
                         s_ref,
@@ -683,7 +713,12 @@ def detect_realtime(args):
                         st_qc,
                         aksi,
                         _uart_msg_legacy,
-                    ) = evaluasi_qc_dan_servo(cls_id, cls_name, roi)
+                    ) = evaluasi_qc_dan_servo(cls_id, cls_name, roi, analysis=diag)
+                    diameter_mm = (
+                        estimate_body_diameter_mm(diag, roi_origin, coord_mapper)
+                        if is_elco and coord_mapper.homography is not None
+                        else None
+                    )
 
                     frame_detections.append(
                         {
@@ -698,6 +733,7 @@ def detect_realtime(args):
                             "arah": arah,
                             "status_qc": st_qc,
                             "aksi": aksi,
+                            "diameter_mm": diameter_mm,
                         }
                     )
 
@@ -741,6 +777,19 @@ def detect_realtime(args):
                     angle_deg = float(obj["angle"]) if obj["angle"] is not None else 0.0
                     corr_cw_deg = float(obj.get("correction", 0.0))
                     wire_corr_deg = _normalize_wire_corr_deg(corr_cw_deg)
+                    diam_mm = obj.get("diameter_mm")
+                    if (
+                        not args.enable_size_buckets
+                        or coord_mapper.homography is None
+                        or final_cls == 0
+                    ):
+                        size_bucket = SIZE_BUCKET_DEFAULT
+                    else:
+                        size_bucket = classify_diameter_bucket(
+                            diam_mm,
+                            small_max_mm=args.size_small_max_mm,
+                            medium_max_mm=args.size_medium_max_mm,
+                        )
                     event_base = {
                         "frame_idx": frame_idx,
                         "track_id": obj["track_id"],
@@ -753,6 +802,10 @@ def detect_realtime(args):
                         "px_y": round(float(cy), 2),
                         "x_mm": round(float(x_mm), 3),
                         "y_mm": round(float(y_mm), 3),
+                        "diameter_mm": (
+                            round(float(diam_mm), 2) if diam_mm is not None else ""
+                        ),
+                        "size_bucket": SIZE_BUCKET_NAMES.get(size_bucket, str(size_bucket)),
                         "angle_raw_deg": (
                             round(float(obj["angle_raw"]), 2)
                             if obj.get("angle_raw") is not None
@@ -839,6 +892,7 @@ def detect_realtime(args):
                             "track_id": obj["track_id"],
                             "wire_id": wire_id,
                             "class_id": final_cls,
+                            "size_bucket": size_bucket,
                             "x_mm": x_mm,
                             "y_mm": y_mm,
                             "angle_deg": angle_deg,
@@ -865,6 +919,7 @@ def detect_realtime(args):
                         y_mm=item["y_mm"],
                         angle_deg=item["angle_deg"],
                         servo_correction_deg=item["corr_cw_deg"],
+                        size_bucket=item["size_bucket"],
                         force=True,
                     )
                     if berhasil:
@@ -1198,6 +1253,23 @@ if __name__ == "__main__":
         "--list-cameras",
         action="store_true",
         help="Tampilkan daftar kamera Hikrobot MVS yang terdeteksi lalu keluar",
+    )
+    parser.add_argument(
+        "--size-small-max-mm",
+        type=float,
+        default=DEFAULT_SIZE_SMALL_MAX_MM,
+        help=f"Batas atas diameter bucket SMALL dalam mm (default: {DEFAULT_SIZE_SMALL_MAX_MM})",
+    )
+    parser.add_argument(
+        "--size-medium-max-mm",
+        type=float,
+        default=DEFAULT_SIZE_MEDIUM_MAX_MM,
+        help=f"Batas atas diameter bucket MEDIUM dalam mm (default: {DEFAULT_SIZE_MEDIUM_MAX_MM})",
+    )
+    parser.add_argument(
+        "--enable-size-buckets",
+        action="store_true",
+        help="Aktifkan pengiriman bucket ukuran (bits 4..5 class_id) ke xz_firmware (memerlukan firmware terbaru & pick_depth_by_size terkalibrasi)",
     )
     parser.add_argument(
         "--weights", type=str, default=str(DEFAULT_MODEL), help="Path model .pt"

@@ -95,12 +95,26 @@ class KoneksiUART:
         return False
 
     def kirim_deteksi(
-        self, obj_id, class_id, x_mm, y_mm, angle_deg, servo_correction_deg, force=False
+        self,
+        obj_id,
+        class_id,
+        x_mm,
+        y_mm,
+        angle_deg,
+        servo_correction_deg,
+        force=False,
+        size_bucket=0,
     ):
         """Build the signed, normalized runtime command; reject bad model outputs."""
         try:
             packet = encode_runtime_detection_packet(
-                obj_id, class_id, x_mm, y_mm, angle_deg, servo_correction_deg
+                obj_id,
+                class_id,
+                x_mm,
+                y_mm,
+                angle_deg,
+                servo_correction_deg,
+                size_bucket=size_bucket,
             )
         except (ValueError, TypeError, OverflowError, struct.error) as exc:
             if self.receiver:

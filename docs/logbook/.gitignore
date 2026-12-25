@@ -1,0 +1,19 @@
+# Output kompilasi sementara LaTeX (semua folder anggota)
+build/
+**/build/
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.xdv
+*.nav
+*.snm
+*.vrb
+
+# Catatan: PDF hasil akhir di <anggota>/output/ dapat tetap di-ignore jika tidak ingin disimpan di Git.
+# **/output/

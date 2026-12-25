@@ -1,5 +1,6 @@
 import math
 from collections import deque
+from statistics import median
 from typing import Any
 
 from .angle_calculator import (
@@ -30,6 +31,10 @@ class TrackInfo:
         self.angle_history: deque[float] = deque(maxlen=angle_window)
         if "angle" in detection and detection["angle"] is not None:
             self.angle_history.append(float(detection["angle"]))
+        self.diameter_history: deque[float] = deque(maxlen=angle_window)
+        diam = detection.get("diameter_mm")
+        if diam is not None and math.isfinite(float(diam)) and float(diam) > 0.0:
+            self.diameter_history.append(float(diam))
 
 
 class ConveyorTracker:
@@ -155,6 +160,9 @@ class ConveyorTracker:
                     track.disappeared = 0
                     if "angle" in detections[j] and detections[j]["angle"] is not None:
                         track.angle_history.append(float(detections[j]["angle"]))
+                    diam_j = detections[j].get("diameter_mm")
+                    if diam_j is not None and math.isfinite(float(diam_j)) and float(diam_j) > 0.0:
+                        track.diameter_history.append(float(diam_j))
 
                     used_tracks.add(i)
                     used_detections.add(j)
@@ -240,6 +248,9 @@ class ConveyorTracker:
                                 result_dict['status_qc'] = "SALAH (PERLU REORIENTASI)"
                             if 'aksi' in result_dict:
                                 result_dict['aksi'] = f"PUTAR SERVO CW {kor:.1f}°"
+                    result_dict['diameter_samples'] = len(track.diameter_history)
+                    if len(track.diameter_history) > 0:
+                        result_dict['diameter_mm'] = float(median(track.diameter_history))
                     result_dict['track_id'] = t_id
                     result_dict['centroid'] = track.centroid
                     trigger_list.append(result_dict)

@@ -29,6 +29,7 @@ typedef struct {
 } stepgen_t;
 
 static stepgen_t g_sg[STEPGEN_MAX_AXES];
+static volatile bool g_stepgen_inhibited = false;
 
 #ifdef STEPGEN_CHARACTERIZATION
 static uint32_t (*g_char_now_us)(void);
@@ -73,11 +74,22 @@ static inline void dir_out(const stepgen_t *s, int8_t dir) {
       (dir > 0) ? (uint32_t)s->hw.dir_pin : ((uint32_t)s->hw.dir_pin << 16U);
 }
 
+void stepgen_set_inhibit(bool inhibit) {
+  g_stepgen_inhibited = inhibit;
+  __DSB();
+}
+
 static inline void step_toggle(stepgen_t *s) {
-  s->step_level ^= 1U;
-  s->hw.step_port->BSRR = (s->step_level != 0U)
-                              ? (uint32_t)s->hw.step_pin
-                              : ((uint32_t)s->hw.step_pin << 16U);
+  /* Atomic with respect to priority-0 E-Stop EXTI: spans only the inhibit check
+   * and single BSRR write, never motion-profile arithmetic. */
+  const uint32_t primask = lock_irq();
+  if (!g_stepgen_inhibited) {
+    s->step_level ^= 1U;
+    s->hw.step_port->BSRR = (s->step_level != 0U)
+                                ? (uint32_t)s->hw.step_pin
+                                : ((uint32_t)s->hw.step_pin << 16U);
+  }
+  unlock_irq(primask);
 }
 
 static inline uint32_t ticks_for(const stepgen_t *s, float v) {

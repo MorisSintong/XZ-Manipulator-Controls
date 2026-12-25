@@ -1,0 +1,77 @@
+% =============================================================================
+% Minggu 6 — 24 s.d. 29 November 2026
+% =============================================================================
+
+\logbookweekheader
+  {6}%
+  {24 -- 29 November 2026}%
+  {Profil \kode{motion\_characterization}, \textit{Tuner} AS5600 + Scrutiny RTT, dan Analisis \textit{Noise} MATLAB}%
+  {\textit{Firmware} Karakterisasi, RTT/Scrutiny \& MATLAB}%
+  {Membangun profil \textit{firmware} karakterisasi terisolasi, mengintegrasikan \textit{datalogger} Scrutiny 500~Hz melalui SEGGER RTT, serta menyiapkan analisis FFT/PSD \textit{noise} AS5600 di MATLAB.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {24 Nov 2026}
+    {Menambahkan profil \textit{firmware} terisolasi \kode{MotionFirmware\_\allowbreak Characterization} (\kode{mc\_\allowbreak core}/\kode{mc\_\allowbreak bench}, protokol NDJSON USB-CDC, \textit{interlock} \texttt{TIM2}, \textit{sweep} laju I$^2$C AS5600 dan SPI TMC2240, instrumentasi \kode{STEPGEN\_\allowbreak CHARACTERIZATION=1} tanpa mengubah profil \kode{stallguard\_\allowbreak cli}), serta suite pengujian unit dan CLI \kode{motion-characterize}.}
+    {\kode{Apps/\allowbreak motion\_\allowbreak characterization/}, CLI \kode{motion-characterize}\par
+     \reffig{fig:w06-arch}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {24 Nov 2026}
+    {Menghapus skrip emulasi Renode \texttt{STM32F446RE} lama dan menggantinya dengan \kode{MockFirmwareServer} mandiri berbasis Python TCP untuk verifikasi protokol UART \texttt{STM32H723} secara \textit{offline}.}
+    {\kode{MotorControls/\allowbreak Emulation/}, \kode{tests/\allowbreak emulation/}\par
+     \reffig{fig:w06-arch}}
+    {\statusselesai}
+
+  \kegiatan
+    {27 Nov 2026}
+    {Menambahkan akuisisi \kode{enc\_\allowbreak noise} kadensi seragam dan \textit{sweep} filter \texttt{SF=2/4/8/16}; membangun profil pasif \kode{MotionFirmware\_\allowbreak AS5600Tuner} dengan \textbf{scrutiny-embedded v0.7.2} melalui SEGGER RTT Ch~0 (\textit{datalogger} 500~Hz, proteksi MMIO, \textit{tuning} RPV \texttt{CONF}, generasi \kode{.sfd}); memperluas \kode{SEGGER\_\allowbreak RTT\_\allowbreak Read} dengan \textit{memory barrier} dan cek batas \textit{ring-offset}; serta membuat skrip analisis \textbf{MATLAB} \kode{analyze\_\allowbreak as5600\_\allowbreak noise.m}.}
+    {\kode{Apps/\allowbreak as5600\_\allowbreak tuner/}, \kode{MotorControls/\allowbreak matlab/}\par
+     \reffig{fig:w06-arch} \reffig{fig:w06-psd}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {29 Nov 2026}
+    {Memperjelas dokumentasi \textit{wiring} pin \texttt{DIR} pada AS5600 (tidak memiliki \textit{internal pull}, wajib diikat ke \texttt{GND} atau \texttt{3,3~V}) serta penanganan arah per sumbu di \textit{firmware} melalui \kode{enc\_\allowbreak sign} dan kalibrasi \kode{enc\_\allowbreak ratio}.}
+    {\kode{docs/\allowbreak hardware/\allowbreak wiring.md}\par
+     \reffig{fig:w06-psd}}
+    {\statusselesai}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Dua Profil Diagnostik Baru:} \kode{MotionFirmware\_Characterization} (karakterisasi pasif \& \textit{stress sweep}) dan \kode{MotionFirmware\_AS5600Tuner} (Scrutiny RTT 500~Hz) telah terpisah bersih dari profil gerak utama.
+  \item \textbf{Peningkatan Audit Keamanan \textit{Firmware}:} Diterapkan \textit{handshake} ACK+hasil pada \kode{enc-noise}, pemulihan otomatis \texttt{SF=2$\times$} saat \textit{abort}, penjaga \textit{clock} kernel I$^2$C 400~kHz, serta pencatatan \textit{truncation/drop} CDC.
+  \item \textbf{Analisis Spektral MATLAB:} Skrip \kode{analyze\_as5600\_noise.m} berhasil memvalidasi silang spektrum FFT/PSD terhadap hasil Python pada data 500~Hz seragam (\reffig{fig:w06-psd}b).
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Risiko konfigurasi \textit{slow filter} (\texttt{SF}) tertinggal di nilai lambat ketika perintah \kode{enc-noise} dibatalkan di tengah proses, serta potensi ketidakstabilan \textit{clock} I$^2$C.}
+    {Ditambahkan jalur \textit{abort} yang selalu mengembalikan \texttt{SF=2$\times$} serta verifikasi \textit{kernel clock} sebelum mengaktifkan mode 400~kHz.}
+  \itemkendala
+    {Skrip emulasi Renode lama masih mengacu pada perangkat keras \texttt{STM32F446RE} yang sudah dipensiunkan.}
+    {Diganti dengan \kode{MockFirmwareServer} mandiri yang ringan dan selaras dengan protokol \texttt{STM32H723}.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Menyelaraskan skrip bantu UART pada \kode{VisionSystem} dan memperbaiki penanganan sudut negatif pada \kode{firmware\_esp32.ino}.
+  \item Menstandarkan kualitas kode lintas subsistem menggunakan \kode{justfile}, \kode{ruff}, \kode{ty}, dan \kode{.clang-format}.
+  \item Memetakan pinout \textit{header} fisik AS5600 dan melaksanakan studi baseline \textit{weak-magnet} / \textit{air gap} AS5600.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfig[6.2cm]{figures/w06_characterization_scrutiny_arch.png}
+  {Arsitektur tiga jalur pengujian terisolasi Minggu~6: karakterisasi \kode{mc\_core}, \textit{tuning} AS5600 melalui Scrutiny RTT 500~Hz + MATLAB, serta \kode{MockFirmwareServer}.}
+  {fig:w06-arch}
+
+\logbookfigpair[5.1cm]
+  {figures/w06_as5600_noise_psd.png}{\textit{Noise} statis dan PSD AS5600 @ 500~Hz (Python)}
+  {figures/w06_matlab_fft.png}{Validasi silang FFT \textit{noise} AS5600 (MATLAB R2025b)}
+  {Hasil karakterisasi \textit{noise} statis dan spektrum frekuensi \textit{encoder} AS5600 pada laju akuisisi seragam 500~Hz.}
+  {fig:w06-psd}

@@ -9,7 +9,11 @@ import time
 from pathlib import Path
 
 try:
-    from motion_diagnostics.commands import control_packet, decode_command
+    from motion_diagnostics.commands import (
+        control_packet,
+        decode_command,
+        home_ack_r_neutral_packet,
+    )
     from motion_diagnostics.correlation import Correlator
     from motion_diagnostics.csv_io import CsvWriter, record_rows
     from motion_diagnostics.frames import HomeResult, Status, StreamDecoder
@@ -20,7 +24,11 @@ except ModuleNotFoundError:
     )
     if _pkg_src.is_dir() and str(_pkg_src) not in sys.path:
         sys.path.insert(0, str(_pkg_src))
-    from motion_diagnostics.commands import control_packet, decode_command
+    from motion_diagnostics.commands import (
+        control_packet,
+        decode_command,
+        home_ack_r_neutral_packet,
+    )
     from motion_diagnostics.correlation import Correlator
     from motion_diagnostics.csv_io import CsvWriter, record_rows
     from motion_diagnostics.frames import HomeResult, Status, StreamDecoder
@@ -87,8 +95,19 @@ class DiagnosticReceiver:
         return bool(self._send_heartbeat())
 
     def send_home(self) -> bool:
-        """Issue a RE-HOME / fault-recovery command (0x04) to STM32."""
+        """Issue an ordinary RE-HOME / fault-recovery command (0x04) to STM32."""
         ok = bool(self.submit(control_packet(4, self._next_control_id()), force_control=True))
+        if ok:
+            self._set_ready(False)
+        return ok
+
+    def send_home_ack_r_neutral(self) -> bool:
+        """Issue an explicit operator-acknowledged HOME (0x04) after manually returning R to neutral."""
+        ok = bool(
+            self.submit(
+                home_ack_r_neutral_packet(self._next_control_id()), force_control=True
+            )
+        )
         if ok:
             self._set_ready(False)
         return ok

@@ -43,6 +43,12 @@ xz_err_t xz_config_set_defaults(xz_config_t *cfg)
         .z_max_01mm = (int32_t)(XZ_DEFAULT_Z_MAX_01MM),
         .safe_z_01mm = (int32_t)(XZ_DEFAULT_SAFE_Z_01MM),
         .pick_depth_01mm = (int32_t)(XZ_DEFAULT_PICK_DEPTH_01MM),
+        .pick_depth_by_size_01mm = {
+            0,
+            (int32_t)(XZ_DEFAULT_PICK_DEPTH_SMALL_01MM),
+            (int32_t)(XZ_DEFAULT_PICK_DEPTH_MEDIUM_01MM),
+            (int32_t)(XZ_DEFAULT_PICK_DEPTH_LARGE_01MM),
+        },
         .place_z_01mm = (int32_t)(XZ_DEFAULT_PLACE_Z_01MM),
         .place_pass_x_01mm = (int32_t)(XZ_DEFAULT_PLACE_PASS_X_01MM),
         .place_reject_x_01mm = (int32_t)(XZ_DEFAULT_PLACE_REJECT_X_01MM),
@@ -86,6 +92,15 @@ xz_err_t xz_config_validate(const xz_config_t *cfg)
         && in_range_i32(cfg->standby_x_01mm, cfg->x_min_01mm, cfg->x_max_01mm);
     if (!poses_ok) {
         return XZ_ERR_CONFIG;
+    }
+    if (cfg->pick_depth_by_size_01mm[XZ_SIZE_DEFAULT] != 0) {
+        return XZ_ERR_CONFIG;
+    }
+    for (uint32_t i = 1U; i < XZ_SIZE_BUCKET_COUNT; ++i) {
+        const int32_t d = cfg->pick_depth_by_size_01mm[i];
+        if ((d != 0) && !in_range_i32(d, cfg->safe_z_01mm, cfg->z_max_01mm)) {
+            return XZ_ERR_CONFIG;
+        }
     }
     const bool timing_ok =
         in_range_u32(cfg->vacuum_max_on_ms, 1U, XZ_VACUUM_MAX_ON_MS)

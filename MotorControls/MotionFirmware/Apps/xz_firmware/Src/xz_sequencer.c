@@ -114,7 +114,8 @@ static void enter_state(xz_seq_t *s, xz_state_t next)
 static uint32_t base_status_bits(const xz_seq_t *s)
 {
     const bool homed = s->homed && (s->homed_mask == XZ_HOMED_ALL);
-    return s->faults | (homed ? 0U : XZ_DIAG_NOT_HOMED);
+    return s->faults | (homed ? 0U : XZ_DIAG_NOT_HOMED)
+           | (s->r_uncertain ? XZ_DIAG_R_NEUTRAL_REQUIRED : 0U);
 }
 
 static xz_reply_header_t make_header(const xz_seq_t *s, const xz_cmd_t *cmd,
@@ -189,8 +190,15 @@ static void emit_command_result(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t comma
                                 const uint16_t *flags)
 {
     xz_diag_phase_t ph[XZ_REPLY_PHASES] = {{0}};
+    int32_t requested_pick_z = s->cfg->pick_depth_01mm;
+    if (cmd != NULL) {
+        int32_t selected_z = 0;
+        if (xz_kin_select_pick_depth(cmd->class_id, s->cfg, &selected_z) == XZ_OK) {
+            requested_pick_z = selected_z;
+        }
+    }
     const int32_t requested[XZ_REPLY_PHASES] = {
-        (cmd != NULL) ? (int32_t)cmd->x_01mm : 0, s->cfg->pick_depth_01mm, s->cfg->safe_z_01mm
+        (cmd != NULL) ? (int32_t)cmd->x_01mm : 0, requested_pick_z, s->cfg->safe_z_01mm
     };
     uint8_t phase_count = 0U;
     for (uint8_t i = 0U; i < XZ_REPLY_PHASES; ++i) {
@@ -253,6 +261,11 @@ static void latch_fault(xz_seq_t *s, uint32_t cause_bits, xz_state_t target)
     xz_vacuum_force_off(&s->vacuum);
     s->ops->set_vacuum(s->ops->ctx, false);
     s->ops->set_plc_ready(s->ops->ctx, false);
+    if (((s->state == XZ_STATE_ROTATE_R) && (s->substep == 1U))
+        || ((s->state == XZ_STATE_RETURN_STANDBY) && (s->r_offset_steps != 0)
+            && (s->substep == 3U))) {
+        s->r_uncertain = true;
+    }
     s->faults |= cause_bits | XZ_DIAG_POSITION_UNCERTAIN;
     s->homed = false;
     s->homed_mask = 0U;
@@ -408,7 +421,8 @@ static void state_vacuum(xz_seq_t *s, bool energize, uint32_t dwell_ms, xz_state
 
 static void state_wait_plc(xz_seq_t *s)
 {
-    if ((s->plc != NULL) && xz_plc_in_consume_edge(s->plc)) {
+    if ((s->plc != NULL)
+        && xz_plc_in_consume_fresh_edge(s->plc, s->now_ms, s->cfg->plc_trigger_timeout_ms)) {
         enter_state(s, XZ_STATE_MOVE_Z_PICK_DOWN);
         return;
     }
@@ -442,7 +456,15 @@ static void run_state(xz_seq_t *s)
     case XZ_STATE_HOMING_X:
         if (step_home(s, XZ_AXIS_X)) {
             s->homed = true;
-            s->r_offset_steps = 0;
+            /* Preserve known r_offset_steps so RETURN_STANDBY automatically unwinds the
+             * vacuum hose. If an interrupted R motion set r_uncertain (reporting
+             * XZ_DIAG_R_NEUTRAL_REQUIRED), submit_home() required explicit operator
+             * acknowledgement (x_01mm/y_01mm == 'RN'/'OK') attesting the nozzle was
+             * manually restored to neutral; zero r_offset_steps without blind-unwinding. */
+            if (s->r_uncertain) {
+                s->r_offset_steps = 0;
+                s->r_uncertain = false;
+            }
             ++s->home_epoch;
             enter_state(s, XZ_STATE_RETURN_STANDBY);
         }
@@ -523,12 +545,14 @@ static uint32_t plan_pick(const xz_seq_t *s, const xz_cmd_t *cmd, xz_pick_plan_t
 {
     const xz_config_t *cfg = s->cfg;
     int32_t bin_x = 0;
+    int32_t pick_z = 0;
     bool needs_rotate = false;
-    if (xz_kin_select_bin(cmd->class_id, cfg, &bin_x, &needs_rotate) != XZ_OK) {
+    if ((xz_kin_select_bin(cmd->class_id, cfg, &bin_x, &needs_rotate) != XZ_OK)
+        || (xz_kin_select_pick_depth(cmd->class_id, cfg, &pick_z) != XZ_OK)) {
         return XZ_DIAG_CONFIG_INVALID;
     }
     plan->pick_x_01mm = cmd->x_01mm;
-    plan->pick_z_01mm = cfg->dry_run ? cfg->safe_z_01mm : cfg->pick_depth_01mm;
+    plan->pick_z_01mm = cfg->dry_run ? cfg->safe_z_01mm : pick_z;
     plan->place_x_01mm = bin_x;
     plan->place_z_01mm = cfg->dry_run ? cfg->safe_z_01mm : cfg->place_z_01mm;
     if (!xz_kin_x_within_limits(cfg, plan->pick_x_01mm)
@@ -600,9 +624,15 @@ static bool home_allowed(const xz_seq_t *s)
         && !s->home_active && !any_axis_fault(s);
 }
 
+static bool home_has_r_neutral_ack(const xz_cmd_t *cmd)
+{
+    return (cmd->x_01mm == XZ_HOME_ACK_R_NEUTRAL_X)
+        && (cmd->y_01mm == XZ_HOME_ACK_R_NEUTRAL_Y);
+}
+
 static void submit_home(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
 {
-    if (!home_allowed(s)) {
+    if (!home_allowed(s) || (s->r_uncertain && !home_has_r_neutral_ack(cmd))) {
         ++s->rejected_commands;
         emit_status(s, cmd, seq, XZ_DIAG_REJECTED);
         return;

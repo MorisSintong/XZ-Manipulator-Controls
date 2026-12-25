@@ -180,6 +180,39 @@ static void test_bin_selection(void)
     XZ_CHECK_EQ(xz_kin_select_bin(0U, NULL, &x, &rotate), XZ_ERR_NULL);
     XZ_CHECK_EQ(xz_kin_select_bin(0U, &cfg, NULL, &rotate), XZ_ERR_NULL);
     XZ_CHECK_EQ(xz_kin_select_bin(0U, &cfg, &x, NULL), XZ_ERR_NULL);
+
+    /* Packed size bucket in bits 4..5 must preserve bin selection. */
+    XZ_CHECK_EQ(xz_kin_select_bin(0x22U, &cfg, &x, &rotate), XZ_OK);
+    XZ_CHECK_EQ(x, 1500);
+    XZ_CHECK(rotate);
+    XZ_CHECK_EQ(xz_kin_select_bin(0x41U, &cfg, &x, &rotate), XZ_ERR_RANGE); /* reserved bit 6 */
+}
+
+static void test_pick_depth_selection(void)
+{
+    xz_config_t cfg = bin_cfg();
+    cfg.safe_z_01mm = 100;
+    cfg.pick_depth_01mm = 500;
+    cfg.pick_depth_by_size_01mm[XZ_SIZE_SMALL] = 650;
+    cfg.pick_depth_by_size_01mm[XZ_SIZE_MEDIUM] = 600;
+    cfg.pick_depth_by_size_01mm[XZ_SIZE_LARGE] = 0; /* unset -> inherits pick_depth_01mm */
+
+    int32_t z = -1;
+    XZ_CHECK_EQ(xz_kin_select_pick_depth(XZ_CLASS_GOOD, &cfg, &z), XZ_OK);
+    XZ_CHECK_EQ(z, 500);
+    XZ_CHECK_EQ(xz_kin_select_pick_depth((uint8_t)(XZ_CLASS_GOOD | (XZ_SIZE_SMALL << 4U)), &cfg, &z), XZ_OK);
+    XZ_CHECK_EQ(z, 650);
+    XZ_CHECK_EQ(xz_kin_select_pick_depth((uint8_t)(XZ_CLASS_REVERSED | (XZ_SIZE_MEDIUM << 4U)), &cfg, &z), XZ_OK);
+    XZ_CHECK_EQ(z, 600);
+    XZ_CHECK_EQ(xz_kin_select_pick_depth((uint8_t)(XZ_CLASS_NON_ELCO | (XZ_SIZE_LARGE << 4U)), &cfg, &z), XZ_OK);
+    XZ_CHECK_EQ(z, 500);
+
+    z = 99;
+    XZ_CHECK_EQ(xz_kin_select_pick_depth(3U, &cfg, &z), XZ_ERR_RANGE);
+    XZ_CHECK_EQ(xz_kin_select_pick_depth(0x41U, &cfg, &z), XZ_ERR_RANGE);
+    XZ_CHECK_EQ(z, 99);
+    XZ_CHECK_EQ(xz_kin_select_pick_depth(XZ_CLASS_GOOD, NULL, &z), XZ_ERR_NULL);
+    XZ_CHECK_EQ(xz_kin_select_pick_depth(XZ_CLASS_GOOD, &cfg, NULL), XZ_ERR_NULL);
 }
 
 int main(void)
@@ -192,5 +225,6 @@ int main(void)
     XZ_RUN(test_r_steps_rounding_property);
     XZ_RUN(test_soft_limits_are_inclusive);
     XZ_RUN(test_bin_selection);
+    XZ_RUN(test_pick_depth_selection);
     return xz_test_finish("xz_kinematics");
 }

@@ -28,7 +28,9 @@ class Command:
         ):
             raise ValueError("identity/coordinates outside wire bounds")
         if (
-            self.class_id not in (0, 1, 2)
+            not 0 <= self.class_id <= 0xFF
+            or (self.class_id & 0xC0) != 0
+            or (self.class_id & 0x0F) not in (0, 1, 2)
             or not 0 <= self.angle_01deg < 3600
             or not -1800 <= self.corr_01deg <= 1800
         ):
@@ -61,7 +63,22 @@ def encode_detection_packet(
     ).encode()
 
 
+HOME_ACK_R_NEUTRAL_X = 0x524E  # 'RN'
+HOME_ACK_R_NEUTRAL_Y = 0x4F4B  # 'OK'
+
+
 def control_packet(command_type: int, obj_id: int = 0) -> bytes:
     if command_type not in (2, 3, 4):
         raise ValueError("control type must be heartbeat, abort or rehome")
     return Command(command_type=command_type, obj_id=obj_id, class_id=0).encode()
+
+
+def home_ack_r_neutral_packet(obj_id: int = 0) -> bytes:
+    """Explicit opt-in HOME attesting the open-loop R nozzle was manually restored to neutral."""
+    return Command(
+        command_type=4,
+        obj_id=obj_id,
+        class_id=0,
+        x_01mm=HOME_ACK_R_NEUTRAL_X,
+        y_01mm=HOME_ACK_R_NEUTRAL_Y,
+    ).encode()

@@ -1,0 +1,86 @@
+% =============================================================================
+% Minggu 8 — 8 s.d. 10 Desember 2026
+% =============================================================================
+
+\logbookweekheader
+  {8}%
+  {8 -- 10 Desember 2026}%
+  {Kalibrasi LUT Flash AS5600, Observer PLL 20~Hz, Telemetri SEGGER RTT 500~Hz, \textit{Digital Twin} 3D, dan Rilis \kode{xz\_firmware}}%
+  {\textit{Firmware} Kendali, Kalibrasi \& Telemetri RTT}%
+  {Menuntaskan remediasi \textit{air gap} dan kalibrasi LUT Flash AS5600, mengoperasikan telemetri RTT Ch~1 500~Hz \textit{zero-drop} pada rangka terpasang, serta merilis profil produksi Stage~4 \kode{xz\_firmware}.}%
+
+\begin{tabelkegiatan}
+  \kegiatan
+    {8 Des 2026}
+    {Mengembalikan pemetaan bus I$^2$C agar sesuai \kode{wiring.md}; menuntaskan studi 3-tahap \textit{air gap} sumbu X (\textit{enclosure} 3D baru \texttt{AGC=36--38}, \texttt{ML=0}, 4/4 PASS); serta mengimplementasikan kalibrasi \textbf{CW+CCW 256-bin LUT} (\kode{H=6}) dengan persistensi \textbf{STM32H7 Flash Sector~3} (\texttt{0x08060000}), CLI \kode{cal\_\allowbreak lut}, \textit{observer} PLL orde-2 (20~Hz), dan pembacaan I$^2$C konkuren Mode~D (\texttt{304~\textmu s}).}
+    {\kode{Drivers/\allowbreak AS5600/}, \kode{as5600\_\allowbreak post\_\allowbreak lut\_\allowbreak verified\_\allowbreak 20261208/}\par
+     \reffig{fig:w08-lut}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {8 -- 9 Des 2026}
+    {Meningkatkan \textbf{SEGGER RTT Channel~1} menjadi telemetri biner 24-kanal 500~Hz (\kode{NO\_\allowbreak BLOCK\_\allowbreak SKIP}); membuat sumbu rotasi $\theta$ dan TX konsol \textit{non-blocking}; menjalankan diagnostik bangku 5-fase (\texttt{149.416} sampel, 0 \textit{drop}); menambahkan \textit{delay-compensated slip watchdog} dan \textit{end-of-move trim}; serta memperkaya \textit{replay} Rerun dengan \textbf{3D Workbench Digital Twin}.}
+    {\kode{rtt\_\allowbreak full\_\allowbreak diagnostics\_\allowbreak 20261208/}, \kode{rtt\_\allowbreak bench\_\allowbreak extended\_\allowbreak 20261208/}\par
+     \reffig{fig:w08-track}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {10 Des 2026}
+    {Melaksanakan diagnostik penuh pasca-perakitan 6-fase berbasis RTT Ch~1 500~Hz (\textbf{218.007 sampel, 0 \textit{drop}}, 436,20~s) disertai remediasi \textit{in-situ} \kode{cal\_\allowbreak lut z 8} (\texttt{CRC 0x42CEDC00}); mengonversi model CAD \kode{FullAsm.stpx} menjadi 6 model kinematik GLB untuk \textbf{NX CAD 3D Digital Twin} di Rerun; serta menyusun makalah bukti kalibrasi pasca-LUT.}
+    {\kode{docs/\allowbreak testing/\allowbreak records/\allowbreak rtt\_\allowbreak assembled\_\allowbreak full\_\allowbreak diagnostics\_\allowbreak 20261210/}\par
+     \reffig{fig:w08-track} \reffig{fig:w08-rtt-fsm}}
+    {\statusverifikasi}
+
+  \kegiatan
+    {10 Des 2026}
+    {Merilis profil \textit{firmware} produksi Stage~4 \kode{Apps/\allowbreak xz\_\allowbreak firmware/} (inti C11 murni, \textit{sequencer} 18-state, \textit{watchdog} \texttt{IWDG1}, \textit{fault shutdown} \texttt{ENN-before-STEP}, telemetri \textbf{RTT Ch~0 NDJSON}, \textit{default} aman \texttt{dry\_run=true} \& \texttt{bounds\_confirmed=false}, lulus \textbf{6/6 pengujian unit}); serta menyusun laporan audit integrasi \kode{VisionSystem}.}
+    {\kode{Apps/\allowbreak xz\_\allowbreak firmware/}\par
+     \reffig{fig:w08-rtt-fsm}}
+    {\statusverifikasi}
+\end{tabelkegiatan}
+
+\begin{ringkasanhasil}
+\begin{itemize}
+  \item \textbf{Peningkatan Linearitas LUT Flash AS5600 (Pra-Rakit):} INL P2P sumbu X turun \textbf{8,57$\times$} (\texttt{1,807\textdegree} $\rightarrow$ \texttt{0,211\textdegree}, setara $\pm$\textbf{0,0117~mm}); sumbu Z turun \textbf{5,84$\times$} (\texttt{1,006\textdegree} $\rightarrow$ \texttt{0,172\textdegree}, setara $\pm$\textbf{0,0019~mm}); seluruh harmonik \texttt{H1..H8 < 0,02\textdegree} (\reffig{fig:w08-lut}).
+  \item \textbf{Diagnostik Rangka Terpasang 6-Fase (2026-12-10):} \textbf{218.007 sampel} @ \texttt{499,78~Hz}, \textbf{0 \textit{drop}}, \textbf{0 \textit{fault}} pasca-\kode{cal\_lut z 8} (INL Z turun \textbf{18,9$\times$} dari \texttt{2,000\textdegree} $\rightarrow$ \texttt{0,106\textdegree} / \texttt{2,35~\textmu m}, RMS \texttt{0,044\textdegree} / \texttt{0,98~\textmu m}).
+  \item \textbf{Presisi \& Termal Terbebani:} Repeatabilitas \textit{homing} 1$\sigma$ Z \textbf{14,1~\textmu m} (travel 93,65~mm) \& X \textbf{217,0~\textmu m} (travel 224,01~mm); \textit{steady tracking error} Z \textbf{1,37--1,86~\textmu m} \& X \textbf{10,56~\textmu m}; \textit{thermal plateau} Z \texttt{78,2\textdegree C} \& X \texttt{60,1\textdegree C} (margin \textbf{41,8\textdegree C} ke OTPW 120\textdegree C); bus \texttt{VM = 23,77--23,87~V}.
+  \item \textbf{Kesiapan \textit{Firmware} Stage~4:} \kode{xz\_firmware} lulus \textbf{6/6 pengujian unit}; kualifikasi gerak fisik berdaya penuh dengan \textit{vacuum/PLC} masih berstatus \texttt{[TBD]} menunggu penyelarasan I/O dan mekanik.
+\end{itemize}
+\end{ringkasanhasil}
+
+\begin{kendalasolusi}
+  \itemkendala
+    {Saat diagnostik rangka terpasang pertama kali, sumbu Z memicu \texttt{STEP\_LOSS} palsu di sekitar \texttt{73,15--73,19~mm} meski \texttt{SG4} datar.}
+    {Analisis RTT 500~Hz mengungkap pergeseran fase magnet Z pasca-perakitan terhadap LUT lama (\texttt{0x9ED869BB}), yang justru memperkuat harmonik ke-2 ke \texttt{2,000\textdegree} P2P. Kalibrasi ulang \textit{in-situ} \kode{cal\_lut z 8} (\texttt{0x42CEDC00}) menyelesaikan masalah 100\% di seluruh 6 fase.}
+  \itemkendala
+    {\textit{Polling} ASCII lewat UART hanya mampu menangkap $\sim$20~Hz sehingga melewatkan dinamika gerak dan resonansi.}
+    {Seluruh akuisisi gerak dipisahkan ke \textbf{SEGGER RTT Channel~1} biner 500~Hz \kode{NO\_BLOCK\_SKIP} dengan 0 sampel hilang.}
+\end{kendalasolusi}
+
+\begin{rencanaberikutnya}
+\begin{itemize}
+  \item Memperkuat integrasi kamera industri \textbf{Hikrobot \texttt{MV-CE050-30UC}} (\texttt{MVS SDK}) ke dalam pipeline \kode{VisionSystem}.
+  \item Merancang \textit{enclosure} 3D cetak untuk papan \texttt{SKR Octopus Pro V1.1} serta dudukan motor/bearing sumbu Z (\kode{Z\_StepperMount}, \kode{Z\_TopMount}).
+  \item Melakukan redesain parametrik Manipulator XZ v2 berbasis \textbf{Python/\kode{build123d}} dengan verifikasi interferensi dan simulasi FEA CalculiX.
+\end{itemize}
+\end{rencanaberikutnya}
+
+\judulbuktivisual
+
+\logbookfigpair[4.6cm]
+  {figures/w08_3stage_airgap.png}{Progresi 3-tahap \textit{air gap} sumbu X (\texttt{AGC 128 $\rightarrow$ 36--38})}
+  {figures/w08_post_lut_xz.png}{INL 360\textdegree{} sebelum vs. sesudah LUT Flash Sektor~3}
+  {Bukti remediasi jarak aksial magnet sumbu X dan penurunan kesalahan sudut hingga 8,57$\times$ (X) dan 5,84$\times$ (Z) menggunakan kalibrasi LUT Flash.}
+  {fig:w08-lut}
+
+\logbookfigpair[4.8cm]
+  {figures/w08_bench_sg4_map.png}{Peta 2D StallGuard4 arus $\times$ kecepatan (bangku)}
+  {figures/w08_rtt_tracking.png}{\textit{Closed-loop tracking}, gravitasi \& \textit{backlash} (Fase A2)}
+  {Karakterisasi bangku pra-perakitan dan respons pelacakan \textit{closed-loop} terbebani pada rangka terpasang melalui SEGGER RTT Ch~1 500~Hz.}
+  {fig:w08-track}
+
+\logbookfigpair[4.6cm]
+  {figures/w08_rtt_assembled_overview.png}{Diagnostik 6-fase rangka terpasang (218.007 sampel, 0 \textit{drop})}
+  {figures/w08_xz_fsm.png}{Diagram \textit{state machine} 18-state \kode{xz\_firmware} Stage~4}
+  {Ringkasan karakterisasi penuh rangka terpasang melalui SEGGER RTT Ch~1 500~Hz dan arsitektur \textit{sequencer} produksi \kode{xz\_firmware}.}
+  {fig:w08-rtt-fsm}

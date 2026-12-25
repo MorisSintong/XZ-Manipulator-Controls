@@ -134,6 +134,7 @@ typedef struct {
     uint8_t home_result[XZ_REPLY_HOME_AXES];
 
     int32_t r_offset_steps;             /**< Net R rotation since homing (unwound at standby). */
+    bool r_uncertain;                   /**< True if an abort/fault interrupted an active R move. */
     int32_t safe_z_steps;               /**< Precomputed from cfg at init. */
     int32_t standby_x_steps;            /**< Precomputed from cfg at init. */
     uint32_t now_ms;

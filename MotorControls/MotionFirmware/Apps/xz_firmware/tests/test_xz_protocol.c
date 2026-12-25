@@ -304,6 +304,21 @@ static void test_cmd_valid_and_encoder_agree(void)
     XZ_CHECK_EQ(xz_proto_encode_command(NULL, f), XZ_ERR_NULL);
     cmd.command_type = XZ_CMD_HOME;
     XZ_CHECK_EQ(xz_proto_encode_command(&cmd, NULL), XZ_ERR_NULL);
+
+    /* Size bucket packed into bits 4..5 must round-trip; reserved bits 6..7 rejected. */
+    xz_cmd_t sized = make_cmd(XZ_CMD_PICK, 42U, xz_proto_pack_class(2U, 3U));
+    XZ_CHECK(xz_proto_cmd_valid(&sized));
+    XZ_CHECK_EQ(xz_proto_class_base(sized.class_id), 2U);
+    XZ_CHECK_EQ(xz_proto_size_bucket(sized.class_id), 3U);
+    XZ_CHECK_EQ(xz_proto_encode_command(&sized, f), XZ_OK);
+    xz_proto_parser_t p = new_parser();
+    xz_cmd_t decoded = {0};
+    XZ_CHECK_EQ(feed_frame(&p, f, sizeof(f), 0U, &decoded), XZ_PROTO_FRAME_OK);
+    XZ_CHECK_EQ(decoded.class_id, sized.class_id);
+
+    sized.class_id = 0x41U; /* reserved bit 6 */
+    XZ_CHECK(!xz_proto_cmd_valid(&sized));
+    XZ_CHECK_EQ(xz_proto_encode_command(&sized, f), XZ_ERR_RANGE);
 }
 
 static void test_interbyte_timeout_resync(void)

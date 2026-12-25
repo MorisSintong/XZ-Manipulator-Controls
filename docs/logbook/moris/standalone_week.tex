@@ -1,0 +1,15 @@
+% =============================================================================
+% standalone_week.tex — Wrapper untuk mengompilasi 1 minggu menjadi PDF mandiri
+% Contoh CLI:
+%   pdflatex "\def\WeekFile{weeks/minggu_10.tex}\input{standalone_week.tex}"
+% Atau gunakan skrip bantu:
+%   .\build.ps1 -Week 10
+% =============================================================================
+\documentclass[standalone]{polibatam-logbook}
+\input{metadata}
+
+\providecommand{\WeekFile}{weeks/minggu_01.tex}
+
+\begin{document}
+\input{\WeekFile}
+\end{document}
