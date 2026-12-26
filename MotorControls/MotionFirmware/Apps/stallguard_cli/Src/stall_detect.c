@@ -119,6 +119,7 @@ const char *stall_source_name(stall_source_t s)
     case STALL_SG_DROP:     return "sg4-drop";
     case STALL_NO_BASELINE: return "sg4-low";
     case STALL_ENCODER:     return "encoder";
+    case STALL_PROBE:       return "probe";
     case STALL_NONE:
     default:                return "none";
     }

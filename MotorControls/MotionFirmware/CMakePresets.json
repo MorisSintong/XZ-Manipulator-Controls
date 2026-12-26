@@ -72,6 +72,13 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "FIRMWARE_APP": "xz_firmware"
             }
+        },
+        {
+            "name": "Release-XZFirmware-Live",
+            "inherits": "Release-XZFirmware",
+            "cacheVariables": {
+                "XZ_LIVE_CALIBRATED": "ON"
+            }
         }
     ],
     "buildPresets": [
@@ -106,6 +113,10 @@
         {
             "name": "Release-XZFirmware",
             "configurePreset": "Release-XZFirmware"
+        },
+        {
+            "name": "Release-XZFirmware-Live",
+            "configurePreset": "Release-XZFirmware-Live"
         }
     ]
 }

@@ -429,3 +429,13 @@ bool axis_hw_encoder(uint8_t ax, axis_enc_sample_t *sample)
     *sample = s->enc;
     return true;
 }
+
+void axis_hw_init_probes(void) {}
+
+bool axis_hw_min_probe_triggered(uint8_t ax)
+{
+    const sim_t *s = &g_sim[ax];
+
+    return s->configured && s->cfg.min_probe_enable &&
+           (s->rotor <= s->cfg.min_probe_pos);
+}

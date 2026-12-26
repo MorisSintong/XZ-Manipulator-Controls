@@ -3,61 +3,63 @@
 **Project:** Integrasi Computer Vision dan Sistem Sortasi Konveyor untuk Pengendalian Kualitas (Quality Control) Komponen Kapasitor Berdasarkan Polaritas  
 **Repository:** `XZ-Manipulator-Controls`  
 
-**Implementation status:** The host VisionSystem, dual-axis `motion_diagnostics` / `stallguard_cli` / `z_bounce_emulation` firmware profiles, and the portable TinyUSB USB-C CDC transport module (`Apps/usb_cdc/`) are implemented and configured for the **BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6)** board (`MotionFirmware.ioc`, `Core/`, `Drivers/STM32H7xx_HAL_Driver/`). The current motion-control profile uses a cooperative foreground state machine with timer-compare interrupts (`TIM2`/`TIM5`) and has no RTOS implementation. A future systems stage may evaluate an RTOS if more complex kinematics and coordinated real-time responsibilities warrant task scheduling; this is an option, not a current commitment. Target builds default to `MOTION_DIAG_BOUNDS_CONFIRMED=ON` with zero safe-Z and pick-depth settings (`SAFE_Z=0`, `PICK_DEPTH=0` dry-run), and the firmware does not yet actuate the vacuum or orientation servo. Physical AS5600 encoder wiring, hardware qualification, and the complete physical sorting cycle remain in progress.
+**Implementation status:** All core subsystems are implemented and individually bench-qualified for the **BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6)** board (`MotionFirmware.ioc`, `Core/`, `Drivers/STM32H7xx_HAL_Driver/`):
+- **VisionSystem:** 7-phase live hardware qualification completed (`2026-12-19`, Hikrobot `MV-CE050-30UC` Binning 2×2 `1296×972`, `yolo26n` FP32 CUDA Graph @ `28.86 FPS`, `99.80%` 4-class accuracy across 500 live frames, `0/400` polarity flips, `1σ = 0.11°–0.43°`), plus physical conveyor 3×3 homography calibration (`2026-12-23`, `VisionSystem/homography.json`, **`0.116 mm RMS`**), capacitor diameter/size-bucket packing, L-to-R FIFO queue, and pass-through QC.
+- **MotionFirmware (`XZ-Firmware` Stage 4 + 6 bench/diag profiles):** Dual **AS5600** encoders are wired (`I2C1` on `J73`, `I2C4` on `J43` + `J35` 3.3 V) and Flash Sector 3 LUT-calibrated (`±0.0117 mm` X / `±0.0019 mm` Z). `Apps/xz_firmware/` implements the 18-state X/Z/R pick-rotate-place sequencer with camera-guided X pre-positioning, PLC stop-under-boom interlock (`PG11` trigger / `PA0` Ready), vacuum actuation (`PA3`, 15 s cutoff), NEMA 11 `36T:36T` R-axis (`TIM23`/`MOTOR2_1`), size-bucketed pick depths, hardened E-Stop/fault/R-neutral recovery, and native USB-C CDC + `USART2` transport (`6/6` host CTest passing).
+- **Architecture & RTOS decision:** The firmware intentionally runs a deterministic bare-metal superloop with priority-tiered hardware ISRs (`E-Stop` prio 0, `TIM23`/`TIM5`/`TIM2` prio 1–3) rather than FreeRTOS—the 400 MHz Cortex-M7 has ample CPU margin with no slow blocking workloads, and an RTOS remains deferred unless heavy async stacks (Ethernet/CANopen/SD/HMI) are added later.
+- **Remaining Stage 4 work (Physical Cell Qualification & Data Gathering):** `XZ-Firmware` ships with safe `bounds_confirmed=false`, `dry_run=true` defaults. Physical Z/R direction checks, 128 µstep SG4/ISR load verification, `X0` nozzle-to-`P1` homography offset, conveyor travel/coasting measurements ($d_{\text{coast}}$), calibrated `SAFE_Z`/`PICK_DEPTH` per size bucket, vacuum dwell tuning, and live 100-part end-to-end sorting trials remain to be gathered on the assembled cell.
 
 ---
 
 ## 1. High-Level System Architecture
 
 The automated quality control and sorting cell integrates three synchronized layers:
-1. **Perception & Decision Layer (Host PC - Python / YOLO):**
-   - Overhead camera inspection; supported resolution and frame rate depend on the selected camera and host.
-   - Real-time detection of electrolytic capacitors moving along the conveyor belt.
-   - Continuous orientation angle calculation ($[0^\circ, 360^\circ)$) via `cv2.minAreaRect` with PCA-moment fallback (`utils/angle_calculator.py`).
-   - Polarity determination (two-point brightness comparison at 60% half-length along the major axis).
-   - Centroid-based conveyor tracking with a one-shot inspection-line trigger latch, circular-median angle smoothing (`--angle-window`), invalid `<5×5 px` ROI guard (`UKUR GAGAL`), born-below-line re-ID suppression, and capped `untrigger()` retry (`max_retries=5`) on transient UART rejection.
-   - Pixel-to-millimeter mapping supports per-axis scales (`--px-per-mm-x`/`--px-per-mm-y`) or a calibrated 3×3 homography (`--homography <file.json|.npy>`, generated via `calibrate_homography.py` or `tools/interactive_homography.py` / `9_KALIBRASI_HOMOGRAPHY.bat`).
-   - The $\pm 2.5^\circ$ orientation result is covered by synthetic ROI tests (errors $\le 0.17^\circ$ across $15^\circ\text{–}135^\circ$); physical accuracy on real conveyor crops remains unqualified.
-   - Packet assembly with CRC16 and transmission via high-speed UART (or planned migration to the portable TinyUSB USB-C CDC module) to the motion controller.
+1. **Perception & Decision Layer (Host PC - Python / `yolo26n`):**
+   - Overhead industrial camera **Hikrobot `MV-CE050-30UC`** (`MVS SDK`, `BayerGR8`, 2×2 hardware binning `1296×972`, `8 ms` exposure, `0 dB` gain, `28.86 FPS` live, preset stored in `VisionSystem/camera_config.json` & camera `UserSet1`), with automatic OpenCV fallback.
+   - Real-time detection of electrolytic capacitors (`Kapasitor_Elco_Orientas_Benar`, `Kapasitor_Orientasi_Salah`, `Bukan_Kapasitor`) via `yolo26n` accelerated by FP32 `torch.cuda.CUDAGraph` (`10.30 ms` mean on GTX 1660 Ti, bit-identical to eager FP32).
+   - Continuous orientation angle calculation ($[0^\circ, 360^\circ)$) via `extract_padded_roi` + two-sided `BG_DIFF` (Otsu fallback) + PCA major axis + hybrid `taper_mass`/brightness polarity (`utils/angle_calculator.py`), using the compass convention **`DEFAULT_SUDUT_REF = 0.0°` (leads UP = `BENAR`)**.
+   - Live physical qualification (`2026-12-19`, 500 frames across 10 real-case scenarios) achieved **`99.80%`** 4-class accuracy, **`0/400`** polarity flips, and **`1σ = 0.11°–0.43°`** repeatability (`144/144` synthetic 360° sweep `≤ 0.37°`).
+   - Centroid-based L-to-R conveyor tracking (`--flow-dir right`) with one-shot inspection-line trigger latch, circular-median angle smoothing (`--angle-window 5`), pass-through QC (default skips `Elco_Benar`, `--pick-pass` overrides), FIFO command queue, capacitor diameter estimation + optional discrete size buckets (`class_id` bits `4..5`), invalid `<5×5 px` ROI guard (`UKUR GAGAL`), born-beyond-line re-ID suppression, and capped `untrigger()` retry (`max_retries=5`).
+   - Pixel-to-millimeter mapping uses the physically calibrated 3×3 homography (**`VisionSystem/homography.json`**, **`0.116 mm RMS`** on `2026-12-23`, auto-loaded by `4_detect_realtime.py`; linear fallback available).
+   - Packet assembly (18-byte binary + CRC16-CCITT) transmitted over USB-C CDC or `USART2` (`115200 8N1`) to STM32H723, with automatic session logging (`vision_events.csv`, `stm32_diag.csv`, `session_meta.json`).
 2. **Motion & Actuation Layer (BTT SKR Octopus Pro V1.1 / STM32H723ZET6):**
-   - Physical socket mapping (see [`docs/hardware/wiring.md`](../hardware/wiring.md)): X-axis (`motor=1`, `TIM5`) on `MOTOR0`, Z-axis (`motor=0`, `TIM2`) on `MOTOR1`, and provisioned Rotation ($\theta$-axis, `motor=2`, initialized disabled) on `MOTOR2_1`.
-   - Dual AS5600 magnetic encoders (`0x36`) connected via independent `I2C1` (`PB8`/`PB9` on `J73`) and `I2C4` (`PB6`/`PB7` on `J43`, powered from `J73` `3.3V`), plus shared TMC2240 `SPI1` (`PA5`/`PA6`/`PA7`, Mode 3, 3.125 MHz) and `USART2` (`PD5`/`PD6` on `J26` at `115200 8N1`). Native USB-C CDC (`PA11`/`PA12`, `USB1_OTG_HS` via `Apps/usb_cdc/`) is bench-tested standalone and ready for profile drop-in.
-   - The existing diagnostic profile records conveyor Y, class, angle, and correction but does not actuate the vacuum gripper, orientation servo, or `PC5` `PROBE` proximity input.
+   - Physical socket mapping (see [`docs/hardware/wiring.md`](../hardware/wiring.md)): X-axis (`motor=1`, `TIM5`) on `MOTOR0`, Z-axis (`motor=0`, `TIM2`) on `MOTOR1`, and Rotation ($R/\theta$-axis, `motor=2`, `TIM23`, NEMA 11 `36T:36T` 1:1 spur gear) on `MOTOR2_1`.
+   - Dual AS5600 magnetic encoders (`0x36`, Flash Sector 3 LUT-calibrated) on independent `I2C1` (`PB8`/`PB9` on `J73`) and `I2C4` (`PB6`/`PB7` on `J43`, powered from **`J35` `PWR-DET` Pin 3 `3.3V`**), shared TMC2240 `SPI1` (`PA5`/`PA6`/`PA7`, Mode 3, 3.125 MHz), native USB-C CDC (`PA11`/`PA12`, `USB1_OTG_HS`), and `USART2` (`PD5`/`PD6` on `J26`).
+   - Discrete safety & PLC I/O (`xz_firmware`): PLC part-arrived dry-contact trigger on **`PG11` (`J33 STOP3`, active-LOW)**, PLC Ready output on **`PA0` (`J64 HE0-` → 4-ch 24 V relay CH1)**, Vacuum solenoid output on **`PA3` (`J64 HE1-` → CH2, 15 s cutoff)**, E-Stop on **`PG15` (`J34 STOP7`, EXTI prio 0)**, and `5–36 V` PNP inductive Z lower-travel probe on **`PC5` (`J40 PROBE`)**.
 3. **Material Handling & Interlocking Layer (OMRON PLC):**
-   - Conveyor belt drive control and variable frequency / speed regulation.
-   - Proximity optical sensors for part arrival detection.
-   - Safety interlocking, emergency stop (E-STOP), and reject gate pneumatic actuation.
+   - Conveyor belt drive control and stop-under-boom indexing (`Program_Ladder/TUGAS_AKHIR_CX.cxp`).
+   - Photoelectric Sensor 1 (camera zone) and Sensor 2 (pickup boom arrival), `TIMH` alignment/settle timers, and `PG11`/`PA0` interlock handshake with STM32.
+   - Hardware E-Stop fail-safe trip circuit.
 
 ```mermaid
 flowchart TD
     subgraph HostPC ["Perception Layer (Host PC / Python)"]
-        Cam[Overhead USB Camera] --> Cap[Camera Frame Acquisition]
-        Cap --> YOLO[Ultralytics YOLO Model]
-        YOLO --> Angle[PCA Continuous Angle & Polarity]
-        Angle --> Track[Spatial Conveyor Tracker & FIFO]
-        Track --> UART_TX[Framed Packet Encoder (CRC16)]
+        Cam[Hikrobot MV-CE050-30UC<br/>Binning 2x2 · 28.86 FPS] --> Cap[MVS SDK Acquisition]
+        Cap --> YOLO[yolo26n CUDA Graph FP32]
+        YOLO --> Angle[BG_DIFF + PCA + Taper-Mass<br/>& Diameter Estimation]
+        Angle --> Track[L-to-R Tracker, Pass-Through QC<br/>& Homography 0.116mm RMS]
+        Track --> UART_TX[18B Binary Packet + CRC16]
     end
 
     subgraph MCU ["Motion Control Hardware (SKR Octopus Pro V1.1 / STM32H723ZET6)"]
-        UART_RX["USART2 DMA (J26) / Portable USB-C CDC (PA11/PA12)"] --> Parser[CRC16 Validator & Motion Queue]
-        Parser --> MotionTask[Foreground Motion Executor]
-        MotionTask --> EncTask[Foreground AS5600 Sampling]
-        MotionTask --> Telemetry[Diagnostic Frames TX / SEGGER RTT Logs]
+        UART_RX["USB-C CDC (PA11/PA12) / USART2 (J26)"] --> Parser[CRC16 Validator & XZ Sequencer]
+        Parser --> MotionTask[XZ-Firmware 18-State Sequencer<br/>X Pre-Pos -> WAIT_PLC -> Pick/Rotate/Place]
+        MotionTask --> EncTask[Dual AS5600 Concurrent I2C1/I2C4]
+        MotionTask --> Telemetry[D3 7E Binary Replies + RTT Ch 0/1]
 
-        MotionTask -->|SPI1 PA5-7 & TIM2/TIM5 STEP-DIR| TMC[Dual TMC2240 Drivers + Theta Slot]
-        MotionTask -. inactive in current profile .-> Servo[End-Effector Reorientation Servo]
-        MotionTask -. inactive in current profile .-> Vac[Vacuum Solenoid Ejector]
-        EncTask -->|I2C1 X PB8-9 / I2C4 Z PB6-7| AS5600[Dual AS5600 Magnetic Encoders]
+        MotionTask -->|SPI1 & TIM2/TIM5/TIM23| TMC[3x TMC2240: X/Z NEMA 17 + R NEMA 11]
+        MotionTask -->|J64 HE1- PA3 -> 24V Relay| Vac[Vacuum Solenoid Ejector]
+        EncTask -->|I2C1 J73 / I2C4 J43+J35| AS5600[Dual AS5600 Encoders + Sector 3 LUT]
     end
 
     subgraph PLC ["Material Handling Layer (OMRON PLC)"]
-        Sensor[Conveyor Photoelectric Sensors] --> Ladder[Conveyor Ladder Logic]
+        Sensor[Photoelectric Sensors 1 & 2] --> Ladder[Conveyor Stop-Under-Boom Ladder]
         Ladder --> Motor[Conveyor Belt Motor Drive]
-        Ladder -. intended, not hardware-qualified interlock .-> MCU
+        Ladder <-->|PG11 Trigger / PA0 Ready| MotionTask
     end
 
-    UART_TX -->|115200 UART or USB-C CDC| UART_RX
-    TMC --> XZ_Gantry[2-Axis XZ Cartesian Manipulator]
+    UART_TX -->|USB-C CDC / 115200 UART| UART_RX
+    TMC --> XZ_Gantry[XZ+R Cartesian Manipulator]
 ```
 
 ---
@@ -65,67 +67,69 @@ flowchart TD
 ## 2. Subsystem Functional Breakdown
 
 ### A. Vision System (`VisionSystem/`)
-- **Inputs:** Live frames from a perpendicular overhead camera; resolution and frame rate depend on the selected camera and host.
+- **Inputs:** Live frames from overhead **Hikrobot `MV-CE050-30UC`** (`MVS SDK`, `BayerGR8`, 2×2 binning `1296×972`, `8 ms` exposure, `0 dB` gain, `28.86 FPS`, saved in `camera_config.json` & `UserSet1`), with automatic OpenCV fallback.
 - **Processing:**
-  - Bounding box inference via trained YOLO weights.
-  - Pixel-to-millimeter mapping via configured per-axis scales or calibrated 3×3 homography (`--homography`), plus standalone bench debug/capture tools in `04_Source_Code/tools/`.
-  - `cv2.minAreaRect` (with PCA-moment fallback) estimates orientation $\theta \in [0.0^\circ, 360.0^\circ)$, with `UKUR GAGAL` rejection for empty/`<5×5 px` ROIs. Synthetic ROI tests pass within $\le 0.17^\circ$; physical accuracy remains unqualified.
-  - Centroid tracking with a one-shot inspection-line trigger latch, circular-median angle smoothing (`--angle-window`), and capped `untrigger()` retries on transient UART admission failure.
-- **Outputs:** Framed binary telemetry packet dispatched to STM32.
+  - Bounding-box inference via `yolo26n` (`VisionSystem/03_Models/best.pt`) with FP32 `torch.cuda.CUDAGraph` (`10.30 ms` mean on GTX 1660 Ti).
+  - Pixel-to-millimeter mapping via physically calibrated 3×3 homography (`VisionSystem/homography.json`, **`0.116 mm RMS`** on `2026-12-23`, generated with `calibration_grid_a4.pdf` + `tools/interactive_homography.py`), plus capacitor body diameter estimation and optional discrete size buckets (`--enable-size-buckets`, `SMALL ≤ 8.5 mm`, `MEDIUM ≤ 12.5 mm`, `LARGE > 12.5 mm`).
+  - `extract_padded_roi` + `BG_DIFF` (Otsu fallback) + PCA + hybrid `taper_mass`/brightness estimates orientation $\theta \in [0.0^\circ, 360.0^\circ)$ (`DEFAULT_SUDUT_REF = 0.0°` = leads UP / `BENAR`), with `UKUR GAGAL` rejection for empty/`<5×5 px` ROIs. Verified at **`99.80%`** 4-class accuracy and **`0/400`** polarity flips (`1σ = 0.11°–0.43°`) on 500 live camera frames (`2026-12-19`).
+  - L-to-R centroid tracking (`--flow-dir right`) with one-shot inspection-line trigger latch, circular-median angle smoothing (`--angle-window 5`), pass-through QC for `Elco_Benar` (opt-in `--pick-pass`), host-side FIFO queue, and capped `untrigger()` retries (`max_retries=5`).
+- **Outputs:** Framed 18-byte binary telemetry packet (`0xAA 0x55` + CRC16-CCITT) dispatched to STM32 + automatic session CSV/metadata logs.
 
 ### B. Motion Controller Firmware (`MotorControls/MotionFirmware/`)
-- **Target hardware:** STM32H723ZET6 on the **BIGTREETECH SKR Octopus Pro V1.1** (400 MHz CPU / 200 MHz HCLK / 100 MHz APB1 & APB2 from 25 MHz HSE), defined by `MotionFirmware.ioc`, with TMC2240 drivers on `MOTOR0` (X), `MOTOR1` (Z), and provisioned `MOTOR2_1` ($\theta$, initialized disabled). Physical hardware qualification on the gantry remains outstanding.
-- **Selectable firmware profiles** (built side-by-side from a shared CubeMX STM32H7 HAL base):
-  - **`motion_diagnostics` (default):** Cooperative foreground state machine with circular `USART2` RX DMA (`DMA1_Stream0`) / TX DMA (`DMA1_Stream1`), timer-compare step generation (`TIM2` for Z / `TIM5` for X), and binary-only metrology replies. It has no RTOS implementation; future task scheduling may be evaluated if the kinematics and coordination workload grows.
-  - **`stallguard_cli`:** Interactive ASCII console (`USART2` + SEGGER RTT) for two-end StallGuard4 homing, travel calibration, and `soft`/`bounce` axis cycling.
-  - **`z_bounce_emulation`:** Single-axis Z bounce responder (`Z` on `MOTOR1`) and hybrid binary/ASCII UART parser used by the emulation harness and protocol validation tests.
-  - **`usb_cdc` (portable module + standalone test app):** Reusable TinyUSB `USB1_OTG_HS` CDC module (`PA11`/`PA12`, `HSI48+CRS`, `PA9` VBUS bypass, NVIC prio `5`) ready to drop into any of the profiles above via `add_usb_cdc_module()`.
-  - **`xz_firmware` (Stage 4 production profile):** Full 18-state X/Z/R pick-rotate-place sequencer with OMRON PLC hardware trigger handshake (`XZ_STATE_WAIT_PLC` on `PG11`/`J33` active-LOW, conveyor hold `XZ_PLC_READY` on `PA0`/`HE0-`), vacuum dwell/cutoff safety (`XZ_VACUUM_MAX_ON_MS` on `PA3`/`HE1-`), 18-byte binary UART/USB-CDC parser, and probe-agnostic SEGGER RTT Channel 0 NDJSON telemetry (see [`Apps/xz_firmware/README.md`](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md)).
-- In `motion_diagnostics`, the firmware validates 18-byte binary frames, homes Z upward then X, and executes an absolute X move followed by configured Z down/dwell/up phases only when readiness and bounds allow.
-- AS5600 samples (`I2C1` / `I2C4`) and driver evidence (`SPI1`) are collected by the foreground executor; timer-compare ISRs (`TIM2` / `TIM5`) generate the step edges.
-- Conveyor Y, class, angle, and servo correction are echoed in diagnostic records; the current profile does not perform conveyor timing prediction, suction, bin selection, or servo control.
-- Target builds default in `CMakeLists.txt` to `MOTION_DIAG_BOUNDS_CONFIRMED=ON` (`bounds_confirmed=true`, while the host-test fallback in `motion_config.h` is `0`) with `MOTION_DIAG_SAFE_Z_01MM=0` and `MOTION_DIAG_PICK_DEPTH_01MM=0` (dry run). Firmware compilation and host tests do not qualify physical hardware.
+- **Target hardware:** STM32H723ZET6 on the **BIGTREETECH SKR Octopus Pro V1.1** (400 MHz CPU / 200 MHz HCLK / 100 MHz APB1 & APB2 from 25 MHz HSE), defined by `MotionFirmware.ioc`, with 3× TMC2240 drivers on `MOTOR0` (X), `MOTOR1` (Z), and `MOTOR2_1` ($R/\theta$, NEMA 11 `36T:36T` 1:1 spur gear).
+- **Selectable firmware profiles** (7 profiles built side-by-side from a shared CubeMX STM32H7 HAL base):
+  - **`xz_firmware` (Stage 4 production profile — `XZ-Firmware.*`):** Full 18-state X/Z/R pick-rotate-place sequencer with **camera-guided X pre-positioning** (`MOVE_X_PICK` → `WAIT_PLC` while keeping `PA0` Ready HIGH), OMRON PLC dry-contact trigger handshake (`PG11`/`J33` active-LOW, `8 ms` debounce, fresh-edge latch), conveyor hold (`PA0`/`J64 HE0-`), vacuum dwell/cutoff safety (`PA3`/`J64 HE1-`, `15 s` ceiling), size-bucketed `pick_depth_by_size_01mm`, E-Stop prio-0 inhibit & R-neutral recovery (`RN`/`OK` ack for `XZ_DIAG_R_NEUTRAL_REQUIRED`), dual-transport binary USB-C CDC + `USART2` parser, IWDG1 4-bit liveness supervisor, and probe-agnostic RTT Ch 0 NDJSON telemetry (see [`Apps/xz_firmware/README.md`](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md)).
+  - **`motion_diagnostics` (default CMake profile):** Cooperative foreground metrology executor with circular `USART2` DMA, 1 MHz timer-compare stepping (`TIM2`/`TIM5`), and `356/124/116`-byte binary evidence records.
+  - **`stallguard_cli`:** Interactive ASCII console (`USB-CDC` / `USART2` + SEGGER RTT Ch 0/1) for two-end StallGuard4 homing, Flash Sector 3 LUT calibration (`cal_lut`), and `500–992 Hz` binary RTT streaming.
+  - **`motion_characterization` & `as5600_tuner`:** Passive-by-default bench metrology (`motion-characterize`) and AS5600 alignment/filter tuning with Scrutiny RTT debugger support.
+  - **`z_bounce_emulation` & `usb_cdc`:** Single-axis Z bounce / emulation responder and standalone portable TinyUSB `USB1_OTG_HS` CDC module + test app.
+- **`xz_firmware` safety defaults:** Ships with `bounds_confirmed=false` and `dry_run=true` until physical bench limits, Z/R direction, `X0` offset, and `SAFE_Z`/`PICK_DEPTH` are qualified on the assembled cell.
 
 ### C. Industrial Conveyor Controller (`Program_Ladder/`)
-- **Target:** OMRON PLC (`CP1E` / `CP1L` / `CP2E` series, see [`Program_Ladder/README.md`](../../Program_Ladder/README.md)) programmed via CX-Programmer. *(Hardware interlock with STM32 is planned for Stage 4.)*
+- **Target:** OMRON PLC (`CP1E` / `CP1L` / `CP2E` series, see [`Program_Ladder/README.md`](../../Program_Ladder/README.md)) programmed via CX-Programmer (`TUGAS_AKHIR_CX.cxp`).
 - **Functions:**
-  - Conveyor continuous motion with adjustable indexing.
-  - Optical proximity detection for entry, inspection, and bin positions.
-  - Hardware E-Stop fail-safe trip circuits.
+  - Conveyor continuous feed while STM32 `PA0` (`0.05`) is `ON`, immediate stop-under-boom (`TIMH 0000`/`0001`) on Photoelectric Sensor 2 (`0.04`), and isolated dry-contact part-ready trigger (`100.01` → `PG11`).
+  - Hardware E-Stop fail-safe trip circuit (`0.02` NC wired into contactor power path).
 
 ---
 
-## 3. Intended Physical Sorting Lifecycle
+## 3. Target Physical Sorting Lifecycle (Pre-Position + Stop-Under-Boom)
 
-The sequence below describes the target workcell workflow; it is not fully implemented by the current dry-run diagnostic firmware profile.
+Because an XZ+R gantry has no along-belt $Y$ tracking axis, the Stage 4 cell combines **camera-guided X pre-positioning** with a **PLC stop-under-boom pick**:
 
 ```text
-1. Capacitor placed on conveyor ➔ Travels toward inspection zone.
-2. Photo-sensor triggers acquisition ➔ Vision model infers bounding box, polarity, and angle.
-3. Spatial tracker logs object into queue ➔ Framed packet sent to STM32 with (X, Y, angle, class).
-4. STM32 Motion Task plans X-axis alignment and moves carriage above target conveyor coordinate.
-5. Z-axis descends to pickup height ➔ Vacuum solenoid energized (suction cup grips capacitor).
-6. Z-axis retracts ➔ Servo rotates gripper by calculated angular correction to reorient polarity.
-7. X-axis traverses to destination bin:
-   - "Correct Polarity / Passed QC" ➔ Placed onto sorting tray in standardized orientation.
-   - "Incorrect / Defective" ➔ Discharged into reject bin.
-8. Vacuum released ➔ Manipulator returns to Standby / Home position.
+1. Capacitor enters conveyor ➔ Travels through Camera Inspection Zone (Sensor 1 / overhead FOV).
+2. Vision (yolo26n + BG_DIFF/PCA + homography) computes (X, Y), diameter/size bucket, angle, and QC class.
+3. Pass-through QC: Elco_Benar passes untouched (default); Elco_Salah / Non-Elco enters host FIFO -> 18B PICK sent to STM32.
+4. STM32 immediately pre-positions X to pick_x at safe_z (keeping PA0 Ready HIGH so belt keeps feeding), then waits in WAIT_PLC.
+5. Capacitor triggers PLC Sensor 2 ➔ PLC stops conveyor under boom, settles (TIMH 0001 = 80 ms), asserts PG11.
+6. STM32 drops PA0 LOW (holding belt), plunges Z to size-bucketed pick_depth, energizes vacuum (PA3, 150 ms dwell), retracts Z to safe_z.
+7. NEMA 11 R-axis rotates gripper by shortest angular correction [-180°, +180°]; X traverses to destination bin (pass or reject).
+8. Z descends to place_z, vacuum releases (100 ms dwell), Z retracts to safe_z, R unwinds hose offset, X returns to standby_x, PA0 returns HIGH ➔ PLC resumes belt.
 ```
 
 ---
 
-## 4. Development Objectives, Diagnostics Roadmap & Visualization Tooling
+## 4. Development Objectives, Diagnostics Roadmap & Next To-Do
 
 ### A. Staged Hardware Bring-Up Objectives
 
 | Stage | Scope & Hardware State | Objectives & Verification Milestones |
 | :--- | :--- | :--- |
-| **Stage 1 — Core Bring-Up** *(Done)* | Steppers + TMC2240 drivers ready; J-Link OB SWD (`J72`) + USB-C CDC (`PA11`/`PA12`) verified | Validated TMC2240 `SPI1` comms, motor current/polarity, StallGuard4 sensorless homing (`stallguard_cli`), and USB-C Virtual COM (`XZ-MotionControls` via `Apps/usb_cdc/`). |
-| **Stage 2 — AS5600 Closed-Loop Diagnostics** *(Done)* | Dual AS5600 encoders installed on X (`I2C1`) and Z (`I2C4`) | Verified magnet health (`MD`/`ML`/`MH`, `AGC` margin), Flash Sector 3 LUT calibration (`CAL_FLASH`), and 500–992 Hz SEGGER RTT Ch 1 diagnostics (`docs/testing/records/`). |
-| **Stage 3 — USB-C CDC & High-Rate Telemetry** *(Done)* | Portable [`Apps/usb_cdc/`](../../MotorControls/MotionFirmware/Apps/usb_cdc/README.md) + SEGGER RTT Ch 0/1 | `12 Mbps` Full-Speed USB-C CDC + probe-agnostic RTT Ch 0 NDJSON telemetry (`xz_firmware`) and 500–992 Hz RTT Ch 1 binary capture (`stallguard_cli`). |
-| **Stage 4 — Full Vision-to-Motion Sorting** *(Firmware & Vision Ready; Hardware Qualification Pending)* | `Apps/xz_firmware/` + `VisionSystem/` homography/smoothing/debug toolkit + OMRON PLC interlock | Qualify physical Z/R direction, `bounds_confirmed=true`, `SAFE_Z`/`PICK_DEPTH`, vacuum/PLC wiring, and execute end-to-end capacitor pick-rotate-place trials. |
+| **Stage 1 — Core Bring-Up** *(Done)* | Steppers + TMC2240 drivers; J-Link OB SWD (`J72`) + USB-C CDC (`PA11`/`PA12`) | Validated TMC2240 `SPI1` comms, motor current/polarity, StallGuard4 sensorless homing (`stallguard_cli`), and USB-C Virtual COM (`Apps/usb_cdc/`). |
+| **Stage 2 — AS5600 Closed-Loop & Assembled Mechanics** *(Done)* | Dual AS5600 (`I2C1` `J73`, `I2C4` `J43`+`J35`), Production 16-part CAD (`X_Carriage_Optimal` 1:1) | Verified magnet health (`AGC=36–38` X / `71` Z), Flash Sector 3 LUT (`±0.0117 mm` X / `±0.0019 mm` Z), `500–992 Hz` RTT Ch 1 diagnostics (`2026-12-10`), and 36-run FEA comparison (`2026-12-21`). |
+| **Stage 3 — Vision Qualification, Homography & Wiring** *(Done)* | Hikrobot `MV-CE050-30UC`, `yolo26n` CUDA Graph, `homography.json`, `J64`/`PG11`/`PC5` wiring | Qualified 7-phase Vision (`28.86 FPS`, `99.80%` 4-class, `0/400` flips, `2026-12-19`), belt homography (**`0.116 mm RMS`**, `2026-12-23`), and hardened `XZ-Firmware` (`6/6` host CTest) + 3D/2D wiring atlas. |
+| **Stage 4 — Full Cell Bench Testing & Integration** *(Active — Next To-Do)* | Assembled XZ+R cell + `XZ-Firmware` + `VisionSystem` + OMRON PLC + Vacuum | Execute physical bench test campaign below, replace safe inert defaults with measured values, and validate `N = 100` live capacitor sorting trials. |
 
-### B. Diagnostic Data Available Once AS5600 Encoders Are Wired
+### B. Immediate Stage 4 Physical Bench Testing & Data-Gathering Checklist
+
+1. **Z & R Polarity + 128 µstep SG4/ISR Load (`M0`/`M2`):** Low-current jog to verify `XZ_BOARD_Z_INVERT_DIR` (upward homing away from belt) and R rotation sign; confirm StallGuard4 threshold and TIM2/TIM5/TIM23 ISR margin at `128` µsteps (`25,600` µsteps/rev).
+2. **Conveyor Transit & Stopping Characterization:** Measure `Camera/Sensor 1 → Sensor 2` transit time and belt coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000`/`0001` and confirm X pre-positioning headroom (consider setting `standby_x_01mm` near belt center `~1120` to cut worst-case X travel from `2.14 s` to `1.12 s`).
+3. **Machine Datum (`X0`), Z Inductive Probe (`PC5`) & Size-Bucket Depths:** Measure physical `X0` offset at homography origin `P1` (`X_machine = X0 + X_grid`), qualify the `J40/PC5` PNP inductive Z lower-travel stop, measure `SAFE_Z` and `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`) + `place_pass_x`/`place_reject_x`, and evaluate capacitor-height parallax ($h_{\text{cap}}$) if needed.
+4. **Vacuum Dwell & Enclosed Thermal Soak:** Measure real suction grip/release times (`150 ms` / `100 ms` defaults) on sample capacitors and verify TMC2240 temperatures under the closed `SKR_Enclosure` hood.
+5. **End-to-End Sorting Trials (`N = 100`):** Run integrated Vision (`4_detect_realtime.py --session-dir`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC (`TUGAS_AKHIR_CX.cxp`) and record accuracy, cycle time, and fault-recovery evidence in `docs/testing/records/`.
+
+### C. Diagnostic Data Available from Dual AS5600 Encoders & TMC2240 Drivers
 
 With dual AS5600 encoders polling every `2 ms` alongside TMC2240 SPI telemetry, the firmware produces three cross-checked diagnostic layers (see [`motion_diagnostics_design.md`](motion_diagnostics_design.md) and [`diag_record_fields.h`](../../MotorControls/MotionFirmware/Apps/motion_diagnostics/Inc/diag_record_fields.h)):
 
@@ -136,7 +140,7 @@ With dual AS5600 encoders polling every `2 ms` alongside TMC2240 SPI telemetry, 
    - **AS5600 Mechanical:** `unwrap_start/end/delta`, `displacement_um`, `home_offset_counts`, plus live `follow_err` / `follow_err_peak` and `AX_FAULT_STEP_LOSS` detection in `stallguard_cli`.
 3. **Automated Host Metrology (`packages/motion_diagnostics` & `tools/diag`):** Computes bias, MAE, max |error|, RMSE, sample SD, and ISO-style 1D accuracy/repeatability analogues (`AP_1D_adaptation`, `RP_1D_adaptation`) grouped by axis, phase, target, and approach direction (backlash/hysteresis), excluding clamped or faulted trials.
 
-### C. Host Visualization & Observability Tooling Goals
+### D. Host Visualization & Observability Tooling Goals
 
 To inspect this telemetry effectively across bring-up, tuning, and full system integration, host visualization uses three complementary tools over USB-C CDC (`Apps/usb_cdc/`) and `tools/diag` outputs:
 

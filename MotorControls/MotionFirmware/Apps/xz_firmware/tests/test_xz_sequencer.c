@@ -73,6 +73,16 @@ typedef struct {
     /* Output model and call counters. */
     bool vacuum;
     bool plc_ready;
+    bool cap_detected;
+    bool non_cap_detected;
+    uint32_t cap_rise;
+    uint32_t cap_fall;
+    uint32_t non_cap_rise;
+    uint32_t non_cap_fall;
+    uint32_t cap_rise_ms;
+    uint32_t cap_fall_ms;
+    uint32_t non_cap_rise_ms;
+    uint32_t non_cap_fall_ms;
     uint32_t abort_calls;
     uint32_t home_z_calls;
     uint32_t home_x_calls;
@@ -297,6 +307,42 @@ static void sim_set_plc_ready(void *ctx, bool ready)
     }
 }
 
+static void sim_set_cap_detected(void *ctx, bool on)
+{
+    sim_t *s = (sim_t *)ctx;
+    if (on && s->non_cap_detected) {
+        ++s->violations; /* HE0 and HE1 must never be active together */
+    }
+    if (on != s->cap_detected) {
+        if (on) {
+            ++s->cap_rise;
+            s->cap_rise_ms = s->now;
+        } else {
+            ++s->cap_fall;
+            s->cap_fall_ms = s->now;
+        }
+        s->cap_detected = on;
+    }
+}
+
+static void sim_set_non_cap_detected(void *ctx, bool on)
+{
+    sim_t *s = (sim_t *)ctx;
+    if (on && s->cap_detected) {
+        ++s->violations; /* HE0 and HE1 must never be active together */
+    }
+    if (on != s->non_cap_detected) {
+        if (on) {
+            ++s->non_cap_rise;
+            s->non_cap_rise_ms = s->now;
+        } else {
+            ++s->non_cap_fall;
+            s->non_cap_fall_ms = s->now;
+        }
+        s->non_cap_detected = on;
+    }
+}
+
 static bool sim_emit_reply(void *ctx, const uint8_t *f, size_t len)
 {
     sim_t *s = (sim_t *)ctx;
@@ -365,6 +411,8 @@ static void sim_start(sim_t *s)
         .abort_all_axes = sim_abort_all,
         .set_vacuum = sim_set_vacuum,
         .set_plc_ready = sim_set_plc_ready,
+        .set_cap_detected = sim_set_cap_detected,
+        .set_non_cap_detected = sim_set_non_cap_detected,
         .emit_reply = sim_emit_reply,
         .fill_status_hw = NULL,
     };
@@ -2008,9 +2056,52 @@ static void test_abort_mid_return_standby_r_unwind_sets_uncertain(void)
     expect_clean_sim(s);
 }
 
+/* HE0 (cap) and HE1 (non-cap) fire mutually-exclusive 1000 ms pulses on PICK accept
+ * and clear immediately on ABORT. */
+static void test_detect_pulse_he0_he1_and_abort(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    s->cfg.detect_pulse_ms = 1000U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Capacitor (GOOD / class 1) -> HE0 pulses for exactly 1000 ms, HE1 stays off. */
+    const xz_cmd_t cap_cmd = cmd_pick(301U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &cap_cmd);
+    XZ_CHECK(s->cap_detected);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK_EQ(s->cap_rise, 1U);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+    /* Wait past the 1000 ms pulse expiration. */
+    sim_run(s, 1200U);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK_EQ(s->cap_fall, 1U);
+    XZ_CHECK_EQ((uint32_t)(s->cap_fall_ms - s->cap_rise_ms), 1000U);
+    XZ_CHECK_EQ(s->non_cap_rise, 0U);
+
+    /* Non-capacitor (NON_ELCO / class 0) -> HE1 pulses for 1000 ms, drops immediately on ABORT. */
+    const xz_cmd_t non_cap_cmd = cmd_pick(302U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    sim_submit(s, &non_cap_cmd);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK(s->non_cap_detected);
+    XZ_CHECK_EQ(s->non_cap_rise, 1U);
+    sim_run(s, 100U);
+    XZ_CHECK(s->non_cap_detected);
+    const xz_cmd_t abort_cmd = cmd_simple(XZ_CMD_ABORT);
+    sim_submit(s, &abort_cmd);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK_EQ(s->non_cap_fall, 1U);
+    expect_clean_sim(s);
+}
+
 int main(void)
 {
     XZ_RUN(test_init_requires_every_mandatory_op);
+    XZ_RUN(test_detect_pulse_he0_he1_and_abort);
     XZ_RUN(test_stale_plc_edge_older_than_timeout_is_discarded);
     XZ_RUN(test_abort_after_rotate_r_unwinds_hose_on_recovery_home);
     XZ_RUN(test_abort_mid_rotate_r_sets_uncertain_and_skips_blind_unwind);

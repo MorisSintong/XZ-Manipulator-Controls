@@ -1,11 +1,12 @@
 # Host PC ➔ STM32 Communication Protocol Specification
 
 - **Subsystem:** Vision System (Host PC) to Motion Controller (STM32H723ZET6 on BIGTREETECH SKR Octopus Pro V1.1)
-- **Physical Layer:** Full-Duplex UART via 3.3 V Hardware Serial (`USART2` `PD5` TX / `PD6` RX on `J26` 2x5 Raspberry Pi header)
-- **Baud Rate:** 115200 bps (8-N-1: 8 data bits, no parity, 1 stop bit)
+- **Physical Layer:**
+  - **Native USB-C Virtual COM (`USB1_OTG_HS`, `PA11`/`PA12`):** Primary host link in Stage 4 `xz_firmware` (TinyUSB CDC, `12 Mbps` Full-Speed).
+  - **Full-Duplex Hardware UART (`USART2`, `PD5` TX / `PD6` RX on `J26` 2x5 Raspberry Pi header):** Supported in both `xz_firmware` and `motion_diagnostics` at `115200 bps` (8-N-1).
 
 > [!IMPORTANT]
-> This protocol is implemented on the **STM32H723ZET6 (SKR Octopus Pro V1.1)** via `USART2` (`PD5` TX / `PD6` RX directly on `J26` Pins 8 & 10 per `BIGTREETECH Octopus Pro V1.1-sch.pdf`, Sheet 5). Connect a 3.3 V USB-UART adapter or host link with crossed TX/RX and common GND (leave 5 V pins unconnected); do not rely on ST-LINK VCOM or legacy NUCLEO-F446RE wiring.
+> On the **STM32H723ZET6 (SKR Octopus Pro V1.1)**, `xz_firmware` accepts this exact 18-byte binary protocol simultaneously over **USB-C CDC** (`PA11`/`PA12`) and **`USART2`** (`PD5` TX / `PD6` RX on `J26` Pins 8 & 10 per `BIGTREETECH Octopus Pro V1.1-sch.pdf`, Sheet 5), while `motion_diagnostics` uses `USART2` DMA. When using `J26`, connect a 3.3 V USB-UART adapter with crossed TX/RX and common GND (leave 5 V pins unconnected); do not rely on ST-LINK VCOM or legacy NUCLEO-F446RE wiring.
 
 ---
 
@@ -30,9 +31,9 @@ The deployed command uses a fixed-length 18-byte binary frame with synchronizati
 | :---: | :--- | :---: | :--- | :--- |
 | **0** | `PREAMBLE_0` | `uint8_t` | Constant `0xAA` | Frame start identifier byte 1 |
 | **1** | `PREAMBLE_1` | `uint8_t` | Constant `0x55` | Frame start identifier byte 2 |
-| **2** | `MSG_TYPE` | `uint8_t` | Enum | `0x01`: Pick Command<br>`0x02`: Status / Heartbeat Request<br>`0x03`: Software Abort (not safety-rated)<br>`0x04`: Re-homing Command |
+| **2** | `MSG_TYPE` | `uint8_t` | Enum | `0x01`: Pick Command<br>`0x02`: Status / Heartbeat Request<br>`0x03`: Software Abort (not safety-rated)<br>`0x04`: Re-homing Command (in `xz_firmware`, set `POS_X_MM = 0x524E` `'RN'` and `POS_Y_MM = 0x4F4B` `'OK'` to acknowledge manual R-axis neutral restoration when `StatusBits.R_NEUTRAL_REQUIRED` bit 18 is set) |
 | **3 – 4** | `OBJECT_ID` | `uint16_t` | Little-Endian | Monotonically increasing tracked object identifier |
-| **5** | `CLASS_ID` | `uint8_t` | Enum | `0x00`: Non-Capacitor / Unclassified<br>`0x01`: Elco Benar (Correct Polarity)<br>`0x02`: Elco Terbalik (Reversed / Defective Polarity) |
+| **5** | `CLASS_ID` | `uint8_t` | Bitfield | **Bits `0..3` (base class):** `0x00` = Non-Capacitor / Unclassified (`reject` bin), `0x01` = Elco Benar (Correct Polarity, `pass` bin), `0x02` = Elco Terbalik (Reversed Polarity, rotate + `pass` bin).<br>**Bits `4..5` (size bucket, `xz_firmware`):** `0` = Default (`pick_depth_01mm`), `1` = Small (`≤ 8.5 mm`), `2` = Medium (`≤ 12.5 mm`), `3` = Large (`> 12.5 mm`).<br>**Bits `6..7`:** Reserved (`0`, nonzero rejected). |
 | **6 – 7** | `POS_X_MM` | `int16_t` | $0.1\ \text{mm}$ | Target $X$ position on conveyor ($1000 = 100.0\ \text{mm}$) |
 | **8 – 9** | `POS_Y_MM` | `int16_t` | $0.1\ \text{mm}$ | Target $Y$ position along conveyor ($2500 = 250.0\ \text{mm}$) |
 | **10 – 11** | `ANGLE_DEG` | `int16_t`| $0.1^\circ$ | Valid integers 0…3599; runtime normalization/wrapping is performed in `vision_command.py` (`encode_runtime_detection_packet`, not raw `uart_protocol.encode_detection_packet`). Signed Python packing has identical bits to unsigned values in this valid range. |
@@ -61,9 +62,9 @@ The deployed command uses a fixed-length 18-byte binary frame with synchronizati
   - Legacy payload-only CRC (`0x82BB`, omitting `AA 55`) is **rejected**.
 
 ### Operational & Coordinate Rules
-- **Supported message types:** Firmware accepts `0x01`, `0x02`, `0x03`, and `0x04`. Live `VisionSystem` (`4_detect_realtime.py` → `vision_command.py`) emits `0x01` (Pick); `0x02` (Heartbeat) is emitted by `DiagnosticReceiver` (`motion_diagnostics.commands.control_packet(2, ...)`) and test/emulation helpers (`uart_protocol.encode_heartbeat_packet`); the `motion-diag` bench CLI additionally emits `0x03` (Software Abort) and `0x04` (Re-homing).
-- **Coordinate meaning:** `POS_Y_MM` is **conveyor longitudinal $Y$**, **not manipulator vertical $Z$**. Safe $Z$ height and pick depth are fixed, qualified firmware configuration parameters (`motion_config.c`).
-- **Diagnostic profile behavior:** In `motion_diagnostics`, `POS_Y_MM`, `CLASS_ID`, `ANGLE_DEG`, and `CORRECTION_DEG` are validated and echoed in completion records, not used to actuate vacuum or servo hardware.
+- **Supported message types:** Firmware accepts `0x01`, `0x02`, `0x03`, and `0x04`. Live `VisionSystem` (`4_detect_realtime.py` → `vision_command.py`) emits `0x01` (Pick, skipping `Elco_Benar` by default unless `--pick-pass` is passed; optional `--enable-size-buckets` packs capacitor size in `CLASS_ID` bits `4..5`) and optional `--auto-home` (`0x04`); `0x02` (Heartbeat) is emitted by `DiagnosticReceiver` (`motion_diagnostics.commands.control_packet(2, ...)`); `motion-diag` additionally emits `0x03` (Abort), `0x04` (Re-home), and `home_ack_r_neutral_packet()` (`x_01mm = 0x524E` `'RN'`, `y_01mm = 0x4F4B` `'OK'`) when clearing `StatusBits.R_NEUTRAL_REQUIRED` (bit 18) in `xz_firmware`.
+- **Coordinate meaning:** `POS_Y_MM` is **conveyor longitudinal $Y$**, **not manipulator vertical $Z$**. Safe $Z$ height and pick depth are firmware configuration parameters (`motion_config.c` in `motion_diagnostics`, or `xz_config.h` `pick_depth_by_size_01mm[4]` in `xz_firmware`).
+- **Profile behavior:** In `motion_diagnostics`, `POS_Y_MM`, `CLASS_ID`, `ANGLE_DEG`, and `CORRECTION_DEG` are validated and echoed without actuating vacuum or rotation hardware. In Stage 4 `xz_firmware`, `CLASS_ID` selects the destination bin, rotation requirement, and size-bucketed pick depth, `CORRECTION_DEG` drives the NEMA 11 R-axis (`TIM23`), and `PA3`/`PA0`/`PG11` run the vacuum and PLC stop-under-boom handshake.
 
 ### Reference C Implementation (STM32 Firmware)
 ```c
@@ -136,4 +137,4 @@ See [`motion_diagnostics_design.md` §3](motion_diagnostics_design.md#3-stm32--p
 
 - **Distinct Framing & CRC Coverage:** Replies start with preamble `0xD3 0x7E` (distinct from command `0xAA 0x55`) and a 38-byte little-endian header (`bytes 2…39`). Unlike commands, reply CRC16-CCITT covers **bytes `2…(39 + payload_len)` inclusive** (preamble excluded).
 - **Stream Decoding:** Always decode incoming bytes with `motion_diagnostics.frames.StreamDecoder` over arbitrary read chunks—**never** `readline()`, because `0x0D 0x0A` and preamble byte pairs can legally appear inside binary payloads.
-- **Host Correlation & Safety:** Host `session_id` and `host_send_seq` are correlated locally using exact command echo fields and firmware `command_seq` ordinals (they are not embedded in the 18-byte command). Software abort (`0x03`) does not replace a physical emergency stop or mechanical Z anti-drop support.
+- **Host Correlation, Status Bits & Safety:** Host `session_id` and `host_send_seq` are correlated locally using exact command echo fields and firmware `command_seq` ordinals (they are not embedded in the 18-byte command). Active fault mask in `packages/motion_diagnostics` is `FAULT_BITS = 0x0007E7E2` (including bit 18 `R_NEUTRAL_REQUIRED` added for Stage 4 `xz_firmware`). Software abort (`0x03`) does not replace a physical emergency stop or mechanical Z anti-drop support.

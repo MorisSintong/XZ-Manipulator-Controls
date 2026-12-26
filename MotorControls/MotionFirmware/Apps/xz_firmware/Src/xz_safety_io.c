@@ -181,3 +181,56 @@ bool xz_plc_ready_compute(const xz_plc_ready_inputs_t *in)
     return in->homed && in->state_ready && !in->faulted && !in->estop_active
         && !in->pick_in_progress;
 }
+
+/* ---- Classification detection pulse outputs (HE0 Cap / HE2 Non-Cap) ------- */
+
+xz_err_t xz_detect_pulse_init(xz_detect_pulse_t *p, uint32_t pulse_ms)
+{
+    if (p == NULL) {
+        return XZ_ERR_NULL;
+    }
+    if (pulse_ms > XZ_DETECT_PULSE_MAX_MS) {
+        return XZ_ERR_RANGE;
+    }
+    *p = (xz_detect_pulse_t){.pulse_ms = pulse_ms};
+    return XZ_OK;
+}
+
+void xz_detect_pulse_trigger(xz_detect_pulse_t *p, bool is_capacitor, uint32_t now_ms)
+{
+    if ((p == NULL) || (p->pulse_ms == 0U)) {
+        return;
+    }
+    p->started_ms = now_ms;
+    p->cap_on = is_capacitor;
+    p->non_cap_on = !is_capacitor;
+}
+
+void xz_detect_pulse_tick(xz_detect_pulse_t *p, uint32_t now_ms)
+{
+    if ((p == NULL) || (!p->cap_on && !p->non_cap_on)) {
+        return;
+    }
+    if ((uint32_t)(now_ms - p->started_ms) >= p->pulse_ms) {
+        p->cap_on = false;
+        p->non_cap_on = false;
+    }
+}
+
+void xz_detect_pulse_force_off(xz_detect_pulse_t *p)
+{
+    if (p != NULL) {
+        p->cap_on = false;
+        p->non_cap_on = false;
+    }
+}
+
+bool xz_detect_pulse_cap_output(const xz_detect_pulse_t *p)
+{
+    return (p != NULL) && p->cap_on;
+}
+
+bool xz_detect_pulse_non_cap_output(const xz_detect_pulse_t *p)
+{
+    return (p != NULL) && p->non_cap_on;
+}

@@ -42,31 +42,26 @@ To ensure system reliability before full-speed conveyor integration, the verific
   - StallGuard4 homing threshold tuning (`SG4_THRS`) without hard mechanical crashes.
   - Test harness located at [`MotorControls/Drivers/TMC2240-Driver/Tests/`](../../MotorControls/Drivers/TMC2240-Driver/Tests).
 
-### Level 2: Subsystem Bench Tests
-- **Vision Pipeline Unit Tests:**
-  - Offline image inference against test dataset.
-  - Continuous angle calculation error benchmark (asserting $\Delta \theta \le \pm 2.5^\circ$ across all orientations $[0^\circ, 360^\circ)$).
-  - Pixel-to-millimeter mapping and optional homography calibration check.
-  - Framed UART serialization and CRC16 validation check.
-- **Motion Firmware & Protocol Mock Bench Tests:**
-  - Dual-axis limit bouncing and homing sequence (`motion_diagnostics`, `stallguard_cli`).
-  - STM32H723 UART binary frame reception, CRC16 validation, fault injection, and 10-frame burst stress test ([`MotorControls/tests/emulation/`](../../MotorControls/tests/emulation)).
-  - Vacuum suction pull/release timing response ($< 150\ \text{ms}$) *(hardware integration pending)*.
+### Level 2: Subsystem Bench Tests *(Verified)*
+- **Vision Pipeline & Live Camera Qualification:**
+  - Offline verification (`58` `verify_vision_system.py` + `42` `pytest`): continuous angle $\le \pm 2.5^\circ$ across $[0^\circ, 360^\circ)$, circular-median smoothing, diameter/size-bucket packing, 3×3 homography, 18-byte CRC16 framing, and MVS SDK lifecycle.
+  - Live hardware qualification ([`vision_system_full_qualification_20261219`](records/vision_system_full_qualification_20261219/README.md)): Hikrobot `MV-CE050-30UC` Binning 2×2 `1296×972` + `yolo26n` CUDA Graph @ `28.86 FPS`, `99.80%` 4-class accuracy across 500 live frames, `0/400` flips, `1σ = 0.11°–0.43°`.
+  - Physical conveyor homography ([`HOMOGRAPHY_CALIBRATION_NOTES.md`](../../VisionSystem/05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md)): `VisionSystem/homography.json` calibrated to **`0.116 mm RMS`** (`2026-12-23`).
+- **Motion Firmware, Assembled Mechanics & Protocol Tests:**
+  - Dual-axis + R-axis RTT diagnostics on assembled frame ([`rtt_assembled_full_diagnostics_20261210`](records/rtt_assembled_full_diagnostics_20261210/README.md)), CAD 36-run FEA comparison ([`cad_redesign_comparison_20261221`](records/cad_redesign_comparison_20261221/README.md)), Stage 4 `xz_firmware` host CTest (`6/6` via `just test-host-xz`), and 11-test mock UART emulation ([`MotorControls/tests/emulation/`](../../MotorControls/tests/emulation)).
+  - **Pending Level 2/3 measurements:** Z/R physical polarity + 128 µstep SG4/ISR load, vacuum grip/release dwell (`150 ms` / `100 ms` defaults) on real capacitors, and closed-hood `SKR_Enclosure` thermal soak.
 
-### Level 3: Hardware-in-the-Loop (HIL)
-- **Conveyor Tracking & Synchronization:**
-  - Conveyor speed tracking using encoder feedback vs proximity sensors.
-  - Spatial debounce test: ensuring moving capacitors across the 30 FPS camera feed trigger exactly **one** motion queue command.
-- **Repeatability & Accuracy Tests:**
-  - Positioning repeatability test ($X$ and $Z$ axes) over 100 consecutive cycles ($\le \pm 0.2\ \text{mm}$).
-  - End-effector servo angle resolution and backlash measurement.
+### Level 3: Hardware-in-the-Loop (HIL) *(Next Active Phase)*
+- **Conveyor Transit, Coasting & PLC Stop-Under-Boom Handshake:**
+  - Measure `Sensor 1 → Sensor 2` travel time (verifying camera-guided X pre-positioning budget before Sensor 2 stops the belt) and belt coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000` / `TIMH 0001`.
+  - Verify `PG11` (`J33 STOP3`) trigger + `PA0` (`J64 HE0-`) Ready handshake and `PC5` (`J40 PROBE`) PNP inductive Z lower-travel stop under live conveyor operation.
+- **Machine Datum & Repeatability:**
+  - Measure machine origin offset `X0` at homography anchor `P1`, calibrate `SAFE_Z` and `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`), and verify closed-loop X/Z positioning repeatability ($\le \pm 0.2\ \text{mm}$) plus NEMA 11 R-axis angular accuracy & backlash.
 
-### Level 4: Real-Case End-to-End Sorting
+### Level 4: Real-Case End-to-End Sorting *(Pending Level 3 Sign-Off)*
 - **Sorting Success Rate:**
-  - Testing batches of $N = 100$ capacitors with varied orientations and random mixed polarities.
-  - Success criteria: $\ge 95\%$ correct classification and placement accuracy.
-- **Cycle Time:**
-  - Total elapsed time per pick-inspect-rotate-place cycle ($\le 2.5\ \text{seconds}$).
+  - Testing batches of $N = 100$ capacitors with varied orientations and random mixed polarities using `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`), `4_detect_realtime.py --session-dir`, and OMRON PLC `TUGAS_AKHIR_CX.cxp`.
+  - Target criteria: $\ge 95\%$ correct classification and placement accuracy, plus logged cycle-time breakdown (`X pre-position`, `Z plunge/lift`, `vacuum dwell`, `R rotate`, `place`).
 
 ---
 
@@ -93,22 +88,31 @@ rtt-bridge jlink --device STM32H723ZE --channel 1 --rtt-address 0x24000028 --dur
 
 See [`docs/testing/README.md`](README.md) for the complete host and firmware verification command matrix.
 
+### Full Verification Shortcut (`justfile`)
+```powershell
+# Run ruff, ty, all Python suites (VisionSystem + motion_diagnostics + diag CLI), and all C host CTest suites (incl. xz_firmware)
+just verify
+```
+
 ### Vision System Programmatic Verification
 ```powershell
-# Run the automated vision verification suite (Angle, CRC, Debounce)
+# Run the automated vision verification suite (58 tests: Angle, CRC, Homography, Debounce, MVS SDK, Launchers)
 uv run --project VisionSystem python VisionSystem\tests\verify_vision_system.py
-# Run binary transport & worker thread tests
+# Run pytest suite (42 tests: binary transport, size buckets & diameter, debug tools)
 uv run --project VisionSystem pytest VisionSystem\tests
 # Or run standalone offline validation
 uv run --project VisionSystem python VisionSystem\04_Source_Code\3_test_offline.py
 ```
 
-### STM32 UART Protocol & Driver Verification
+### STM32 Firmware, UART Protocol & Driver Verification
 ```powershell
-# 1. STM32H723 UART Protocol Emulation Suite (11 test cases, mock server)
+# 1. Stage 4 XZ-Firmware host CTest (6/6 suites)
+just test-host-xz
+
+# 2. STM32H723 UART Protocol Emulation Suite (11 test cases, mock server)
 uv run --project VisionSystem python MotorControls\tests\emulation\run_tests.py --mode mock
 
-# 2. AS5600 Host CTest verification (CMake host branch requires Clang)
+# 3. AS5600 Host CTest verification (CMake host branch requires Clang)
 cmake -S MotorControls\Drivers\AS5600 -B MotorControls\Drivers\AS5600\build-host -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 cmake --build MotorControls\Drivers\AS5600\build-host
 ctest --test-dir MotorControls\Drivers\AS5600\build-host --output-on-failure

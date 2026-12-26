@@ -38,11 +38,12 @@ _Static_assert(((uint32_t)XZ_R_STEPS_NUM * (uint32_t)XZ_R_01DEG_PER_REV)
                "R ratio 64/9 must equal 25600 usteps per 3600 0.1deg");
 
 /* ---- Mechanical envelope ------------------------------------------------- */
-#define XZ_X_HOME_SPAN_01MM         2240    /* measured X home-to-hard-stop span */
-#define XZ_Z_HOME_SPAN_01MM         936     /* measured 93.65 mm, rounded down */
+#define XZ_X_HOME_SPAN_01MM         2235    /* measured 223.52 mm X home-to-hard-stop span */
+#define XZ_Z_HOME_SPAN_01MM         1446    /* measured 144.60 mm (top hard-stop to lowered PC5 probe) */
 
 /* ---- Hard safety ceilings (configuration may only be stricter) ----------- */
 #define XZ_VACUUM_MAX_ON_MS         15000U
+#define XZ_DETECT_PULSE_MAX_MS      5000U
 #define XZ_PLC_DEBOUNCE_MIN_MS      5U
 #define XZ_PLC_DEBOUNCE_MAX_MS      10U
 #define XZ_FRAME_TIMEOUT_MAX_MS     1000U
@@ -73,13 +74,13 @@ _Static_assert(((uint32_t)XZ_R_STEPS_NUM * (uint32_t)XZ_R_01DEG_PER_REV)
 #define XZ_DEFAULT_X_MIN_01MM               100
 #endif
 #ifndef XZ_DEFAULT_X_MAX_01MM
-#define XZ_DEFAULT_X_MAX_01MM               2139
+#define XZ_DEFAULT_X_MAX_01MM               2135
 #endif
 #ifndef XZ_DEFAULT_Z_MIN_01MM
 #define XZ_DEFAULT_Z_MIN_01MM               50
 #endif
 #ifndef XZ_DEFAULT_Z_MAX_01MM
-#define XZ_DEFAULT_Z_MAX_01MM               886
+#define XZ_DEFAULT_Z_MAX_01MM               1436
 #endif
 #ifndef XZ_DEFAULT_SAFE_Z_01MM
 #define XZ_DEFAULT_SAFE_Z_01MM              XZ_DEFAULT_Z_MIN_01MM
@@ -118,6 +119,9 @@ _Static_assert(((uint32_t)XZ_R_STEPS_NUM * (uint32_t)XZ_R_01DEG_PER_REV)
 #ifndef XZ_DEFAULT_VACUUM_MAX_ON_MS
 #define XZ_DEFAULT_VACUUM_MAX_ON_MS         XZ_VACUUM_MAX_ON_MS
 #endif
+#ifndef XZ_DEFAULT_DETECT_PULSE_MS
+#define XZ_DEFAULT_DETECT_PULSE_MS          1000U
+#endif
 #ifndef XZ_DEFAULT_PLC_DEBOUNCE_MS
 #define XZ_DEFAULT_PLC_DEBOUNCE_MS          8U
 #endif
@@ -145,7 +149,7 @@ typedef struct {
     uint8_t config_id;            /**< Echoed in every reply record; nonzero. */
     bool bounds_confirmed;        /**< Calibration sign-off; PICK rejected while false. */
     bool dry_run;                 /**< No vacuum, Z holds at safe_z_01mm. */
-    bool require_plc_trigger;     /**< Gate each PICK on a debounced PC5 edge. */
+    bool require_plc_trigger;     /**< Gate each PICK on a debounced PG11 edge. */
 
     int32_t x_min_01mm;           /**< X soft limits (inclusive). */
     int32_t x_max_01mm;
@@ -163,10 +167,11 @@ typedef struct {
     uint32_t vacuum_grip_dwell_ms;     /**< Dwell after energizing vacuum. */
     uint32_t vacuum_release_dwell_ms;  /**< Dwell after de-energizing vacuum. */
     uint32_t vacuum_max_on_ms;         /**< Hard ON ceiling, <= XZ_VACUUM_MAX_ON_MS. */
+    uint32_t detect_pulse_ms;          /**< HE0 (cap) / HE1 (non-cap) PLC pulse width; 0 disables. */
 
-    uint32_t plc_debounce_ms;          /**< PC5 debounce, 5..10 ms. */
+    uint32_t plc_debounce_ms;          /**< PG11 debounce, 5..10 ms. */
     uint32_t plc_trigger_timeout_ms;   /**< WAIT_PLC give-up time. */
-    uint32_t plc_stuck_high_ms;        /**< PC5 continuously active => diagnostic. */
+    uint32_t plc_stuck_high_ms;        /**< PG11 continuously active => diagnostic. */
 
     uint32_t frame_interbyte_timeout_ms; /**< Partial host frame discarded after this gap. */
     uint32_t dedupe_window_ms;           /**< Duplicate PICK obj_id window; 0 disables. */

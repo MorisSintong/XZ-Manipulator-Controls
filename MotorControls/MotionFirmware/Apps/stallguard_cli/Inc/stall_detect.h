@@ -42,7 +42,8 @@ typedef enum {
     STALL_SG_ABS,      /* SG4_RESULT below the absolute threshold */
     STALL_SG_DROP,     /* SG4_RESULT dropped below baseline * drop_ratio */
     STALL_NO_BASELINE, /* SG4 never rose to a trustworthy free-run level */
-    STALL_ENCODER      /* reported by the caller: encoder shows no motion */
+    STALL_ENCODER,     /* reported by the caller: encoder shows no motion */
+    STALL_PROBE        /* inductive lower-travel limit probe triggered */
 } stall_source_t;
 
 typedef struct {

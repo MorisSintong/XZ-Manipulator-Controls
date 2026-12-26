@@ -69,6 +69,12 @@ bool    axis_hw_take_limit_hit(uint8_t ax);            /* read and clear */
 /** Latest healthy, fresh sample; false if the encoder is unavailable. */
 bool    axis_hw_encoder(uint8_t ax, axis_enc_sample_t *sample);
 
+/* Probes / travel limits ---------------------------------------------- */
+/** Configure board probe GPIOs (e.g. Z lower-travel inductive probe on PC5). */
+void    axis_hw_init_probes(void);
+/** True while the axis lower-travel (MIN) inductive probe is triggered. */
+bool    axis_hw_min_probe_triggered(uint8_t ax);
+
 #ifdef __cplusplus
 }
 #endif

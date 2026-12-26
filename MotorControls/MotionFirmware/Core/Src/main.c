@@ -589,7 +589,9 @@ static void MX_GPIO_Init(void)
   HAL_NVIC_EnableIRQ(B1_EXTI_IRQn);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
-
+  /* PG15 (B1 / STOP7) hardware E-Stop is not wired on this rig; keep EXTI disabled. */
+  HAL_NVIC_DisableIRQ(B1_EXTI_IRQn);
+  __HAL_GPIO_EXTI_CLEAR_IT(B1_Pin);
   /* USER CODE END MX_GPIO_Init_2 */
 }
 

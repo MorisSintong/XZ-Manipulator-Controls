@@ -8,63 +8,87 @@ Undergraduate Thesis Engineering Repository (*Tugas Akhir - Teknik Elektro / Sis
 
 ## 1. System Overview
 
-This repository contains software, firmware, hardware design, and test documentation for an automated capacitor inspection and sorting prototype:
-1. **Perception & Quality Control:** Real-time overhead computer vision pipeline (YOLO + `minAreaRect` continuous angle calculation with PCA-moment fallback) detecting capacitor polarity orientation and spatial coordinates on a moving conveyor belt.
-2. **Motion & Actuation:** 2-Axis ($XZ$) Cartesian manipulator firmware (with provisioned $\theta$ driver slot) for **STM32H723ZET6** on a **BIGTREETECH SKR Octopus Pro V1.1** board, TMC2240 SPI stepper drivers, and AS5600 12-bit magnetic encoders. The default firmware profile (`motion_diagnostics`) builds as a cooperative diagnostic executor with `MOTION_DIAG_BOUNDS_CONFIRMED=ON` and `SAFE_Z=0` / `PICK_DEPTH=0` dry-run defaults; vacuum and servo actuation and physical hardware qualification are not complete.
-3. **Conveyor & Material Handling:** Industrial conveyor workstation interlocked via an OMRON PLC running custom ladder logic.
+This repository contains software, firmware, mechanical CAD, wiring visualizations, and test documentation for an automated capacitor inspection and sorting prototype:
+1. **Perception & Quality Control ([`VisionSystem/`](VisionSystem/README.md)):** Real-time overhead computer vision pipeline using a **Hikrobot `MV-CE050-30UC`** industrial camera (`MVS SDK`, Hardware Binning 2×2 `1296×972`, `8 ms` exposure, `0 dB` gain, `UserSet1`), **`yolo26n`** with **FP32 CUDA Graph** (`28.86 FPS` live, `99.80%` 4-class accuracy across 500 live frames), continuous $[0^\circ, 360^\circ)$ angle & `BG_DIFF + taper_mass` polarity (`DEFAULT_SUDUT_REF = 0.0°` compass UP = `BENAR`, `0/400` flips, `1σ = 0.11°–0.43°`), capacitor diameter/size-bucket estimation, L-to-R FIFO tracking with pass-through QC, and **calibrated 3×3 belt homography** ([`VisionSystem/homography.json`](VisionSystem/homography.json), **`0.116 mm RMS`** on `2026-12-23`).
+2. **Motion & Actuation ([`MotorControls/`](MotorControls/README.md)):** 2-Axis ($XZ$) + Rotation ($R/\theta$, NEMA 11 `36T:36T` 1:1 spur gear) manipulator firmware for **STM32H723ZET6** on a **BIGTREETECH SKR Octopus Pro V1.1** board, 3× **TMC2240** SPI stepper drivers, and dual **AS5600** 12-bit magnetic encoders (Flash Sector 3 LUT-calibrated to `±0.0117 mm` X / `±0.0019 mm` Z). The Stage 4 production profile **[`XZ-Firmware`](MotorControls/MotionFirmware/Apps/xz_firmware/README.md)** implements an 18-state pick-rotate-place sequencer with camera-guided X pre-positioning, PLC stop-under-boom handshake (`PG11`/`PA0`), vacuum control (`PA3`, 15 s cutoff), size-bucketed pick depths, E-Stop/fault/R-neutral recovery, and native USB-C CDC + `USART2` binary transport (currently shipping with safe `bounds_confirmed=false`, `dry_run=true` defaults pending physical Stage 4 bench qualification).
+3. **Conveyor & Material Handling ([`Program_Ladder/`](Program_Ladder/README.md)):** Industrial conveyor workstation interlocked via an **OMRON PLC** (`CP1E`/`CP1L`/`CP2E`) stopping the capacitor under the X-axis boom on Optical Sensor 2 (`TIMH` settle + `PG11`/`PA0` handshake).
 
 ```mermaid
 flowchart LR
-    A[Overhead Camera] --> B[Vision System<br/>Python + YOLO]
-    B -->|Framed UART 115200<br/>CRC16-CCITT| C[Motion Controller<br/>STM32H723ZET6 SKR Octopus Pro V1.1]
-    C -->|SPI1 / Step-Dir| D[TMC2240 Drivers<br/>NEMA 17 Steppers]
-    C -->|I2C1 / I2C4| E[AS5600 Encoders<br/>Position Feedback]
-    C -. not active in diagnostic profile .-> F[Vacuum Gripper &<br/>Orientation Servo]
-    G[Conveyor Belt] <-->|Sensors & Interlocks| H[OMRON PLC<br/>Ladder Logic]
-    H -. intended interlock .-> C
+    A[Hikrobot MV-CE050-30UC<br/>Binning 2x2 · 28.86 FPS] --> B[Vision System<br/>yolo26n CUDA Graph + Homography 0.116mm]
+    B -->|18B Binary + CRC16-CCITT<br/>USB-C CDC / USART2| C[Motion Controller<br/>STM32H723ZET6 SKR Octopus Pro V1.1]
+    C -->|SPI1 + TIM2/TIM5/TIM23| D[3x TMC2240 Drivers<br/>X/Z NEMA 17 + R NEMA 11]
+    C -->|I2C1 / I2C4| E[Dual AS5600 Encoders<br/>Sector 3 LUT Calibrated]
+    C -->|J64 HE1- PA3 -> 24V Relay| F[Vacuum Solenoid &<br/>Venturi Suction Cup]
+    G[Conveyor Belt] <-->|Sensors & Stop-Under-Boom| H[OMRON PLC<br/>Ladder Logic]
+    H <-->|PG11 Trigger / PA0 Ready| C
 ```
 
 ---
 
-## 2. Documentation Architecture
+## 2. Current Project Status & Next To-Do (Stage 4 Integration)
 
-All core engineering specifications, protocols, wiring diagrams, and test guides are structured in [`docs/`](docs/):
+| Subsystem | Current Status | Key Evidence |
+| :--- | :--- | :--- |
+| **Mechanical CAD & Enclosure** | ✅ **Production 16-part CAD + FEA verified** | [`Hardware/CAD/Production/README.md`](Hardware/CAD/Production/README.md), [`cad_redesign_comparison_20261221`](docs/testing/records/cad_redesign_comparison_20261221/README.md) (`0 mm³` interference, 36 CalculiX FEA runs) |
+| **AS5600 + TMC2240 + RTT Telemetry** | ✅ **Bench & assembled mechanics verified** | [`as5600_post_lut_verified_20261208`](docs/testing/records/as5600_post_lut_verified_20261208/README.md), [`rtt_assembled_full_diagnostics_20261210`](docs/testing/records/rtt_assembled_full_diagnostics_20261210/README.md) (`500–992 Hz`, `0` drops) |
+| **VisionSystem + Homography** | ✅ **7-phase live qualification + belt homography done** | [`vision_system_full_qualification_20261219`](docs/testing/records/vision_system_full_qualification_20261219/README.md) (`99.80%`, `28.86 FPS`), [`HOMOGRAPHY_CALIBRATION_NOTES.md`](VisionSystem/05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md) (`0.116 mm RMS`) |
+| **Stage 4 `XZ-Firmware` + Wiring** | ✅ **Code, safety hardening & 3D/2D wiring atlas complete** | [`Apps/xz_firmware/README.md`](MotorControls/MotionFirmware/Apps/xz_firmware/README.md) (`6/6` host CTest), [`docs/wiring-visualization/`](docs/wiring-visualization/README.md) |
+| **Physical Stage 4 Cell Qualification** | ⏳ **Next To-Do (Active Bench Testing & Data Gathering)** | End-to-end physical pick-rotate-place trials pending hardware measurements below |
+
+> **Architecture Decision (Bare-Metal Superloop + Pre-Positioning):** Stage 4 stays on the deterministic bare-metal superloop + priority-tiered hardware ISRs (`EXTI` prio 0, `TIM23`/`TIM5`/`TIM2` prio 1–3) rather than adding FreeRTOS prematurely (400 MHz Cortex-M7 has ample headroom with no slow blocking workloads). Because an XZ+R gantry has no along-belt $Y$ tracking axis, `XZ-Firmware` **pre-positions X** as soon as Vision sends `PICK` while keeping `PA0` Ready HIGH, then waits for the PLC optical sensor (`PG11`) to stop the capacitor under the boom before plunging Z.
+
+### Immediate Next To-Do (Bench Testing & Data Gathering)
+1. **Z & R Direction + 128 µstep Verification (`M0`/`M2`):** Low-current jog to confirm `XZ_BOARD_Z_INVERT_DIR` (preventing downward homing into the belt) and `R` CW/CCW sign, then qualify StallGuard4 homing (`sg4_thrs_home`) and timer ISR headroom at 128 µsteps on the assembled rig.
+2. **Conveyor Travel Time & Coasting Data:** Measure `Sensor 1 → Sensor 2` transit time (confirming X pre-positioning budget; consider setting `standby_x_01mm` near belt center `~1120` to halve worst-case X travel from `2.14 s` to `1.12 s`) and stopping/coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000` / `TIMH 0001`.
+3. **Machine-Frame Calibration (`X0`, `SAFE_Z`, `PICK_DEPTH` per Size Bucket):** Measure the single machine origin offset `X0` at homography anchor `P1`, qualify `J40/PC5` PNP inductive Z lower-travel stop, set `SAFE_Z` + `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`) + `place_pass_x`/`place_reject_x`, and verify whether capacitor height parallax ($h_{\text{cap}}$) correction is needed.
+4. **Vacuum Dwell & Thermal Envelope:** Measure physical Venturi grip/release dwell (`150 ms` / `100 ms` defaults) on real capacitors and verify TMC2240 driver temperatures inside the enclosed `SKR_Enclosure` hood during sustained cycles.
+5. **End-to-End Closed-Loop Sorting Trials (`N = 100`):** Run live Vision (`4_detect_realtime.py` with `camera_config.json` + `homography.json` + `--session-dir`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC ladder (`TUGAS_AKHIR_CX.cxp`) and log quantitative accuracy, repeatability, and cycle-time evidence into `docs/testing/`.
+
+---
+
+## 3. Documentation Architecture
+
+All core engineering specifications, protocols, wiring diagrams, interactive harness viewers, logbooks, and test guides are structured in [`docs/`](docs/):
 
 ```text
 docs/
 ├── architecture/
 │   ├── system_overview.md            # Block diagrams, development roadmap, diagnostics & visualization goals
-│   ├── communication_protocol.md     # 18-byte Host->STM32 UART frame & CRC16-CCITT specification
-│   └── motion_diagnostics_design.md  # Dual-axis STM32->Host binary records, state machine & metrology
+│   ├── communication_protocol.md     # 18-byte Host->STM32 UART/USB-CDC frame, size buckets, R-ack & CRC16
+│   └── motion_diagnostics_design.md  # Dual-axis STM32->Host binary records, status bits & metrology
 ├── hardware/
-│   ├── wiring.md                     # SKR Octopus Pro V1.1, TMC2240, AS5600 & sensor wiring
-│   ├── bom_and_mechanics.md          # Bill of Materials, XZ gantry mechanics, and pneumatic specs
+│   ├── wiring.md                     # SKR Octopus Pro V1.1, TMC2240, AS5600, J64 relays, PG11 PLC & PC5 probe
+│   ├── bom_and_mechanics.md          # Bill of Materials, XZ+R gantry mechanics, SKR enclosure & Z-Limit
 │   ├── diagnostics_datasheet_notes.md # Verified AS5600 & TMC2240 datasheet reference and open questions
 │   └── Datasheets/                   # Bundled official vendor PDFs (TMC2240 Rev 2, AS5600 v1-06)
+├── wiring-visualization/             # Offline 3D Three.js Workbench (index.html) & 2D Bench Atlas (2d-atlas.html)
+├── logbook/                          # Multi-member Indonesian TA LaTeX logbook template & Weeks 1–10 PDFs
 └── testing/
-    ├── README.md                     # Automated test suites & bench verification index
-    ├── test_methodology.md           # V-model testing hierarchy & automated verification commands
-    ├── records/                      # Empirical Stage 1/2 bring-up logs, Rerun `.rrd`, and AS5600 3-stage studies
+    ├── README.md                     # Automated test suites, qualification records & bench verification index
+    ├── test_methodology.md           # V-model testing hierarchy, RTT vs. UART policy & verification commands
+    ├── records/                      # Stage 1/2 bring-up, AS5600 LUT, RTT diagnostics, Vision 7-phase & CAD FEA
     └── Perencanaan_Test_Realcase_XZ_Manipulator_Lengkap.xlsx
 ```
 
 ---
 
-## 3. Subsystems & Directory Layout
+## 4. Subsystems & Directory Layout
 
 ```text
 XZ-Manipulator-Controls/
-├── docs/                  # Architecture, wire contracts, hardware wiring/notes & testing guides
-├── Hardware/              # BTT Octopus Pro V1.1 submodule
-├── MotorControls/         # Embedded STM32 firmware profiles, C drivers, emulation & CLI tools
-├── packages/              # Shared Python libraries (motion_diagnostics framing, CSV & metrics)
+├── docs/                  # Architecture, wire contracts, hardware wiring, 3D/2D harness viewer, logbook & tests
+├── Hardware/              # BTT Octopus Pro V1.1 & Stepper Driver submodules + Production 16-part CAD / Enclosure
+├── MotorControls/         # Embedded STM32 firmware profiles, C drivers, emulation, MATLAB & CLI tools
+├── packages/              # Shared Python libraries (motion_diagnostics framing, status bits, CSV & metrics)
 ├── Program_Ladder/        # OMRON PLC conveyor ladder logic (CX-Programmer)
 ├── legacy/                # Archived legacy NUCLEO-STM32F446RE hardware & firmware artifacts
-└── VisionSystem/          # Host PC Python / YOLO computer vision & UART telemetry pipeline
+└── VisionSystem/          # Host PC Python / yolo26n computer vision, calibrated homography & UART telemetry
 ```
 
 | Subsystem / Directory | Primary Role | Documentation |
 | :--- | :--- | :--- |
+| **[`Hardware/CAD/Production/`](Hardware/CAD/Production/)** | Production 16-part CAD (`Frame` + `X_Carriage_Optimal` 36T:36T 1:1 head + `Z-Limit`), `SKR_Enclosure`, `Wiring_Parts` & COTS models | [`Hardware/CAD/Production/README.md`](Hardware/CAD/Production/README.md), [`docs/wiring-visualization/README.md`](docs/wiring-visualization/README.md) |
 | **[`Hardware/BIGTREETECH-OCTOPUS-Pro/`](Hardware/BIGTREETECH-OCTOPUS-Pro/)** | Official BTT Octopus Pro V1.1 schematics, pinouts & hardware manual (git submodule) | [`docs/hardware/wiring.md`](docs/hardware/wiring.md) |
 | **[`legacy/`](legacy/README.md)** | Archived `NUCLEO-F446RE` schematics/PCB (`XZ-Controller`), datasheets, and F446 TMC2240 examples | [`legacy/README.md`](legacy/README.md) |
 | **[`MotorControls/`](MotorControls/)** | Embedded STM32 subsystem (multi-profile H723 firmware, drivers, emulation & host CLI) | [`MotorControls/README.md`](MotorControls/README.md) |
@@ -80,7 +104,7 @@ XZ-Manipulator-Controls/
 
 ---
 
-## 4. Quick Start Guide
+## 5. Quick Start Guide
 
 ### Prerequisites & Dependencies
 
@@ -129,11 +153,12 @@ uv run --project VisionSystem pytest VisionSystem\tests
 uv pip install --python VisionSystem\.venv\Scripts\python.exe ultralytics
 # Ensure trained YOLO weights exist at: VisionSystem\03_Models\best.pt
 
-# 4. Run real-time detection & 18-byte binary UART telemetry stream (optionally with calibrated homography)
-uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py --uart-port COM9 --homography VisionSystem\homography.json
+# 4. Run real-time detection & 18-byte binary UART/USB-CDC telemetry stream
+#    (auto-loads VisionSystem\camera_config.json and VisionSystem\homography.json when present)
+uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realtime.py --uart-port COM11 --conf 0.55
 # Or run offline on a video file without hardware:
 uv run --project VisionSystem python VisionSystem\04_Source_Code\6_test_video.py --video path\to\video.mp4 --no-uart
-# Bench debug & data collection tools live in VisionSystem\04_Source_Code\tools\ (launchers 7_–9_ in 06_Launchers\)
+# Bench debug, A4 calibration grid generator & data collection tools live in VisionSystem\04_Source_Code\tools\ (launchers 7_–9_ in 06_Launchers\)
 ```
 
 ---
@@ -162,15 +187,19 @@ uv run --project MotorControls\MotionFirmware\tools\diag motion-characterize --h
 Ensure `cmake`, `ninja`, `arm-none-eabi-gcc`, and a host C compiler (`clang` or `gcc`) are on `PATH`:
 
 ```powershell
-# 1. Build STM32H723 firmware profiles (default Debug preset builds MotionFirmware.* = motion_diagnostics)
+# 1. Build STM32H723 firmware profiles (Debug = motion_diagnostics; Release-XZFirmware = Stage 4 XZ-Firmware)
 Push-Location MotorControls\MotionFirmware
 cmake --preset Debug          # Add -DENABLE_SCRUTINY=OFF for offline builds
 cmake --build --preset Debug
-# Optional: build a specific profile directly (e.g. stallguard_cli, motion_characterization, as5600_tuner)
-# cmake --build --preset Debug --target MotionFirmware_Characterization
+# Or build Stage 4 production release (XZ-Firmware):
+cmake --preset Release-XZFirmware
+cmake --build --preset Release-XZFirmware --target XZ-Firmware
 Pop-Location
 
-# 2. Run host CTest + Cortex-M7 compile check for motion_diagnostics
+# 2. Run all host C & Python verification suites via justfile (or run individually below)
+just verify           # ruff + ty + all Python tests + all C host tests (incl. just test-host-xz)
+
+# 2b. Run host CTest + Cortex-M7 compile check for motion_diagnostics
 # (Pass -HostCompiler clang if using LLVM-MinGW instead of gcc)
 .\MotorControls\MotionFirmware\Apps\motion_diagnostics\Tests\run_tests.ps1 -HostCompiler clang
 
@@ -188,16 +217,19 @@ uv run --project VisionSystem python MotorControls\tests\emulation\run_tests.py
 
 # 5. Flash to SKR Octopus Pro V1.1
 #    SWD via SEGGER J-Link (requires C:\tools\jlink\JLink.exe):
-#    Profiles: diagnostics | stallguard | zbounce | usb_cdc | characterization | as5600_tuner
+#    flash.cmd profiles: diagnostics | stallguard | zbounce | usb_cdc | characterization | as5600_tuner
 Push-Location MotorControls\MotionFirmware
 .\flash.cmd diagnostics
+#    Or flash XZ-Firmware via probe-rs (J-Link OB):
+#    probe-rs download --chip STM32H723ZETx build\Release-XZFirmware\XZ-Firmware.elf
+#    probe-rs reset --chip STM32H723ZETx
 #    Or USB-C DFU (requires STM32CubeProgrammer CLI + BOOT0 jumper fitted):
 #    .\flash_dfu.cmd
 Pop-Location
 ```
 
 ---
-## 5. Developer & AI Assistant Guidelines
+## 6. Developer & AI Assistant Guidelines
 
 - **Vision Remediation Baseline & Guardrails:** Contributors working on the vision pipeline or STM32 integration must preserve the completed remediation baseline and verification contracts in [`VisionSystem/REMEDIATION_PLAN_AI.md`](VisionSystem/REMEDIATION_PLAN_AI.md).
 - **Environment & Toolchains:** System setup guidelines, compiler paths, and developer preferences are detailed in [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md).

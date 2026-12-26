@@ -63,7 +63,8 @@ static uint32_t hw_usb_write(void *ctx, const uint8_t *data, uint32_t len) {
 
 static bool hw_b1_asserted(void *ctx) {
     (void)ctx;
-    return HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_RESET;
+    /* PG15 (B1 / STOP7) hardware E-Stop is not wired on this rig. */
+    return false;
 }
 
 static void hw_disable_all_drivers(void *ctx) {
@@ -697,7 +698,5 @@ void fw_app_error_handler(void) {
 }
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
-    if (GPIO_Pin == B1_Pin) {
-        mc_core_b1_irq(&g_mc);
-    }
+    (void)GPIO_Pin;
 }

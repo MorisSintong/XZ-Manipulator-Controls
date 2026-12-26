@@ -93,6 +93,13 @@ static void apply_outputs(const xz_seq_t *s)
 {
     s->ops->set_vacuum(s->ops->ctx, xz_vacuum_output(&s->vacuum));
     s->ops->set_plc_ready(s->ops->ctx, seq_plc_ready_level(s));
+    if (s->ops->set_cap_detected != NULL) {
+        s->ops->set_cap_detected(s->ops->ctx, xz_detect_pulse_cap_output(&s->detect_pulse));
+    }
+    if (s->ops->set_non_cap_detected != NULL) {
+        s->ops->set_non_cap_detected(s->ops->ctx,
+                                     xz_detect_pulse_non_cap_output(&s->detect_pulse));
+    }
 }
 
 static void enter_state(xz_seq_t *s, xz_state_t next)
@@ -259,8 +266,15 @@ static void latch_fault(xz_seq_t *s, uint32_t cause_bits, xz_state_t target)
 {
     s->ops->abort_all_axes(s->ops->ctx);
     xz_vacuum_force_off(&s->vacuum);
+    xz_detect_pulse_force_off(&s->detect_pulse);
     s->ops->set_vacuum(s->ops->ctx, false);
     s->ops->set_plc_ready(s->ops->ctx, false);
+    if (s->ops->set_cap_detected != NULL) {
+        s->ops->set_cap_detected(s->ops->ctx, false);
+    }
+    if (s->ops->set_non_cap_detected != NULL) {
+        s->ops->set_non_cap_detected(s->ops->ctx, false);
+    }
     if (((s->state == XZ_STATE_ROTATE_R) && (s->substep == 1U))
         || ((s->state == XZ_STATE_RETURN_STANDBY) && (s->r_offset_steps != 0)
             && (s->substep == 3U))) {
@@ -443,6 +457,7 @@ static void run_state(xz_seq_t *s)
     case XZ_STATE_BOOT:
         s->ops->abort_all_axes(s->ops->ctx);
         xz_vacuum_force_off(&s->vacuum);
+        xz_detect_pulse_force_off(&s->detect_pulse);
         enter_state(s, s->config_ok ? XZ_STATE_UNHOMED : XZ_STATE_FAULT);
         break;
     case XZ_STATE_UNHOMED:
@@ -524,9 +539,11 @@ static void run_state(xz_seq_t *s)
         break;
     case XZ_STATE_FAULT:
         xz_vacuum_force_off(&s->vacuum);
+        xz_detect_pulse_force_off(&s->detect_pulse);
         break;
     case XZ_STATE_ESTOP:
         xz_vacuum_force_off(&s->vacuum);
+        xz_detect_pulse_force_off(&s->detect_pulse);
         if (!s->estop_input) {
             /* Released: faults stay latched until an accepted HOME. */
             enter_state(s, XZ_STATE_FAULT);
@@ -612,6 +629,9 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
     for (uint8_t i = 0U; i < XZ_REPLY_PHASES; ++i) {
         s->phase_flags[i] = 0U;
     }
+    /* Pulse HE0 (capacitor detected) or HE2 (non-capacitor) for PLC self-lock. */
+    const bool is_capacitor = (xz_proto_class_base(cmd->class_id) != XZ_CLASS_NON_ELCO);
+    xz_detect_pulse_trigger(&s->detect_pulse, is_capacitor, s->now_ms);
     /* Pre-position X at safe_z immediately while the conveyor feeds the part. */
     enter_state(s, XZ_STATE_MOVE_X_PICK);
 }
@@ -678,10 +698,14 @@ xz_err_t xz_seq_init(xz_seq_t *s, const xz_config_t *cfg, const xz_seq_ops_t *op
     s->now_ms = now_ms;
 
     bool ok = (xz_config_validate(cfg) == XZ_OK) && (!cfg->require_plc_trigger || (plc != NULL));
-    if (!ok || (xz_vacuum_init(&s->vacuum, cfg->vacuum_max_on_ms) != XZ_OK)) {
+    if (!ok || (xz_vacuum_init(&s->vacuum, cfg->vacuum_max_on_ms) != XZ_OK)
+        || (xz_detect_pulse_init(&s->detect_pulse, cfg->detect_pulse_ms) != XZ_OK)) {
         ok = false;
         if (xz_vacuum_init(&s->vacuum, XZ_VACUUM_MAX_ON_MS) != XZ_OK) {
             return XZ_ERR_CONFIG; /* unreachable: constant ceiling is valid */
+        }
+        if (xz_detect_pulse_init(&s->detect_pulse, 0U) != XZ_OK) {
+            return XZ_ERR_CONFIG; /* unreachable: 0 ms is valid */
         }
     }
     if (xz_dedupe_init(&s->dedupe, ok ? cfg->dedupe_window_ms : 0U) != XZ_OK) {
@@ -696,6 +720,12 @@ xz_err_t xz_seq_init(xz_seq_t *s, const xz_config_t *cfg, const xz_seq_ops_t *op
     ops->abort_all_axes(ops->ctx);
     ops->set_vacuum(ops->ctx, false);
     ops->set_plc_ready(ops->ctx, false);
+    if (ops->set_cap_detected != NULL) {
+        ops->set_cap_detected(ops->ctx, false);
+    }
+    if (ops->set_non_cap_detected != NULL) {
+        ops->set_non_cap_detected(ops->ctx, false);
+    }
     return XZ_OK;
 }
 
@@ -707,6 +737,7 @@ void xz_seq_step(xz_seq_t *s, uint32_t now_ms, bool estop_active)
     s->now_ms = now_ms;
     s->estop_input = estop_active;
     xz_dedupe_expire(&s->dedupe, now_ms);
+    xz_detect_pulse_tick(&s->detect_pulse, now_ms);
     const bool vacuum_timeout = xz_vacuum_tick(&s->vacuum, now_ms);
     if (estop_active) {
         if (s->state != XZ_STATE_ESTOP) {

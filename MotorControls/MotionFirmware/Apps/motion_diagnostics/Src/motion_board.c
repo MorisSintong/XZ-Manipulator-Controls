@@ -59,7 +59,8 @@ static uint32_t clock_ms(void *context) {
 }
 static bool safe_inputs(void *context) {
   (void)context;
-  return HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) != GPIO_PIN_RESET;
+  /* PG15 (B1 / STOP7) hardware E-Stop is not wired on this rig. */
+  return true;
 }
 static TIM_TypeDef *timer(uint8_t axis) { return axis == AXIS_Z ? TIM2 : TIM5; }
 static void step_out(void *context, uint8_t axis, bool high) {
@@ -314,10 +315,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *h) {
   }
 }
 void HAL_GPIO_EXTI_Callback(uint16_t pin) {
-  if (initialized && pin == B1_Pin) {
-    step_engine_abort(&steps);
-    console_printf("[ABORT] B1 (PG15/STOP7) pressed -> step engine aborted\n");
-  }
+  (void)pin;
 }
 
 static bool configure_motor(uint8_t axis) {

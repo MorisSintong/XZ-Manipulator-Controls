@@ -26,6 +26,33 @@ nav{border-top:1px solid var(--line);justify-content:center;flex-wrap:wrap;gap:4
 aside{width:clamp(330px,25vw,404px);border-left:1px solid var(--line);display:flex;flex-direction:column}.bar{font-weight:600;padding:10px 16px 10px 20px;border-bottom:1px solid var(--line)}.bar button{border:none;padding:6px 8px;color:var(--teal)}
 #details{padding:20px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}p{margin-top:10px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px;overflow-wrap:anywhere;text-align:left}th,td{padding:8px 4px;border-bottom:1px solid #dbe3e5;vertical-align:top}th{font-weight:600;color:var(--muted);background:#f2f6f7}td:first-child{width:44%}tr.selected{background:var(--tint)}.warn,.danger{border-left:3px solid #e16b25;background:#fff5d9;color:#512f04;padding:10px 12px;font-size:14px;margin:14px 0}.danger{border-color:#cd002f;background:#fff1f3;color:#78001c}.wire-key{display:inline-block;width:12px;height:5px;margin:0 6px 3px 0;border-radius:2px;background:var(--wire)}#error{margin:20px}[hidden]{display:none}
 #details code,#details h2{overflow-wrap:anywhere}
+.jumper-hint{font-size:12px;font-weight:500;color:var(--muted);margin-left:8px}
+table.pins tbody tr,table.jumpers tbody tr{cursor:pointer;transition:background .12s}
+table.pins tbody tr:hover,table.jumpers tbody tr:hover{background:#e9f6f5}
+table.pins tbody tr:focus-visible,table.jumpers tbody tr:focus-visible{outline:2px solid var(--teal);outline-offset:-2px;background:#e9f6f5}
+table.pins tbody tr.selected,table.jumpers tbody tr.selected{background:var(--tint);box-shadow:inset 3px 0 0 var(--teal)}
+table.pins tbody tr.selected.warn-item,table.jumpers tbody tr.selected.warn-item{background:#fff1e3;box-shadow:inset 3px 0 0 #d95c00}
+table.pins tbody tr.selected.danger-item,table.jumpers tbody tr.selected.danger-item{background:#ffeef1;box-shadow:inset 3px 0 0 #cd002f}
+table.jumpers td:first-child,table.pins tr.pin-spot td:first-child{position:relative;padding-left:20px}
+table.jumpers td:first-child::before,table.pins tr.pin-spot td:first-child::before{content:"";position:absolute;left:4px;top:13px;width:9px;height:9px;border-radius:50%;border:2px solid var(--teal);box-sizing:border-box;opacity:.65}
+table.jumpers tr:hover td:first-child::before,table.pins tr.pin-spot:hover td:first-child::before{opacity:1;background:var(--tint)}
+table.jumpers tr.selected td:first-child::before,table.pins tr.pin-spot.selected td:first-child::before{opacity:1;border-color:var(--teal);background:var(--teal)}
+table.jumpers tr.selected.warn-item td:first-child::before,table.pins tr.pin-spot.selected.warn-item td:first-child::before{border-color:#d95c00;background:#d95c00}
+table.jumpers tr.selected.danger-item td:first-child::before,table.pins tr.pin-spot.selected.danger-item td:first-child::before{border-color:#cd002f;background:#cd002f}
+#spotLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.tag.spot{pointer-events:auto;background:#f0fbfa;border:2px solid var(--teal);color:#063e38;box-shadow:0 3px 12px #05332e33;padding:4px 8px 4px 11px;display:inline-flex;align-items:center;gap:6px;max-width:calc(100% - 12px)}
+.tag.spot:before{border-left:2px solid var(--teal)}
+.tag.spot:after{background:var(--teal);width:7px;height:7px;left:calc(var(--tip) - 4px);top:calc(100% + var(--stem) - 4px)}
+.tag.spot.warn-item{background:#fff8f0;border-color:#d95c00;color:#4a1f00;box-shadow:0 3px 12px #3b190038}
+.tag.spot.warn-item:before{border-left-color:#d95c00}
+.tag.spot.warn-item:after{background:#d95c00}
+.tag.spot.danger-item{background:#fff2f4;border-color:#cd002f;color:#5e0016;box-shadow:0 3px 12px #4a001138}
+.tag.spot.danger-item:before{border-left-color:#cd002f}
+.tag.spot.danger-item:after{background:#cd002f}
+.tag.spot .spot-sub{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+.tag.spot .spot-x{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#00000014;font-size:13px;line-height:1;border:none;padding:0;min-height:0;color:inherit;flex:none}
+.tag.spot .spot-x:hover{background:#00000028}
+@media(max-width:620px){.tag.spot .spot-sub{display:none}}
 @media(max-width:1200px){header{padding:10px 14px}.tools{gap:5px}button,a,nav button{padding:6px 8px}nav{gap:2px}nav button{font-size:13px}.brand{flex:1 1 340px}}
 @media(max-width:920px){main{flex-direction:column}aside{width:100%;height:36%;border-top:1px solid var(--line);border-left:none}.bar{padding:3px 12px}#details{padding:12px 16px}.hint{padding:4px 8px}.tools{flex:auto}header{gap:6px}.hint .long{display:none}nav{padding:4px}nav button{min-height:36px}}
 @media(max-width:620px){body{height:auto;min-height:100dvh}header{padding:10px}.brand{gap:4px}nav svg,.brand svg,.tools svg{display:none}.brand h1{font-size:16px;flex:1}.tools{gap:4px}.tools>*{flex:1 0 auto;font-size:13px}.tools a{flex-basis:100%}main{display:contents}#view{flex:none;height:clamp(300px,48dvh,560px)}nav{order:1;display:grid;grid-template-columns:1fr 1fr}nav button:first-child{grid-column:1/-1}aside{order:2;height:auto}.hint .tools{flex:0 0 auto}.tag{font-size:11px;padding:2px 7px}.hint{font-size:12px}#details{overflow:visible}.revision{font-size:12px}}
@@ -47,6 +74,7 @@ aside{width:clamp(330px,25vw,404px);border-left:1px solid var(--line);display:fl
     <div id="stage">
       <p class="danger" id="error" role="status">The workbench requires JavaScript, all three local vendor scripts and WebGL 2. If the scene does not load, open the 2D schematics above.</p>
       <div id="labels"></div>
+      <div id="spotLayer"></div>
     </div>
     <div class="hint"><span><strong>Drag to orbit</strong> · Scroll to zoom<span class="long"> · Right-drag to pan · Select a part or wire to inspect</span></span>
       <div class="tools"><button type="button" id="minus" aria-label="Zoom out">−</button><button type="button" id="plus" aria-label="Zoom in">+</button><button type="button" id="open" aria-controls="inspector" hidden>Inspector</button></div>
@@ -79,7 +107,15 @@ const presets = [
   ['SWD Crossover', [-23,12,80], 156,172, [-.12,2.35,1], 'M2 5h4c5 0 7 14 12 14h4m-4-4 4 4-4 4M2 19h4c5 0 7-14 12-14h4m-4-4 4 4-4 4']
 ];
 const jumpers = [
-  ['J64 · HE0–HE3','V_FUSED · fixed 24 V. No J58–J61 setting.'], ['Relay H/L × 4','L · active LOW'], ['J38','12 V (2–5)'], ['J84 · PULL UP','Remove for PNP'], ['J19 · DIAG3','Remove · MOTOR3 empty'], ['J68 · V_BUS','Remove at 24 V'], ['CN2','Pull both shunts'], ['SB12','Closed: omit NRST'], ['MOTOR7','Empty · PA14 is SWCLK']
+  ['J64 · HE0–HE3','V_FUSED · fixed 24 V. No J58–J61 setting.','warn'],
+  ['Relay H/L × 4','L · active LOW','warn'],
+  ['J38','12 V (2–5)','warn'],
+  ['J84 · PULL UP','Remove for PNP','danger'],
+  ['J19 · DIAG3','Remove · MOTOR3 empty','danger'],
+  ['J68 · V_BUS','Remove at 24 V','danger'],
+  ['CN2','Pull both shunts','danger'],
+  ['SB12','Closed: omit NRST','warn'],
+  ['MOTOR7','Empty · PA14 is SWCLK','danger']
 ];
 const firmware = '<p class="warn"><b>Firmware status.</b> <code>xz_board.h</code> is aligned for J33 / PG11 active-LOW (<code>XZ_PLC_IN</code>, <code>GPIO_PULLUP</code>), PA0 (HE0- Ready), and PA3 (HE1- Vacuum). PB0 (HE2-) and PB11 (HE3-) logic for CH3 and CH4 is still pending.</p>';
 const summary = [
@@ -110,15 +146,33 @@ function part(system, name, note='', pins=[]) {
 const board = part(0,'BIGTREETECH Octopus Pro V1.1','The beta STEP includes driver assemblies. Follow the wiring specification, not the populated CAD sockets: MOTOR3 and MOTOR7 must remain empty.',[
   ['STM32H723ZET6','LQFP-144'],['J64 · HE0-–HE3-','Relay IN1–IN4'],['J50–J54','FAN0–FAN4 · spare'],['J55 · LD2 · PD15','D27 / FAN5 heartbeat'],['D39 · PA13','Reserve for SWDIO'],['MOTOR3 / 7','Keep both empty']
 ]);
+const rowLeads = new WeakMap(), rowSpots = new WeakMap();
+let activeJumper = -1, activeRow = null, renderedRows = [];
+function toneClass(tone) {
+  return tone === 'danger' ? ' danger-item' : tone === 'warn' ? ' warn-item' : '';
+}
 function table(rows, first, second, selected) {
-  return `<table><thead><tr><th scope="col">${first}</th><th scope="col">${second}</th></tr></thead><tbody>${rows.map(row=>{
+  return `<table class="pins" aria-label="${first} and ${second} — click any row to locate in 3D"><thead><tr><th scope="col">${first}</th><th scope="col">${second}</th></tr></thead><tbody>${rows.map(row=>{
     const [a,b,color] = row;
+    const idx = renderedRows.push(row) - 1;
+    const spot = rowSpots.get(row);
+    const tone = spot?.tone || 'info';
+    const sel = row === selected || row === activeRow;
     const key = color ? `<span class="wire-key" style="--wire:${color}"></span>` : '';
-    return `<tr${row===selected?' class="selected"':''}><td>${key}${a}</td><td>${b}</td></tr>`;
+    const cls = `pin-row${color ? '' : ' pin-spot'}${sel ? ' selected' : ''}${toneClass(tone)}`;
+    return `<tr class="${cls}" data-pin="${idx}" role="button" tabindex="0" aria-pressed="${sel}"><td>${key}${a}</td><td>${b}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+function jumperTable() {
+  return `<table class="jumpers" aria-label="Power-off jumper checklist — click any row to locate in 3D"><thead><tr><th scope="col">Position</th><th scope="col">Setting</th></tr></thead><tbody>${jumpers.map(([a,b,tone],i)=>{
+    const sel = i===activeJumper;
+    const cls = `jumper-row${sel?' selected':''}${toneClass(tone)}`;
+    return `<tr class="${cls}" data-jumper="${i}" role="button" tabindex="0" aria-pressed="${sel}"><td>${a}</td><td>${b}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
 function inspect(system,item,selected) {
   const panel = $('details');
+  renderedRows = [];
   let html = `<h2 aria-live="polite">${item?.name || presets[system][0]}</h2>`;
   if (selected) html += `<p><b>${selected[0]} → ${selected[1]}</b></p>`;
   if (item?.sourcePath) html += `<p>CAD source<br><code>${item.sourcePath}</code></p>`;
@@ -128,13 +182,21 @@ function inspect(system,item,selected) {
   if ([0,3,4].includes(system)) html += firmware;
   if (system || item) {
     const components = item ? [item,...(item.channels || [])] : parts.filter(p=>p.system===system).sort((a,b)=>Number(b.pins.some(p=>p[2]))-Number(a.pins.some(p=>p[2])));
+    let shownHint = false;
     for (const component of components) {
-      if (component!==item) html += `<h3>${component.name}</h3>${component.note ? `<p>${component.note}</p>` : ''}`;
+      if (component!==item) {
+        const hint = !shownHint && component.pins.length ? ' <span class="jumper-hint">Click any row to locate</span>' : '';
+        if (hint) shownHint = true;
+        html += `<h3>${component.name}${hint}</h3>${component.note ? `<p>${component.note}</p>` : ''}`;
+      } else if (!shownHint && component.pins.length) {
+        shownHint = true;
+        html += '<p class="jumper-hint" style="margin:10px 0 0">Click any row below to highlight it in 3D.</p>';
+      }
       if (component.pins.length) html += table(component.pins,'Endpoint','Connection',selected);
     }
   }
   html += `<p class="danger"><b>Before power-up.</b> ${checks[system]}</p>`;
-  html += `<h3>Jumper checklist · power off</h3>${table(jumpers,'Position','Setting')}`;
+  html += `<h3>Jumper checklist · power off <span class="jumper-hint">Click to locate</span></h3>${jumperTable()}`;
   html += '<p>Signal flow illustrates function, not measured current or live machine state. Confirm orientation against the actual silkscreen.</p>';
   panel.innerHTML = html;
   panel.tabIndex = 0;
@@ -278,7 +340,10 @@ function wire(item,from,to,color,path,r=.75,pulse=true) {
     bead.scale.setScalar(Math.max(r*1.8,1.5));
     scene.add(bead);
   }
-  leads.push({item,row,curve,tube,bead});
+  const lead = {item,row,curve,tube,bead,r};
+  leads.push(lead);
+  rowLeads.set(row,lead);
+  return lead;
 }
 function bridge(start,end,h,...via) {
   return [start,[start[0],h,start[2]],...via,[end[0],h,end[2]],end];
@@ -326,8 +391,8 @@ const axes = [
 const motors = axes.map(([axis,name,index,timer,step,dir,en,cs,diag],i)=>part(1,`${axis} · ${name} · NEMA ${i===2?11:17}`,`Driver ${i} · TMC2240 · motor=${index} · ${timer}. SPI1 is routed internally: PA5 SCK, PA6 MISO, PA7 MOSI, mode 3 at 3.125 MHz. Do not add external SPI leads or share DIAG with a mechanical stop without checking jumpers.`,[
   ['STEP / DIR',`${step} / ${dir}`],['EN · LOW',en],['SPI CS',cs],['DIAG',`${diag} · STOP${i}`]
 ]));
-part(4,'MOTOR3 · empty','Remove J19 (DIAG3) to free PG11.',[['J19','Open'],['J33.3','PG11 · STOP3']]);
-part(6,'MOTOR7 · empty','PA14 is shared with DRIVER7_DIR.',[['PA14','SWCLK · J72.4']]);
+const motor3Empty = part(4,'MOTOR3 · empty','Remove J19 (DIAG3) to free PG11.',[['J19','Open'],['J33.3','PG11 · STOP3']]);
+const motor7Empty = part(6,'MOTOR7 · empty','PA14 is shared with DRIVER7_DIR.',[['PA14','SWCLK · J72.4']]);
 motors[2].headSource=carriage.headSource;
 // Guides are in the assembly's own Y-up frame. Keep the tracks separated until each cable entry.
 const motorGuides=[
@@ -502,6 +567,429 @@ probe.pins.push(['J38 · 2–5','12 V'],['J84','Remove · disables R188'],['Clea
 tag(4,'Dry contact',235,56,109,15,true);tag(4,'J33 · PG11',54,12,33,20);tag(4,'J40 · PC5',63,11,47,12);tag(4,'B1 · Firmware',36,78,124,13,true);
 tag(4,'M12 · Z probe',...toBench(-36.3437,265,70),28,false,probe);
 
+// Exact 3D locations for the 9 power-off jumper checklist entries (CAD-verified mm).
+const jumperSpots = [
+  { // 0: J64 · HE0–HE3
+    system: 3, tone: 'warn',
+    anchor: skr(-41.24, 19.6, 40.83),
+    cam: { target: skr(-41.24, 11, 40.83), w: 96, h: 74, dir: [-.14, 1.85, .9] },
+    frame: { pos: skr(-41.24, 19.7, 40.83), rx: 21.6, rz: 6.4 },
+    boxes: [
+      { pos: skr(-41.24, 12.1, 40.83), size: [41.2, 15.0, 11.0] },
+      ...channels.map(([x]) => ({ pos: skr(x, 9.12, 44.0), size: [3.6, 4.4, 3.8], accent: true }))
+    ],
+    callout: 'J64 · HE0–HE3',
+    detail: 'HE− right throats → IN1–IN4 · leave HE+ open'
+  },
+  { // 1: Relay H/L × 4
+    system: 3, tone: 'warn',
+    anchor: relay(0, 9.0, -16.8),
+    cam: { target: relay(0, 7, -8), w: 112, h: 98, dir: [-.75, 1.9, .45] },
+    frame: { pos: relay(0, 7.6, -16.8), rx: 3.2, rz: 29.8 },
+    boxes: [0, 1, 2, 3].map(i => ({ pos: relay(-24.75 + 16.5 * i, 5.2, -16.8), size: [4.6, 6.8, 8.4], accent: true })),
+    callout: 'Relay H/L × 4',
+    detail: 'Set all 4 channel jumpers to L (active LOW)'
+  },
+  { // 2: J38 · 12 V (2–5)
+    system: 4, tone: 'warn',
+    anchor: skr(65.60, 14.3, 39.41),
+    cam: { target: skr(64.5, 9, 41.5), w: 62, h: 50, dir: [.2, 2.25, .75] },
+    frame: { pos: skr(65.60, 14.3, 39.41), rx: 5.4, rz: 3.9 },
+    boxes: [
+      { pos: skr(65.60, 9.5, 39.41), size: [8.8, 9.6, 5.8] },
+      { pos: skr(65.60, 9.6, 39.41), size: [2.4, 10.0, 4.4], accent: true }
+    ],
+    callout: 'J38 · 12 V (2–5)',
+    detail: 'Bridge middle pair (pins 2–5) above J40'
+  },
+  { // 3: J84 · PULL UP
+    system: 4, tone: 'danger',
+    anchor: skr(70.45, 8.4, 46.93),
+    cam: { target: skr(66.5, 8, 44.5), w: 62, h: 50, dir: [.25, 2.25, .75] },
+    frame: { pos: skr(70.45, 8.3, 46.93), rx: 3.3, rz: 3.0 },
+    boxes: [
+      { pos: skr(70.45, 6.4, 46.93), size: [4.6, 3.6, 4.0], accent: true }
+    ],
+    callout: 'J84 · PULL UP',
+    detail: 'Remove for PNP · disables R188 (12 kΩ)'
+  },
+  { // 4: J19 · DIAG3
+    system: 4, tone: 'danger',
+    anchor: skr(42.23, 8.4, 24.24),
+    cam: { target: skr(43.5, 8, 28.5), w: 68, h: 54, dir: [.12, 2.3, .68] },
+    frame: { pos: skr(42.23, 8.3, 24.24), rx: 2.4, rz: 2.8 },
+    boxes: [
+      { pos: skr(42.23, 6.4, 24.24), size: [2.8, 3.6, 3.6], accent: true }
+    ],
+    callout: 'J19 · DIAG3',
+    detail: 'Remove (4th from left above STOP0–3) · MOTOR3 empty'
+  },
+  { // 5: J68 · V_BUS
+    system: 5, tone: 'danger',
+    anchor: skr(-27.21, 8.4, 5.78),
+    cam: { target: skr(-27.5, 8, 3.5), w: 72, h: 56, dir: [-.14, 2.3, .62] },
+    frame: { pos: skr(-27.21, 8.3, 5.78), rx: 2.9, rz: 2.9 },
+    boxes: [
+      { pos: skr(-27.21, 6.4, 5.78), size: [3.8, 3.6, 3.8], accent: true }
+    ],
+    callout: 'J68 · V_BUS',
+    detail: 'Below buzzer SPK1 · remove for 24 V'
+  },
+  { // 6: CN2
+    system: 6, tone: 'danger',
+    anchor: nucleo(-11.46, 10.4, -22.29),
+    cam: { target: nucleo(-4, 6, -24), w: 88, h: 70, dir: [-.15, 2.15, .75] },
+    frame: { pos: nucleo(-11.46, 10.5, -22.29), rx: 4.1, rz: 4.1 },
+    boxes: [
+      { pos: nucleo(-11.46, 5.9, -22.29), size: [6.2, 9.2, 6.2], accent: true }
+    ],
+    callout: 'CN2 · Pull both shunts',
+    detail: 'Routes SWDIO & SWCLK to external target CN4'
+  },
+  { // 7: SB12
+    system: 6, tone: 'warn',
+    anchor: nucleo(0, 2.6, -19.5),
+    cam: { target: nucleo(4, 6, -23), w: 94, h: 74, dir: [-.1, 2.15, .75] },
+    frame: { pos: nucleo(0, 2.3, -19.5), rx: 5.2, rz: 3.4 },
+    boxes: [
+      { pos: nucleo(0, 1.0, -19.5), size: [8.4, 2.4, 4.8], accent: true },
+      { pos: [cn4(4)[0], 6.0, cn4(4)[2]], size: [2.8, 8.8, 2.8] }
+    ],
+    callout: 'SB12 (PCB underside)',
+    detail: 'Closed by default · leave CN4.5 NRST open'
+  },
+  { // 8: MOTOR7
+    system: 6, tone: 'danger',
+    anchor: skr(57.74, 16.6, -34.33),
+    cam: { target: skr(57.74, 10, -34.33), w: 92, h: 76, dir: [.25, 1.95, .75] },
+    frame: { pos: skr(57.74, 16.5, -30.57), rx: 9.2, rz: 12.7 },
+    boxes: [
+      { pos: skr(57.74, 10.4, -30.57), size: [16.4, 12.2, 23.4], accent: true },
+      { pos: skr(58.00, 8.4, -46.39), size: [13.6, 8.0, 6.8] }
+    ],
+    callout: 'MOTOR7 · Leave empty',
+    detail: 'PA14 is shared with DRIVER7_DIR & SWCLK'
+  }
+];
+
+const spotGroup = new T.Group();
+spotGroup.visible = false;
+scene.add(spotGroup);
+let spotPulses = [], spotBeacons = [], activeAnchor = null, activeLead = null, activeSpotLeads = null, activeReveal = null;
+const spotTag = document.createElement('div');
+spotTag.className = 'tag spot';
+spotTag.hidden = true;
+$('spotLayer').append(spotTag);
+
+// Helper to compute an automatic camera frame enclosing one or more 3D boxes or points.
+function fitPoints(pts, dir, minW=66, minH=54) {
+  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+  for (const [x,y,z] of pts) {
+    if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;
+  }
+  const dx=maxX-minX, dy=maxY-minY, dz=maxZ-minZ;
+  const spanXZ=Math.hypot(dx,dz);
+  return {
+    target: [(minX+maxX)/2, (minY+maxY)/2, (minZ+maxZ)/2],
+    w: Math.max(minW, spanXZ*1.28+32),
+    h: Math.max(minH, dy*1.3+Math.max(dx,dz)*.82+28),
+    dir: dir || (dy>95 ? [-.26, 1.0, 1] : [.16, 2.0, .82])
+  };
+}
+function fitBoxes(boxes, dir, minW=64, minH=52) {
+  const pts=[];
+  for (const b of boxes) {
+    const [cx,cy,cz]=b.pos, [sx,sy,sz]=b.size;
+    pts.push([cx-sx/2,cy-sy/2,cz-sz/2],[cx+sx/2,cy+sy/2,cz+sz/2]);
+  }
+  return fitPoints(pts, dir, minW, minH);
+}
+function boxSpot(boxes, callout, detail, opts={}) {
+  const main = boxes.find(b => b.accent) || boxes[0];
+  const anchor = opts.anchor || [main.pos[0], main.pos[1] + main.size[1]/2 + .4, main.pos[2]];
+  return {
+    tone: opts.tone || 'info',
+    anchor,
+    cam: opts.cam || fitBoxes(boxes, opts.dir, opts.minW, opts.minH),
+    frame: opts.frame,
+    boxes,
+    leads: opts.leads,
+    reveal: opts.reveal,
+    callout,
+    detail
+  };
+}
+
+// Reusable CAD-verified bounding boxes for SKR sockets, headers and peripherals.
+const driverSocketX = [-56.30, -40.04, -23.79, -7.53, 8.73, 24.98, 41.24, 57.75];
+const motorHeaderX = [-54.26, -40.29, -26.83, .09, 13.55, 27.01, 43.27, 58.00];
+const driverBox = (i, accent=true) => ({ pos: skr(driverSocketX[i], 10.4, -30.57), size: [16.4, 12.2, 23.4], accent });
+const motorHdrBox = (i, accent=false) => ({ pos: skr(motorHeaderX[i], 8.4, -46.39), size: [13.6, 8.0, 6.8], accent });
+const stopX = [34.72, 41.07, 47.42, 53.77];
+const diagX = [34.61, 37.15, 39.69, 42.23, 44.77, 47.31, 49.85, 52.39];
+const plcBox = (i, rear=true, accent=true) => {
+  const p = plcTerminal(i, rear);
+  return { pos: [p[0], 56.5, p[2]], size: [13.8, 15.8, 6.6], accent };
+};
+const motor3Spot = boxSpot([driverBox(3, true), motorHdrBox(3, false)], 'MOTOR3 · Empty', 'Keep Driver 3 & MOTOR3 empty · frees PG11', { tone: 'danger', dir: [.08, 2.0, .75], minW: 86, minH: 72 });
+const usbcSpot = (pin, desc) => boxSpot([{ pos: skr(75.90, 6.0, -27.19), size: [8.6, 5.2, 9.8], accent: true }], `USB-C · ${pin}`, desc, { dir: [.45, 2.0, .75], minW: 66, minH: 52 });
+const leadsFor = item => leads.filter(l => l.item === item);
+const leadMatching = (item, pred) => leads.find(l => l.item === item && pred(l.row));
+
+// Map every non-wire row across all inspector tables to its exact 3D CAD location.
+// 1. BIGTREETECH Octopus Pro V1.1 (board)
+rowSpots.set(board.pins[0], boxSpot([{ pos: skr(1.23, 5.8, .19), size: [21.4, 2.8, 21.4], accent: true }], 'STM32H723ZET6', 'LQFP-144 MCU (U9)', { dir: [0, 2.35, .55], minW: 78, minH: 64 }));
+rowSpots.set(board.pins[1], jumperSpots[0]);
+rowSpots.set(board.pins[2], boxSpot([{ pos: skr(-3.81, 8.3, 45.31), size: [32.6, 7.6, 8.8], accent: true }], 'J50–J54 · FAN0–FAN4', 'Spare 2-pin fan outputs along bottom edge', { dir: [0, 2.05, .85], minW: 88, minH: 68 }));
+rowSpots.set(board.pins[3], boxSpot([
+  { pos: skr(15.24, 8.3, 45.31), size: [6.8, 7.6, 8.8], accent: true },
+  { pos: skr(13.93, 5.8, 30.34), size: [3.6, 2.6, 3.6], accent: true }
+], 'J55 · LD2 · PD15', 'FAN5 header & D27 green heartbeat LED', { dir: [.08, 2.2, .72], minW: 68, minH: 58 }));
+rowSpots.set(board.pins[4], boxSpot([
+  { pos: skr(8.34, 5.8, 19.37), size: [3.6, 2.6, 3.6], accent: true },
+  { pos: [j72(1)[0], 10.0, j72(1)[2]], size: [2.8, 9.2, 2.8], accent: true }
+], 'D39 · PA13 (SWDIO)', 'Keep PA13 off LED duty — shared with J72.2 SWDIO', { tone: 'warn', dir: [.08, 2.25, .68], minW: 62, minH: 50 }));
+rowSpots.set(board.pins[5], boxSpot([driverBox(3, true), motorHdrBox(3, false), driverBox(7, true), motorHdrBox(7, false)], 'MOTOR3 & MOTOR7', 'Keep both driver sockets and motor headers empty', { tone: 'danger', dir: [.1, 1.95, .82], minW: 138, minH: 92 }));
+
+// 2. TMC2240 Driver (SPI1)
+rowSpots.set(driver.pins[0], boxSpot([
+  { pos: [-103, 6.5, -110], size: [22, 13.5, 22], accent: true },
+  { pos: skr(-40.04, 10.4, -30.57), size: [49.0, 12.2, 23.4], accent: false }
+], 'TMC2240 · Internal SPI1', 'PA5 SCK / PA6 MISO / PA7 MOSI routed under Drivers 0–2', { dir: [-.22, 1.85, .85], minW: 145, minH: 118 }));
+rowSpots.set(driver.pins[1], boxSpot([driverBox(0, true), driverBox(1, true), driverBox(2, true)], 'SPI CS · X / Z / θ', 'PC4 (Driver 0) · PD11 (Driver 1) · PC6 (Driver 2)', { dir: [-.15, 2.0, .82], minW: 108, minH: 78 }));
+
+// 3. XZ manipulator overview table
+rowSpots.set(machine.pins[0], boxSpot([
+  { pos: anchors.xMotor, size: [46, 46, 46], accent: true },
+  { pos: anchors.zMotor, size: [46, 46, 46], accent: true },
+  motorHdrBox(0, true), motorHdrBox(1, true)
+], 'MOTOR0 / MOTOR1', 'X & Z NEMA 17 motors and SKR outputs', { leads: [...leadsFor(motors[0]), ...leadsFor(motors[1])], reveal: [motors[0], motors[1], machine], dir: [-.28, .92, 1] }));
+rowSpots.set(machine.pins[1], boxSpot([
+  { pos: anchors.rMotor, size: [34, 38, 34], accent: true },
+  driverBox(2, true), motorHdrBox(2, false)
+], 'MOTOR2 · R NEMA 11', 'NEMA 11 on X_Carriage_Optimal driven by Driver 2 TMC2240', { leads: leadsFor(motors[2]), reveal: [motors[2], carriage, machine], dir: [-.15, .88, 1] }));
+rowSpots.set(machine.pins[2], boxSpot([
+  { pos: anchors.xEncoder, size: [26, 26, 18], accent: true },
+  { pos: anchors.zEncoder, size: [28, 14, 28], accent: true },
+  { pos: skr(67.27, 9.5, -40.2), size: [5.0, 9.4, 12.0], accent: true },
+  { pos: skr(25.11, 9.5, 28.51), size: [12.4, 9.4, 5.0], accent: true }
+], 'J73 / J43 · AS5600', 'X encoder on I2C1 (J73) & Z encoder on I2C4 (J43 + J35.3)', { leads: [...leadsFor(xEnc), ...leadsFor(zEnc)], reveal: [xEnc, zEnc, machine], dir: [.65, 1.0, -.95] }));
+rowSpots.set(machine.pins[3], boxSpot([
+  { pos: toBench(-36.34, 265, 52), size: [24, 24, 68], accent: true },
+  { pos: skr(62.44, 7.5, 46.94), size: [10.6, 9.4, 6.8], accent: true }
+], 'J40 · PC5 · Z Probe', 'M12 PNP inductive probe on Z-limit bracket → J40', { leads: leadsFor(probe), reveal: [probe, machine], dir: [.55, .85, -.9] }));
+rowSpots.set(machine.pins[4], boxSpot([
+  { pos: solenoid(11, 24, 0), size: [68, 49, 26], accent: true },
+  { pos: anchors.vacuumHead, size: [22, 34, 22], accent: true }
+], 'Vacuum Valve → Nozzle', '24 V solenoid valve & 6 mm PU hose to suction head', { leads: leadsFor(carriage), reveal: [valve, carriage, machine], dir: [.15, .92, 1] }));
+
+// 4. X, Z, R motor parameter rows
+for (const [i, m] of motors.entries()) {
+  const [axis, name, , , step, dirPin, en, cs, diag] = axes[i];
+  const drv = driverBox(i, true), hdr = motorHdrBox(i, i === 0 || i === 1 || i === 2);
+  rowSpots.set(m.pins[0], boxSpot([drv, { ...hdr, accent: false }], `${axis} · STEP / DIR`, `${name} Driver ${i} · ${step} / ${dirPin}`, { dir: [-.1, 2.05, .8], minW: 78, minH: 68 }));
+  rowSpots.set(m.pins[1], boxSpot([drv], `${axis} · EN (active LOW)`, `Driver ${i} · ${en}`, { dir: [-.1, 2.1, .75], minW: 72, minH: 60 }));
+  rowSpots.set(m.pins[2], boxSpot([drv], `${axis} · SPI1 CS`, `Driver ${i} · ${cs}`, { dir: [-.1, 2.1, .75], minW: 72, minH: 60 }));
+  rowSpots.set(m.pins[3], boxSpot([
+    { pos: skr(diagX[i], 6.4, 24.24), size: [2.8, 3.6, 3.6], accent: true },
+    { pos: skr(stopX[i], 7.4, 32.59), size: [6.8, 8.6, 10.6], accent: true }
+  ], `${axis} · DIAG (${diag})`, `J${16+i} jumper & STOP${i} header`, { tone: 'warn', dir: [.1, 2.25, .68], minW: 64, minH: 52 }));
+}
+
+// 5. MOTOR3 · empty & MOTOR7 · empty
+rowSpots.set(motor3Empty.pins[0], boxSpot([
+  { pos: skr(42.23, 6.4, 24.24), size: [2.8, 3.6, 3.6], accent: true },
+  driverBox(3, false)
+], 'J19 · DIAG3 (Open)', 'Remove J19 jumper & keep MOTOR3 empty', { tone: 'danger', dir: [.08, 2.0, .75], minW: 112, minH: 92 }));
+rowSpots.set(motor3Empty.pins[1], boxSpot([
+  { pos: [j33(3)[0], 8.2, j33(3)[2]], size: [5.4, 8.2, 3.2], accent: true }
+], 'J33.3 · PG11 (STOP3)', 'Isolated PLC trigger input (active LOW)', { dir: [.12, 2.25, .72], minW: 60, minH: 48 }));
+rowSpots.set(motor7Empty.pins[0], boxSpot([
+  driverBox(7, true),
+  motorHdrBox(7, false),
+  { pos: [j72(3)[0], 10.0, j72(3)[2]], size: [2.8, 9.2, 2.8], accent: true }
+], 'PA14 · SWCLK / DRIVER7_DIR', 'Keep MOTOR7 empty so J72.4 SWCLK stays clear', { tone: 'danger', dir: [.18, 2.05, .75], minW: 108, minH: 92 }));
+
+// 6. AS5600 Encoder non-wire rows
+for (const [isZ, enc] of [[false, xEnc], [true, zEnc]]) {
+  const pos = isZ ? anchors.zEncoder : anchors.xEncoder;
+  const sz = isZ ? [28, 12, 28] : [22, 26, 26];
+  const dir = isZ ? [.85, 1.3, -.85] : [.9, .9, -.85];
+  const axis = isZ ? 'AXIS_Z' : 'AXIS_X';
+  rowSpots.set(enc.pins[4], boxSpot([{ pos, size: sz, accent: true }], `${axis} · DIR (IC 8)`, 'Tie DIR to local GND on AS5600 breakout — never float', { tone: 'warn', dir, minW: 96, minH: 82 }));
+  rowSpots.set(enc.pins[5], boxSpot([{ pos, size: sz, accent: true }], `${axis} · OUT (IC 3)`, 'Leave OUT unconnected in I2C mode', { dir, minW: 96, minH: 82 }));
+  rowSpots.set(enc.pins[6], boxSpot([{ pos, size: sz, accent: true }], `${axis} · PGO (IC 5)`, 'Leave PGO open (internal pull-up) — do not ground', { tone: 'warn', dir, minW: 96, minH: 82 }));
+}
+rowSpots.set(zEnc.pins[7], boxSpot([{ pos: [j43(4)[0], 9.8, j43(4)[2]], size: [3.0, 9.4, 3.4], accent: true }], 'J43.4 · 5 V (EMPTY)', 'Leave position 4 unpopulated — never feed 5 V to AS5600', { tone: 'danger', dir: [.08, 2.3, .65], minW: 56, minH: 46 }));
+rowSpots.set(zEnc.pins[8], boxSpot([
+  { pos: [j43(5)[0], 9.8, j43(5)[2]], size: [2.8, 9.4, 3.2], accent: true },
+  { pos: [j35(2)[0], 8.2, j35(2)[2]], size: [2.8, 7.6, 5.2], accent: true }
+], 'J43.5 / J35.2 · Spare GND', 'Alternative ground pins adjacent to Z encoder', { dir: [.08, 2.3, .65], minW: 58, minH: 48 }));
+rowSpots.set(zEnc.pins[9], boxSpot([{ pos: [j35(1)[0], 8.2, j35(1)[2]], size: [2.8, 7.6, 5.2], accent: true }], 'J35.1 · PC0 (Open)', 'Leave PC0 open — use only J35.3 (3.3 V)', { tone: 'warn', dir: [.08, 2.3, .65], minW: 56, minH: 46 }));
+
+// 7. UART & USB non-wire rows
+rowSpots.set(uart.pins[3], boxSpot([{ pos: skr(67.15, 9.8, -31.05), size: [3.4, 9.4, 5.6], accent: true }], 'J26.2 / .4 · 5 V (Open)', 'Leave both 5 V pins on J26 unconnected', { tone: 'danger', dir: [.3, 2.2, .7], minW: 60, minH: 48 }));
+rowSpots.set(usb.pins[0], usbcSpot('PA11 (USB D−)', 'Native USB_OTG_HS CDC on USB-C'));
+rowSpots.set(usb.pins[1], usbcSpot('PA12 (USB D+)', 'Native USB_OTG_HS CDC on USB-C'));
+rowSpots.set(usb.pins[2], jumperSpots[5]);
+
+// 8. SWD non-wire rows
+rowSpots.set(swd.pins[4], boxSpot([
+  { pos: [cn4(4)[0], 6.0, cn4(4)[2]], size: [2.8, 8.8, 2.8], accent: true },
+  { pos: [j72(4)[0], 9.8, j72(4)[2]], size: [2.8, 9.4, 2.8], accent: true },
+  { pos: nucleo(0, 1.0, -19.5), size: [8.4, 2.4, 4.8], accent: false }
+], 'CN4.5 ↔ J72.5 (NRST)', 'Leave open unless underside SB12 is desoldered', { tone: 'warn', dir: [-.08, 2.2, .8], minW: 130, minH: 130 }));
+rowSpots.set(swd.pins[5], boxSpot([{ pos: [cn4(5)[0], 6.0, cn4(5)[2]], size: [2.8, 8.8, 2.8], accent: true }], 'CN4.6 · SWO (Open)', 'J72 has no SWO pin — use SEGGER RTT over SWD', { tone: 'warn', dir: [-.1, 2.25, .72], minW: 66, minH: 54 }));
+rowSpots.set(swd.pins[6], jumperSpots[6]);
+rowSpots.set(swd.pins[7], boxSpot([
+  { pos: [j72(1)[0], 9.8, j72(1)[2]], size: [2.6, 9.4, 2.8], accent: true },
+  { pos: [j72(3)[0], 9.8, j72(3)[2]], size: [2.6, 9.4, 2.8], accent: true }
+], 'J72.2 / .4 · PA13 / PA14', 'SWDIO & SWCLK (AF0, on-board 10 kΩ pull-ups R167/R168)', { dir: [.05, 2.3, .65], minW: 58, minH: 48 }));
+
+// 9. Relay channel non-wire rows (HE+, NC, H/L)
+for (const [i, ch] of relays.channels.entries()) {
+  const n = i + 1, x = channels[i][0], u = -24.75 + 16.5 * i;
+  rowSpots.set(ch.pins[3], boxSpot([{ pos: skr(x - 5.0, 9.12, 44.0), size: [4.2, 5.4, 4.4], accent: true }], `J64 HE${i}+ (Leave open)`, 'Fixed 24 V V_FUSED — wire only right-hand HE− throat', { tone: 'danger', dir: [-.12, 2.0, .85], minW: 66, minH: 52 }));
+  rowSpots.set(ch.pins[4], boxSpot([{ pos: relay(u - 5.08, 6.6, 20.0), size: [9.6, 10.6, 5.2], accent: true }], `Relay NC${n} (Leave open)`, 'Use COM & NO only — leave NC unconnected', { tone: 'danger', dir: [.6, 1.9, .6], minW: 72, minH: 58 }));
+  rowSpots.set(ch.pins[5], boxSpot([{ pos: relay(u, 5.2, -16.8), size: [4.6, 6.8, 8.4], accent: true }], `CH${n} · H/L → L`, 'Set channel trigger jumper to L (active LOW)', { tone: 'warn', dir: [-.7, 1.95, .5], minW: 76, minH: 62 }));
+}
+
+// 10. OMRON PLC rows
+const plcComLead = leadMatching(relays, r => r[1] === 'PLC input COM');
+const plc1001Lead = leadMatching(trigger, r => r[0] === 'PLC 100.01');
+rowSpots.set(plc.pins[0], boxSpot([plcBox(11, true, true)], 'PLC Input COM', 'Field 0 V return from relay DC−', { leads: plcComLead ? [plcComLead] : undefined, dir: [-.25, 1.4, .95], minW: 115, minH: 90 }));
+rowSpots.set(plc.pins[1], boxSpot([plcBox(0, true, true)], 'PLC 0.02 · NC E-Stop', 'Hardware industrial E-Stop input (contactor safety chain)', { tone: 'danger', dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
+rowSpots.set(plc.pins[2], boxSpot([plcBox(1, true, true)], 'PLC 0.04 · Station Sensor', 'Conveyor station part-present sensor', { dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
+rowSpots.set(plc.pins[3], boxSpot([plcBox(1, false, true)], 'PLC 100.00 · Conveyor', 'Conveyor belt contactor output', { tone: 'warn', dir: [.55, 1.45, .85], minW: 96, minH: 76 }));
+rowSpots.set(plc.pins[4], boxSpot([plcBox(0, false, true)], 'PLC 100.01 → Panel Relay', 'Drives spare panel relay coil for isolated PG11 trigger', { leads: plc1001Lead ? [plc1001Lead] : undefined, reveal: [trigger], dir: [.45, 1.35, .95], minW: 135, minH: 110 }));
+for (let i = 0; i < 4; i++) {
+  const n = i + 1, u = -24.75 + 16.5 * i, task = channels[i][2];
+  const noLead = leadMatching(relays.channels[i], r => r[0].startsWith(`NO${n}`));
+  rowSpots.set(plc.pins[5 + i], boxSpot([
+    plcBox(i + 2, true, true),
+    { pos: relay(u + 5.08, 6.6, 20.0), size: [9.6, 10.6, 5.2], accent: true }
+  ], `PLC 0.0${i+5} ← NO${n}`, `${task} (+24 V sourced from relay CH${n} NO${n})`, { leads: noLead ? [noLead] : undefined, dir: [-.15, 1.45, .95], minW: 130, minH: 100 }));
+}
+
+// 11. J33 trigger & J40 probe non-wire rows
+rowSpots.set(trigger.pins[3], boxSpot([{ pos: [j33(1)[0], 8.2, j33(1)[2]], size: [5.4, 8.2, 3.2], accent: true }], 'J33.1 · 5 V (Open)', 'Leave 5 V open — switch only dry contact between J33.2 & J33.3', { tone: 'danger', dir: [.12, 2.25, .72], minW: 60, minH: 48 }));
+rowSpots.set(trigger.pins[4], jumperSpots[4]);
+rowSpots.set(trigger.pins[5], motor3Spot);
+rowSpots.set(probe.pins[3], jumperSpots[2]);
+rowSpots.set(probe.pins[4], jumperSpots[3]);
+rowSpots.set(probe.pins[5], boxSpot([
+  { pos: skr(73.50, 6.2, 39.56), size: [5.2, 3.4, 5.0], accent: true },
+  { pos: [j40(3)[0], 8.2, j40(3)[2]], size: [3.2, 8.2, 5.4], accent: true }
+], 'Z Probe · Clear (LOW)', 'No metal → U16 (EL357C) OFF → R51 holds PC5 LOW', { dir: [.22, 2.25, .75], minW: 64, minH: 52 }));
+rowSpots.set(probe.pins[6], boxSpot([
+  { pos: toBench(-36.34, 265, 52), size: [24, 24, 68], accent: true },
+  { pos: skr(73.50, 6.2, 39.56), size: [5.2, 3.4, 5.0], accent: true }
+], 'Z Probe · Metal (HIGH)', '+12 V on Black → R46 (1 kΩ) → U16 → PC5 3.3 V HIGH', { tone: 'warn', leads: leadsFor(probe).slice(2), dir: [.55, .85, -.9] }));
+
+function rectLoopGeometry(rx, rz) {
+  const pts = [V(-rx, 0, -rz), V(rx, 0, -rz), V(rx, 0, rz), V(-rx, 0, rz)];
+  return new T.BufferGeometry().setFromPoints(pts);
+}
+function clearSpotVisual() {
+  while (spotGroup.children.length) {
+    const child = spotGroup.children.pop();
+    if (child.geometry && child.geometry !== dot) child.geometry.dispose();
+    child.material?.dispose();
+  }
+  spotPulses = []; spotBeacons = []; activeAnchor = null;
+  spotGroup.visible = false;
+  spotTag.hidden = true;
+}
+function addPulseFrame(pos, rx, rz, hex) {
+  const baseFrame = new T.LineLoop(
+    rectLoopGeometry(rx, rz),
+    new T.LineBasicMaterial({ color: hex, transparent: true, opacity: .9, depthTest: false })
+  );
+  baseFrame.position.set(...pos);
+  baseFrame.renderOrder = 9;
+  spotGroup.add(baseFrame);
+  const mat = new T.LineBasicMaterial({ color: hex, transparent: true, opacity: .85, depthTest: false });
+  const mesh = new T.LineLoop(rectLoopGeometry(rx, rz), mat);
+  mesh.position.set(...pos);
+  mesh.renderOrder = 10;
+  spotGroup.add(mesh);
+  spotPulses.push({ mesh, mat, rx, rz });
+}
+function addBeacon(pos, hex, scale=1.35) {
+  const mesh = new T.Mesh(dot, new T.MeshBasicMaterial({ color: hex, depthTest: false }));
+  mesh.position.set(...pos);
+  mesh.scale.setScalar(scale);
+  mesh.renderOrder = 11;
+  spotGroup.add(mesh);
+  spotBeacons.push({ mesh, base: scale });
+}
+function addWireHalo(lead, hexOverride) {
+  const c = new T.Color(lead.row[2]);
+  const lum = .299 * c.r + .587 * c.g + .114 * c.b;
+  const hex = hexOverride ?? (lum < .3 ? 0x00a6c4 : c.getHex());
+  const halo = new T.Mesh(
+    new T.TubeGeometry(lead.curve, Math.max(24, lead.curve.points.length * 10), (lead.r || .85) * 1.9 + .65, 10, false),
+    new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: .38, depthWrite: false })
+  );
+  halo.renderOrder = 8;
+  spotGroup.add(halo);
+  return hex;
+}
+function showSpotTag(tone, callout, detail, anchor) {
+  activeAnchor = anchor;
+  spotTag.className = `tag spot${toneClass(tone)}`;
+  spotTag.innerHTML = `<span>${callout}</span>${detail ? `<span class="spot-sub">· ${detail}</span>` : ''}<button type="button" class="spot-x" aria-label="Clear highlight">×</button>`;
+  spotTag.querySelector('.spot-x').onclick = e => { e.stopPropagation(); clearSpot(); };
+  spotTag.hidden = false;
+}
+function buildSpotVisual(spot) {
+  clearSpotVisual();
+  const hex = spot.tone === 'danger' ? 0xe0103a : spot.tone === 'warn' ? 0xe86100 : 0x089182;
+  for (const b of spot.boxes || []) {
+    const boxGeo = new T.BoxGeometry(...b.size);
+    const fill = new T.Mesh(boxGeo, new T.MeshBasicMaterial({
+      color: hex, transparent: true, opacity: b.accent ? .34 : .12, depthWrite: false
+    }));
+    fill.position.set(...b.pos);
+    fill.renderOrder = 8;
+    spotGroup.add(fill);
+    const edge = new T.LineSegments(
+      new T.EdgesGeometry(boxGeo),
+      new T.LineBasicMaterial({ color: hex, transparent: true, opacity: b.accent ? .98 : .72, depthTest: false })
+    );
+    edge.position.set(...b.pos);
+    edge.renderOrder = 9;
+    spotGroup.add(edge);
+  }
+  if (spot.frame) {
+    addPulseFrame(spot.frame.pos, spot.frame.rx, spot.frame.rz, hex);
+  } else {
+    const targets = (spot.boxes || []).filter(b => b.accent);
+    for (const b of (targets.length ? targets : spot.boxes || [])) {
+      addPulseFrame([b.pos[0], b.pos[1] + b.size[1]/2 + .25, b.pos[2]], b.size[0]/2 + .7, b.size[2]/2 + .7, hex);
+    }
+  }
+  for (const l of spot.leads || []) addWireHalo(l, hex);
+  addBeacon(spot.anchor, hex, 1.35);
+  spotGroup.visible = true;
+  showSpotTag(spot.tone, spot.callout, spot.detail, spot.anchor);
+}
+function buildLeadVisual(lead) {
+  clearSpotVisual();
+  const hex = addWireHalo(lead);
+  const p0 = lead.curve.getPoint(0).toArray();
+  const p1 = lead.curve.getPoint(1).toArray();
+  const mid = lead.curve.getPoint(.5).toArray();
+  addPulseFrame([p0[0], p0[1] + .4, p0[2]], 2.6, 2.6, hex);
+  addPulseFrame([p1[0], p1[1] + .4, p1[2]], 2.6, 2.6, hex);
+  addBeacon(p0, hex, 1.5);
+  addBeacon(p1, hex, 1.5);
+  spotGroup.visible = true;
+  showSpotTag('info', `${lead.row[0]} → ${lead.row[1]}`, lead.item.name, [mid[0], mid[1] + 2.5, mid[2]]);
+  const pts = lead.curve.getPoints(24).map(v => v.toArray());
+  return fitPoints(pts, null, 74, 58);
+}
+
 // The GLB batches geometry by finish, not part. Classify the actual surface hit in CAD space,
 // with the two narrow encoder boards taking precedence over the adjoining motor envelopes.
 function machinePart(point) {
@@ -516,7 +1004,7 @@ function machinePart(point) {
   return machine;
 }
 
-let system=0, width=0, height=0, frameWidth=578, frameHeight=357;
+let system=0, currentItem=null, currentSelectedRow=null, width=0, height=0, frameWidth=578, frameHeight=357;
 let flow=!reduced.matches, transition=null, dirty=true, showLabels=true;
 const pointer = new T.Vector2(), ray = new T.Raycaster(), projected=V(0,0,0);
 const buttons=presets.map(([name,,,,,icon],i)=>{
@@ -538,9 +1026,7 @@ function resize() {
   renderer.setSize(width,height,false);
   projection();
 }
-function focusPreset(animate,item) {
-  const [,center,w,h,direction]=item===carriage ?
-    [null,anchors.xCarriageCenter,200,165,[.45,.47,1]] : presets[system];
+function moveToView(animate, center, w, h, direction) {
   const target=V(...center), eye=V(...direction).normalize().multiplyScalar(750).add(target);
   if (animate && !reduced.matches) {
     transition={start:performance.now(),target,eye,w,h,from:camera.position.clone(),origin:controls.target.clone(),zoom:camera.zoom,fw:frameWidth,fh:frameHeight};
@@ -550,6 +1036,86 @@ function focusPreset(animate,item) {
     frameWidth=w; frameHeight=h;camera.zoom=1;
     projection();controls.update();
   }
+}
+function focusPreset(animate,item) {
+  const [,center,w,h,direction]=item===carriage ?
+    [null,anchors.xCarriageCenter,200,165,[.45,.47,1]] : presets[system];
+  moveToView(animate, center, w, h, direction);
+}
+function syncRowSelection() {
+  for (const tr of $('details').querySelectorAll('tr.jumper-row')) {
+    const sel = Number(tr.dataset.jumper) === activeJumper;
+    tr.classList.toggle('selected', sel);
+    tr.setAttribute('aria-pressed', String(sel));
+  }
+  for (const tr of $('details').querySelectorAll('tr.pin-row')) {
+    const row = renderedRows[Number(tr.dataset.pin)];
+    const sel = activeRow ? row === activeRow : (activeJumper < 0 && row === currentSelectedRow);
+    tr.classList.toggle('selected', sel);
+    tr.setAttribute('aria-pressed', String(sel));
+  }
+}
+function clearSpot() {
+  if (activeJumper < 0 && !activeRow) return;
+  activeJumper = -1;
+  activeRow = null;
+  activeLead = null;
+  activeSpotLeads = null;
+  activeReveal = null;
+  clearSpotVisual();
+  syncRowSelection();
+  updateVisibility();
+}
+function focusJumper(index, rowEl, fromKey=false) {
+  if (activeJumper === index) { clearSpot(); return; }
+  const spot = jumperSpots[index];
+  if (!spot) return;
+  const beforeTop = rowEl ? rowEl.getBoundingClientRect().top : null;
+  activeJumper = index;
+  activeRow = null;
+  activeLead = null;
+  activeSpotLeads = spot.leads || null;
+  activeReveal = spot.reveal || null;
+  select(spot.system, null, null, false, true);
+  const panel = $('details');
+  const newRow = panel.querySelector(`tr.jumper-row[data-jumper="${index}"]`);
+  if (newRow) {
+    if (beforeTop !== null) panel.scrollTop += newRow.getBoundingClientRect().top - beforeTop;
+    else newRow.scrollIntoView({ block: 'nearest' });
+    if (fromKey) newRow.focus({ preventScroll: true });
+  }
+  buildSpotVisual(spot);
+  moveToView(true, spot.cam.target, spot.cam.w, spot.cam.h, spot.cam.dir);
+  dirty = true;
+}
+function focusPinRow(index, rowEl, fromKey=false) {
+  const row = renderedRows[index];
+  if (!row) return;
+  if (activeRow === row) { clearSpot(); return; }
+  activeJumper = -1;
+  activeRow = row;
+  const lead = rowLeads.get(row);
+  if (lead) {
+    activeLead = lead;
+    activeSpotLeads = null;
+    activeReveal = null;
+    const cam = buildLeadVisual(lead);
+    syncRowSelection();
+    updateVisibility();
+    moveToView(true, cam.target, cam.w, cam.h, cam.dir);
+  } else {
+    const spot = rowSpots.get(row);
+    if (!spot) { clearSpot(); return; }
+    activeLead = null;
+    activeSpotLeads = spot.leads || null;
+    activeReveal = spot.reveal || null;
+    buildSpotVisual(spot);
+    syncRowSelection();
+    updateVisibility();
+    moveToView(true, spot.cam.target, spot.cam.w, spot.cam.h, spot.cam.dir);
+  }
+  if (fromKey && rowEl) rowEl.focus({ preventScroll: true });
+  dirty = true;
 }
 function moveCamera(now) {
   const t=transition, u=Math.min(1,Math.max(0,(now-t.start)/650));
@@ -561,9 +1127,25 @@ function moveCamera(now) {
   projection();controls.update();
   if(u===1) transition=null;
 }
+function positionSpotTag(used) {
+  if (!activeAnchor) { spotTag.hidden = true; return; }
+  projected.set(...activeAnchor).project(camera);
+  spotTag.hidden = false;
+  const w = spotTag.offsetWidth, h = spotTag.offsetHeight;
+  const tip = Math.round((projected.x + 1) * width / 2);
+  const y = Math.round((1 - projected.y) * height / 2);
+  if (tip < 6 || tip > width - 6 || y < 6 || y > height - 6) { spotTag.hidden = true; return; }
+  const x = T.MathUtils.clamp(tip - Math.round(w / 2), 6, Math.max(6, width - w - 6));
+  const top = Math.max(6, y - h - 22);
+  spotTag.style.transform = `translate(${x}px,${top}px)`;
+  spotTag.style.setProperty('--stem', `${Math.max(8, y - top - h)}px`);
+  spotTag.style.setProperty('--tip', `${T.MathUtils.clamp(tip - x - 1, 10, Math.max(10, w - 10))}px`);
+  used.push({ x, top, right: x + w, bottom: top + h });
+}
 function positionLabels() {
-  if (!showLabels) return;
   const used=[],compact=width<620;
+  positionSpotTag(used);
+  if (!showLabels) return;
   for (const {el,anchor,overview,system:group,stem,item} of labels) {
     const relevant=system ? group===system : overview && (!compact || item || group===1 || group===3);
     el.hidden=!relevant;
@@ -594,39 +1176,77 @@ function inspector(open) {
   $('open').hidden=open;
   resize();
 }
-function select(index,item,row,animate=true) {
+function updateVisibility() {
+  const revealSet = activeReveal ? new Set(activeReveal) : null;
+  const spotLeadSet = activeSpotLeads ? new Set(activeSpotLeads) : null;
+  for (const { mesh, item: owner, opacity, shadow } of layers) {
+    const shared = (owner === plc && system === 4) ||
+      (owner === supply && system === 3 && !mesh.userData.row) ||
+      (owner === valve && system === 1 && !mesh.userData.row);
+    const revealed = !!(
+      revealSet?.has(owner) ||
+      (activeLead && (mesh === activeLead.tube || (!mesh.userData.row && owner === activeLead.item))) ||
+      (spotLeadSet && [...spotLeadSet].some(l => mesh === l.tube || (!mesh.userData.row && owner === l.item)))
+    );
+    const ghost = revealed ? false : (
+      owner === machine ? ![0, 1, 2, 4].includes(system) :
+      !!(system && owner.system && owner.system !== system && !shared)
+    );
+    const m = mesh.material;
+    m.opacity = ghost ? opacity * (mesh.geometry.type === 'TubeGeometry' ? .07 : .045) : opacity;
+    if (!mesh.userData.row) {
+      m.emissive.set(owner === currentItem ? 0x137367 : 0);
+      m.emissiveIntensity = .22;
+    }
+    if (m.transparent !== (m.opacity < 1)) {
+      m.transparent = m.opacity < 1;
+      m.depthWrite = !m.transparent;
+      m.needsUpdate = true;
+    }
+    mesh.castShadow = shadow && !ghost;
+    mesh.userData.ghost = ghost;
+  }
+  const hasLeadFocus = !!(activeLead || spotLeadSet);
+  for (const lead of leads) {
+    const forced = !!(lead === activeLead || spotLeadSet?.has(lead));
+    const baseActive = (!system || lead.item.system === system) &&
+      (!currentItem || currentItem === lead.item || currentItem.channels?.includes(lead.item)) &&
+      (!currentSelectedRow || lead.row === currentSelectedRow);
+    const active = hasLeadFocus ? forced : baseActive;
+    const mat = lead.tube.material;
+    if (forced) {
+      mat.emissive.set(mat.color);
+      mat.emissiveIntensity = .62;
+    } else if (hasLeadFocus) {
+      mat.emissive.set(0);
+      mat.emissiveIntensity = 0;
+    } else {
+      mat.emissive.set(active && system ? mat.color : 0);
+      mat.emissiveIntensity = lead.row === currentSelectedRow ? .45 : .13;
+    }
+    if (lead.bead) lead.bead.visible = active && flow;
+    lead.active = active;
+  }
+  renderer.shadowMap.needsUpdate = true;
+  dirty = true;
+}
+function select(index,item,row,animate=true,keepSpot=false) {
+  if (!keepSpot && (activeJumper >= 0 || activeRow)) {
+    activeJumper = -1;
+    activeRow = null;
+    activeLead = null;
+    activeSpotLeads = null;
+    activeReveal = null;
+    clearSpotVisual();
+  }
   system=index;
+  currentItem=item || null;
+  currentSelectedRow=row || null;
   buttons.forEach((btn,i)=>{btn.setAttribute('aria-pressed',String(index===i));});
   inspect(index,item,row);
   inspector(true);
-  for(const {mesh,item:owner,opacity,shadow} of layers) {
-    const shared=(owner===plc && index===4)||(owner===supply && index===3 && !mesh.userData.row)||
-      (owner===valve && index===1 && !mesh.userData.row);
-    const ghost=owner===machine ? ![0,1,2,4].includes(index) : !!(index && owner.system && owner.system!==index && !shared);
-    const m=mesh.material;
-    m.opacity=ghost ? opacity*(mesh.geometry.type==='TubeGeometry'?.07:.045) : opacity;
-    if (!mesh.userData.row) {
-      m.emissive.set(owner===item ? 0x137367 : 0);
-      m.emissiveIntensity=.22;
-    }
-    if (m.transparent !== (m.opacity<1)) {
-      m.transparent=m.opacity<1;
-      m.depthWrite=!m.transparent;
-      m.needsUpdate=true;
-    }
-    mesh.castShadow=shadow&&!ghost;
-    mesh.userData.ghost=ghost;
-  }
-  for(const lead of leads) {
-    const active=(!index||lead.item.system===index) && (!item||item===lead.item||item.channels?.includes(lead.item)) && (!row||lead.row===row);
-    const mat=lead.tube.material;
-    mat.emissive.set(active&&index?mat.color:0);
-    mat.emissiveIntensity=lead.row===row?.45:.13;
-    if(lead.bead) lead.bead.visible=active&&flow;
-    lead.active=active;
-  }
-  renderer.shadowMap.needsUpdate=true;
-  if(!item || !animate || (item===carriage && !row)) focusPreset(animate,item);
+  updateVisibility();
+  if(!keepSpot && (!item || !animate || (item===carriage && !row))) focusPreset(animate,item);
   dirty=true;
 }
 controls.addEventListener('start',()=>{transition=null;});
@@ -662,6 +1282,22 @@ canvas.addEventListener('keydown',e=>{
   } else return;
   e.preventDefault();
 });
+$('details').addEventListener('click', e => {
+  const jRow = e.target.closest('tr.jumper-row');
+  if (jRow) { focusJumper(Number(jRow.dataset.jumper), jRow); return; }
+  const pRow = e.target.closest('tr.pin-row');
+  if (pRow) focusPinRow(Number(pRow.dataset.pin), pRow);
+});
+$('details').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const jRow = e.target.closest('tr.jumper-row');
+  if (jRow) { e.preventDefault(); focusJumper(Number(jRow.dataset.jumper), jRow, true); return; }
+  const pRow = e.target.closest('tr.pin-row');
+  if (pRow) { e.preventDefault(); focusPinRow(Number(pRow.dataset.pin), pRow, true); }
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (activeJumper >= 0 || activeRow)) clearSpot();
+});
 $('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);
 $('reset').onclick=()=>select(0);
 $('close').onclick=()=>{inspector(false);$('open').focus();};
@@ -680,7 +1316,7 @@ function setFlow(enabled) {
   for(const lead of leads) if(lead.bead) lead.bead.visible=lead.active&&flow;
 }
 $('pulseToggle').onclick=()=>setFlow(!flow);
-reduced.addEventListener('change',()=>{if(reduced.matches){setFlow(false);if(transition)focusPreset(false);}});
+reduced.addEventListener('change',()=>{if(reduced.matches){setFlow(false);if(transition)focusPreset(false);for(const s of spotPulses){s.mesh.scale.set(1,1,1);s.mat.opacity=.85;}for(const b of spotBeacons)b.mesh.scale.setScalar(b.base);dirty=true;}});
 new ResizeObserver(resize).observe(stage);
 select(0,null,null,false);
 setFlow(flow);
@@ -691,6 +1327,17 @@ function draw(now) {
   if(flow) for(const {bead,curve} of leads) {
     if(!bead?.visible) continue;
     curve.getPointAt((now%2800)/2800,bead.position);
+    animate=true;
+  }
+  if(spotGroup.visible && spotPulses.length && !reduced.matches) {
+    const p=(now%1400)/1400;
+    for(const s of spotPulses) {
+      const pad=p*Math.min(4.2,Math.max(2.2,Math.min(s.rx,s.rz)*.65));
+      s.mesh.scale.set(1+pad/s.rx,1,1+pad/s.rz);
+      s.mat.opacity=(1-p)*.92;
+    }
+    const pulseScale=1+.26*Math.sin(p*Math.PI*2);
+    for(const b of spotBeacons) b.mesh.scale.setScalar(b.base*pulseScale);
     animate=true;
   }
   if(dirty||animate) renderer.render(scene,camera);

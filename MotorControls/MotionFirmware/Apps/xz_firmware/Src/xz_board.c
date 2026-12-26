@@ -12,8 +12,7 @@
  *   - main superloop (fw_app_poll): every core call, SPI, I2C, homing FSMs,
  *     encoder unwrap, USB-CDC, watchdog kick;
  *   - TIM2/TIM5/TIM23 ISRs: stepgen pulse generation only;
- *   - USART2 ISR: byte RX ring producer / frame TX slot consumer;
- *   - EXTI15_10 ISR (E-Stop): halts step generation and forces safe outputs.
+ *   - USART2 ISR: byte RX ring producer / frame TX slot consumer.
  */
 
 #if defined(__GNUC__)
@@ -89,6 +88,7 @@ _Static_assert((BOARD_MICROSTEPS >= 1U) && (BOARD_MICROSTEPS <= 256U)
 #define ENC_HEALTH_TIMEOUT_MS   5U     /* 3 sequential reads at 100 kHz ~ 1.2 ms */
 #define ENC_CONFIG_TIMEOUT_MS   10U
 #define FOLLOW_HITS             3U
+#define Z_MIN_PROBE_HITS        2U     /* 2 ms debounce on J40/PC5 inductive probe */
 #define I2C_RECOVER_CLOCKS      9U
 
 #define R_STEPS_PER_DEG         ((float)XZ_USTEPS_PER_REV / 360.0f)
@@ -273,11 +273,11 @@ static xz_state_t g_rtt_last_state;
 static uint32_t g_rtt_last_faults;
 static bool g_rtt_last_plc;
 static bool g_rtt_last_vac;
-static bool g_rtt_last_estop;
+static bool g_rtt_last_cap;
+static bool g_rtt_last_non_cap;
+static bool g_rtt_last_zprobe;
+static uint8_t g_z_probe_hits;
 static uint32_t g_rtt_drops;
-
-/* E-Stop: set by EXTI ISR, consumed by the main loop. */
-static volatile bool g_estop_latched;
 
 /* USART2 RX ring (ISR producer, main consumer). */
 static uint8_t g_uart_rx_buf[UART_RX_CAPACITY];
@@ -344,20 +344,6 @@ static int32_t mm_to_steps(const board_axis_t *a, float mm)
     return round_to_i32(mm * a->cfg.steps_per_mm);
 }
 
-static bool estop_pin_active(void)
-{
-#if XZ_ESTOP_ACTIVE_HIGH
-    return pin_read(B1_GPIO_Port, B1_Pin); /* fail-safe NC: open circuit / HIGH = E-Stop */
-#else
-    return !pin_read(B1_GPIO_Port, B1_Pin); /* PG15, pull-up, active LOW */
-#endif
-}
-
-static bool estop_any(void)
-{
-    return g_estop_latched || estop_pin_active();
-}
-
 static bool driver_configured(uint8_t hw)
 {
     const tmc_axis_info_t *info = tmc_axis_info(hw);
@@ -409,8 +395,10 @@ static void safe_levels_bsrr(void)
     for (uint8_t hw = 0U; hw < HW_COUNT; ++hw) {
         pin_write(k_motor_pins[hw].step_port, k_motor_pins[hw].step_pin, false);
     }
+    pin_write(XZ_CAP_DETECTED_GPIO_Port, XZ_CAP_DETECTED_Pin, false);
+    pin_write(XZ_NON_CAP_DETECTED_GPIO_Port, XZ_NON_CAP_DETECTED_Pin, false);
     pin_write(XZ_VACUUM_GPIO_Port, XZ_VACUUM_Pin, false);
-    pin_write(XZ_PLC_READY_GPIO_Port, XZ_PLC_READY_Pin, false);
+    pin_write(XZ_HE3_GPIO_Port, XZ_HE3_Pin, false);
     __DSB();
 }
 
@@ -421,9 +409,12 @@ static void safe_levels_bsrr(void)
  */
 static void force_safe_outputs(void)
 {
+    XZ_CAP_DETECTED_GPIO_CLK_ENABLE();
+    XZ_NON_CAP_DETECTED_GPIO_CLK_ENABLE();
     XZ_VACUUM_GPIO_CLK_ENABLE();
-    XZ_PLC_READY_GPIO_CLK_ENABLE();
+    XZ_HE3_GPIO_CLK_ENABLE();
     XZ_PLC_IN_GPIO_CLK_ENABLE();
+    XZ_Z_MIN_PROBE_GPIO_CLK_ENABLE();
     __HAL_RCC_GPIOF_CLK_ENABLE();
     __HAL_RCC_GPIOG_CLK_ENABLE();
     safe_levels_bsrr();
@@ -444,10 +435,14 @@ static void force_safe_outputs(void)
     }
     g.Pull = GPIO_NOPULL;
     g.Speed = GPIO_SPEED_FREQ_LOW;
-    g.Pin = XZ_PLC_READY_Pin;
-    HAL_GPIO_Init(XZ_PLC_READY_GPIO_Port, &g);
+    g.Pin = XZ_CAP_DETECTED_Pin;
+    HAL_GPIO_Init(XZ_CAP_DETECTED_GPIO_Port, &g);
+    g.Pin = XZ_NON_CAP_DETECTED_Pin;
+    HAL_GPIO_Init(XZ_NON_CAP_DETECTED_GPIO_Port, &g);
     g.Pin = XZ_VACUUM_Pin;
     HAL_GPIO_Init(XZ_VACUUM_GPIO_Port, &g);
+    g.Pin = XZ_HE3_Pin;
+    HAL_GPIO_Init(XZ_HE3_GPIO_Port, &g);
     g.Mode = GPIO_MODE_INPUT;
 #if XZ_PLC_IN_ACTIVE_HIGH
     g.Pull = GPIO_PULLDOWN;
@@ -456,17 +451,18 @@ static void force_safe_outputs(void)
 #endif
     g.Pin = XZ_PLC_IN_Pin;
     HAL_GPIO_Init(XZ_PLC_IN_GPIO_Port, &g);
+    g.Pull = GPIO_NOPULL; /* J40/PC5 has on-board R51 100 kOhm pull-down + U16 EL357C */
+    g.Pin = XZ_Z_MIN_PROBE_Pin;
+    HAL_GPIO_Init(XZ_Z_MIN_PROBE_GPIO_Port, &g);
 
     safe_levels_bsrr();
 }
 
 static void driver_enable(uint8_t hw, bool enable)
 {
-    /* Never re-energize while an E-Stop is pending or held. */
     const uint32_t primask = irq_save();
-    const bool on = enable && !estop_any();
-    pin_write(k_motor_pins[hw].enn_port, k_motor_pins[hw].enn_pin, !on);
-    g_axes[hw].enabled = on;
+    pin_write(k_motor_pins[hw].enn_port, k_motor_pins[hw].enn_pin, !enable);
+    g_axes[hw].enabled = enable;
     irq_restore(primask);
 }
 
@@ -849,9 +845,6 @@ static bool restore_static_threshold(uint8_t hw)
 static bool seek_begin(uint8_t hw, int8_t dir, uint32_t now_ms)
 {
     board_axis_t *a = &g_axes[hw];
-    if (estop_any()) {
-        return false;
-    }
     const int32_t pos = stepgen_position(hw);
     const int32_t span = mm_to_steps(a, a->cfg.max_travel_mm);
     if (!restore_static_threshold(hw)) {
@@ -910,10 +903,6 @@ static seek_result_t seek_poll(uint8_t hw, uint32_t now_ms)
 static void retract_begin(uint8_t hw, int8_t away, uint32_t now_ms, home_state_t next)
 {
     board_axis_t *a = &g_axes[hw];
-    if (estop_any()) {
-        home_fail(hw);
-        return;
-    }
     const int32_t pos = stepgen_position(hw);
     const board_enc_t *e = enc_for_hw(hw);
     a->retract_pos = pos;
@@ -988,7 +977,7 @@ static void home_finish(uint8_t hw, uint32_t now_ms)
 static xz_err_t home_start(uint8_t hw, uint32_t now_ms)
 {
     board_axis_t *a = &g_axes[hw];
-    if (!driver_configured(hw) || estop_any() || (a->home != HOME_IDLE) || stepgen_busy(hw)) {
+    if (!driver_configured(hw) || (a->home != HOME_IDLE) || stepgen_busy(hw)) {
         return XZ_ERR_STATE;
     }
     a->homed = false;
@@ -1013,10 +1002,6 @@ static void home_step(uint8_t hw, uint32_t now_ms)
 {
     board_axis_t *a = &g_axes[hw];
     seek_result_t r = SEEK_RUN;
-    if ((a->home != HOME_IDLE) && estop_any()) {
-        home_fail(hw);
-        return;
-    }
     switch (a->home) {
     case HOME_IDLE:
         break;
@@ -1331,13 +1316,15 @@ static xz_err_t op_start_home_x(void *ctx)
 static xz_err_t move_linear(uint8_t hw, int32_t target_steps)
 {
     const board_axis_t *a = &g_axes[hw];
-    if (!a->homed || !a->enabled || (a->home != HOME_IDLE) || !driver_configured(hw)
-        || estop_any()) {
+    if (!a->homed || !a->enabled || (a->home != HOME_IDLE) || !driver_configured(hw)) {
         return XZ_ERR_STATE;
     }
     if ((target_steps < 0) || (target_steps > a->travel_steps)) {
         return XZ_ERR_RANGE;
     }
+    board_axis_t *am = &g_axes[hw];
+    am->cruising = false;
+    am->t_sg_poll = HAL_GetTick();
     stepgen_move_to(hw, target_steps, a->run_speed, a->run_accel);
     return XZ_OK;
 }
@@ -1423,15 +1410,35 @@ static void op_set_vacuum(void *ctx, bool on)
 {
     (void)ctx;
     const uint32_t primask = irq_save();
-    pin_write(XZ_VACUUM_GPIO_Port, XZ_VACUUM_Pin, on && !estop_any());
+    pin_write(XZ_VACUUM_GPIO_Port, XZ_VACUUM_Pin, on);
     irq_restore(primask);
 }
 
 static void op_set_plc_ready(void *ctx, bool ready)
 {
     (void)ctx;
+#if XZ_BOARD_PLC_READY_ON_HE3
     const uint32_t primask = irq_save();
-    pin_write(XZ_PLC_READY_GPIO_Port, XZ_PLC_READY_Pin, ready && !estop_any());
+    pin_write(XZ_HE3_GPIO_Port, XZ_HE3_Pin, ready);
+    irq_restore(primask);
+#else
+    (void)ready; /* HE3 is unwired; PLC uses HE0 (Cap) and HE2 (Not-Cap) pulses. */
+#endif
+}
+
+static void op_set_cap_detected(void *ctx, bool on)
+{
+    (void)ctx;
+    const uint32_t primask = irq_save();
+    pin_write(XZ_CAP_DETECTED_GPIO_Port, XZ_CAP_DETECTED_Pin, on);
+    irq_restore(primask);
+}
+
+static void op_set_non_cap_detected(void *ctx, bool on)
+{
+    (void)ctx;
+    const uint32_t primask = irq_save();
+    pin_write(XZ_NON_CAP_DETECTED_GPIO_Port, XZ_NON_CAP_DETECTED_Pin, on);
     irq_restore(primask);
 }
 
@@ -1509,16 +1516,39 @@ static void rtt_log_boot(uint32_t now_ms)
     rtt_emit(n);
 }
 
+static bool z_min_probe_raw_active(void)
+{
+    const bool level = pin_read(XZ_Z_MIN_PROBE_GPIO_Port, XZ_Z_MIN_PROBE_Pin);
+#if XZ_Z_MIN_PROBE_ACTIVE_HIGH
+    return level;
+#else
+    return !level;
+#endif
+}
+
+static bool z_min_probe_debounced(void)
+{
+    if (z_min_probe_raw_active()) {
+        if (g_z_probe_hits < Z_MIN_PROBE_HITS) {
+            ++g_z_probe_hits;
+        }
+    } else {
+        g_z_probe_hits = 0U;
+    }
+    return g_z_probe_hits >= Z_MIN_PROBE_HITS;
+}
+
 static void rtt_log_state(uint32_t now_ms, xz_state_t from, xz_state_t to,
-                          bool estop, bool plc, bool vac)
+                          bool plc, bool vac, bool cap, bool non_cap, bool zprobe)
 {
     const int n = snprintf(
         g_rtt_line, sizeof(g_rtt_line),
         "{\"t\":%" PRIu32 ",\"ev\":\"state\",\"from\":\"%s\",\"to\":\"%s\","
-        "\"faults\":%" PRIu32 ",\"homed\":%u,\"estop\":%u,\"plc\":%u,\"vac\":%u}\n",
+        "\"faults\":%" PRIu32 ",\"homed\":%u,\"estop\":0,\"plc\":%u,"
+        "\"vac\":%u,\"cap\":%u,\"ncap\":%u,\"zprobe\":%u}\n",
         now_ms, rtt_state_name(from), rtt_state_name(to), g_seq.faults,
-        (unsigned int)g_seq.homed_mask, estop ? 1U : 0U, plc ? 1U : 0U,
-        vac ? 1U : 0U);
+        (unsigned int)g_seq.homed_mask, plc ? 1U : 0U, vac ? 1U : 0U,
+        cap ? 1U : 0U, non_cap ? 1U : 0U, zprobe ? 1U : 0U);
     rtt_emit(n);
 }
 
@@ -1553,16 +1583,21 @@ static void rtt_service(uint32_t now_ms)
 {
     const bool plc = xz_plc_in_level(&g_plc);
     const bool vac = xz_vacuum_output(&g_seq.vacuum);
-    const bool estop = g_seq.estop_input;
+    const bool cap = xz_detect_pulse_cap_output(&g_seq.detect_pulse);
+    const bool non_cap = xz_detect_pulse_non_cap_output(&g_seq.detect_pulse);
+    const bool zprobe = g_z_probe_hits >= Z_MIN_PROBE_HITS;
     if ((g_seq.state != g_rtt_last_state) || (g_seq.faults != g_rtt_last_faults)
         || (plc != g_rtt_last_plc) || (vac != g_rtt_last_vac)
-        || (estop != g_rtt_last_estop)) {
-        rtt_log_state(now_ms, g_rtt_last_state, g_seq.state, estop, plc, vac);
+        || (cap != g_rtt_last_cap) || (non_cap != g_rtt_last_non_cap)
+        || (zprobe != g_rtt_last_zprobe)) {
+        rtt_log_state(now_ms, g_rtt_last_state, g_seq.state, plc, vac, cap, non_cap, zprobe);
         g_rtt_last_state = g_seq.state;
         g_rtt_last_faults = g_seq.faults;
         g_rtt_last_plc = plc;
         g_rtt_last_vac = vac;
-        g_rtt_last_estop = estop;
+        g_rtt_last_cap = cap;
+        g_rtt_last_non_cap = non_cap;
+        g_rtt_last_zprobe = zprobe;
     }
 #if XZ_BOARD_RTT_STAT_MS > 0U
     if (elapsed_ms(now_ms, g_t_rtt_stat_ms) >= XZ_BOARD_RTT_STAT_MS) {
@@ -1584,6 +1619,8 @@ static const xz_seq_ops_t k_seq_ops = {
     .abort_all_axes = op_abort_all_axes,
     .set_vacuum = op_set_vacuum,
     .set_plc_ready = op_set_plc_ready,
+    .set_cap_detected = op_set_cap_detected,
+    .set_non_cap_detected = op_set_non_cap_detected,
     .emit_reply = op_emit_reply,
     .fill_status_hw = op_fill_status_hw,
 };
@@ -1658,16 +1695,63 @@ static void dwt_start(void)
 
 /* ---- Main-loop periodic services ------------------------------------------------ */
 
-static void axes_service(uint32_t now_ms)
+static void crash_guard_poll(uint8_t hw, uint32_t now_ms)
 {
-    if (estop_any()) {
-        /* Never advance homing or re-arm step generation after an E-Stop: the
-         * sequencer (fed from tick_service) latches the fault and aborts the axes. */
+    board_axis_t *a = &g_axes[hw];
+    if (!a->cfg.cycle_sg_guard || !driver_configured(hw) || !stepgen_busy(hw)) {
+        a->cruising = false;
         return;
     }
+    if (!stepgen_at_cruise(hw)) {
+        a->cruising = false;
+        return;
+    }
+    if (!a->cruising) {
+        a->cruising = true;
+        a->t_cruise = now_ms;
+        a->t_sg_poll = now_ms;
+        stall_det_reset(&a->sd, &a->cfg.stall);
+    }
+    if (elapsed_ms(now_ms, a->t_sg_poll) < (uint32_t)a->cfg.sg_poll_ms) {
+        return;
+    }
+    a->t_sg_poll = now_ms;
+    uint16_t sg = 0U;
+    bool flag = false;
+    if (tmc_axis_read_sg(hw, &sg, &flag) != AXIS_HW_OK) {
+        axis_stop_unsafe(hw);
+        return;
+    }
+    if (stall_det_update(&a->sd, (int32_t)elapsed_ms(now_ms, a->t_cruise), sg, false)
+        != STALL_NONE) {
+        axis_stop_unsafe(hw);
+    }
+}
+
+static void axes_service(uint32_t now_ms)
+{
+    /* J40/PC5 Z-MIN inductive lower-travel safety interlock (active-LOW).
+     * In xz_firmware, Z increases DOWNWARD (+velocity = moving toward bottom). */
+    const bool z_probe = z_min_probe_debounced();
     for (uint8_t hw = 0U; hw < HW_COUNT; ++hw) {
         board_axis_t *a = &g_axes[hw];
         if (a->home != HOME_IDLE) {
+            if ((hw == HW_Z) && z_probe && (stepgen_velocity(HW_Z) > 0.0f)) {
+                if (a->home == HOME_BACKOFF) {
+                    stepgen_halt(HW_Z);
+                    if (seek_begin(HW_Z, -1, now_ms)) {
+                        home_enter(a, HOME_SEEK_MIN, now_ms);
+                    } else {
+                        home_fail(HW_Z);
+                    }
+                    continue;
+                }
+                if (a->home == HOME_SEEK_MAX) {
+                    stepgen_halt(HW_Z);
+                    home_enter(a, HOME_SETTLE_MAX, now_ms);
+                    continue;
+                }
+            }
             if (driver_configured(hw)) {
                 home_step(hw, now_ms);
             } else {
@@ -1675,8 +1759,12 @@ static void axes_service(uint32_t now_ms)
             }
         } else if (stepgen_take_limit_hit(hw)) {
             axis_stop_unsafe(hw); /* hard travel limit refused a step (latches fault_latched) */
+        } else if ((hw == HW_Z) && z_probe && (stepgen_velocity(HW_Z) > 0.0f)) {
+            axis_stop_unsafe(HW_Z); /* Z lower-travel inductive probe triggered while descending */
+        } else if ((hw == HW_X) || (hw == HW_Z)) {
+            crash_guard_poll(hw, now_ms);
         } else {
-            /* idle or positioning */
+            /* R axis: open loop */
         }
     }
     if (elapsed_ms(now_ms, g_t_tmc_health_ms) >= XZ_BOARD_TMC_HEALTH_MS) {
@@ -1712,18 +1800,7 @@ static void tick_service(uint32_t now_ms)
     axes_service(now_ms);
 
     const uint32_t seq_now_ms = HAL_GetTick();
-    const bool estop = estop_pin_active() || g_estop_latched;
-    xz_seq_step(&g_seq, seq_now_ms, estop);
-    if (estop && !estop_pin_active()) {
-        /* Clear ISR latch and STEP inhibit only after sequencer has latched ESTOP
-         * and the physical E-Stop pin is confirmed released. */
-        const uint32_t primask = irq_save();
-        if (!estop_pin_active()) {
-            g_estop_latched = false;
-            stepgen_set_inhibit(false);
-        }
-        irq_restore(primask);
-    }
+    xz_seq_step(&g_seq, seq_now_ms, false);
     xz_wdg_report(&g_wdg, XZ_WDG_BIT_SEQ);
 
     led_update(seq_now_ms);
@@ -1763,25 +1840,15 @@ void HAL_I2C_AbortCpltCallback(I2C_HandleTypeDef *hi2c)
     as5600_stm32_hal_on_error(port_for_i2c(hi2c));
 }
 
-/* PG15 (B1 / STOP7) E-Stop EXTI: inhibit all hazardous outputs first, then halt timers. */
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-    if (GPIO_Pin != B1_Pin) {
-        return;
-    }
-    g_estop_latched = true;
-    stepgen_set_inhibit(true);
-    safe_levels_bsrr();
-    for (uint8_t hw = 0U; hw < HW_COUNT; ++hw) {
-        stepgen_halt(hw);
-    }
-}
-
 /* ---- fw_app.h entry points ----------------------------------------------------- */
 
 void fw_app_init(void)
 {
     force_safe_outputs();
+
+    /* PG15 (B1 / STOP7) hardware E-Stop is not wired on this rig; keep EXTI disabled. */
+    HAL_NVIC_DisableIRQ(B1_EXTI_IRQn);
+    __HAL_GPIO_EXTI_CLEAR_IT(B1_Pin);
 
     __HAL_RCC_TIM23_CLK_ENABLE();
     HAL_NVIC_SetPriority(TIM2_IRQn, XZ_BOARD_IRQ_PRIO_TIM2, 0U);
@@ -1790,19 +1857,6 @@ void fw_app_init(void)
     HAL_NVIC_EnableIRQ(TIM2_IRQn);
     HAL_NVIC_EnableIRQ(TIM5_IRQn);
     HAL_NVIC_EnableIRQ(TIM23_IRQn);
-#if XZ_ESTOP_ACTIVE_HIGH
-    {
-        /* Reconfigure PG15 EXTI to rising edge so opening an NC circuit trips ISR immediately. */
-        GPIO_InitTypeDef g = {0};
-        g.Pin = B1_Pin;
-        g.Mode = GPIO_MODE_IT_RISING;
-        g.Pull = GPIO_PULLUP;
-        HAL_GPIO_Init(B1_GPIO_Port, &g);
-        __HAL_GPIO_EXTI_CLEAR_IT(B1_Pin);
-    }
-#endif
-    HAL_NVIC_SetPriority(B1_EXTI_IRQn, XZ_BOARD_IRQ_PRIO_ESTOP, 0U);
-    HAL_NVIC_EnableIRQ(B1_EXTI_IRQn);
     dwt_start();
     SEGGER_RTT_Init();
     _SEGGER_RTT.aUp[0].Flags = SEGGER_RTT_MODE_NO_BLOCK_SKIP;
@@ -1852,7 +1906,10 @@ void fw_app_init(void)
     g_rtt_last_faults = g_seq.faults;
     g_rtt_last_plc = xz_plc_in_level(&g_plc);
     g_rtt_last_vac = xz_vacuum_output(&g_seq.vacuum);
-    g_rtt_last_estop = g_seq.estop_input;
+    g_rtt_last_cap = xz_detect_pulse_cap_output(&g_seq.detect_pulse);
+    g_rtt_last_non_cap = xz_detect_pulse_non_cap_output(&g_seq.detect_pulse);
+    g_z_probe_hits = 0U;
+    g_rtt_last_zprobe = z_min_probe_raw_active();
     g_rtt_drops = 0U;
     g_initialized = true;
     rtt_log_boot(g_last_tick_ms);
@@ -1879,17 +1936,7 @@ void fw_app_poll(void)
 
 void fw_app_tim_irq(uint8_t motor)
 {
-    if (g_estop_latched) {
-        stepgen_halt(motor);
-        safe_levels_bsrr();
-        return;
-    }
     stepgen_irq_handler(motor);
-    if (g_estop_latched) {
-        /* If E-Stop EXTI preempted mid-step_toggle(), re-assert safe levels immediately. */
-        stepgen_halt(motor);
-        safe_levels_bsrr();
-    }
     __DSB(); /* UIF clear lands before exception return */
 }
 

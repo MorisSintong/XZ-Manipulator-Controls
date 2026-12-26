@@ -4,8 +4,10 @@
 /*
  * Pure logic for the safety-relevant discrete I/O:
  *   - PG11 (J33 STOP3) OMRON PLC "part in position" input debouncer (active-LOW),
+ *   - PA0 (J64 HE0-) capacitor-detected 1 s pulse (triggers PLC self-lock),
  *   - PA3 (J64 HE1-) vacuum solenoid controller with a hard ON ceiling,
- *   - PA0 (J64 HE0-) fail-safe PLC Ready output predicate.
+ *   - PB0 (J64 HE2-) non-capacitor-detected 1 s pulse (triggers PLC self-lock),
+ *   - Optional fail-safe PLC Ready output predicate (HE3/PB11 unwired on this rig).
  * The board layer samples/drives the pins; nothing here touches hardware.
  * All functions run in the main superloop context only (not ISR-safe).
  */
@@ -88,7 +90,7 @@ bool xz_vacuum_timed_out(const xz_vacuum_t *vac);
 /** Clear the latched timeout; output remains OFF. */
 void xz_vacuum_clear_fault(xz_vacuum_t *vac);
 
-/* ---- PLC Ready output (PA0 / J64 HE0-) ----------------------------------- */
+/* ---- PLC Ready output (optional; HE3/PB11 unwired on current rig) -------- */
 
 /** Facts the Ready output depends on; every field must be filled. */
 typedef struct {
@@ -105,5 +107,32 @@ typedef struct {
  * NULL input.
  */
 bool xz_plc_ready_compute(const xz_plc_ready_inputs_t *in);
+
+/* ---- Classification detection pulse outputs (HE0/PA0 Cap, HE2/PB0 Non-Cap) */
+
+/**
+ * Mutually-exclusive one-shot pulse generator for the PLC's self-locking
+ * capacitor-detected (HE0-/PA0) and non-capacitor-detected (HE2-/PB0) inputs.
+ * Triggering one channel immediately clears the other; fault/abort clears both.
+ */
+typedef struct {
+    uint32_t pulse_ms;
+    uint32_t started_ms;
+    bool cap_on;
+    bool non_cap_on;
+} xz_detect_pulse_t;
+
+/** Initialize OFF; pulse_ms must be 0..XZ_DETECT_PULSE_MAX_MS (0 disables). */
+XZ_NODISCARD xz_err_t xz_detect_pulse_init(xz_detect_pulse_t *p, uint32_t pulse_ms);
+/** Start a one-shot pulse on HE0 (is_capacitor=true) or HE1 (false). */
+void xz_detect_pulse_trigger(xz_detect_pulse_t *p, bool is_capacitor, uint32_t now_ms);
+/** Advance pulse timer and clear expired output (wrap-safe). */
+void xz_detect_pulse_tick(xz_detect_pulse_t *p, uint32_t now_ms);
+/** Immediately clear both outputs (boot, fault, abort, E-Stop). */
+void xz_detect_pulse_force_off(xz_detect_pulse_t *p);
+/** Commanded HE0 (capacitor detected) level. */
+bool xz_detect_pulse_cap_output(const xz_detect_pulse_t *p);
+/** Commanded HE1 (non-capacitor detected) level. */
+bool xz_detect_pulse_non_cap_output(const xz_detect_pulse_t *p);
 
 #endif /* XZ_SAFETY_IO_H */

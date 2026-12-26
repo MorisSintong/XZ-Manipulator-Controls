@@ -134,3 +134,25 @@ bool axis_hw_encoder(uint8_t ax, axis_enc_sample_t *sample)
 {
     return encoder_sample(ax, sample);
 }
+
+/* Z lower-travel inductive probe: LJ12A3-4-Z/BX (NPN NO) on J40 (PC5) with
+ * J38 = 12 V and J84 (PULL UP) installed -> EL357C optocoupler U16 drives
+ * PC5 HIGH (1) when clear and LOW (0) when metal is detected (or on 12 V loss). */
+void axis_hw_init_probes(void)
+{
+    GPIO_InitTypeDef g = {0};
+
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    g.Pin  = GPIO_PIN_5;
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_NOPULL; /* on-board R51 100 kOhm pull-down + U16 EL357C */
+    HAL_GPIO_Init(GPIOC, &g);
+}
+
+bool axis_hw_min_probe_triggered(uint8_t ax)
+{
+    if (ax != 0U) {
+        return false;
+    }
+    return HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_5) == GPIO_PIN_RESET;
+}

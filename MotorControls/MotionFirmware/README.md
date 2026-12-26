@@ -1,13 +1,14 @@
 # MotionFirmware — STM32H723 (SKR Octopus Pro V1.1) XZ Manipulator Firmware Suite
 
-STM32H723ZET6 (`BIGTREETECH SKR Octopus Pro V1.1`, 400 MHz CPU / 200 MHz HCLK / 100 MHz APB1 & APB2 from 25 MHz HSE) firmware suite for the 2-Axis (XZ) Cartesian manipulator, driving **Trinamic TMC2240** stepper drivers (shared `SPI1` + per-socket `STEP`/`DIR`/`ENN`/`CS`) and reading dual **AS5600** magnetic encoders (`I2C1` on `J73` `PB8`/`PB9` for X-axis, `I2C4` on `J43` BLTouch `PB6`/`PB7` for Z-axis).
+STM32H723ZET6 (`BIGTREETECH SKR Octopus Pro V1.1`, 400 MHz CPU / 200 MHz HCLK / 100 MHz APB1 & APB2 from 25 MHz HSE) firmware suite for the 2-Axis (XZ) + Rotation ($R/\theta$) Cartesian manipulator, driving 3× **Trinamic TMC2240** stepper drivers (shared `SPI1` + per-socket `STEP`/`DIR`/`ENN`/`CS`) and reading dual **AS5600** magnetic encoders (`I2C1` on `J73` `PB8`/`PB9` for X-axis, `I2C4` on `J43` BLTouch `PB6`/`PB7` + `J35` `3.3V` for Z-axis).
 
-This project uses a **single shared CubeMX `Core/` and `Drivers/` layer** ([MotionFirmware.ioc](MotionFirmware.ioc)) with selectable application profiles under [`Apps/`](Apps/):
+This project uses a **single shared CubeMX `Core/` and `Drivers/` layer** ([MotionFirmware.ioc](MotionFirmware.ioc)) with **7 selectable application profiles** under [`Apps/`](Apps/):
 
 | Application Profile | Folder | Output Binary (`.elf` / `.hex` / `.bin`) | Description |
 | :--- | :--- | :--- | :--- |
-| **`motion_diagnostics`** *(default)* | [`Apps/motion_diagnostics/`](Apps/motion_diagnostics/README.md) | `MotionFirmware_Diagnostics.*` *(and default `MotionFirmware.*`)* | Binary-only `USART2` (`PD5`/`PD6`) DMA vision pick executor (`0x01..0x04`), single-end StallGuard4 homing (Z then X), 1 MHz timer compare stepping (`TIM2`/`TIM5`), and 356/124/116-byte binary evidence records (`MSCNT` + unwrapped AS5600 + step counts) for the Python [`tools/diag`](tools/diag/README.md) analyzer and live `VisionSystem`. |
-| **`xz_firmware`** *(Stage 4)* | [`Apps/xz_firmware/`](Apps/xz_firmware/README.md) | `XZ-Firmware.*` | Release X/Z/theta manipulator profile with PLC interlock (`PC5`/`PA8`), vacuum `PE5`, bounded pick-and-place sequencing, binary USB-C CDC / `USART2` transport, AS5600 I2C, and IWDG supervision. |
+| **`xz_firmware`** *(Stage 4 production)* | [`Apps/xz_firmware/`](Apps/xz_firmware/README.md) | `XZ-Firmware.*` *(default under `Release-XZFirmware` / `Debug-XZFirmware`)* | Release 18-state X/Z/R pick-rotate-place profile with camera-guided X pre-positioning, PLC trigger `PG11` (`J33 STOP3`), PLC Ready `PA0` (`J64 HE0-`), vacuum `PA3` (`J64 HE1-`, 15 s cutoff), size-bucketed pick depths, E-Stop/fault/R-neutral recovery, binary USB-C CDC + `USART2` transport, dual AS5600 I2C, RTT Ch 0 NDJSON, and IWDG1 supervision. |
+| **`motion_diagnostics`** *(default `Debug`/`Release`)* | [`Apps/motion_diagnostics/`](Apps/motion_diagnostics/README.md) | `MotionFirmware_Diagnostics.*` *(and default `MotionFirmware.*`)* | Binary-only `USART2` (`PD5`/`PD6`) DMA vision pick executor (`0x01..0x04`), single-end StallGuard4 homing (Z then X), 1 MHz timer compare stepping (`TIM2`/`TIM5`), and 356/124/116-byte binary evidence records (`MSCNT` + unwrapped AS5600 + step counts) for the Python [`tools/diag`](tools/diag/README.md) analyzer and live `VisionSystem`. |
+| **`stallguard_cli`** | [`Apps/stallguard_cli/`](Apps/stallguard_cli/README.md) | `MotionFirmware_StallGuardCLI.*` | Interactive ASCII console (`USB-CDC` / `USART2` + RTT Ch 0) for two-end StallGuard4 homing, Flash Sector 3 AS5600 LUT calibration (`cal_lut`), `soft`/`bounce` cycling, and 500–992 Hz binary RTT Ch 1 telemetry (`rtt 1 [hz]`). |
 | **`z_bounce_emulation`** | [`Apps/z_bounce_emulation/`](Apps/z_bounce_emulation/README.md) | `MotionFirmware_ZBounceEmulation.*` | Single-axis Z StallGuard4 bounce demo + `VisionUart` binary (`0x01`/`0x02`) & legacy ASCII responder. |
 | **`usb_cdc`** *(portable module + test app)* | [`Apps/usb_cdc/`](Apps/usb_cdc/README.md) | `MotionFirmware_UsbCdc.*` | Portable, non-blocking **TinyUSB `USB_OTG_HS` CDC** module (`PA11`/`PA12`, `HSI48+CRS`, VBUS override) ready to drop into any motion profile via `add_usb_cdc_module()`, plus a standalone Virtual COM verification app (`PING`/`INFO`/`STAT`/`BINTEST`). |
 | **`motion_characterization`** | [`Apps/motion_characterization/`](Apps/motion_characterization/README.md) | `MotionFirmware_Characterization.*` | Isolated, passive-by-default metrology firmware over native USB-C CDC for encoder, SPI, and step/axis characterization (`motion-characterize` CLI). |
@@ -21,18 +22,20 @@ This project uses a **single shared CubeMX `Core/` and `Drivers/` layer** ([Moti
 | :--- | :--- | :--- | :--- |
 | **X-Axis TMC2240** (`motor=1`, `TIM5`) | `TMC_STEP1` / `TMC_DIR1` / `TMC_ENN1` / `TMC_CS1` / `TMC_DIAG1` | `PF13` / `PF12` / `PF14` / `PC4` / `PG6` | **Driver 0 (`MOTOR0`)** socket |
 | **Z-Axis TMC2240** (`motor=0`, `TIM2`) | `TMC_STEP0` / `TMC_DIR0` / `TMC_ENN0` / `TMC_CS0` / `TMC_DIAG0` | `PG0` / `PG1` / `PF15` / `PD11` / `PG9` | **Driver 1 (`MOTOR1`)** socket |
-| **Rotation ($\theta$) TMC2240** (`motor=2`, provisioned) | `TMC_STEP2` / `TMC_DIR2` / `TMC_ENN2` / `TMC_CS2` / `TMC_DIAG2` | `PF11` / `PG3` / `PG5` / `PC6` / `PG10` | **Driver 2 (`MOTOR2_1`)** socket (initialized disabled; open-loop placeholder) |
+| **Rotation ($\theta$) TMC2240** (`motor=2`, `TIM23`) | `TMC_STEP2` / `TMC_DIR2` / `TMC_ENN2` / `TMC_CS2` / `TMC_DIAG2` | `PF11` / `PG3` / `PG5` / `PC6` / `PG10` | **Driver 2 (`MOTOR2_1`)** socket (active in `xz_firmware` & `stallguard_cli`; NEMA 11 `36T:36T` 1:1 gear) |
 | **Shared TMC2240 SPI** | `SPI1` (Mode 3, 8-bit, 3.125 MHz) | `PA5` (SCK), `PA6` (MISO), `PA7` (MOSI) | Internal driver SPI bus |
-| **X-Axis AS5600 Encoder** | `I2C1` (400 kHz Fast Mode) | `PB8` (SCL), `PB9` (SDA) | **`J73` (`I2C`)** 4-pin header (3.3V, GND, SCL, SDA) |
-| **Z-Axis AS5600 Encoder** | `I2C4` (400 kHz Fast Mode) | `PB6` (SCL), `PB7` (SDA) | **`J43` (`BL_Touch`)** header (power AS5600 from `J73` 3.3V) |
+| **X-Axis AS5600 Encoder** | `I2C1` (400 kHz Fast Mode) | `PB8` (SCL), `PB9` (SDA) | **`J73` (`I2C`)** 4-pin header (`3.3V`, `GND`, `SCL`, `SDA`) |
+| **Z-Axis AS5600 Encoder** | `I2C4` (400 kHz Fast Mode) | `PB6` (SCL), `PB7` (SDA) | **`J43` (`BL_Touch`)** header + **`J35` (`PWR-DET` Pin 3 `3.3V`)**; leave `J43` Pin 4 (`5V`) open |
+| **PLC Trigger / Ready / Vacuum** (`xz_firmware`) | `XZ_PLC_IN` / `XZ_PLC_READY` / `XZ_VACUUM` | `PG11` / `PA0` / `PA3` | **`J33` (`STOP3`)** dry contact active-LOW / **`J64` (`HE0-`)** / **`J64` (`HE1-`)** via 4-ch `24 V` relay (`CH3`/`CH4` `PB0`/`PB11` provisioned) |
+| **Z Lower-Travel Inductive Probe** | `5–36 V` PNP NO (`EL357C` opto) | `PC5` (`PROBE`) | **`J40` (`PROBE`)** (`J38 = 12 V`, `J84` removed; see [`docs/hardware/wiring.md` §7.3](../../docs/hardware/wiring.md#73-inductive-z-lower-travel-probe-536-v-pnp--j40--probe--pc5)) |
 | **Vision / Console UART** | `USART2` (`115200 8N1`, `DMA1_Stream0` RX / `DMA1_Stream1` TX) | `PD5` (TX), `PD6` (RX) | **`J26` (`UART2`)** 2x5 Raspberry Pi header |
 | **Native USB-C CDC** (`usb_cdc` module) | `USB1_OTG_HS` (Full-Speed PHY, `HSI48+CRS`, no VBUS sense) | `PA11` (DM), `PA12` (DP) | **On-board USB-C** port (`J68` fitted for bench 5 V; removed under 24 V) |
-| **E-Stop / Button** | `B1` (`EXTI15_10_IRQn`, active-low, on-board 10k pull-up) | `PG15` | **`J34` (`STOP7`)** endstop header |
+| **E-Stop / Button** | `B1` (`EXTI15_10_IRQn`, active-low, on-board 10k pull-up) | `PG15` | **`J34` (`STOP7`)** endstop header (prio `0` in `xz_firmware`) |
 | **Status / Heartbeat LED** | `LD2` | `PD15` | **`FAN5`** indicator LED `D27` |
 | **SWD + SEGGER RTT** | `SYS_JTMS-SWDIO` / `SYS_JTCK-SWCLK` | `PA13` (SWDIO), `PA14` (SWCLK) | **`J72` (`SWD`)** 5-pin header (`3V3`, `SWDIO`, `GND`, `SWCLK`, `RST`) |
 
 > [!NOTE]
-> The Octopus Pro `PROBE` input (`PC5`) is configured by `XZ-Firmware` for the PLC interlock. It remains unconfigured in profiles that do not implement `xz_firmware`. `TMC_*2` (`MOTOR2_1`) is configured at reset with `ENN2` (`PG5`) and `CS2` (`PC6`) HIGH (disabled) and no active motion profile.
+> In `XZ-Firmware`, the OMRON PLC dry-contact trigger uses **`J33` (`STOP3`/`PG11`, active-LOW)** while **`J40` (`PROBE`/`PC5`)** is reserved for the `5–36 V` PNP inductive Z lower-travel probe. In non-`xz_firmware` profiles that do not drive rotation, `TMC_*2` (`MOTOR2_1`) remains parked at reset with `ENN2` (`PG5`) and `CS2` (`PC6`) HIGH (disabled).
 
 ---
 
@@ -41,6 +44,10 @@ This project uses a **single shared CubeMX `Core/` and `Drivers/` layer** ([Moti
 A single CMake build compiles the shared STM32H7 HAL once and produces `.elf`, `.hex`, and `.bin` images for **all application profiles** in `build/<Preset>/` (`MotionFirmware_Diagnostics.*`, `MotionFirmware_StallGuardCLI.*`, `XZ-Firmware.*`, `MotionFirmware_ZBounceEmulation.*`, `MotionFirmware_UsbCdc.*`, `MotionFirmware_Characterization.*`, and `MotionFirmware_AS5600Tuner.*`), while copying the selected preset's default profile to `MotionFirmware.*`:
 
 ```powershell
+# Stage 4 production release (XZ-Firmware as default MotionFirmware.* + XZ-Firmware.*):
+cmake --preset Release-XZFirmware
+cmake --build --preset Release-XZFirmware --target XZ-Firmware
+
 # Default preset (MotionFirmware.hex = motion_diagnostics; Release preset also available):
 cmake --preset Debug
 cmake --build --preset Debug
@@ -99,30 +106,37 @@ The firmware links code directly at `0x08000000` (`FLASH`, narrowed `512 KiB →
 
 ## 4. Running Host Unit Tests & Verification Suites
 
-### A. `motion_diagnostics` Host CTest + Cortex-M7 Compile Check (21 tests)
+### A. All Host C & Python Suites (from repository root via `just`)
+```powershell
+just test-host-xz     # Stage 4 XZ-Firmware (6 CTest suites: config, protocol, safety_io, kinematics, watchdog, sequencer)
+just test-host        # All C host suites (motion_characterization, motion_diagnostics, stallguard_cli, xz_firmware)
+just verify           # ruff + ty + all Python suites + all C host suites
+```
+
+### B. `motion_diagnostics` Host CTest + Cortex-M7 Compile Check (21 tests)
 ```powershell
 .\Apps\motion_diagnostics\Tests\run_tests.ps1
 ```
 
-### B. `stallguard_cli` Host Closed-Loop Simulation CTest (4 suites; supports `gcc` or `clang`)
+### C. `stallguard_cli` Host Closed-Loop Simulation CTest (4 suites; supports `gcc` or `clang`)
 ```powershell
 cmake -S Apps\stallguard_cli\tests -B Apps\stallguard_cli\tests\build-host -G Ninja -DCMAKE_C_COMPILER=clang
 cmake --build Apps\stallguard_cli\tests\build-host
 ctest --test-dir Apps\stallguard_cli\tests\build-host --output-on-failure
 ```
 
-### C. Host Python Diagnostics Library & CLI Tests (run from repository root)
+### D. Host Python Diagnostics Library & CLI Tests (run from repository root)
 ```powershell
-uv run --project packages\motion_diagnostics pytest packages\motion_diagnostics\tests
+uv run --project packages\motion_diagnostics --with numpy pytest packages\motion_diagnostics\tests
 uv run --project MotorControls\MotionFirmware\tools\diag pytest MotorControls\MotionFirmware\tools\diag\tests
-uv run --project VisionSystem pytest VisionSystem\tests\test_diag_transport.py
+uv run --project VisionSystem pytest VisionSystem\tests
 ```
 
 ---
 
 ## 5. Portable Native USB-C CDC Transport (`Apps/usb_cdc/`)
 
-Currently, the three motion profiles (`motion_diagnostics`, `stallguard_cli`, `z_bounce_emulation`) communicate over physical `USART2` (`PD5`/`PD6` on `J26`). To let future motion-firmware iterations switch to direct **USB-C Virtual COM (`PA11`/`PA12`)** without touching hardware wiring or CubeMX `.ioc` clocks, the standalone portable module in **[`Apps/usb_cdc/`](Apps/usb_cdc/README.md)** provides:
+The four newer profiles (**`xz_firmware`**, **`stallguard_cli`**, **`motion_characterization`**, and **`as5600_tuner`**) already link the portable **TinyUSB `USB_OTG_HS` CDC** module (`USE_USB_CDC=1`), while `motion_diagnostics` and `z_bounce_emulation` remain on `USART2` (`PD5`/`PD6` on `J26`). The module in **[`Apps/usb_cdc/`](Apps/usb_cdc/README.md)** provides:
 
 1. **Vendored TinyUSB v0.18.0 (`MotorControls/Drivers/tinyusb/`) + CMake helper (`usb_cdc_module.cmake`):**
    - Call `add_usb_cdc_module(<target>)` from [`CMakeLists.txt`](CMakeLists.txt) to link only the portable CDC transport (`usb_cdc_port.c`, `usb_descriptors.c`, `tusb_config.h`, and TinyUSB DWC2/CDC sources) without `usb_cdc_app.c`.

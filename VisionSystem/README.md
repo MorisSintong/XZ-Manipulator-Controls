@@ -8,12 +8,12 @@ Pipeline *machine vision* untuk inspeksi kualitas (*Quality Control*) kapasitor 
 
 **VisionSystem** menjalankan inspeksi optik otomatis (*Automated Optical Inspection*) dari kamera *overhead* di atas ban berjalan (*conveyor*):
 
-1. **Akuisisi Kamera (`camera_source.py`):** Mendukung kamera industri **Hikrobot USB3/GigE (mis. `MV-CE050-30UC`) melalui MVS SDK** maupun kamera OpenCV (webcam UVC/RTSP/video) dengan mode `--camera-backend auto|sdk|opencv`, `LatestImagesOnly`, ROI *offset*, metadata frame, dan kunci `UserSet`/`BalanceWhiteAuto`.
-2. **Deteksi Objek (YOLO):** Mendeteksi kapasitor elektrolit (`Elco_Benar`, `Elco_Salah`) dan objek asing (`Non_Elco`) menggunakan model Ultralytics YOLO (`03_Models/best.pt`).
-3. **Estimasi Sudut & Polaritas Kontinu (`angle_calculator.py`):** Menghitung sudut fisik kontinu pada rentang $[0^\circ, 360^\circ)$ menggunakan segmentasi dua-sisi deviasi bidang latar tepi ROI (`BG_DIFF`, tahan kapasitor hitam di atas konveyor hitam maupun gradien pencahayaan) + *fallback* Otsu, sumbu mayor PCA momen biner, serta penentuan polaritas hibrida (*taper-mass* rasio massa ujung kaki vs bodi + kecerahan *foreground* untuk ROI simetris).
-4. **Pelacakan Spasial & Smoothing Sudut (`conveyor_tracker.py`):** Pelacakan berbasis *centroid* dengan **latch pemicu satu kali (*one-shot*)** saat kapasitor melintasi garis inspeksi (`--inspection-line`) agar tidak membanjiri UART di setiap frame. Saat pemicu aktif, sudut akhir dihitung dengan **median sirkular (`circular_median_deg`)** dari riwayat `--angle-window` frame terakhir untuk mencegah *wrap-around* ($359^\circ/1^\circ$) dan menolak *outlier* flip polaritas $180^\circ$ pada satu frame.
-5. **Transformasi Koordinat Piksel $\to$ Milimeter (`uart_protocol.py`):** Memetakan koordinat piksel $(u, v)$ ke koordinat konveyor $(X, Y)$ dalam mm, baik secara **linear** (`--px-per-mm-x`, `--px-per-mm-y`) maupun menggunakan **matriks homography $3\times 3$** (`--homography`) yang dikalibrasi melalui `calibrate_homography.py` atau `tools/interactive_homography.py`.
-6. **Pengiriman Telemetri Biner (`uart_handler.py`, `diag_receiver.py`):** Membungkus target ke dalam frame biner **18 byte** dengan checksum **CRC16-CCITT** dan mengirimkannya ke **STM32H723ZET6** melalui USB-C CDC atau `USART2` (`PD5`/`PD6` pada konektor `J26`).
+1. **Akuisisi Kamera (`camera_source.py`):** Mendukung kamera industri **Hikrobot `MV-CE050-30UC`** melalui MVS SDK (preset produksi tersimpan di `camera_config.json` & flash `UserSet1`: `BayerGR8`, Hardware Binning 2×2 `1296×972`, `ExposureTime = 8 ms`, `Gain = 0 dB`, `LatestImagesOnly`, `28.86 FPS` live) maupun *fallback* kamera OpenCV (`--camera-backend auto|sdk|opencv`).
+2. **Deteksi Objek (`yolo26n` + CUDA Graph):** Mendeteksi kapasitor elektrolit (`Kapasitor_Elco_Orientas_Benar`, `Kapasitor_Orientasi_Salah`) dan `Bukan_Kapasitor` (`03_Models/best.pt`, `--conf 0.55` default) dengan akselerasi **FP32 `torch.cuda.CUDAGraph`** (`10.30 ms` mean pada GTX 1660 Ti, paritas bit-identik terhadap eager FP32).
+3. **Estimasi Sudut, Polaritas & Diameter Kontinu (`angle_calculator.py`):** Menggunakan `extract_padded_roi` + segmentasi dua-sisi `BG_DIFF` (*fallback* Otsu) + PCA + polaritas hibrida `taper_mass`/kecerahan untuk sudut $[0^\circ, 360^\circ)$ (**`DEFAULT_SUDUT_REF = 0.0°`** kompas: kaki ATAS = `BENAR`; lulus 7-fase kualifikasi `2026-12-19`: **`99.80%`** akurasi 4-kelas pada 500 frame live, **`0/400`** flip, `1σ = 0.11°–0.43°`). Juga mengestimasi **diameter bodi kapasitor (mm)** untuk *size bucket* diskrit (`SMALL ≤ 8.5 mm`, `MEDIUM ≤ 12.5 mm`, `LARGE > 12.5 mm`) yang dapat dikirim di `class_id` bits `4..5` (`--enable-size-buckets`).
+4. **Pelacakan Spasial, Pass-Through QC & Antrean FIFO (`conveyor_tracker.py`, `4_detect_realtime.py`):** Pelacakan *centroid* aliran kiri-ke-kanan (`--flow-dir right` default) dengan *latch one-shot*, **circular-median angle smoothing (`--angle-window 5`)**, **pass-through QC** (*default* membiarkan `Elco_Benar` lewat tanpa di-pick kecuali `--pick-pass`), antrean FIFO perintah *pick* saat STM32 sibuk, serta pencatatan sesi otomatis (`vision_events.csv`, `stm32_diag.csv`, `session_meta.json`).
+5. **Transformasi Koordinat Piksel $\to$ Milimeter (`uart_protocol.py`):** Memuat otomatis matriks **homography $3\times 3$ terkalibrasi di konveyor** ([`homography.json`](homography.json), **`RMS = 0.116 mm`** pada `2026-12-23` memakai [`calibration_grid_a4.pdf`](calibration_grid_a4.pdf) + `tools/interactive_homography.py`; lihat [`05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md`](05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md)), atau *fallback* linear (`--px-per-mm-x`/`--px-per-mm-y`).
+6. **Pengiriman Telemetri Biner (`uart_handler.py`, `diag_receiver.py`):** Membungkus target ke dalam frame biner **18 byte + CRC16-CCITT** dan mengirimkannya ke **STM32H723ZET6** (`XZ-Firmware` / `motion_diagnostics`) melalui **USB-C CDC** atau `USART2` (`PD5`/`PD6` pada `J26`).
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,12 @@ VisionSystem/
 │   └── tools/                     # Alat bantu pengumpulan data & debugging bench
 │       ├── capture_dataset.py     # Rekam frame/video dataset + log kecerahan & ketajaman (metadata.csv)
 │       ├── debug_angle_roi.py     # Visualisasi step-by-step sudut & polaritas ROI (montase 2x3 + CSV)
-│       └── interactive_homography.py # Kalibrasi homography 3x3 klik titik + verifikasi grid mm
+│       ├── generate_calibration_grid.py # Generator grid kalibrasi A4 1:1 mm (`calibration_grid_a4.pdf`)
+│       └── interactive_homography.py # Kalibrasi homography 3x3 otomatis/klik titik + verifikasi grid mm
+├── camera_config.json             # Preset kamera MVS SDK (Binning 2x2 1296x972, exp 8 ms, gain 0 dB)
+├── calibration_grid_a4.pdf        # Target cetak 1:1 mm (200x140 mm, 9 titik P1..P9)
+├── homography.json                # Matriks homography konveyor terkalibrasi (2026-12-23, RMS 0.116 mm)
+├── 05_Hasil_Pengujian/            # Catatan & bukti kalibrasi (`HOMOGRAPHY_CALIBRATION_NOTES.md`, png)
 ├── 06_Launchers/                  # Launcher .bat Windows portabel (tanpa path hardcoded)
 │   ├── 1_UJI_OFFLINE.bat          # Jalankan 3_test_offline.py
 │   ├── 2_UJI_SINGLE_IMAGE.bat     # Jalankan 5_test_single_image.py
@@ -71,9 +76,10 @@ VisionSystem/
 │   ├── 8_DEBUG_SUDUT_ROI.bat      # Jalankan tools/debug_angle_roi.py (debugger sudut ROI)
 │   └── 9_KALIBRASI_HOMOGRAPHY.bat # Jalankan tools/interactive_homography.py (kalibrasi klik titik)
 ├── SERVO/                         # Sketch servo ESP32 legacy (lihat peringatan di bawah)
-└── tests/                         # Pengujian otomatis offline (tanpa kamera/MCU)
-    ├── verify_vision_system.py    # Uji sudut kontinu, circular median, homography, CRC16, tracker, launcher
+└── tests/                         # Pengujian otomatis offline (58 verify + 42 pytest, tanpa kamera/MCU)
+    ├── verify_vision_system.py    # Uji sudut kontinu, circular median, homography, CRC16, tracker, MVS SDK, launcher
     ├── test_diag_transport.py     # Uji transport biner, korelasi, bitmask fault & thread worker
+    ├── test_diameter_and_size_buckets.py # Uji estimasi diameter mm & packing size bucket (class_id bits 4..5)
     └── test_debug_tools.py        # Uji otomatis headless untuk alat bantu di 04_Source_Code/tools/
 ```
 
@@ -110,26 +116,23 @@ uv run --project VisionSystem pytest VisionSystem\tests
 
 ## 4. Kalibrasi Homography ($3 \times 3$, Piksel $\to$ mm)
 
-Pemetaan linear (`--px-per-mm-x` / `--px-per-mm-y`) mengasumsikan kamera tegak lurus sempurna terhadap ban berjalan. Jika terdapat kemiringan kamera atau distorsi perspektif, gunakan kalibrasi **homography $3\times 3$**:
+Kalibrasi bidang konveyor telah diselesaikan pada **`2026-12-23`** dan tersimpan di **[`VisionSystem/homography.json`](homography.json)** (`9` titik `P1..P9` dari cetak 1:1 [`calibration_grid_a4.pdf`](calibration_grid_a4.pdf) `200×140 mm`, deteksi otomatis `HoughCircles + fitEllipse`, **`RMS = 0.116 mm`**; catatan lengkap di [`05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md`](05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md)). `4_detect_realtime.py` **memuat otomatis `VisionSystem/homography.json`** jika ada (isi `--homography none` untuk menonaktifkan).
 
-1. Letakkan minimal **4 titik penanda** (tidak kolinear; disarankan 5+ titik untuk estimasi RANSAC) dengan koordinat fisik $(X, Y)$ mm yang diketahui pada bidang konveyor.
-2. Ambil *screenshot* dari `4_detect_realtime.py` (tekan tombol `S`) lalu catat koordinat piksel $(u, v)$ masing-masing titik.
-3. Hitung dan simpan matriks kalibrasi ke JSON:
+> **Next To-Do Kalibrasi Bench:** Koordinat `homography.json` masih relatif terhadap titik asal grid `P1 (0,0)` pada bidang sabuk. Sebelum uji pick fisik Stage 4, ukur satu offset datum mesin **`X0`** (posisi nozzle X tepat di `P1`, sehingga `X_machine = X0 + X_grid`), serta evaluasi apakah koreksi paralaks tinggi kapasitor ($h_{\text{cap}}$) diperlukan.
+
+Untuk mengulang kalibrasi jika posisi/fokus kamera bergeser (cetak ulang [`calibration_grid_a4.pdf`](calibration_grid_a4.pdf) pada skala 100%, atau buat ulang lewat `tools/generate_calibration_grid.py`):
 
 ```powershell
-# Menggunakan argumen CLI langsung (--px dan --mm dipisah ';')
+# Rekomendasi: kalibrasi interaktif langsung dari kamera (deteksi titik otomatis / klik + overlay verifikasi)
+uv run --project VisionSystem python VisionSystem\04_Source_Code\tools\interactive_homography.py `
+  --camera-backend auto --source 0 --output VisionSystem\homography.json
+
+# Atau via CLI titik manual (--px dan --mm dipisah ';')
 uv run --project VisionSystem python VisionSystem\04_Source_Code\calibrate_homography.py `
   --px "100,100;540,110;560,400;90,390" `
   --mm "0,0;100,0;100,60;0,60" `
   --output VisionSystem\homography.json
-
-# Atau dari file JSON berisi {"pixel_points": [...], "world_mm_points": [...]}
-uv run --project VisionSystem python VisionSystem\04_Source_Code\calibrate_homography.py `
-  --points-json VisionSystem\titik_kalibrasi.json `
-  --output VisionSystem\homography.json
 ```
-
-Skrip akan mencetak galat *reprojection* **RMS (mm)** serta galat per titik. Muat file tersebut saat menjalankan deteksi *real-time* dengan flag `--homography`.
 
 ---
 
@@ -160,24 +163,27 @@ uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realti
 | `--source` | `0` | Indeks kamera (`0`, `1`, dst.), URL RTSP, atau path file video |
 | `--camera-serial` / `--sdk-path` | `None` | Serial number kamera Hikrobot & path kustom MVS SDK / `MvImport` (`MVCAM_SDK_PATH`) |
 | `--width` / `--height` / `--offset-x` / `--offset-y` | `None` | Resolusi & offset ROI hardware kamera SDK (piksel) |
+| `--camera-config` | auto (`camera_config.json`) | Path preset JSON kamera SDK (otomatis memuat `camera_config.json` jika ada; isi `none` untuk menonaktifkan) |
+| `--binning-x` / `--binning-y` | `None` | Faktor hardware `BinningHorizontal` / `BinningVertical` kamera SDK (mis. `2`) |
 | `--fps` / `--exposure` / `--gain` | `None` | Target FPS, *ExposureTime* ($\mu\text{s}$), & *Gain* (dB) manual kamera SDK |
 | `--pixel-format` / `--grab-strategy` | `None` / `latest` | Format piksel SDK (default Bayer 8-bit) & strategi buffer (`latest`, `one_by_one`, `latest_images`, `upcoming`) |
 | `--wb-auto` / `--user-set` / `--list-cameras` | `None` / `False` | Kunci *BalanceWhiteAuto* (`Off`/`Once`/`Continuous`), muat `UserSet`, atau tampilkan kamera SDK aktif |
-| `--weights` | `03_Models/best.pt` | Path bobot model YOLO (`.pt`) |
-| `--conf` / `--iou` | `0.55` / `0.45` | Ambang *confidence* deteksi & *class-agnostic + IoS NMS* |
+| `--weights` / `--imgsz` | `03_Models/best.pt` / `640` | Path bobot model YOLO (`.pt`) & ukuran input inferensi |
+| `--conf` / `--iou` | **`0.55`** / `0.45` | Ambang *confidence* deteksi (hasil kualifikasi `2026-12-19`) & *class-agnostic + IoS NMS* |
 | `--uart-port` / `--baudrate` | `AUTO` / `115200` | Port serial STM32 (`AUTO` hanya berhasil jika tepat 1 port aktif) |
-| `--no-uart` | `False` | Nonaktifkan komunikasi serial (mode *dry-run* visual) |
-| `--flow-dir` | `right` (`up` di launcher) | Arah gerak sabuk di layar (`up`, `down`, `right`, `left`) |
-| `--inspection-line` | `0.5` | Posisi garis pemicu inspeksi sepanjang arah aliran (`0.0..1.0`) |
-| `--max-disappeared` | `15` | Batas frame hilang sebelum *track* dihapus |
-| `--max-distance` | `80.0` | Jarak maksimum pencocokan *centroid* antar frame (piksel) |
+| `--no-uart` / `--auto-home` | `False` / `False` | Nonaktifkan serial, atau kirim `HOME` (`0x04`) otomatis saat STM32 `UNHOMED` |
+| `--pick-pass` | `False` | Ikut kirim `PICK` untuk `Elco_Benar` (class `1`); *default* dibiarkan lewat (*pass-through QC*) |
+| `--enable-size-buckets` | `False` | Kirim *size bucket* diameter di `class_id` bits `4..5` (`--size-small-max-mm 8.5`, `--size-medium-max-mm 12.5`) untuk `xz_firmware` |
+| `--steps-per-rev` / `--corr-timeout` | `25600` / `25.0` | Microsteps/rev untuk metrik CSV (`25600` = `xz_firmware` 128 µstep) & timeout korelasi balasan STM32 (detik) |
+| `--flow-dir` / `--inspection-line` | **`right`** (`up` di launcher) / `0.5` | Arah aliran sabuk (`right`, `left`, `down`, `up`) & posisi garis inspeksi (`0.0..1.0`) |
+| `--max-disappeared` / `--max-distance` | `15` / `80.0` | Batas frame hilang & jarak maksimum pencocokan *centroid* antar frame (piksel) |
 | `--angle-window` | `5` | Jumlah frame terakhir untuk *circular-median smoothing* sudut saat pemicu |
-| `--px-per-mm-x` / `--px-per-mm-y` | `5.0` / `5.0` | Skala linear piksel per mm (dipakai jika `--homography` tidak disetel) |
-| `--homography` | auto `homography.json` | Path file kalibrasi homography $3\times 3$ (`.json`/`.npy`; isi `none` untuk menonaktifkan) |
+| `--px-per-mm-x` / `--px-per-mm-y` | `5.0` / `5.0` | Skala linear piksel per mm (dipakai jika `--homography none`) |
+| `--homography` | auto (`homography.json`) | Path file homography $3\times 3$ (`.json`/`.npy`; otomatis memuat `VisionSystem/homography.json` bila ada, isi `none` untuk menonaktifkan) |
 | `--x-offset-mm` / `--belt-x-min-mm` / `--belt-x-max-mm` / `--belt-margin-mm` | dari `homography.json` | Pengaman batas X (`XSafetyGuard`) untuk sabuk 190 mm + offset `X0` (`X_machine = X0 + X_grid`) |
 | `--x-machine-min-mm` / `--x-machine-max-mm` / `--no-x-guard` | `10.0` / `213.9` / `False` | Soft-limit X manipulator (selaras `xz_config.h`, $\le 224.0\text{ mm}$) |
-| `--enable-size-buckets` | `False` | Aktifkan *packing* bucket ukuran kapasitor (bits 4..5 `class_id`) untuk *pick depth* dinamis |
 | `--window-pos` / `--window-size` | `None` | Posisi `'X,Y'` & ukuran `'W,H'` jendela preview (mis. untuk layar *extend*) |
+| `--session-dir` / `--no-log` / `--record-video` | auto / `False` / `False` | Folder log sesi (`vision_events.csv`, `stm32_diag.csv`, `session_meta.json`), matikan log, atau rekam `recording.mp4` |
 
 **Kontrol Keyboard saat Jendela Aktif:** `H` = Home STM32 (`0x04`), `N` = Home+Ack R-Neutral (`0x04 'RN'/'OK'` setelah memutar nozzle R ke netral secara manual), `A` = Abort (`0x03`), `S` = simpan *screenshot* ke `05_Hasil_Pengujian/`, `Q` = keluar.
 
@@ -220,7 +226,7 @@ Tersedia 3 skrip khusus (beserta *launcher* `.bat` di `06_Launchers/`) untuk mem
 
 ### B. Kebijakan Kesiapan & Bitmask Fault (`v1`)
 - **Gerbang Kesiapan:** Perintah *pick* baru diizinkan setelah STM32 melaporkan status `READY` dengan kedua sumbu sudah *homed* melalui paket `STATUS` (`0x83`) atau `HOME_RESULT` (`0x82`).
-- **Bitmask Fault (`0x0003E7E2`):** Seluruh bit fault pada mask `0x0003E7E2` (termasuk `TX_BACKPRESSURE`, bit 13) harus bernilai `0` agar status dianggap siap.
+- **Bitmask Fault (`0x0007E7E2`):** Seluruh bit fault pada mask `0x0007E7E2` (termasuk `TX_BACKPRESSURE` bit 13 dan `R_NEUTRAL_REQUIRED` bit 18 pada `xz_firmware`) harus bernilai `0` agar status dianggap siap.
   - `RX_OVERFLOW` (bit 12) adalah bit kejadian per rekaman dan tidak mengunci status kesiapan menjadi mati.
   - `MSCNT_UNQUALIFIED` (bit 11) bersifat informasional dan tidak mendiskualifikasi metrik encoder AS5600 yang sehat.
 

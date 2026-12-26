@@ -32,6 +32,8 @@ Direktori ini berisi matriks perencanaan, skenario uji, lembar data pengukuran, 
   Kualifikasi menyeluruh 7-fase `VisionSystem` pasca-optimasi pada **Hikrobot `MV-CE050-30UC`** (`00DA4430036`, MVS SDK **Hardware Binning 2×2 `1296×972`**, `exp=8 ms`, `gain=0 dB`, `UserSet1` + `camera_config.json` + `.mfs`), model baru **`yolo26n best.pt`** (`DEFAULT_SUDUT_REF=0.0°`), dan akselerasi **FP32 `torch.cuda.CUDAGraph`** pada GTX 1660 Ti: soak live `300` frame @ **`28.86 FPS`** (`0` *lost packets*, `active compute 20.05 ms`), speedup GPU **`5.49×`** (`10.30 ms`, bit-identik), pemulihan penuh **`8/8` (`100%`)** pose nyata termasuk **`4/4` diagonal**, sweep 144 sudut (`MAE 0.038°` / `0.330°`, `0` flip), `100/100` tracker *one-shot + glitch rejection*, Homography 3×3 (`0.119 mm RMS`), dan `1.000/1.000` UART 18B CRC16 + `500/500` penolakan paket korup (7 CSV, `summary.json`, 8 figur 300-DPI).
 - **[`records/cad_redesign_comparison_20261221/README.md`](records/cad_redesign_comparison_20261221/README.md)**:  
   Studi diagnostik & perbandingan performa CAD **Prior (desain awal) vs. After (Production 16-bagian + head `X_Carriage_Optimal` rasio 1:1 `36T:36T`)** secara *apples-to-apples*: audit B-rep/interferensi (`build123d`, 3 benturan COTS `83.218 mm³` → `0 mm³`), DFM/printability (`trimesh`/`manifold3d`), **36 simulasi FEA CalculiX C3D10 (PLA+, 2-level mesh refinement)** untuk 8 pasangan + 7 bagian baru + kontrol KFL08, lengkap dengan `run_comparison_study.py`, `results.json`, `comparison_summary.csv`, 10 render `f3d`, dan 2 grafik ringkasan.
+- **[`VisionSystem/05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md`](../../VisionSystem/05_Hasil_Pengujian/HOMOGRAPHY_CALIBRATION_NOTES.md)**:  
+  Kalibrasi fisik homography $3\times 3$ pada permukaan konveyor (`2026-12-23`, kamera **Hikrobot `MV-CE050-30UC`** Binning 2×2 `1296×972`, grid cetak 1:1 `calibration_grid_a4.pdf` 9 titik `P1..P9`, deteksi otomatis `HoughCircles + fitEllipse`, **`RMS = 0.116 mm`**, galat per titik `0.03–0.20 mm`), tersimpan di `VisionSystem/homography.json` beserta frame bukti (`homography_calib_frame.png`, `homography_check.png`).
 - **[`test_methodology.md`](test_methodology.md)**: Hierarki pengujian V-model (Level 1–4), kebijakan transport akuisisi data **SEGGER RTT vs. UART**, serta perintah verifikasi otomatis; prosedur verifikasi firmware dan rencana uji bangku juga dirangkum pada [bagian 7 desain motion diagnostics](../architecture/motion_diagnostics_design.md#7-verification-and-bench-plan).
 
 ---
@@ -75,16 +77,17 @@ cmake -S MotorControls\MotionFirmware\Apps\stallguard_cli\tests -B MotorControls
 cmake --build MotorControls\MotionFirmware\Apps\stallguard_cli\tests\build-host
 ctest --test-dir MotorControls\MotionFirmware\Apps\stallguard_cli\tests\build-host --output-on-failure
 
-# 3. Pustaka bersama motion_diagnostics & CLI host motion-diag (pytest)
-uv run --project packages\motion_diagnostics pytest packages\motion_diagnostics\tests
+# 3. Pustaka bersama motion_diagnostics (649 pytest) & CLI host motion-diag (19 pytest)
+uv run --project packages\motion_diagnostics --with numpy pytest packages\motion_diagnostics\tests
 uv run --project MotorControls\MotionFirmware\tools\diag pytest MotorControls\MotionFirmware\tools\diag\tests
 
-# 4. Verifikasi pipeline VisionSystem (51 uji di verify_vision_system.py: sudut kontinu & dark-on-dark, circular median, homography 3x3, UKUR GAGAL, untrigger, CRC16, 15 uji MVS SDK, launcher; 19 pytest: transport biner + tools headless)
+# 4. Verifikasi pipeline VisionSystem (58 uji di verify_vision_system.py + 42 pytest: transport biner, size buckets, tools headless)
 uv run --project VisionSystem python VisionSystem\tests\verify_vision_system.py
 uv run --project VisionSystem pytest VisionSystem\tests
 
-# 4b. Host CTest untuk firmware produksi Stage 4 (xz_firmware)
+# 4b. Host CTest untuk firmware produksi Stage 4 (xz_firmware: 6/6 suite) & seluruh suite repo
 just test-host-xz
+just verify
 
 # 5. Verifikasi protokol UART STM32 & Emulasi Mock (11 test cases)
 uv run --project VisionSystem python MotorControls\tests\emulation\run_tests.py --mode mock
@@ -100,4 +103,12 @@ cmake --build MotorControls\Drivers\TMC2240-Driver\Tests\build-host
 ctest --test-dir MotorControls\Drivers\TMC2240-Driver\Tests\build-host --output-on-failure
 ```
 
-> **Next Steps (Hardware Qualification on Assembled Cell):** Telemetri **SEGGER RTT Channel 1 (500–992 Hz, 0 drop)**, implementasi profil Stage 4 (`Apps/xz_firmware/` dengan sequencer 18-state, handshake PLC `PG11`/`PA0`, telemetri RTT Ch 0 NDJSON, default aman `dry_run=true` & `bounds_confirmed=false`, lulus 6/6 host CTest via `just test-host-xz`), serta pipeline `VisionSystem/` (homography 3×3, *circular-median smoothing*, penjaga ROI `UKUR GAGAL`, dan alat bantu debug `04_Source_Code/tools/`, lulus 35 `verify_vision_system.py` + 18 `pytest`) siap untuk tahap integrasi. Kualifikasi perangkat keras fisik belum selesai: langkah berikutnya adalah konfirmasi arah Z/R, verifikasi batas mekanik (`bounds_confirmed`), kalibrasi kamera lapangan, dan uji sortasi *end-to-end*.
+> **Next Steps (Stage 4 Physical Bench Testing & Data Gathering):**
+> Seluruh komponen individual telah diverifikasi secara empiris: **SEGGER RTT Channel 1 (`500–992 Hz`, `0` drop)**, AS5600 LUT Flash Sektor 3 (`±0.0117 mm` X / `±0.0019 mm` Z), CAD Production 16-bagian + 36 simulasi FEA (`2026-12-21`), kualifikasi 7-fase `VisionSystem` (`2026-12-19`: `28.86 FPS`, `99.80%` 4-kelas, `0/400` flip), kalibrasi homography konveyor fisik (`2026-12-23`: `VisionSystem/homography.json`, **`0.116 mm RMS`**), serta `Apps/xz_firmware/` (18-state sequencer, pre-positioning X sebelum `WAIT_PLC`, handshake `PG11`/`PA0`, vakum `PA3`, *size-bucketed pick depth*, pengerasan E-Stop/fault/R-neutral, lulus `6/6` CTest; `VisionSystem` lulus `58` `verify_vision_system.py` + `42` `pytest`).
+>
+> **Agenda Pengujian Fisik & Pengumpulan Data Berikutnya:**
+> 1. **Arah Z/R & Beban 128 µstep (`M0`/`M2`):** Jog arus rendah untuk memastikan `XZ_BOARD_Z_INVERT_DIR` (homing ke atas menjauh dari sabuk) & arah R, lalu verifikasi threshold StallGuard4 dan margin ISR timer pada 128 µstep.
+> 2. **Waktu Transit & Jarak Berhenti Konveyor ($d_{\text{coast}}$):** Ukur waktu tempuh `Sensor 1 → Sensor 2` (memastikan budget pre-positioning X; evaluasi `standby_x_01mm ≈ 1120` di tengah sabuk agar jarak terburuk X turun dari `2.14 s` → `1.12 s`) dan $d_{\text{coast}}$ untuk kalibrasi `TIMH 0000` / `TIMH 0001` PLC.
+> 3. **Datum Mesin (`X0`), Probe Induktif Z (`PC5`), & Kedalaman per Ukuran:** Ukur offset `X0` nozzle pada titik `P1` grid homography (`X_machine = X0 + X_grid`), kualifikasi probe PNP `J40/PC5`, ukur `SAFE_Z`, `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`), serta `place_pass_x`/`place_reject_x`.
+> 4. **Dwell Vakum & Uji Termal Enclosure:** Ukur waktu hisap/lepas nyata (`150 ms` / `100 ms` default) pada kapasitor asli dan verifikasi suhu TMC2240 di dalam `SKR_Enclosure` tertutup.
+> 5. **Uji Sortasi Tertutup *End-to-End* (`N = 100`):** Jalankan integrasi penuh `VisionSystem` + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC (`TUGAS_AKHIR_CX.cxp`) dan catat akurasi sortasi, repeatabilitas, serta *cycle time* ke `docs/testing/records/`.

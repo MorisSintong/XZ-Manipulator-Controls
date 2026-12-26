@@ -84,6 +84,10 @@ typedef struct {
     void (*abort_all_axes)(void *ctx);
     void (*set_vacuum)(void *ctx, bool on);
     void (*set_plc_ready)(void *ctx, bool ready);
+    /** Optional: drive J64 HE0-/PA0 (capacitor detected) 1 s PLC self-lock pulse. */
+    void (*set_cap_detected)(void *ctx, bool on);
+    /** Optional: drive J64 HE2-/PB0 (non-capacitor detected) 1 s PLC self-lock pulse. */
+    void (*set_non_cap_detected)(void *ctx, bool on);
     /** Queue one complete reply record; false if it was dropped. */
     bool (*emit_reply)(void *ctx, const uint8_t *frame, size_t len);
     /** Optional: fill hardware telemetry (positions, driver status, ...). */
@@ -110,6 +114,7 @@ typedef struct {
     xz_plc_in_t *plc;                   /**< Sampled by the caller; may be NULL if !require_plc_trigger. */
     const xz_proto_parser_t *parser;    /**< Optional RX counters for STATUS. */
     xz_vacuum_t vacuum;
+    xz_detect_pulse_t detect_pulse;
     xz_dedupe_t dedupe;
 
     xz_state_t state;

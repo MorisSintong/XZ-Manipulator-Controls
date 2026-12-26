@@ -5,9 +5,9 @@
  * STM32H723ZET6 (BTT SKR Octopus Pro V1.1) board port of XZ-Firmware.
  *
  * Implements the shared Core/ entry points declared in fw_app.h
- * (fw_app_init/poll/tim_irq/usart2_irq/error_handler) plus the HAL
- * HAL_GPIO_EXTI_Callback() E-Stop hook, and binds the pure C11 core
- * (xz_sequencer, xz_protocol, xz_safety_io, xz_watchdog) to the hardware.
+ * (fw_app_init/poll/tim_irq/usart2_irq/error_handler), and binds the pure
+ * C11 core (xz_sequencer, xz_protocol, xz_safety_io, xz_watchdog) to the
+ * hardware.
  *
  * Vendor headers are included here, BEFORE any xz_*.h: xz_types.h poisons
  * heap identifiers that the HAL/CMSIS/newlib headers still declare.
@@ -50,19 +50,19 @@
 #define XZ_PLC_IN_ACTIVE_HIGH       0
 #endif
 
-/** PLC Ready output: J64 HE0- (PA0), HY1904C low-side MOSFET via CD4504B (V_FUSED). HIGH = Ready. */
-#ifndef XZ_PLC_READY_GPIO_Port
-#define XZ_PLC_READY_GPIO_Port         GPIOA
+/** Capacitor-detected PLC pulse output: J64 HE0- (PA0), HY1904C low-side MOSFET
+ *  via CD4504B (V_FUSED). Pulsed HIGH (1 s default) to trigger PLC self-lock. */
+#ifndef XZ_CAP_DETECTED_GPIO_Port
+#define XZ_CAP_DETECTED_GPIO_Port      GPIOA
 #endif
-#ifndef XZ_PLC_READY_Pin
-#define XZ_PLC_READY_Pin               GPIO_PIN_0
+#ifndef XZ_CAP_DETECTED_Pin
+#define XZ_CAP_DETECTED_Pin            GPIO_PIN_0
 #endif
-#ifndef XZ_PLC_READY_GPIO_CLK_ENABLE
-#define XZ_PLC_READY_GPIO_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
+#ifndef XZ_CAP_DETECTED_GPIO_CLK_ENABLE
+#define XZ_CAP_DETECTED_GPIO_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
 #endif
 
-/** Vacuum solenoid output: J64 HE1- (PA3), HY1904C + SS54 flyback (V_FUSED). HIGH = ON.
- *  (J64 HE2-/PB0 and HE3-/PB11 are reserved on the same screw terminal block for CH3/CH4.) */
+/** Vacuum solenoid output: J64 HE1- (PA3), HY1904C + SS54 flyback (V_FUSED). HIGH = ON. */
 #ifndef XZ_VACUUM_GPIO_Port
 #define XZ_VACUUM_GPIO_Port         GPIOA
 #endif
@@ -71,6 +71,49 @@
 #endif
 #ifndef XZ_VACUUM_GPIO_CLK_ENABLE
 #define XZ_VACUUM_GPIO_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
+#endif
+
+/** Non-capacitor-detected PLC pulse output: J64 HE2- (PB0), HY1904C low-side MOSFET
+ *  via CD4504B (V_FUSED). Pulsed HIGH (1 s default) to trigger PLC self-lock. */
+#ifndef XZ_NON_CAP_DETECTED_GPIO_Port
+#define XZ_NON_CAP_DETECTED_GPIO_Port  GPIOB
+#endif
+#ifndef XZ_NON_CAP_DETECTED_Pin
+#define XZ_NON_CAP_DETECTED_Pin        GPIO_PIN_0
+#endif
+#ifndef XZ_NON_CAP_DETECTED_GPIO_CLK_ENABLE
+#define XZ_NON_CAP_DETECTED_GPIO_CLK_ENABLE() __HAL_RCC_GPIOB_CLK_ENABLE()
+#endif
+
+/** Unused / spare channel: J64 HE3- (PB11), forced LOW at boot/fault.
+ *  Set XZ_BOARD_PLC_READY_ON_HE3=1 only if a Ready/~Busy wire is fitted on HE3. */
+#ifndef XZ_HE3_GPIO_Port
+#define XZ_HE3_GPIO_Port            GPIOB
+#endif
+#ifndef XZ_HE3_Pin
+#define XZ_HE3_Pin                  GPIO_PIN_11
+#endif
+#ifndef XZ_HE3_GPIO_CLK_ENABLE
+#define XZ_HE3_GPIO_CLK_ENABLE()    __HAL_RCC_GPIOB_CLK_ENABLE()
+#endif
+#ifndef XZ_BOARD_PLC_READY_ON_HE3
+#define XZ_BOARD_PLC_READY_ON_HE3   0
+#endif
+
+/** Z lower-travel inductive safety probe: J40 PROBE (PC5), LJ12A3-4-Z/BX (NPN NO)
+ *  with J38=12 V and J84 (PULL UP) installed -> EL357C U16 drives PC5 HIGH when
+ *  clear and LOW when metal is detected (or on 12 V loss). */
+#ifndef XZ_Z_MIN_PROBE_GPIO_Port
+#define XZ_Z_MIN_PROBE_GPIO_Port    GPIOC
+#endif
+#ifndef XZ_Z_MIN_PROBE_Pin
+#define XZ_Z_MIN_PROBE_Pin          GPIO_PIN_5
+#endif
+#ifndef XZ_Z_MIN_PROBE_GPIO_CLK_ENABLE
+#define XZ_Z_MIN_PROBE_GPIO_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
+#endif
+#ifndef XZ_Z_MIN_PROBE_ACTIVE_HIGH
+#define XZ_Z_MIN_PROBE_ACTIVE_HIGH  0
 #endif
 
 /* ---- Drive train ------------------------------------------------------------ */
@@ -171,12 +214,6 @@
 #define XZ_BOARD_REQUIRE_ENCODERS   1
 #endif
 
-/** 0: E-Stop PG15 active-LOW (current Octopus Pro B1/STOP7 pull-up button);
- *  1: fail-safe normally-closed active-HIGH (open circuit trips E-Stop). */
-#ifndef XZ_ESTOP_ACTIVE_HIGH
-#define XZ_ESTOP_ACTIVE_HIGH        0
-#endif
-
 /** 0: production default (IWDG1 keeps running on debugger halt);
  *  1: commissioning-only freeze of IWDG1 when halted by SWD debugger. */
 #ifndef XZ_BOARD_DEBUG_FREEZE_IWDG
@@ -194,7 +231,6 @@
 
 /* ---- NVIC priorities (lower = more urgent) ------------------------------------ */
 
-#define XZ_BOARD_IRQ_PRIO_ESTOP     0U  /* PG15 E-Stop EXTI15_10 (highest urgency) */
 #define XZ_BOARD_IRQ_PRIO_TIM23     1U  /* R step timer */
 #define XZ_BOARD_IRQ_PRIO_TIM5      2U  /* X step timer */
 #define XZ_BOARD_IRQ_PRIO_TIM2      3U  /* Z step timer */
