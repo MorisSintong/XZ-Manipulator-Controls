@@ -22,18 +22,19 @@ DATA_YAML = ROOT_DIR / "02_Dataset" / "Kapasitor_Labeling_1500.v1i.yolo26" / "da
 OUTPUT_MODELS_DIR = ROOT_DIR / "03_Models"
 
 def train(args):
+    data_yaml = Path(args.data)
     print("=" * 60)
     print("  MEMULAI PELATIHAN MODEL YOLO26 — QC KAPASITOR")
     print("=" * 60)
-    print(f"  Dataset Config : {DATA_YAML}")
+    print(f"  Dataset Config : {data_yaml}")
     print(f"  Epochs         : {args.epochs}")
     print(f"  Batch Size     : {args.batch}")
     print(f"  Image Size     : {args.imgsz}")
     print(f"  Device         : {'CUDA (GPU)' if torch.cuda.is_available() else 'CPU'}")
     print("=" * 60)
 
-    if not DATA_YAML.exists():
-        print(f"[ERROR] File konfigurasi dataset tidak ditemukan: {DATA_YAML}")
+    if not data_yaml.exists():
+        print(f"[ERROR] File konfigurasi dataset tidak ditemukan: {data_yaml}")
         sys.exit(1)
 
     # Inisialisasi model (Pretrained Transfer Learning)
@@ -41,7 +42,7 @@ def train(args):
 
     # Pelatihan dengan Hyperparameter Anti-Overfitting
     model.train(
-        data=str(DATA_YAML),
+        data=str(data_yaml),
         epochs=args.epochs,
         batch=args.batch,
         imgsz=args.imgsz,
@@ -61,6 +62,7 @@ def train(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Training YOLO26 Anti-Overfitting")
+    parser.add_argument('--data', type=str, default=str(DATA_YAML), help='Path file data.yaml dataset')
     parser.add_argument('--model', type=str, default='yolov8n.pt', help='Pretrained model base (e.g. yolov8n.pt, yolov8s.pt, yolo11n.pt)')
     parser.add_argument('--epochs', type=int, default=100, help='Jumlah epoch')
     parser.add_argument('--batch', type=int, default=16 if torch.cuda.is_available() else 4, help='Batch size')

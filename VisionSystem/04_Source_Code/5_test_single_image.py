@@ -25,26 +25,42 @@ from utils.angle_calculator import (
     evaluasi_qc_dan_servo,
     extract_padded_roi,
     gambar_anotasi,
+    suppress_overlapping_boxes,
 )
 from utils.uart_handler import KoneksiUART
-from utils.uart_protocol import PixelToConveyorMapper
+from utils.uart_protocol import (
+    DEFAULT_MACHINE_X_MAX_MM,
+    DEFAULT_MACHINE_X_MIN_MM,
+    PixelToConveyorMapper,
+    XSafetyGuard,
+)
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
+DEFAULT_HOMOGRAPHY = ROOT_DIR / "homography.json"
 DEFAULT_SAMPLE_DIR = ROOT_DIR / "05_Hasil_Pengujian" / "sample_images"
 
-def get_default_image():
+
+def get_default_image() -> Path | None:
     if DEFAULT_SAMPLE_DIR.exists():
-        for ext in ['*.png', '*.jpg', '*.jpeg', '*.bmp', '*.webp']:
+        for ext in ('*.png', '*.jpg', '*.jpeg', '*.bmp', '*.webp'):
             files = sorted(DEFAULT_SAMPLE_DIR.glob(ext))
             if files:
                 return files[0]
-    return DEFAULT_SAMPLE_DIR / "ELCOBENAR-P01-A000-Normal-Gerak-S003-VID002__F002__T0.332s.png"
+    return None
+
 
 DEFAULT_IMAGE = get_default_image()
 OUTPUT_IMAGE = ROOT_DIR / "05_Hasil_Pengujian" / "hasil_single_test.png"
 
+
 def test_single(args):
     model_path = Path(args.weights)
+    if not args.image:
+        print(
+            "[ERROR] Tidak ada gambar sampel default di 05_Hasil_Pengujian/sample_images/. "
+            "Jalankan dengan --image <path_gambar>."
+        )
+        sys.exit(1)
     image_path = Path(args.image)
 
     if not model_path.exists():
@@ -53,6 +69,12 @@ def test_single(args):
     if not image_path.exists():
         print(f"[ERROR] File gambar tidak ditemukan: {image_path}")
         sys.exit(1)
+
+    if args.homography is None:
+        if DEFAULT_HOMOGRAPHY.exists():
+            args.homography = str(DEFAULT_HOMOGRAPHY)
+    elif str(args.homography).strip().lower() == "none":
+        args.homography = None
 
     print("=" * 65)
     print("  PENGUJIAN DETEKSI & SUDUT TUNGGAL (SINGLE IMAGE)")
@@ -72,13 +94,41 @@ def test_single(args):
     )
 
     annotated_img = img_bgr.copy()
-    boxes = results[0].boxes
-    print(f"\n[HASIL] Ditemukan {len(boxes)} objek:\n")
+    raw_boxes = [
+        (
+            tuple(int(v) for v in box.xyxy[0].cpu().numpy().astype(int)),
+            int(box.cls[0].item()),
+            float(box.conf[0].item()),
+        )
+        for box in results[0].boxes
+    ]
+    kept_boxes = suppress_overlapping_boxes(raw_boxes, iou_threshold=args.iou)
+    print(f"\n[HASIL] Ditemukan {len(kept_boxes)} objek:\n")
 
     coord_mapper = PixelToConveyorMapper()
     if args.homography:
         coord_mapper.load_homography(args.homography)
         print(f"[✓] Homography aktif: {args.homography}")
+
+    x_guard: XSafetyGuard | None = None
+    if coord_mapper.homography is not None and not args.no_x_guard:
+        try:
+            x_guard = XSafetyGuard.from_homography_metadata(
+                coord_mapper.belt_metadata,
+                belt_x_min_mm=args.belt_x_min_mm,
+                belt_x_max_mm=args.belt_x_max_mm,
+                belt_margin_mm=args.belt_margin_mm,
+                x_offset_mm=args.x_offset_mm,
+                machine_x_min_mm=args.x_machine_min_mm,
+                machine_x_max_mm=args.x_machine_max_mm,
+            )
+        except ValueError as exc:
+            print(f"[ERROR] Konfigurasi pengaman batas X tidak valid: {exc}")
+            sys.exit(2)
+        print(
+            f"[✓] Pengaman batas X aktif: "
+            f"X_grid=[{x_guard.effective_grid_x_min_mm:.1f}, {x_guard.effective_grid_x_max_mm:.1f}] mm"
+        )
 
     uart = None
     try:
@@ -93,20 +143,28 @@ def test_single(args):
             else:
                 print(f"\n[UART] Gagal terhubung ke {uart.port_requested}. Cek kabel USB atau port COM.")
 
-        for idx, box in enumerate(boxes, 1):
-            cls_id = int(box.cls[0].item())
+        for idx, (xyxy, cls_id, conf_val) in enumerate(kept_boxes, 1):
             cls_name = class_names.get(cls_id, str(cls_id))
-            conf_val = float(box.conf[0].item())
-            xyxy = box.xyxy[0].cpu().numpy().astype(int)
-
-            roi = extract_padded_roi(img_bgr, (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])))
+            roi = extract_padded_roi(img_bgr, xyxy)
             sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
                 cls_id, cls_name, roi, sudut_manual=args.angle
             )
 
+            cx = (xyxy[0] + xyxy[2]) / 2.0
+            cy = (xyxy[1] + xyxy[3]) / 2.0
+            try:
+                pos_mm = coord_mapper.pixel_to_mm(cx, cy) if coord_mapper.homography is not None else None
+            except ValueError:
+                pos_mm = None
+
+            x_dec = x_guard.evaluate(pos_mm[0]) if (x_guard is not None and pos_mm is not None) else None
+            out_of_x = bool(x_dec is not None and not x_dec.allowed)
+
             sudut_str = f"{sudut_act:.1f}°" if sudut_act is not None else "N/A"
             print(f"  [{idx}] Kelas       : {cls_name} ({conf_val*100:.1f}%)")
             print(f"      Sudut Aktual: {sudut_str} (Input: {args.angle if args.angle is not None else sudut_str})")
+            if pos_mm is not None:
+                print(f"      Posisi (mm) : X={pos_mm[0]:.1f} | Y={pos_mm[1]:.1f}{' [LUAR BATAS X]' if out_of_x else ''}")
             print(f"      Status QC   : {st_qc}")
             print(f"      Deviasi     : {dev:+.1f}°")
             print(f"      Koreksi     : {kor_servo:+.1f}° ({arah})")
@@ -117,28 +175,38 @@ def test_single(args):
             gambar_anotasi(
                 annotated_img, xyxy, cls_name, conf_val,
                 sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
-                inplace=True
+                inplace=True,
+                pos_mm=pos_mm,
+                out_of_x_bounds=out_of_x,
             )
 
             if uart and uart.is_connected and sudut_act is not None:
-                cx = (xyxy[0] + xyxy[2]) / 2.0
-                cy = (xyxy[1] + xyxy[3]) / 2.0
                 try:
-                    x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
+                    x_mm, y_mm = pos_mm if pos_mm is not None else coord_mapper.pixel_to_mm(cx, cy)
                 except ValueError as exc:
                     print(f"\n[UART] Objek {idx} dilewati, pemetaan gagal: {exc}")
                     continue
+                x_send_mm = x_mm
+                if x_guard is not None:
+                    guard_dec = x_guard.evaluate(x_mm)
+                    if not guard_dec.allowed:
+                        print(
+                            f"\n[SAFETY BLOCK X] Objek {idx} ditolak: "
+                            f"X_grid={x_mm:.1f} mm ({guard_dec.reason}) — TIDAK dikirim ke STM32"
+                        )
+                        continue
+                    x_send_mm = guard_dec.x_machine_mm
                 admitted = uart.kirim_deteksi(
                     obj_id=idx,
                     class_id=cls_id,
-                    x_mm=x_mm,
+                    x_mm=x_send_mm,
                     y_mm=y_mm,
                     angle_deg=sudut_act,
                     servo_correction_deg=kor_servo,
                     force=True,
                 )
                 if admitted:
-                    print(f"\n[UART -> STM32] Paket biner 18-byte masuk antrean TX (obj={idx}, angle={sudut_act:.1f}°, corr={kor_servo:+.1f}°)")
+                    print(f"\n[UART -> STM32] Paket biner 18-byte masuk antrean TX (obj={idx}, X={x_send_mm:.1f} mm, angle={sudut_act:.1f}°, corr={kor_servo:+.1f}°)")
                 else:
                     health = uart.diagnostic_health
                     print(f"\n[UART -> STM32] Paket ditolak antrean (ready={health.get('ready')}, admission_failures={health.get('admission_failures')})")
@@ -159,12 +227,19 @@ def test_single(args):
         cv2.destroyAllWindows()
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Pengujian Single Image + Komunikasi ESP32 UART")
-    parser.add_argument('--image', type=str, default=str(DEFAULT_IMAGE), help='Path gambar')
+    parser = argparse.ArgumentParser(description="Pengujian Single Image + Komunikasi UART STM32")
+    parser.add_argument('--image', type=str, default=str(DEFAULT_IMAGE) if DEFAULT_IMAGE is not None else None, help='Path gambar')
     parser.add_argument('--weights', type=str, default=str(DEFAULT_MODEL), help='Path model .pt')
-    parser.add_argument('--conf', type=float, default=0.35, help='Confidence threshold')
+    parser.add_argument('--conf', type=float, default=0.55, help='Confidence threshold (default: 0.55)')
     parser.add_argument('--iou', type=float, default=0.45, help='NMS IoU threshold (default: 0.45)')
-    parser.add_argument('--homography', type=str, default=None, help='Path file kalibrasi homography 3x3 (.json atau .npy) untuk pemetaan px -> mm')
+    parser.add_argument('--homography', type=str, default=None, help='Path file kalibrasi homography 3x3 (.json/.npy; otomatis memuat VisionSystem/homography.json bila ada, isi none untuk nonaktifkan)')
+    parser.add_argument('--x-offset-mm', type=float, default=None, help='Offset asal mesin X0 (mm) pada P1')
+    parser.add_argument('--belt-x-min-mm', type=float, default=None, help='Tepi kiri sabuk konveyor (mm)')
+    parser.add_argument('--belt-x-max-mm', type=float, default=None, help='Tepi kanan sabuk konveyor (mm)')
+    parser.add_argument('--belt-margin-mm', type=float, default=None, help='Margin aman tepi sabuk (mm)')
+    parser.add_argument('--x-machine-min-mm', type=float, default=DEFAULT_MACHINE_X_MIN_MM, help=f'Soft-limit minimum X mesin (default: {DEFAULT_MACHINE_X_MIN_MM})')
+    parser.add_argument('--x-machine-max-mm', type=float, default=DEFAULT_MACHINE_X_MAX_MM, help=f'Soft-limit maksimum X mesin (default: {DEFAULT_MACHINE_X_MAX_MM})')
+    parser.add_argument('--no-x-guard', action='store_true', help='Nonaktifkan pengaman batas X sisi host')
     parser.add_argument('--angle', type=float, default=None, help='Simulasi sudut manual (misal: -270, 90, 180)')
     parser.add_argument('--output', type=str, default=str(OUTPUT_IMAGE), help='Path simpan output')
     parser.add_argument('--no-show', action='store_true', help='Jangan tampilkan popup')

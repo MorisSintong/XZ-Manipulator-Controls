@@ -11,6 +11,7 @@ from .angle_calculator import (
     hitung_koreksi_terpendek,
     hitung_sudut_kontur,
     normalisasi_sudut_360,
+    suppress_overlapping_boxes,
 )
 from .camera_source import (
     BaseCameraSource,
@@ -106,5 +107,6 @@ __all__ = [
     "normalisasi_sudut_360",
     "pack_class_and_size",
     "print_available_cameras",
+    "suppress_overlapping_boxes",
     "unpack_class_and_size",
 ]

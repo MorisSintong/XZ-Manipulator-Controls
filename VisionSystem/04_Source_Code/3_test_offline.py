@@ -27,6 +27,7 @@ from utils.angle_calculator import (
     evaluasi_qc_dan_servo,
     extract_padded_roi,
     gambar_anotasi,
+    suppress_overlapping_boxes,
 )
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
@@ -98,36 +99,45 @@ def run_test(args):
         annotated_img = img_bgr.copy()
         found = False
 
+        raw_boxes: list[tuple[tuple[int, int, int, int], int, float]] = []
         for r in results:
-            for idx_b, box in enumerate(r.boxes):
-                found = True
-                total_deteksi += 1
-                csv_row += 1
-                cls_id = int(box.cls[0].item())
-                cls_name = class_names.get(cls_id, str(cls_id))
-                conf_val = float(box.conf[0].item())
+            for box in r.boxes:
                 xyxy = box.xyxy[0].cpu().numpy().astype(int)
-
-                roi = extract_padded_roi(img_bgr, (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])))
-                sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
-                    cls_id, cls_name, roi
+                raw_boxes.append(
+                    (
+                        (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])),
+                        int(box.cls[0].item()),
+                        float(box.conf[0].item()),
+                    )
                 )
+        kept_boxes = suppress_overlapping_boxes(raw_boxes, iou_threshold=args.iou)
 
-                hasil_rekap.append([
-                    csv_row, img_p.name, f"{t_inf_ms:.1f}", idx_b + 1,
-                    cls_name, f"{conf_val:.3f}", f"[{xyxy[0]},{xyxy[1]},{xyxy[2]},{xyxy[3]}]",
-                    f"{sudut_act:.1f}" if sudut_act is not None else "N/A", f"{s_ref:.1f}", f"{dev:+.1f}",
-                    f"{kor_servo:+.1f}", arah, st_qc, aksi, uart_msg.strip()
-                ])
+        for idx_b, (xyxy, cls_id, conf_val) in enumerate(kept_boxes):
+            found = True
+            total_deteksi += 1
+            csv_row += 1
+            cls_name = class_names.get(cls_id, str(cls_id))
 
-                gambar_anotasi(
-                    annotated_img, xyxy, cls_name, conf_val,
-                    sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
-                    inplace=True
-                )
+            roi = extract_padded_roi(img_bgr, xyxy)
+            sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
+                cls_id, cls_name, roi
+            )
 
-                file_short = img_p.name[:30] + ".." if len(img_p.name) > 32 else img_p.name
-                print(f"  {img_idx:<4} | {file_short:<32} | {cls_name:<22} | {conf_val*100:>5.1f}% | {st_qc:<25} | {aksi:<20}")
+            hasil_rekap.append([
+                csv_row, img_p.name, f"{t_inf_ms:.1f}", idx_b + 1,
+                cls_name, f"{conf_val:.3f}", f"[{xyxy[0]},{xyxy[1]},{xyxy[2]},{xyxy[3]}]",
+                f"{sudut_act:.1f}" if sudut_act is not None else "N/A", f"{s_ref:.1f}", f"{dev:+.1f}",
+                f"{kor_servo:+.1f}", arah, st_qc, aksi, uart_msg.strip()
+            ])
+
+            gambar_anotasi(
+                annotated_img, xyxy, cls_name, conf_val,
+                sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
+                inplace=True
+            )
+
+            file_short = img_p.name[:30] + ".." if len(img_p.name) > 32 else img_p.name
+            print(f"  {img_idx:<4} | {file_short:<32} | {cls_name:<22} | {conf_val*100:>5.1f}% | {st_qc:<25} | {aksi:<20}")
 
         if not found:
             csv_row += 1
@@ -165,7 +175,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Pengujian Offline Non-Realtime")
     parser.add_argument('--source', type=str, default=str(DEFAULT_TEST_DIR), help='File/folder sumber')
     parser.add_argument('--weights', type=str, default=str(DEFAULT_MODEL), help='Model .pt')
-    parser.add_argument('--conf', type=float, default=0.35, help='Confidence threshold')
+    parser.add_argument('--conf', type=float, default=0.55, help='Confidence threshold (default: 0.55)')
     parser.add_argument('--iou', type=float, default=0.45, help='NMS IoU threshold')
     parser.add_argument('--output', type=str, default=str(DEFAULT_OUTPUT_DIR), help='Folder output')
     parser.add_argument('--show', action='store_true', help='Tampilkan popup OpenCV')

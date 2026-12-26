@@ -15,7 +15,11 @@ from motion_diagnostics.frames import (
     StatusPayload,
     encode_record,
 )
-from utils.angle_calculator import DEFAULT_SUDUT_REF, evaluasi_qc_dan_servo
+from utils.angle_calculator import (
+    DEFAULT_SUDUT_REF,
+    evaluasi_qc_dan_servo,
+    hitung_koreksi_terpendek,
+)
 from utils.diag_receiver import DiagnosticReceiver
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import encode_detection_packet
@@ -220,6 +224,19 @@ def test_full_runtime_angle_sweep_signed_correction(class_id):
     ref_units = round(DEFAULT_SUDUT_REF * 10) % 3600
     assert DEFAULT_SUDUT_REF == 0.0
     for units in range(3600):
+        # 1) Geometric full-circle sweep across all 3600 tenths of a degree
+        ang_g, _, kor_g, _ = hitung_koreksi_terpendek(units / 10, DEFAULT_SUDUT_REF)
+        geo_decoded = decode_command(
+            encode_runtime_detection_packet(units, class_id, 1, 2, ang_g, kor_g)
+        )
+        assert geo_decoded.angle_01deg == units
+        expected = (ref_units - units) % 3600
+        if expected > 1800:
+            expected -= 3600
+        assert geo_decoded.corr_01deg == expected
+        assert -1800 <= geo_decoded.corr_01deg <= 1800
+
+        # 2) QC policy sweep: |dev| < 15.0 deg (PASS) zeroes correction to 0
         angle, sudut_ref, _, correction, *_ = evaluasi_qc_dan_servo(
             class_id, "Kapasitor_Elco_Orientas_Benar", sudut_manual=units / 10
         )
@@ -229,10 +246,8 @@ def test_full_runtime_angle_sweep_signed_correction(class_id):
         )
         decoded = decode_command(frame)
         assert decoded.angle_01deg == units
-        expected = (ref_units - units) % 3600
-        if expected > 1800:
-            expected -= 3600
-        assert decoded.corr_01deg == expected
+        expected_qc = 0 if abs(expected) < 150 else expected
+        assert decoded.corr_01deg == expected_qc
         assert -1800 <= decoded.corr_01deg <= 1800
     assert (
         decode_command(

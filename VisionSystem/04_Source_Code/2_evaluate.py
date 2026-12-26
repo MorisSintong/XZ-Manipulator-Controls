@@ -24,8 +24,12 @@ OUTPUT_DIR = ROOT_DIR / "05_Hasil_Pengujian"
 
 def evaluate(args):
     model_path = Path(args.weights)
+    data_yaml = Path(args.data)
     if not model_path.exists():
         print(f"[ERROR] Bobot model tidak ditemukan: {model_path}")
+        sys.exit(1)
+    if not data_yaml.exists():
+        print(f"[ERROR] File konfigurasi dataset tidak ditemukan: {data_yaml}")
         sys.exit(1)
 
     print("=" * 70)
@@ -33,13 +37,13 @@ def evaluate(args):
     print("  Tugas Akhir Machine Vision - Husein Alhamid (4212301035)")
     print("=" * 70)
     print(f"  Model Weights : {model_path}")
-    print(f"  Dataset Config: {DATA_YAML}")
+    print(f"  Dataset Config: {data_yaml}")
     print(f"  Split         : {args.split}")
     print("=" * 70)
 
     model = YOLO(str(model_path))
     metrics = model.val(
-        data=str(DATA_YAML),
+        data=str(data_yaml),
         split=args.split,
         imgsz=args.imgsz,
         iou=0.6,
@@ -88,7 +92,7 @@ def evaluate(args):
         f.write("HASIL PENGUJIAN METRIK MACHINE VISION - HUSEIN ALHAMID (4212301035)\n")
         f.write("=================================================================\n")
         f.write(f"Model Checkpoint : {model_path.name}\n")
-        f.write(f"Dataset Evaluasi : Kapasitor_Labeling_1500 ({args.split} split)\n")
+        f.write(f"Dataset Evaluasi : {data_yaml.parent.name} ({args.split} split)\n")
         f.write(f"mAP@0.5          : {map50:.4f} ({map50*100:.2f}%)\n")
         f.write(f"mAP@0.5:0.95     : {map50_95:.4f} ({map50_95*100:.2f}%)\n")
         f.write(f"Precision (Avg)  : {prec:.4f} ({prec*100:.2f}%)\n")
@@ -103,6 +107,7 @@ def evaluate(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluasi Model YOLO26")
+    parser.add_argument('--data', type=str, default=str(DATA_YAML), help='Path file data.yaml dataset')
     parser.add_argument('--weights', type=str, default=str(DEFAULT_MODEL), help='Path model .pt')
     parser.add_argument('--imgsz', type=int, default=640, help='Ukuran gambar inferensi (default: 640)')
     parser.add_argument('--split', type=str, default='test', choices=['val', 'test'], help='Dataset split')

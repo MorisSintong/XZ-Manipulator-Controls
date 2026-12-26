@@ -760,6 +760,8 @@ def evaluasi_qc_dan_servo(
     if abs(dev) < 15.0:
         status_qc = "BENAR (SESUAI REFERENSI)"
         aksi = "LANJUT KE JIG (PASS)"
+        kor_servo = 0.0
+        arah_servo = "DIAM"
     else:
         status_qc = "SALAH (PERLU REORIENTASI)"
         aksi = f"PUTAR SERVO CW {kor_servo:.1f}°"
@@ -767,6 +769,40 @@ def evaluasi_qc_dan_servo(
     uart_msg = f"K{class_id},S{sudut_act:.1f},R{kor_servo:.1f}\n"
 
     return sudut_act, sudut_ref, dev, kor_servo, arah_servo, status_qc, aksi, uart_msg
+
+
+def suppress_overlapping_boxes(
+    detections: list[tuple[tuple[int, int, int, int], int, float]],
+    iou_threshold: float,
+    containment_threshold: float = 0.65,
+) -> list[tuple[tuple[int, int, int, int], int, float]]:
+    """Class-agnostic IoU + containment (IoS) NMS safeguard (keeps highest-confidence class per physical object)."""
+    if len(detections) <= 1:
+        return detections
+    ordered = sorted(detections, key=lambda item: item[2], reverse=True)
+    kept: list[tuple[tuple[int, int, int, int], int, float]] = []
+    for det in ordered:
+        x1, y1, x2, y2 = det[0]
+        area_a = max(0, x2 - x1) * max(0, y2 - y1)
+        duplicate = False
+        for prev in kept:
+            px1, py1, px2, py2 = prev[0]
+            iw = max(0, min(x2, px2) - max(x1, px1))
+            ih = max(0, min(y2, py2) - max(y1, py1))
+            inter = iw * ih
+            if inter <= 0:
+                continue
+            area_b = max(0, px2 - px1) * max(0, py2 - py1)
+            union = area_a + area_b - inter
+            min_area = min(area_a, area_b)
+            iou_val = (inter / union) if union > 0 else 0.0
+            ios_val = (inter / min_area) if min_area > 0 else 0.0
+            if iou_val >= iou_threshold or ios_val >= containment_threshold:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(det)
+    return kept
 
 
 def gambar_anotasi(

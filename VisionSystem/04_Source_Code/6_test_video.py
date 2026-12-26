@@ -43,6 +43,7 @@ from utils.angle_calculator import (
     evaluasi_qc_dan_servo,
     extract_padded_roi,
     gambar_anotasi,
+    suppress_overlapping_boxes,
 )
 from utils.conveyor_tracker import VALID_FLOW_DIRS, ConveyorTracker
 from utils.uart_handler import KoneksiUART
@@ -239,39 +240,47 @@ def run_video_test(args):
             annotated_frame = frame.copy()
             frame_detections: list[dict[str, Any]] = []
 
+            raw_boxes: list[tuple[tuple[int, int, int, int], int, float]] = []
             for r in results:
-                for idx_b, box in enumerate(r.boxes):
-                    cls_id = int(box.cls[0].item())
-                    cls_name = class_names.get(cls_id, str(cls_id))
-                    conf_val = float(box.conf[0].item())
+                for box in r.boxes:
                     xyxy = box.xyxy[0].cpu().numpy().astype(int)
-
-                    roi = extract_padded_roi(frame, (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])))
-                    sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
-                        cls_id, cls_name, roi
+                    raw_boxes.append(
+                        (
+                            (int(xyxy[0]), int(xyxy[1]), int(xyxy[2]), int(xyxy[3])),
+                            int(box.cls[0].item()),
+                            float(box.conf[0].item()),
+                        )
                     )
+            kept_boxes = suppress_overlapping_boxes(raw_boxes, iou_threshold=args.iou)
 
-                    frame_detections.append({
-                        'bbox': tuple(xyxy),
-                        'class_id': cls_id,
-                        'class_name': cls_name,
-                        'conf': conf_val,
-                        'angle': sudut_act,
-                        'correction': kor_servo,
-                        'sudut_ref': s_ref,
-                        'deviasi': dev,
-                        'arah': arah,
-                        'status_qc': st_qc,
-                        'aksi': aksi,
-                        'uart_msg': uart_msg
-                    })
+            for xyxy, cls_id, conf_val in kept_boxes:
+                cls_name = class_names.get(cls_id, str(cls_id))
+                roi = extract_padded_roi(frame, xyxy)
+                sudut_act, s_ref, dev, kor_servo, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
+                    cls_id, cls_name, roi
+                )
 
-                    # Gambar anotasi pada frame
-                    gambar_anotasi(
-                        annotated_frame, xyxy, cls_name, conf_val,
-                        sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
-                        inplace=True
-                    )
+                frame_detections.append({
+                    'bbox': xyxy,
+                    'class_id': cls_id,
+                    'class_name': cls_name,
+                    'conf': conf_val,
+                    'angle': sudut_act,
+                    'correction': kor_servo,
+                    'sudut_ref': s_ref,
+                    'deviasi': dev,
+                    'arah': arah,
+                    'status_qc': st_qc,
+                    'aksi': aksi,
+                    'uart_msg': uart_msg
+                })
+
+                # Gambar anotasi pada frame
+                gambar_anotasi(
+                    annotated_frame, xyxy, cls_name, conf_val,
+                    sudut_act, dev, kor_servo, st_qc, aksi, sudut_ref=s_ref,
+                    inplace=True
+                )
 
             if tracker:
                 # Spatial tracking & single-event debouncing at inspection line

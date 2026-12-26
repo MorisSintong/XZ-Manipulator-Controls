@@ -13,7 +13,11 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "04_Source_Code"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from utils.angle_calculator import gambar_anotasi
+from utils.angle_calculator import (
+    evaluasi_qc_dan_servo,
+    gambar_anotasi,
+    suppress_overlapping_boxes,
+)
 from utils.conveyor_tracker import ConveyorTracker
 from utils.uart_protocol import (
     DEFAULT_BELT_MARGIN_MM,
@@ -213,3 +217,42 @@ def test_tracker_class_history_rejects_single_frame_non_elco_flicker():
     assert len(fired_rej) == 1
     assert fired_rej[0]["class_id"] == 0
     assert fired_rej[0]["angle"] == 0.0
+
+
+def test_evaluasi_qc_pass_deadband_zeroes_correction():
+    for pass_angle in (0.0, 3.0, 14.9, 345.1, 357.0):
+        ang, ref, dev, kor, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
+            1, "Kapasitor_Elco_Orientas_Benar", sudut_manual=pass_angle
+        )
+        assert ref == 0.0
+        assert abs(dev) < 15.0
+        assert kor == 0.0
+        assert arah == "DIAM"
+        assert st_qc == "BENAR (SESUAI REFERENSI)"
+        assert aksi == "LANJUT KE JIG (PASS)"
+        assert uart_msg.endswith(",R0.0\n")
+        assert ang is not None
+
+    for fail_angle, expected_kor in ((15.0, 345.0), (90.0, 270.0), (345.0, 15.0)):
+        _, _, dev, kor, arah, st_qc, aksi, uart_msg = evaluasi_qc_dan_servo(
+            2, "Kapasitor_Orientasi_Salah", sudut_manual=fail_angle
+        )
+        assert abs(dev) >= 15.0
+        assert kor == pytest.approx(expected_kor, abs=0.1)
+        assert arah.startswith("PUTAR CW")
+        assert st_qc == "SALAH (PERLU REORIENTASI)"
+        assert aksi == f"PUTAR SERVO CW {kor:.1f}°"
+        assert f",R{kor:.1f}\n" in uart_msg
+
+
+def test_suppress_overlapping_boxes_iou_and_ios_containment():
+    dets = [
+        ((100, 100, 300, 200), 2, 0.88),  # full capacitor box (highest conf)
+        ((110, 110, 210, 190), 0, 0.64),  # nested partial Bukan_Kapasitor box (IoS=1.0, IoU=0.40)
+        ((105, 102, 295, 198), 0, 0.72),  # high-IoU duplicate box
+        ((400, 100, 500, 200), 1, 0.81),  # distinct separate capacitor
+    ]
+    kept = suppress_overlapping_boxes(dets, iou_threshold=0.45, containment_threshold=0.65)
+    assert len(kept) == 2
+    assert kept[0][1] == 2
+    assert kept[1][1] == 1
