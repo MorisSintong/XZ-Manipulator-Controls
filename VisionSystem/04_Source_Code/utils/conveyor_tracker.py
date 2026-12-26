@@ -28,8 +28,11 @@ class TrackInfo:
         self.retry_count = 0
         self.prev_pos: float | None = None
         self.prev_y: float | None = None
+        cls_init = int(detection.get("class_id", 1))
+        self.class_history: deque[int] = deque(maxlen=angle_window)
+        self.class_history.append(cls_init)
         self.angle_history: deque[float] = deque(maxlen=angle_window)
-        if "angle" in detection and detection["angle"] is not None:
+        if cls_init != 0 and "angle" in detection and detection["angle"] is not None:
             self.angle_history.append(float(detection["angle"]))
         self.diameter_history: deque[float] = deque(maxlen=angle_window)
         diam = detection.get("diameter_mm")
@@ -158,7 +161,9 @@ class ConveyorTracker:
                     track.centroid = detection_centroids[j]
                     track.detection = detections[j]
                     track.disappeared = 0
-                    if "angle" in detections[j] and detections[j]["angle"] is not None:
+                    cls_j = int(detections[j].get("class_id", 1))
+                    track.class_history.append(cls_j)
+                    if cls_j != 0 and "angle" in detections[j] and detections[j]["angle"] is not None:
                         track.angle_history.append(float(detections[j]["angle"]))
                     diam_j = detections[j].get("diameter_mm")
                     if diam_j is not None and math.isfinite(float(diam_j)) and float(diam_j) > 0.0:
@@ -206,9 +211,17 @@ class ConveyorTracker:
 
                 if not track.triggered and crossed and past_line:
                     result_dict = track.detection.copy()
-                    orig_class_id = result_dict.get('class_id', 1)
+                    orig_class_id = int(result_dict.get('class_id', 1))
                     result_dict['yolo_class_id'] = orig_class_id
-                    if orig_class_id != 0 and len(track.angle_history) == 0:
+                    # Smoothing mayoritas kelas: hindari 1 frame flicker ke Bukan_Kapasitor (0)
+                    # pada objek yang mayoritas framenya adalah kapasitor Elco (1/2)
+                    elco_votes = sum(1 for c in track.class_history if c != 0)
+                    non_elco_votes = len(track.class_history) - elco_votes
+                    effective_is_elco = (
+                        orig_class_id != 0
+                        or (elco_votes > non_elco_votes and len(track.angle_history) > 0)
+                    )
+                    if effective_is_elco and len(track.angle_history) == 0:
                         # Keep track armed past the line until a valid angle arrives
                         track.rearmed = True
                         continue
@@ -216,16 +229,16 @@ class ConveyorTracker:
                     track.rearmed = False
                     result_dict['angle_raw'] = result_dict.get('angle')
                     result_dict['angle_samples'] = len(track.angle_history)
-                    if len(track.angle_history) > 1:
+                    if effective_is_elco and len(track.angle_history) > 1:
                         final_angle = circular_median_deg(track.angle_history)
                         result_dict['angle'] = final_angle
-                    elif len(track.angle_history) == 1:
+                    elif effective_is_elco and len(track.angle_history) == 1:
                         final_angle = float(track.angle_history[-1])
                         result_dict['angle'] = final_angle
                     else:
                         final_angle = result_dict.get('angle')
 
-                    if orig_class_id != 0 and final_angle is not None:
+                    if effective_is_elco and final_angle is not None:
                         target_ref = float(result_dict.get('sudut_ref', DEFAULT_SUDUT_REF))
                         _, dev, kor, arah = hitung_koreksi_terpendek(
                             final_angle, target_ref=target_ref

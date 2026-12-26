@@ -25,6 +25,7 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 if sys.stdout.encoding != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -227,6 +228,113 @@ def _suppress_overlapping_boxes(
         if not duplicate:
             kept.append(det)
     return kept
+
+
+def _box_iou(
+    box_a: tuple[int, int, int, int], box_b: tuple[int, int, int, int]
+) -> float:
+    """Hitung Intersection-over-Union dua bounding box (x1, y1, x2, y2)."""
+    ax1, ay1, ax2, ay2 = box_a
+    bx1, by1, bx2, by2 = box_b
+    iw = max(0, min(ax2, bx2) - max(ax1, bx1))
+    ih = max(0, min(ay2, by2) - max(ay1, by1))
+    inter = iw * ih
+    if inter <= 0:
+        return 0.0
+    area_a = max(0, ax2 - ax1) * max(0, ay2 - ay1)
+    area_b = max(0, bx2 - bx1) * max(0, by2 - by1)
+    union = area_a + area_b - inter
+    return (inter / union) if union > 0 else 0.0
+
+
+def _has_surrounding_clutter(
+    frame: np.ndarray,
+    bbox: tuple[int, int, int, int],
+    bg_gray: int,
+    *,
+    diff_thresh: int = 10,
+    min_clutter_frac: float = 0.08,
+) -> bool:
+    """Deteksi apakah ada tangan/objek asing di sekitar bbox yang dapat mengganggu receptive field YOLO."""
+    fh, fw = frame.shape[:2]
+    x1, y1, x2, y2 = bbox
+    bw, bh = x2 - x1, y2 - y1
+    if bw < 8 or bh < 8:
+        return False
+    margin = max(40, int(0.6 * max(bw, bh)))
+    rx1, ry1 = max(0, x1 - margin), max(0, y1 - margin)
+    rx2, ry2 = min(fw, x2 + margin), min(fh, y2 + margin)
+    ring_h, ring_w = ry2 - ry1, rx2 - rx1
+    if ring_h <= bh and ring_w <= bw:
+        return False
+    ring_mask = np.ones((ring_h, ring_w), dtype=bool)
+    ring_mask[y1 - ry1 : y2 - ry1, x1 - rx1 : x2 - rx1] = False
+    ring_patch = frame[ry1:ry2, rx1:rx2]
+    ring_gray = (
+        cv2.cvtColor(ring_patch, cv2.COLOR_BGR2GRAY)
+        if ring_patch.ndim == 3
+        else ring_patch
+    )
+    vals = ring_gray[ring_mask]
+    if vals.size == 0:
+        return False
+    clutter_frac = float((np.abs(vals.astype(np.int16) - bg_gray) > diff_thresh).mean())
+    return clutter_frac >= min_clutter_frac
+
+
+def _reverify_cluttered_non_elco(
+    frame: np.ndarray,
+    raw_boxes: list[tuple[tuple[int, int, int, int], int, float]],
+    detector: Any,
+    *,
+    conf: float,
+    iou: float,
+    max_rechecks: int = 2,
+) -> list[tuple[tuple[int, int, int, int], int, float]]:
+    """
+    Verifikasi ulang deteksi Bukan_Kapasitor (cls 0) bila terdapat tangan/clutter di sekitarnya.
+
+    Menempelkan isi bbox asli ke kanvas bersih sewarna sabuk (menghapus konteks tangan di
+    luar bbox) lalu menjalankan ulang detektor (memakai ulang CUDA Graph yang sama).
+    Objek non-elco asli tetap terbaca cls 0, sedangkan elco yang terganggu tangan kembali
+    terbaca sebagai kelas elco (1 atau 2).
+    """
+    if not raw_boxes or not any(cls_id == 0 for _, cls_id, _ in raw_boxes):
+        return raw_boxes
+
+    fh, fw = frame.shape[:2]
+    sample = frame[::8, ::8]
+    if frame.ndim == 3 and frame.shape[2] >= 3:
+        bg_bgr = tuple(int(np.percentile(sample[:, :, ch], 25)) for ch in range(3))
+        bg_gray = round(0.114 * bg_bgr[0] + 0.587 * bg_bgr[1] + 0.299 * bg_bgr[2])
+    else:
+        bg_gray = int(np.percentile(sample, 25))
+        bg_bgr = (bg_gray,)
+
+    verified = list(raw_boxes)
+    rechecks = 0
+    for idx, (bbox, cls_id, _conf_val) in enumerate(raw_boxes):
+        if cls_id != 0 or rechecks >= max_rechecks:
+            continue
+        x1, y1, x2, y2 = bbox
+        bw, bh = x2 - x1, y2 - y1
+        if bw > int(0.45 * fw) or bh > int(0.45 * fh):
+            continue
+        if not _has_surrounding_clutter(frame, bbox, bg_gray):
+            continue
+        rechecks += 1
+        iso = np.empty_like(frame)
+        iso[:] = bg_bgr if frame.ndim == 3 else bg_gray
+        iso[y1:y2, x1:x2] = frame[y1:y2, x1:x2]
+        re_boxes = detector.predict_boxes(iso, conf=conf, iou=iou)
+        best_elco: tuple[tuple[int, int, int, int], int, float] | None = None
+        for re_bbox, re_cls, re_conf in re_boxes:
+            if re_cls in (1, 2) and re_conf >= conf and _box_iou(bbox, re_bbox) >= 0.45:
+                if best_elco is None or re_conf > best_elco[2]:
+                    best_elco = (re_bbox, re_cls, re_conf)
+        if best_elco is not None:
+            verified[idx] = best_elco
+    return verified
 
 
 class _FastYOLODetector:
@@ -791,8 +899,33 @@ def detect_realtime(args):
                 consecutive_timeouts = 0
                 frame_idx += 1
                 frame_h, frame_w = frame.shape[:2]
+
                 t_yolo0 = time.perf_counter()
-                raw_boxes = detector.predict_boxes(frame, conf=args.conf, iou=args.iou)
+                raw_boxes = detector.predict_boxes(
+                    frame, conf=args.conf, iou=args.iou
+                )
+                # Filter deteksi hantu di luar sabuk fisik 190 mm (rel logam kiri/kanan)
+                # secara post-inference tanpa memodifikasi piksel input YOLO.
+                if x_guard is not None and coord_mapper.homography is not None:
+                    in_belt_boxes = []
+                    for box_item in raw_boxes:
+                        bx1, by1, bx2, by2 = box_item[0]
+                        try:
+                            b_mm = coord_mapper.pixel_to_mm(
+                                (bx1 + bx2) / 2.0, (by1 + by2) / 2.0
+                            )
+                        except ValueError:
+                            b_mm = None
+                        if b_mm is not None and (
+                            b_mm[0] < x_guard.belt_x_min_mm
+                            or b_mm[0] > x_guard.belt_x_max_mm
+                        ):
+                            continue
+                        in_belt_boxes.append(box_item)
+                    raw_boxes = in_belt_boxes
+                raw_boxes = _reverify_cluttered_non_elco(
+                    frame, raw_boxes, detector, conf=args.conf, iou=args.iou
+                )
                 yolo_ms = (time.perf_counter() - t_yolo0) * 1000.0
                 if not cg_announced:
                     accel_mode = (
@@ -818,6 +951,24 @@ def detect_realtime(args):
                 # ─── Collect all detections & evaluate ROIs BEFORE in-place annotation ───
                 frame_detections = []
                 for (x1, y1, x2, y2), cls_id, conf_val in raw_boxes:
+                    cx_det = (x1 + x2) / 2.0
+                    cy_det = (y1 + y2) / 2.0
+                    try:
+                        pos_mm = coord_mapper.pixel_to_mm(cx_det, cy_det)
+                    except ValueError:
+                        pos_mm = None
+
+                    # Abaikan deteksi hantu yang pusatnya di luar sabuk konveyor fisik 190 mm (rel logam)
+                    if (
+                        pos_mm is not None
+                        and x_guard is not None
+                        and (
+                            pos_mm[0] < x_guard.belt_x_min_mm
+                            or pos_mm[0] > x_guard.belt_x_max_mm
+                        )
+                    ):
+                        continue
+
                     cls_name = class_names.get(cls_id, str(cls_id))
                     roi, roi_origin = extract_padded_roi_with_origin(frame, (x1, y1, x2, y2))
                     nama_lower = cls_name.lower()
@@ -842,13 +993,6 @@ def detect_realtime(args):
                         if is_elco and coord_mapper.homography is not None
                         else None
                     )
-
-                    cx_det = (x1 + x2) / 2.0
-                    cy_det = (y1 + y2) / 2.0
-                    try:
-                        pos_mm = coord_mapper.pixel_to_mm(cx_det, cy_det)
-                    except ValueError:
-                        pos_mm = None
 
                     out_of_x = (
                         pos_mm is not None

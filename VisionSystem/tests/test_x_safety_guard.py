@@ -14,6 +14,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from utils.angle_calculator import gambar_anotasi
+from utils.conveyor_tracker import ConveyorTracker
 from utils.uart_protocol import (
     DEFAULT_BELT_MARGIN_MM,
     DEFAULT_BELT_X_MAX_MM,
@@ -161,3 +162,54 @@ def test_gambar_anotasi_handles_out_of_x_bounds_flag():
     )
     assert out.shape == canvas.shape
     assert np.any(out != 0)
+
+
+def test_tracker_class_history_rejects_single_frame_non_elco_flicker():
+    tracker = ConveyorTracker(inspection_line_y=0.5, angle_window=5, flow_dir="up")
+    # Capacitor moving UP (y: 160 -> 130 -> 110 -> 90 crossing y=100):
+    # 3 frames detected as Elco (class 2, angle ~280 deg), then 1-frame flicker to class 0 at crossing
+    frames = [
+        (160, 2, 280.0),
+        (130, 2, 281.0),
+        (110, 2, 279.5),
+        (90, 0, 0.0),
+    ]
+    fired = []
+    for cy, cid, ang in frames:
+        fired.extend(
+            tracker.update(
+                [
+                    {
+                        "bbox": (80, cy - 15, 120, cy + 15),
+                        "class_id": cid,
+                        "angle": ang,
+                        "correction": (360.0 - ang) % 360.0,
+                        "deviasi": 0.0,
+                        "arah": "DIAM",
+                        "status_qc": "BUKAN ELCO (REJECT)" if cid == 0 else "SALAH",
+                        "aksi": "REJECT",
+                    }
+                ],
+                frame_height=200,
+                frame_width=200,
+            )
+        )
+    assert len(fired) == 1
+    assert fired[0]["class_id"] == 2
+    assert fired[0]["angle"] == pytest.approx(280.0, abs=1.0)
+    assert fired[0]["status_qc"] == "SALAH (PERLU REORIENTASI)"
+
+    # Genuine Bukan_Kapasitor (all frames class 0) must stay class 0 with angle 0.0
+    tracker_rej = ConveyorTracker(inspection_line_y=0.5, angle_window=5, flow_dir="up")
+    fired_rej = []
+    for cy in (160, 130, 110, 90):
+        fired_rej.extend(
+            tracker_rej.update(
+                [{"bbox": (80, cy - 15, 120, cy + 15), "class_id": 0, "angle": 0.0, "correction": 0.0}],
+                frame_height=200,
+                frame_width=200,
+            )
+        )
+    assert len(fired_rej) == 1
+    assert fired_rej[0]["class_id"] == 0
+    assert fired_rej[0]["angle"] == 0.0
