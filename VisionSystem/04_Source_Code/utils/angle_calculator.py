@@ -782,6 +782,7 @@ def gambar_anotasi(
     sudut_ref: float = DEFAULT_SUDUT_REF,
     *,
     inplace: bool = False,
+    pos_mm: tuple[float, float] | None = None,
 ) -> np.ndarray:
     """
     Menggambar bounding box, panah referensi (default 0° / kaki di atas),
@@ -867,6 +868,8 @@ def gambar_anotasi(
         sudut_line,
         f"Aksi    : {aksi}",
     ]
+    if pos_mm is not None:
+        teks_list.append(f"Pos (mm): X={pos_mm[0]:.1f} | Y={pos_mm[1]:.1f}")
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     font_scale = 0.45
@@ -890,7 +893,12 @@ def gambar_anotasi(
 
     for idx, t in enumerate(teks_list):
         t_y = bg_y1 + (idx + 1) * line_h - 3
-        c_text = warna if idx == 0 else (255, 255, 255)
+        if idx == 0:
+            c_text = warna
+        elif pos_mm is not None and idx == len(teks_list) - 1:
+            c_text = (0, 255, 255)
+        else:
+            c_text = (255, 255, 255)
         cv2.putText(img, t, (bg_x1 + 6, t_y), font, font_scale, c_text, thickness, cv2.LINE_AA)
 
     return img

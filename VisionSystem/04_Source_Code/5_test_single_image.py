@@ -67,7 +67,9 @@ def test_single(args):
     img_bgr = cv2.imread(str(image_path))
     if img_bgr is None:
         raise FileNotFoundError(f"Gagal membaca gambar: {image_path}")
-    results = model.predict(img_bgr, conf=args.conf, iou=args.iou, verbose=False)
+    results = model.predict(
+        img_bgr, conf=args.conf, iou=args.iou, agnostic_nms=True, verbose=False
+    )
 
     annotated_img = img_bgr.copy()
     boxes = results[0].boxes

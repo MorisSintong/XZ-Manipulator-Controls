@@ -214,7 +214,9 @@ def run_video_test(args):
 
             # ─── Inferensi YOLO ───
             t0 = time.perf_counter()
-            results = model.predict(frame, conf=args.conf, iou=args.iou, verbose=False)
+            results = model.predict(
+                frame, conf=args.conf, iou=args.iou, agnostic_nms=True, verbose=False
+            )
             t_inf_ms = (time.perf_counter() - t0) * 1000.0
 
             annotated_frame = frame.copy()

@@ -90,7 +90,9 @@ def run_test(args):
             continue
 
         t0 = time.time()
-        results = model.predict(img_bgr, conf=args.conf, iou=args.iou, verbose=False)
+        results = model.predict(
+            img_bgr, conf=args.conf, iou=args.iou, agnostic_nms=True, verbose=False
+        )
         t_inf_ms = (time.time() - t0) * 1000.0
 
         annotated_img = img_bgr.copy()

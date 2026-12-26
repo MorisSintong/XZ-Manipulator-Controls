@@ -30,6 +30,7 @@ if sys.stdout.encoding != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 import cv2
+import numpy as np
 import torch
 from ultralytics import YOLO
 
@@ -190,6 +191,36 @@ def _letterbox_fast(im, imgsz: int = 640, stride: int = 32):
     )
 
 
+def _suppress_overlapping_boxes(
+    detections: list[tuple[tuple[int, int, int, int], int, float]],
+    iou_threshold: float,
+) -> list[tuple[tuple[int, int, int, int], int, float]]:
+    """Class-agnostic IoU NMS safeguard (keeps highest-confidence class per physical object)."""
+    if len(detections) <= 1:
+        return detections
+    ordered = sorted(detections, key=lambda item: item[2], reverse=True)
+    kept: list[tuple[tuple[int, int, int, int], int, float]] = []
+    for det in ordered:
+        x1, y1, x2, y2 = det[0]
+        area_a = max(0, x2 - x1) * max(0, y2 - y1)
+        duplicate = False
+        for prev in kept:
+            px1, py1, px2, py2 = prev[0]
+            iw = max(0, min(x2, px2) - max(x1, px1))
+            ih = max(0, min(y2, py2) - max(y1, py1))
+            inter = iw * ih
+            if inter <= 0:
+                continue
+            area_b = max(0, px2 - px1) * max(0, py2 - py1)
+            union = area_a + area_b - inter
+            if union > 0 and (inter / union) >= iou_threshold:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(det)
+    return kept
+
+
 class _FastYOLODetector:
     """Wrapper inferensi YOLO dengan FP32 CUDA Graph (presisi bit-identik, bebas overhead WDDM)."""
 
@@ -220,6 +251,7 @@ class _FastYOLODetector:
                 imgsz=self.imgsz,
                 conf=conf,
                 iou=iou,
+                agnostic_nms=True,
                 verbose=False,
             )
             ab = getattr(getattr(self.model, "predictor", None), "model", None)
@@ -315,6 +347,7 @@ class _FastYOLODetector:
                             self._static_out,
                             conf,
                             iou,
+                            agnostic=True,
                             max_det=300,
                             end2end=self._is_end2end,
                         )[0]
@@ -332,7 +365,7 @@ class _FastYOLODetector:
                         x2 = min(max(int(row[2]), 0), frame_w)
                         y2 = min(max(int(row[3]), 0), frame_h)
                         detections.append(((x1, y1, x2, y2), int(row[5]), float(row[4])))
-                    return detections
+                    return _suppress_overlapping_boxes(detections, iou)
                 except (RuntimeError, AttributeError, ValueError, TypeError) as exc:
                     print(f"[WARN] Replay CUDA Graph gagal ({exc}); fallback model.predict().")
                     self._disabled = True
@@ -340,7 +373,12 @@ class _FastYOLODetector:
                     self.using_cuda_graph = False
 
         results = self.model.predict(
-            frame, imgsz=self.imgsz, conf=conf, iou=iou, verbose=False
+            frame,
+            imgsz=self.imgsz,
+            conf=conf,
+            iou=iou,
+            agnostic_nms=True,
+            verbose=False,
         )
         detections = []
         for r in results:
@@ -356,7 +394,7 @@ class _FastYOLODetector:
                 x2 = min(max(int(xyxy[2]), 0), frame_w)
                 y2 = min(max(int(xyxy[3]), 0), frame_h)
                 detections.append(((x1, y1, x2, y2), cls_id, conf_val))
-        return detections
+        return _suppress_overlapping_boxes(detections, iou)
 
 
 class _LatestFrameGrabber:
@@ -561,6 +599,19 @@ def detect_realtime(args):
                 "Kalibrasi VisionSystem/homography.json sebelum uji pick fisik!"
             )
 
+        x_ruler_ticks: list[tuple[int, int]] = []
+        if coord_mapper.homography is not None:
+            _ruler_mm = (0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 190, 200)
+            _h_inv = np.linalg.inv(coord_mapper.homography)
+            _ruler_pts = np.array(
+                [[[float(xm), 0.0]] for xm in _ruler_mm], dtype=np.float64
+            )
+            _ruler_px = cv2.perspectiveTransform(_ruler_pts, _h_inv).reshape(-1, 2)
+            x_ruler_ticks = [
+                (xm, round(float(pt[0])))
+                for xm, pt in zip(_ruler_mm, _ruler_px, strict=True)
+            ]
+
         if session_dir is not None:
             session_logger = _SessionLogger(
                 session_dir,
@@ -720,6 +771,13 @@ def detect_realtime(args):
                         else None
                     )
 
+                    cx_det = (x1 + x2) / 2.0
+                    cy_det = (y1 + y2) / 2.0
+                    try:
+                        pos_mm = coord_mapper.pixel_to_mm(cx_det, cy_det)
+                    except ValueError:
+                        pos_mm = None
+
                     frame_detections.append(
                         {
                             "bbox": (x1, y1, x2, y2),
@@ -734,6 +792,7 @@ def detect_realtime(args):
                             "status_qc": st_qc,
                             "aksi": aksi,
                             "diameter_mm": diameter_mm,
+                            "pos_mm": pos_mm,
                         }
                     )
 
@@ -751,6 +810,7 @@ def detect_realtime(args):
                         det["aksi"],
                         sudut_ref=det["sudut_ref"],
                         inplace=True,
+                        pos_mm=det["pos_mm"],
                     )
 
                 # ─── Update tracker (mendukung aliran kiri→kanan / kanan→kiri / atas→bawah / bawah→atas) ───
@@ -1007,6 +1067,32 @@ def detect_realtime(args):
                         1,
                         cv2.LINE_AA,
                     )
+
+                # Skala penggaris sumbu X (mm) di bagian bawah frame saat homography aktif
+                for x_tick, ux_i in x_ruler_ticks:
+                    if 0 <= ux_i < frame_w:
+                        is_major = x_tick in (0, 100, 190, 200)
+                        tick_col = (0, 255, 255) if is_major else (160, 160, 160)
+                        tick_h = 16 if is_major else 9
+                        cv2.line(
+                            annotated_frame,
+                            (ux_i, frame_h - tick_h),
+                            (ux_i, frame_h - 1),
+                            tick_col,
+                            2 if is_major else 1,
+                            cv2.LINE_AA,
+                        )
+                        if x_tick in (0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200):
+                            cv2.putText(
+                                annotated_frame,
+                                f"{x_tick}",
+                                (max(2, min(frame_w - 30, ux_i - 10)), frame_h - tick_h - 5),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.42,
+                                tick_col,
+                                1,
+                                cv2.LINE_AA,
+                            )
 
                 # Status Header Bar (skala adaptif agar tetap terbaca pada sensor resolusi tinggi)
                 ui_scale = max(1.0, frame_w / 1000.0)
