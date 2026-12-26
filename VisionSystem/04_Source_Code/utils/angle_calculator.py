@@ -130,15 +130,22 @@ def hitung_koreksi_terpendek(
     return round(sudut_norm, 2), round(deviasi, 2), round(koreksi, 2), arah
 
 
-def _fit_robust_border_diff(img: np.ndarray) -> tuple[np.ndarray, float]:
+def _fit_robust_border_stats(
+    img: np.ndarray,
+) -> tuple[np.ndarray, float, np.ndarray, float]:
     """
     Estimasi latar melalui bidang iluminasi linear 2-pass (MAD-trimmed) pada batas 1-px ROI.
     Tahan terhadap gradien pencahayaan serta objek yang menyentuh tepi ROI.
-    Mengembalikan (max_channel_absdiff_uint8, border_residual_sigma).
+    Mengembalikan (max_channel_absdiff_uint8, border_residual_sigma, dark_deficit_f32, bg_luma).
     """
     h, w = img.shape[:2]
     is_color = img.ndim == 3 and img.shape[2] >= 3
     img_c = img[:, :, :3] if is_color else img[:, :, None]
+    gray_f = (
+        cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2GRAY).astype(np.float32)
+        if is_color
+        else img.astype(np.float32)
+    )
 
     xs_top = np.linspace(-1.0, 1.0, w, dtype=np.float32)
     ys_side = np.linspace(-1.0, 1.0, h, dtype=np.float32)
@@ -196,23 +203,39 @@ def _fit_robust_border_diff(img: np.ndarray) -> tuple[np.ndarray, float]:
             diff_c = cv2.absdiff(img[:, :, :3], bg_val)
             b_ch, g_ch, r_ch = cv2.split(diff_c)
             diff_u8 = cv2.max(cv2.max(b_ch, g_ch), r_ch)
+            bg_luma = 0.114 * float(coef[2, 0]) + 0.587 * float(coef[2, 1]) + 0.299 * float(coef[2, 2])
         else:
             diff_u8 = cv2.absdiff(img, bg_val[0])
-        return diff_u8, sigma
+            bg_luma = float(coef[2, 0])
+        dark_deficit = np.clip(bg_luma - gray_f, 0.0, 255.0)
+        return diff_u8, sigma, dark_deficit, bg_luma
 
     if is_color:
         diff_u8 = np.zeros((h, w), dtype=np.uint8)
+        plane_luma = np.zeros((h, w), dtype=np.float32)
+        luma_weights = (0.114, 0.587, 0.299)
         for ch in range(3):
             gx = xs_top * coef[0, ch] + coef[2, ch]
             gy = ys_side * coef[1, ch]
-            plane_ch = np.clip(gx[None, :] + gy[:, None], 0.0, 255.0).astype(np.uint8)
-            cv2.max(diff_u8, cv2.absdiff(img[:, :, ch], plane_ch), dst=diff_u8)
-        return diff_u8, sigma
+            plane_f = np.clip(gx[None, :] + gy[:, None], 0.0, 255.0)
+            plane_luma += luma_weights[ch] * plane_f
+            cv2.max(diff_u8, cv2.absdiff(img[:, :, ch], plane_f.astype(np.uint8)), dst=diff_u8)
+        bg_luma = float(np.median(plane_luma))
+        dark_deficit = np.clip(plane_luma - gray_f, 0.0, 255.0)
+        return diff_u8, sigma, dark_deficit, bg_luma
 
     gx = xs_top * coef[0, 0] + coef[2, 0]
     gy = ys_side * coef[1, 0]
-    plane_g = np.clip(gx[None, :] + gy[:, None], 0.0, 255.0).astype(np.uint8)
-    return cv2.absdiff(img, plane_g), sigma
+    plane_f = np.clip(gx[None, :] + gy[:, None], 0.0, 255.0)
+    bg_luma = float(np.median(plane_f))
+    dark_deficit = np.clip(plane_f - gray_f, 0.0, 255.0)
+    return cv2.absdiff(img, plane_f.astype(np.uint8)), sigma, dark_deficit, bg_luma
+
+
+def _fit_robust_border_diff(img: np.ndarray) -> tuple[np.ndarray, float]:
+    """Wrapper kompatibel-mundur yang mengembalikan (diff_u8, sigma)."""
+    diff_u8, sigma, _, _ = _fit_robust_border_stats(img)
+    return diff_u8, sigma
 
 
 def _filter_small_components(mask: np.ndarray, min_area: int) -> np.ndarray:
@@ -361,11 +384,32 @@ def analisis_sudut_kontur(
     roi_area = h_w * w_w
     min_comp_area = max(10, int(roi_area * 0.001))
 
-    diff_u8, sigma = _fit_robust_border_diff(blur_src)
+    diff_u8, sigma, dark_deficit, bg_luma = _fit_robust_border_stats(blur_src)
     thr = round(float(np.clip(3.5 * sigma, 10.0, 26.0)))
     _, bg_mask = cv2.threshold(diff_u8, thr, 255, cv2.THRESH_BINARY)
+
+    # Dark-belt body rescue: saat sabuk konveyor sangat gelap (bg_luma < 24, mis. eksposur 8 ms),
+    # bodi elco hitam (gray 0..3) tidak mungkin melampaui thr >= 10 terhadap sabuk.
+    # Deteksi piksel yang lebih gelap dari bidang latar agar bodi tetap tersegmentasi
+    # dan tidak dikalahkan oleh garis pantulan spekular di permukaan silinder.
+    dark_rescue_applied = False
+    if 3.0 <= bg_luma < 24.0 and sigma < 3.0:
+        dark_thr = max(2.5 * sigma, 2.0)
+        if (bg_luma - dark_thr) >= 0.5:
+            dark_mask = (dark_deficit >= dark_thr).astype(np.uint8) * 255
+            dark_mask = cv2.morphologyEx(dark_mask, cv2.MORPH_OPEN, _MORPH_KERNEL, iterations=1)
+            if cv2.countNonZero(dark_mask) >= min_comp_area:
+                bg_mask = cv2.bitwise_or(bg_mask, dark_mask)
+                dark_rescue_applied = True
+
     bg_mask = cv2.morphologyEx(bg_mask, cv2.MORPH_CLOSE, _CLOSE_KERNEL, iterations=2)
     bg_mask = _filter_small_components(bg_mask, min_comp_area)
+    if dark_rescue_applied:
+        # Tutup lubang internal (mis. tulisan label abu-abu di bodi hitam yang sewarna sabuk)
+        # tanpa menghubungkan dua kawat kaki yang terbuka.
+        ext_contours, _ = cv2.findContours(bg_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if ext_contours:
+            cv2.drawContours(bg_mask, ext_contours, -1, 255, cv2.FILLED)
 
     bg_fg = float(cv2.countNonZero(bg_mask)) / roi_area
     bg_border_frac = _border_touch_fraction(bg_mask)
@@ -749,11 +793,30 @@ def gambar_anotasi(
     cy = (y1 + y2) // 2
 
     nama_lower = class_name.lower()
-    if "benar" in nama_lower:
+    status_lower = status_qc.lower()
+    if "benar" in status_lower:
+        is_benar_status = True
+        is_salah_status = False
+        warna = COLOR_BENAR
+    elif "salah" in status_lower:
+        is_benar_status = False
+        is_salah_status = True
+        warna = COLOR_SALAH
+    elif any(k in status_lower for k in ("bukan", "gagal", "reject")):
+        is_benar_status = False
+        is_salah_status = False
+        warna = COLOR_NONELCO
+    elif "benar" in nama_lower:
+        is_benar_status = True
+        is_salah_status = False
         warna = COLOR_BENAR
     elif "salah" in nama_lower:
+        is_benar_status = False
+        is_salah_status = True
         warna = COLOR_SALAH
     else:
+        is_benar_status = False
+        is_salah_status = False
         warna = COLOR_NONELCO
 
     # Bounding box
@@ -768,11 +831,11 @@ def gambar_anotasi(
     w_box = x2 - x1
     panjang_vektor = int(max(24, min(w_box, h_box) * 0.55))
 
-    # 1. Panah Referensi Target (default 0.0° = Mengarah ke Atas)
+    # 1. Panah Referensi Target hanya ditampilkan saat orientasi SALAH (perlu reorientasi)
     ref_norm = normalisasi_sudut_360(sudut_ref)
     arah_ref = _label_arah_sudut(ref_norm)
     ref_suffix = f" ({arah_ref})" if arah_ref else ""
-    if "salah" in nama_lower or abs(deviasi) >= 15.0:
+    if is_salah_status:
         rad_ref = math.radians(ref_norm)
         dx_ref = math.sin(rad_ref)
         dy_ref = -math.cos(rad_ref)
@@ -791,7 +854,8 @@ def gambar_anotasi(
         dy_act = -math.cos(rad_act)
         end_pt = (int(cx + dx_act * panjang_vektor), int(cy + dy_act * panjang_vektor))
         cv2.arrowedLine(img, (cx, cy), end_pt, warna, 3, tipLength=0.35, line_type=cv2.LINE_AA)
-        sudut_line = f"Sudut/R : {sudut_aktual:.1f} deg | Kor CW: {koreksi_servo:.1f} deg"
+        kor_tampil = 0.0 if is_benar_status else koreksi_servo
+        sudut_line = f"Sudut/R : {sudut_aktual:.1f} deg | Kor CW: {kor_tampil:.1f} deg"
     else:
         sudut_line = "Sudut/R : N/A | Kor CW: N/A"
 

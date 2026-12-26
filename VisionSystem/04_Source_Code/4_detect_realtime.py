@@ -775,7 +775,9 @@ def detect_realtime(args):
                     wire_id = obj["track_id"] % 65536
                     final_cls = int(obj["class_id"])
                     angle_deg = float(obj["angle"]) if obj["angle"] is not None else 0.0
-                    corr_cw_deg = float(obj.get("correction", 0.0))
+                    corr_cw_deg = (
+                        float(obj.get("correction", 0.0)) if final_cls == 2 else 0.0
+                    )
                     wire_corr_deg = _normalize_wire_corr_deg(corr_cw_deg)
                     diam_mm = obj.get("diameter_mm")
                     if (

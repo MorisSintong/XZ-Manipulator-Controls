@@ -238,6 +238,10 @@ class ConveyorTracker:
                             result_dict['arah'] = arah
                         if abs(dev) < self.pass_tolerance_deg:
                             result_dict['class_id'] = 1
+                            if 'correction' in result_dict:
+                                result_dict['correction'] = 0.0
+                            if 'arah' in result_dict:
+                                result_dict['arah'] = "DIAM"
                             if 'status_qc' in result_dict:
                                 result_dict['status_qc'] = "BENAR (SESUAI REFERENSI)"
                             if 'aksi' in result_dict:
