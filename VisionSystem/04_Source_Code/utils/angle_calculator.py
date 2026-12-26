@@ -783,6 +783,7 @@ def gambar_anotasi(
     *,
     inplace: bool = False,
     pos_mm: tuple[float, float] | None = None,
+    out_of_x_bounds: bool = False,
 ) -> np.ndarray:
     """
     Menggambar bounding box, panah referensi (default 0° / kaki di atas),
@@ -869,7 +870,8 @@ def gambar_anotasi(
         f"Aksi    : {aksi}",
     ]
     if pos_mm is not None:
-        teks_list.append(f"Pos (mm): X={pos_mm[0]:.1f} | Y={pos_mm[1]:.1f}")
+        pos_tag = " [LUAR BATAS X]" if out_of_x_bounds else ""
+        teks_list.append(f"Pos (mm): X={pos_mm[0]:.1f} | Y={pos_mm[1]:.1f}{pos_tag}")
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     font_scale = 0.45
@@ -896,7 +898,7 @@ def gambar_anotasi(
         if idx == 0:
             c_text = warna
         elif pos_mm is not None and idx == len(teks_list) - 1:
-            c_text = (0, 255, 255)
+            c_text = (38, 38, 239) if out_of_x_bounds else (0, 255, 255)
         else:
             c_text = (255, 255, 255)
         cv2.putText(img, t, (bg_x1 + 6, t_y), font, font_scale, c_text, thickness, cv2.LINE_AA)

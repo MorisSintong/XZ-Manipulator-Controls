@@ -92,5 +92,13 @@
       200.0,
       140.0
     ]
-  ]
+  ],
+  "conveyor_belt_mm": {
+    "width_mm": 190.0,
+    "measured_width_mm": 189.47,
+    "x_min_mm": 2.4,
+    "x_max_mm": 191.9,
+    "margin_mm": 5.0,
+    "x_offset_mm": 0.0
+  }
 }

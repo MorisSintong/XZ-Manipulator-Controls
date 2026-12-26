@@ -50,11 +50,14 @@ from utils.camera_source import (
 from utils.conveyor_tracker import VALID_FLOW_DIRS, ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import (
+    DEFAULT_MACHINE_X_MAX_MM,
+    DEFAULT_MACHINE_X_MIN_MM,
     DEFAULT_SIZE_MEDIUM_MAX_MM,
     DEFAULT_SIZE_SMALL_MAX_MM,
     SIZE_BUCKET_DEFAULT,
     SIZE_BUCKET_NAMES,
     PixelToConveyorMapper,
+    XSafetyGuard,
     classify_diameter_bucket,
     format_ascii_debug,
 )
@@ -131,6 +134,7 @@ class _SessionLogger:
             "pick_pass": 0,
             "pick_reorient": 0,
             "pick_reject": 0,
+            "x_blocked": 0,
             "uart_sent": 0,
             "uart_dropped": 0,
         }
@@ -603,7 +607,33 @@ def detect_realtime(args):
                 "Kalibrasi VisionSystem/homography.json sebelum uji pick fisik!"
             )
 
+        x_guard: XSafetyGuard | None = None
+        if coord_mapper.homography is not None and not args.no_x_guard:
+            try:
+                x_guard = XSafetyGuard.from_homography_metadata(
+                    coord_mapper.belt_metadata,
+                    belt_x_min_mm=args.belt_x_min_mm,
+                    belt_x_max_mm=args.belt_x_max_mm,
+                    belt_margin_mm=args.belt_margin_mm,
+                    x_offset_mm=args.x_offset_mm,
+                    machine_x_min_mm=args.x_machine_min_mm,
+                    machine_x_max_mm=args.x_machine_max_mm,
+                )
+            except ValueError as exc:
+                print(f"[ERROR] Konfigurasi pengaman batas X tidak valid: {exc}")
+                sys.exit(2)
+            print(
+                f"[✓] Pengaman batas X aktif: "
+                f"X_grid=[{x_guard.effective_grid_x_min_mm:.1f}, {x_guard.effective_grid_x_max_mm:.1f}] mm "
+                f"(sabuk [{x_guard.belt_x_min_mm:.1f}, {x_guard.belt_x_max_mm:.1f}] mm, "
+                f"margin {x_guard.belt_margin_mm:.1f} mm, X0={x_guard.x_offset_mm:+.1f} mm, "
+                f"soft-limit mesin [{x_guard.machine_x_min_mm:.1f}, {x_guard.machine_x_max_mm:.1f}] mm)"
+            )
+        elif args.no_x_guard:
+            print("[WARN] Pengaman batas X sisi host DINONAKTIFKAN (--no-x-guard).")
+
         x_ruler_ticks: list[tuple[int, int]] = []
+        x_guard_lines: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
         if coord_mapper.homography is not None:
             _ruler_mm = (0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 190, 200)
             _h_inv = np.linalg.inv(coord_mapper.homography)
@@ -615,6 +645,22 @@ def detect_realtime(args):
                 (xm, round(float(pt[0])))
                 for xm, pt in zip(_ruler_mm, _ruler_px, strict=True)
             ]
+            if x_guard is not None:
+                for lbl, gx in (
+                    (f"X_MIN {x_guard.effective_grid_x_min_mm:.1f}", x_guard.effective_grid_x_min_mm),
+                    (f"X_MAX {x_guard.effective_grid_x_max_mm:.1f}", x_guard.effective_grid_x_max_mm),
+                ):
+                    seg = cv2.perspectiveTransform(
+                        np.array([[[gx, -25.0]], [[gx, 160.0]]], dtype=np.float64),
+                        _h_inv,
+                    ).reshape(2, 2)
+                    x_guard_lines.append(
+                        (
+                            lbl,
+                            (round(float(seg[0, 0])), round(float(seg[0, 1]))),
+                            (round(float(seg[1, 0])), round(float(seg[1, 1]))),
+                        )
+                    )
 
         if session_dir is not None:
             session_logger = _SessionLogger(
@@ -632,6 +678,7 @@ def detect_realtime(args):
                     "pick_pass": args.pick_pass,
                     "homography": args.homography,
                     "homography_rms_mm": coord_mapper.homography_rms_error_mm,
+                    "x_guard": x_guard.to_metadata() if x_guard is not None else None,
                     "uart_port": None if args.no_uart else args.uart_port,
                     "steps_per_rev": args.steps_per_rev,
                     "corr_timeout_s": args.corr_timeout,
@@ -782,6 +829,12 @@ def detect_realtime(args):
                     except ValueError:
                         pos_mm = None
 
+                    out_of_x = (
+                        pos_mm is not None
+                        and x_guard is not None
+                        and not x_guard.evaluate(pos_mm[0]).allowed
+                    )
+
                     frame_detections.append(
                         {
                             "bbox": (x1, y1, x2, y2),
@@ -797,6 +850,7 @@ def detect_realtime(args):
                             "aksi": aksi,
                             "diameter_mm": diameter_mm,
                             "pos_mm": pos_mm,
+                            "out_of_x": out_of_x,
                         }
                     )
 
@@ -815,6 +869,7 @@ def detect_realtime(args):
                         sudut_ref=det["sudut_ref"],
                         inplace=True,
                         pos_mm=det["pos_mm"],
+                        out_of_x_bounds=det["out_of_x"],
                     )
 
                 # ─── Update tracker (mendukung aliran kiri→kanan / kanan→kiri / atas→bawah / bawah→atas) ───
@@ -910,6 +965,29 @@ def detect_realtime(args):
                         )
                         continue
 
+                    # Pengaman batas X sisi host: tolak target PICK di luar sabuk 190 mm / batas X mesin
+                    x_send_mm = x_mm
+                    if x_guard is not None:
+                        x_dec = x_guard.evaluate(x_mm)
+                        if not x_dec.allowed:
+                            print(
+                                f"[SAFETY BLOCK X] Track #{obj['track_id']} | "
+                                f"X_grid={x_mm:.1f} mm, X_machine={x_dec.x_machine_mm:.1f} mm "
+                                f"({x_dec.reason}) — TIDAK dikirim ke STM32"
+                            )
+                            if session_logger is not None:
+                                session_logger.counts["x_blocked"] += 1
+                                session_logger.log_event(
+                                    {
+                                        **event_base,
+                                        "action": "BLOCKED_X_LIMIT",
+                                        "uart_sent": False,
+                                    }
+                                )
+                            continue
+                        x_send_mm = x_dec.x_machine_mm
+                        event_base["x_mm"] = round(float(x_send_mm), 3)
+
                     if final_cls == 1:
                         action = "PICK_PASS"
                         counts_ui["pass"] += 1
@@ -928,7 +1006,7 @@ def detect_realtime(args):
 
                     if uart is None:
                         debug_str = format_ascii_debug(
-                            wire_id, final_cls, x_mm, y_mm, angle_deg, wire_corr_deg
+                            wire_id, final_cls, x_send_mm, y_mm, angle_deg, wire_corr_deg
                         )
                         print(f"[SIM {action}] Track #{obj['track_id']}: {debug_str.strip()}")
                         if session_logger is not None:
@@ -959,7 +1037,7 @@ def detect_realtime(args):
                             "wire_id": wire_id,
                             "class_id": final_cls,
                             "size_bucket": size_bucket,
-                            "x_mm": x_mm,
+                            "x_mm": x_send_mm,
                             "y_mm": y_mm,
                             "angle_deg": angle_deg,
                             "corr_cw_deg": corr_cw_deg,
@@ -1068,6 +1146,21 @@ def detect_realtime(args):
                         cv2.FONT_HERSHEY_SIMPLEX,
                         0.5,
                         (0, 255, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+
+                # Garis batas pengaman sumbu X (zona aman sabuk 190 mm & soft-limit manipulator)
+                for lbl, p0, p1 in x_guard_lines:
+                    cv2.line(annotated_frame, p0, p1, (0, 100, 255), 1, cv2.LINE_AA)
+                    lbl_x = max(4, min(frame_w - 110, p1[0] + 4))
+                    cv2.putText(
+                        annotated_frame,
+                        lbl,
+                        (lbl_x, int(68 * max(1.0, frame_w / 1000.0))),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.42,
+                        (0, 140, 255),
                         1,
                         cv2.LINE_AA,
                     )
@@ -1457,6 +1550,48 @@ if __name__ == "__main__":
         type=str,
         default=None,
         help="Path file kalibrasi homography 3x3 (.json/.npy; otomatis memuat VisionSystem/homography.json bila ada, isi 'none' untuk menonaktifkan)",
+    )
+    # X-axis safety guard parameters (190 mm belt + XZ manipulator soft limits)
+    parser.add_argument(
+        "--x-offset-mm",
+        type=float,
+        default=None,
+        help="Offset asal mesin X0 (mm) pada P1 sehingga X_machine = X0 + X_grid (default: dari homography.json atau 0.0)",
+    )
+    parser.add_argument(
+        "--belt-x-min-mm",
+        type=float,
+        default=None,
+        help="Tepi kiri sabuk konveyor dalam koordinat grid X (mm; default: dari homography.json atau 2.4)",
+    )
+    parser.add_argument(
+        "--belt-x-max-mm",
+        type=float,
+        default=None,
+        help="Tepi kanan sabuk konveyor dalam koordinat grid X (mm; default: dari homography.json atau 191.9)",
+    )
+    parser.add_argument(
+        "--belt-margin-mm",
+        type=float,
+        default=None,
+        help="Margin aman dari tepi kiri/kanan sabuk dalam mm (default: dari homography.json atau 5.0)",
+    )
+    parser.add_argument(
+        "--x-machine-min-mm",
+        type=float,
+        default=DEFAULT_MACHINE_X_MIN_MM,
+        help=f"Soft-limit minimum sumbu X manipulator dalam mm (default: {DEFAULT_MACHINE_X_MIN_MM}, selaras xz_config.h)",
+    )
+    parser.add_argument(
+        "--x-machine-max-mm",
+        type=float,
+        default=DEFAULT_MACHINE_X_MAX_MM,
+        help=f"Soft-limit maksimum sumbu X manipulator dalam mm (default: {DEFAULT_MACHINE_X_MAX_MM}, selaras xz_config.h)",
+    )
+    parser.add_argument(
+        "--no-x-guard",
+        action="store_true",
+        help="Nonaktifkan pengaman batas X sisi host (tidak disarankan untuk operasi dengan STM32)",
     )
     # Session logging / thesis data capture
     parser.add_argument(

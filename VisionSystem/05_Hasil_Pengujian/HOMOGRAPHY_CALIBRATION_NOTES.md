@@ -9,10 +9,12 @@ File: `VisionSystem/homography.json` (dipakai via `--homography VisionSystem/hom
 - Titik: 9 target P1..P9, world mm = (0,0) (100,0) (200,0) (0,70) (100,70) (200,70) (0,140) (100,140) (200,140)
 - Orientasi gambar: tegak, P1 (0,0) kiri bawah, +X ke kanan, +Y ke atas
 - Deteksi titik: otomatis (HoughCircles + fitEllipse), bukan klik manual
-- RMS error: 0.116 mm (error per titik ~0.03-0.20 mm)
+- RMS error: 0.116 mm (error per titik ~0.03-0.21 mm, maks P8 = 0.212 mm; LOO-CV RMS = 0.269 mm)
+- Validasi sabuk 190 mm live: tepi kiri `X_grid = 2.43 ± 0.60 mm`, tepi kanan `X_grid = 191.90 ± 0.49 mm`, lebar terukur `189.47 ± 0.23 mm` (selisih `-0.53 mm` / `0.28%` terhadap sabuk fisik 190 mm)
 - Bukti: `homography_calib_frame.png` (frame sumber), `homography_check.png` (overlay verifikasi)
 
 Catatan penggunaan:
 - Valid hanya selama posisi/fokus kamera dan tinggi bidang kerja tidak berubah; ulangi kalibrasi bila bergeser.
 - Bidang kalibrasi = permukaan sabuk. Koreksi tinggi kapasitor (h_cap) belum diterapkan.
-- Koordinat grid relatif terhadap P1; mesin: `X_machine = X0 + X_grid` (X0 = posisi nozzle X di P1, diukur di bench).
+- Koordinat grid relatif terhadap P1; mesin: `X_machine = X0 + X_grid` (atur `X0` lewat `--x-offset-mm` atau `conveyor_belt_mm.x_offset_mm` setelah diukur di bench).
+- Pengaman batas X sisi host (`XSafetyGuard`) aktif otomatis saat homography dimuat: menolak target di luar zona aman sabuk `[x_min + margin, x_max - margin]` (`[7.4, 186.9] mm`) dan di luar soft-limit mesin `[10.0, 213.9] mm` sebelum dikirim ke STM32.

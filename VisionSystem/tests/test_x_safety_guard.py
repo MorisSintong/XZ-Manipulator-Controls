@@ -1,0 +1,163 @@
+"""Unit tests for the host-side 190 mm conveyor belt & XZ manipulator X-bounds safety guard."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+SRC_DIR = Path(__file__).resolve().parents[1] / "04_Source_Code"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from utils.angle_calculator import gambar_anotasi
+from utils.uart_protocol import (
+    DEFAULT_BELT_MARGIN_MM,
+    DEFAULT_BELT_X_MAX_MM,
+    DEFAULT_BELT_X_MIN_MM,
+    DEFAULT_MACHINE_X_MAX_MM,
+    DEFAULT_MACHINE_X_MIN_MM,
+    HARD_MACHINE_X_SPAN_MM,
+    PixelToConveyorMapper,
+    XSafetyGuard,
+)
+
+REPO_HOMOGRAPHY = Path(__file__).resolve().parents[1] / "homography.json"
+
+
+def test_default_x_safety_guard_blocks_outside_190mm_belt_and_machine_limits():
+    guard = XSafetyGuard()
+    assert guard.safe_belt_x_min_mm == pytest.approx(DEFAULT_BELT_X_MIN_MM + DEFAULT_BELT_MARGIN_MM)
+    assert guard.safe_belt_x_max_mm == pytest.approx(DEFAULT_BELT_X_MAX_MM - DEFAULT_BELT_MARGIN_MM)
+    assert guard.effective_grid_x_min_mm == pytest.approx(DEFAULT_MACHINE_X_MIN_MM)
+    assert guard.effective_grid_x_max_mm == pytest.approx(186.9)
+
+    # Live bench Track #78 (-5.4 mm) and left/right rail glare must be blocked
+    for bad_x in (-15.0, -5.4, 0.0, 2.4, 7.3, 9.9, 187.0, 191.9, 200.0, 225.0):
+        dec = guard.evaluate(bad_x)
+        assert not dec.allowed, f"Expected {bad_x} mm to be blocked, got {dec}"
+        # Never silently clamp x_grid_mm or x_machine_mm
+        assert dec.x_grid_mm == pytest.approx(bad_x)
+        assert dec.x_machine_mm == pytest.approx(bad_x)
+
+    # Safe interior positions (e.g. Track #34 at 80.9 mm, Track #1 at 120.8 mm) must pass
+    for good_x in (10.0, 33.6, 80.9, 100.0, 120.8, 186.9):
+        dec = guard.evaluate(good_x)
+        assert dec.allowed, f"Expected {good_x} mm to be allowed, got {dec}"
+        assert dec.reason == "ok"
+        assert dec.x_machine_mm == pytest.approx(good_x)
+
+
+def test_x_offset_shifts_grid_to_machine_coordinates_and_enforces_both_envelopes():
+    # Example bench calibration: nozzle at P1 is X0 = 15.0 mm
+    guard = XSafetyGuard(x_offset_mm=15.0)
+    # Grid safe zone [7.4, 186.9] -> Machine [22.4, 201.9], fully inside [10.0, 213.9]
+    assert guard.effective_grid_x_min_mm == pytest.approx(7.4)
+    assert guard.effective_grid_x_max_mm == pytest.approx(186.9)
+
+    d_ok = guard.evaluate(7.4)
+    assert d_ok.allowed
+    assert d_ok.x_machine_mm == pytest.approx(22.4)
+
+    d_left_margin = guard.evaluate(7.3)
+    assert not d_left_margin.allowed
+    assert "kiri" in d_left_margin.reason
+
+    # Large X0 pushes right side of belt past machine soft-limit (213.9 mm)
+    guard_shifted = XSafetyGuard(x_offset_mm=35.0)
+    assert guard_shifted.effective_grid_x_max_mm == pytest.approx(213.9 - 35.0)
+    d_over = guard_shifted.evaluate(180.0)  # 180 + 35 = 215.0 > 213.9
+    assert not d_over.allowed
+    assert "soft-limit X_max" in d_over.reason
+
+    d_valid = guard_shifted.evaluate(178.5)  # 178.5 + 35 = 213.5 <= 213.9
+    assert d_valid.allowed
+    assert d_valid.x_machine_mm == pytest.approx(213.5)
+
+
+def test_x_safety_guard_rejects_non_finite_and_invalid_configs():
+    guard = XSafetyGuard()
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        dec = guard.evaluate(bad)
+        assert not dec.allowed
+        assert dec.reason == "non_finite_x"
+
+    # Cannot exceed physical 224.0 mm hard-stop span
+    with pytest.raises(ValueError):
+        XSafetyGuard(machine_x_max_mm=HARD_MACHINE_X_SPAN_MM + 0.1)
+    with pytest.raises(ValueError):
+        XSafetyGuard(machine_x_min_mm=-1.0)
+    with pytest.raises(ValueError):
+        XSafetyGuard(belt_margin_mm=-1.0)
+    with pytest.raises(ValueError):
+        XSafetyGuard(belt_x_min_mm=100.0, belt_x_max_mm=100.0)
+    with pytest.raises(ValueError):
+        XSafetyGuard(belt_margin_mm=100.0)
+    # Empty intersection between belt and machine envelope
+    with pytest.raises(ValueError):
+        XSafetyGuard(x_offset_mm=250.0)
+    with pytest.raises(ValueError):
+        XSafetyGuard(x_offset_mm=float("nan"))
+
+
+def test_homography_json_conveyor_belt_metadata_and_backwards_compatibility(tmp_path: Path):
+    # Real repo homography.json loads cleanly with 190 mm belt metadata and preserves RMS
+    mapper = PixelToConveyorMapper.from_homography_file(REPO_HOMOGRAPHY)
+    assert mapper.homography is not None
+    assert mapper.homography_rms_error_mm == pytest.approx(0.115646, abs=1e-4)
+    assert mapper.belt_metadata is not None
+    assert mapper.belt_metadata["width_mm"] == pytest.approx(190.0)
+    assert mapper.belt_metadata["x_min_mm"] == pytest.approx(2.4)
+    assert mapper.belt_metadata["x_max_mm"] == pytest.approx(191.9)
+
+    guard = XSafetyGuard.from_homography_metadata(mapper.belt_metadata)
+    assert guard.evaluate(100.0).allowed
+    assert not guard.evaluate(-5.4).allowed
+    assert not guard.evaluate(195.0).allowed
+
+    # CLI override takes precedence over file metadata
+    guard_cli = XSafetyGuard.from_homography_metadata(
+        mapper.belt_metadata, belt_margin_mm=10.0, x_offset_mm=12.0
+    )
+    assert guard_cli.belt_margin_mm == pytest.approx(10.0)
+    assert guard_cli.x_offset_mm == pytest.approx(12.0)
+
+    # Round-trip save/load preserves belt metadata
+    saved = tmp_path / "homog_with_belt.json"
+    mapper.save_homography(saved)
+    reloaded = PixelToConveyorMapper.from_homography_file(saved)
+    assert reloaded.belt_metadata == mapper.belt_metadata
+
+    # Legacy JSON without conveyor_belt_mm remains 100% compatible
+    legacy_path = tmp_path / "legacy_homog.json"
+    legacy_path.write_text(
+        json.dumps({"homography": mapper.homography.tolist(), "rms_error_mm": 0.12}),
+        encoding="utf-8",
+    )
+    legacy_mapper = PixelToConveyorMapper.from_homography_file(legacy_path)
+    assert legacy_mapper.belt_metadata is None
+    assert XSafetyGuard.from_homography_metadata(legacy_mapper.belt_metadata).machine_x_max_mm == pytest.approx(
+        DEFAULT_MACHINE_X_MAX_MM
+    )
+
+
+def test_gambar_anotasi_handles_out_of_x_bounds_flag():
+    canvas = np.zeros((240, 320, 3), dtype=np.uint8)
+    out = gambar_anotasi(
+        canvas,
+        (60, 80, 140, 200),
+        "Kapasitor_Orientasi_Salah",
+        0.85,
+        180.0,
+        -180.0,
+        180.0,
+        "SALAH (PERLU REORIENTASI)",
+        "PUTAR SERVO CW 180.0°",
+        pos_mm=(-5.4, 67.9),
+        out_of_x_bounds=True,
+    )
+    assert out.shape == canvas.shape
+    assert np.any(out != 0)
