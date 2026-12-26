@@ -194,8 +194,9 @@ def _letterbox_fast(im, imgsz: int = 640, stride: int = 32):
 def _suppress_overlapping_boxes(
     detections: list[tuple[tuple[int, int, int, int], int, float]],
     iou_threshold: float,
+    containment_threshold: float = 0.65,
 ) -> list[tuple[tuple[int, int, int, int], int, float]]:
-    """Class-agnostic IoU NMS safeguard (keeps highest-confidence class per physical object)."""
+    """Class-agnostic IoU + containment (IoS) NMS safeguard (keeps highest-confidence class per physical object)."""
     if len(detections) <= 1:
         return detections
     ordered = sorted(detections, key=lambda item: item[2], reverse=True)
@@ -213,7 +214,10 @@ def _suppress_overlapping_boxes(
                 continue
             area_b = max(0, px2 - px1) * max(0, py2 - py1)
             union = area_a + area_b - inter
-            if union > 0 and (inter / union) >= iou_threshold:
+            min_area = min(area_a, area_b)
+            iou_val = (inter / union) if union > 0 else 0.0
+            ios_val = (inter / min_area) if min_area > 0 else 0.0
+            if iou_val >= iou_threshold or ios_val >= containment_threshold:
                 duplicate = True
                 break
         if not duplicate:
