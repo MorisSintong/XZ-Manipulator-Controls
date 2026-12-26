@@ -128,6 +128,14 @@ class KoneksiUART:
         """Issue a RE-HOME / fault-recovery command (0x04) to STM32."""
         return bool(self.is_connected and self.receiver and self.receiver.send_home())
 
+    def kirim_home_ack_r_neutral(self) -> bool:
+        """Issue operator-acknowledged HOME (0x04) after manually resetting R-axis to neutral."""
+        return bool(
+            self.is_connected
+            and self.receiver
+            and self.receiver.send_home_ack_r_neutral()
+        )
+
     def kirim_abort(self) -> bool:
         """Issue a software ABORT command (0x03) to STM32."""
         return bool(self.is_connected and self.receiver and self.receiver.send_abort())

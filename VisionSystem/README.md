@@ -164,17 +164,22 @@ uv run --project VisionSystem python VisionSystem\04_Source_Code\4_detect_realti
 | `--pixel-format` / `--grab-strategy` | `None` / `latest` | Format piksel SDK (default Bayer 8-bit) & strategi buffer (`latest`, `one_by_one`, `latest_images`, `upcoming`) |
 | `--wb-auto` / `--user-set` / `--list-cameras` | `None` / `False` | Kunci *BalanceWhiteAuto* (`Off`/`Once`/`Continuous`), muat `UserSet`, atau tampilkan kamera SDK aktif |
 | `--weights` | `03_Models/best.pt` | Path bobot model YOLO (`.pt`) |
-| `--conf` / `--iou` | `0.40` / `0.45` | Ambang *confidence* deteksi & *NMS IoU* |
+| `--conf` / `--iou` | `0.55` / `0.45` | Ambang *confidence* deteksi & *class-agnostic + IoS NMS* |
 | `--uart-port` / `--baudrate` | `AUTO` / `115200` | Port serial STM32 (`AUTO` hanya berhasil jika tepat 1 port aktif) |
 | `--no-uart` | `False` | Nonaktifkan komunikasi serial (mode *dry-run* visual) |
-| `--inspection-line` | `0.5` | Posisi garis pemicu inspeksi vertikal (`0.0` = atas, `1.0` = bawah) |
+| `--flow-dir` | `right` (`up` di launcher) | Arah gerak sabuk di layar (`up`, `down`, `right`, `left`) |
+| `--inspection-line` | `0.5` | Posisi garis pemicu inspeksi sepanjang arah aliran (`0.0..1.0`) |
 | `--max-disappeared` | `15` | Batas frame hilang sebelum *track* dihapus |
 | `--max-distance` | `80.0` | Jarak maksimum pencocokan *centroid* antar frame (piksel) |
 | `--angle-window` | `5` | Jumlah frame terakhir untuk *circular-median smoothing* sudut saat pemicu |
 | `--px-per-mm-x` / `--px-per-mm-y` | `5.0` / `5.0` | Skala linear piksel per mm (dipakai jika `--homography` tidak disetel) |
-| `--homography` | `None` | Path file kalibrasi homography $3\times 3$ (`.json` atau `.npy`) |
+| `--homography` | auto `homography.json` | Path file kalibrasi homography $3\times 3$ (`.json`/`.npy`; isi `none` untuk menonaktifkan) |
+| `--x-offset-mm` / `--belt-x-min-mm` / `--belt-x-max-mm` / `--belt-margin-mm` | dari `homography.json` | Pengaman batas X (`XSafetyGuard`) untuk sabuk 190 mm + offset `X0` (`X_machine = X0 + X_grid`) |
+| `--x-machine-min-mm` / `--x-machine-max-mm` / `--no-x-guard` | `10.0` / `213.9` / `False` | Soft-limit X manipulator (selaras `xz_config.h`, $\le 224.0\text{ mm}$) |
+| `--enable-size-buckets` | `False` | Aktifkan *packing* bucket ukuran kapasitor (bits 4..5 `class_id`) untuk *pick depth* dinamis |
+| `--window-pos` / `--window-size` | `None` | Posisi `'X,Y'` & ukuran `'W,H'` jendela preview (mis. untuk layar *extend*) |
 
-**Kontrol Keyboard saat Jendela Aktif:** `Q` untuk keluar, `S` untuk menyimpan *screenshot* ke `05_Hasil_Pengujian/`.
+**Kontrol Keyboard saat Jendela Aktif:** `H` = Home STM32 (`0x04`), `N` = Home+Ack R-Neutral (`0x04 'RN'/'OK'` setelah memutar nozzle R ke netral secara manual), `A` = Abort (`0x03`), `S` = simpan *screenshot* ke `05_Hasil_Pengujian/`, `Q` = keluar.
 
 ### B. Pengujian Offline, Video, & Evaluasi Model
 

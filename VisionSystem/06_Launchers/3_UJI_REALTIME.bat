@@ -1,5 +1,6 @@
 @echo off
 setlocal
+chcp 65001 >nul 2>&1
 cd /d "%~dp0\.."
 echo.
 echo ================================================================
@@ -41,6 +42,19 @@ set "HOMO_ARG="
 if exist "homography.json" set "HOMO_ARG=--homography homography.json"
 
 echo.
+echo   Arah gerak sabuk konveyor pada layar:
+echo   [1] up    (bawah ke atas — sesuai kalibrasi kamera terpasang, default)
+echo   [2] down  (atas ke bawah)
+echo   [3] right (kiri ke kanan)
+echo   [4] left  (kanan ke kiri)
+set FLOW_CHOICE=1
+set /p FLOW_CHOICE="  Pilihan arah (1/2/3/4, default 1): "
+set FLOW_DIR=up
+if "%FLOW_CHOICE%"=="2" set FLOW_DIR=down
+if "%FLOW_CHOICE%"=="3" set FLOW_DIR=right
+if "%FLOW_CHOICE%"=="4" set FLOW_DIR=left
+
+echo.
 echo   Port serial STM32 (ketik COMx, mis. COM11, AUTO, atau OFF untuk tanpa UART):
 set UART_INPUT=AUTO
 set /p UART_INPUT="  Port UART (default AUTO): "
@@ -48,6 +62,6 @@ set /p UART_INPUT="  Port UART (default AUTO): "
 set "UART_ARG=--uart-port %UART_INPUT%"
 if /i "%UART_INPUT%"=="OFF" set "UART_ARG=--no-uart"
 
-%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 %CAM_CFG_ARG% %HOMO_ARG% --conf 0.55 --flow-dir right %UART_ARG%
+%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 %CAM_CFG_ARG% %HOMO_ARG% --conf 0.55 --flow-dir %FLOW_DIR% %UART_ARG% %*
 echo.
 pause

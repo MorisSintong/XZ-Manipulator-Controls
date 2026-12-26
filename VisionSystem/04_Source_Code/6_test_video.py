@@ -44,11 +44,16 @@ from utils.angle_calculator import (
     extract_padded_roi,
     gambar_anotasi,
 )
-from utils.conveyor_tracker import ConveyorTracker
+from utils.conveyor_tracker import VALID_FLOW_DIRS, ConveyorTracker
 from utils.uart_handler import KoneksiUART
-from utils.uart_protocol import PixelToConveyorMapper, format_ascii_debug
+from utils.uart_protocol import (
+    PixelToConveyorMapper,
+    XSafetyGuard,
+    format_ascii_debug,
+)
 
 DEFAULT_MODEL = ROOT_DIR / "03_Models" / "best.pt"
+DEFAULT_HOMOGRAPHY = ROOT_DIR / "homography.json"
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "05_Hasil_Pengujian" / "video_test_results"
 
 # Ekstensi video yang didukung
@@ -138,19 +143,31 @@ def run_video_test(args):
             )
             print(f"  Output Video     : {out_video_path}")
 
-        # ─── Inisialisasi Tracker & Coordinate Mapper ───
+        # ─── Inisialisasi Tracker, Coordinate Mapper, & Pengaman Batas X ───
+        if args.homography is None and DEFAULT_HOMOGRAPHY.is_file():
+            args.homography = str(DEFAULT_HOMOGRAPHY)
+        elif args.homography and args.homography.lower() == "none":
+            args.homography = None
+
         coord_mapper = PixelToConveyorMapper(
             pixels_per_mm_x=args.px_per_mm_x,
             pixels_per_mm_y=args.px_per_mm_y
         )
+        x_guard: XSafetyGuard | None = None
         if args.homography:
             coord_mapper.load_homography(args.homography)
             print(f"[✓] Homography aktif: {args.homography}")
+            x_guard = XSafetyGuard.from_homography_metadata(coord_mapper.belt_metadata)
+            print(
+                f"[✓] Pengaman batas X aktif: X_grid=[{x_guard.effective_grid_x_min_mm:.1f}, "
+                f"{x_guard.effective_grid_x_max_mm:.1f}] mm"
+            )
         tracker = ConveyorTracker(
             max_disappeared=args.max_disappeared,
             max_distance=args.max_distance,
             inspection_line_y=args.inspection_line,
-            angle_window=args.angle_window
+            angle_window=args.angle_window,
+            flow_dir=args.flow_dir,
         ) if not args.no_tracker else None
 
         # ─── Inisialisasi UART ke ESP32 ───
@@ -258,21 +275,39 @@ def run_video_test(args):
 
             if tracker:
                 # Spatial tracking & single-event debouncing at inspection line
-                triggered = tracker.update(frame_detections, frame_h)
+                triggered = tracker.update(frame_detections, frame_h, frame_w)
                 for obj in triggered:
                     total_deteksi += 1
                     cx, cy = obj['centroid']
-                    x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
+                    try:
+                        x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
+                    except ValueError as exc:
+                        print(f"    [WARN] Track #{obj['track_id']} dilewati, pemetaan gagal: {exc}")
+                        continue
                     esp32_ack = ""
 
-                    if uart:
+                    x_send_mm = x_mm
+                    x_blocked = False
+                    if x_guard is not None:
+                        x_dec = x_guard.evaluate(x_mm)
+                        if not x_dec.allowed:
+                            x_blocked = True
+                            esp32_ack = "BLOCKED_X_LIMIT"
+                            print(
+                                f"    [SAFETY BLOCK X] Track #{obj['track_id']} "
+                                f"X={x_mm:.1f} mm ({x_dec.reason})"
+                            )
+                        else:
+                            x_send_mm = x_dec.x_machine_mm
+
+                    if uart and uart.is_connected and not x_blocked:
                         wire_id = obj['track_id'] % 65536
                         if args.legacy_uart:
                             print("    [UART] --legacy-uart ASCII tidak didukung oleh KoneksiUART biner; mengirim paket biner 18-byte.")
                         berhasil = uart.kirim_deteksi(
                             obj_id=wire_id,
                             class_id=obj['class_id'],
-                            x_mm=x_mm,
+                            x_mm=x_send_mm,
                             y_mm=y_mm,
                             angle_deg=obj['angle'],
                             servo_correction_deg=obj['correction'],
@@ -280,7 +315,7 @@ def run_video_test(args):
                         )
 
                         if berhasil:
-                            dbg = format_ascii_debug(wire_id, obj['class_id'], x_mm, y_mm, obj['angle'], obj['correction'])
+                            dbg = format_ascii_debug(wire_id, obj['class_id'], x_send_mm, y_mm, obj['angle'], obj['correction'])
                             print(f"    [UART -> STM32] Frame {frame_count:>5} Track #{obj['track_id']}: {dbg.strip()}")
                             esp32_ack = "QUEUED"
                         else:
@@ -303,39 +338,61 @@ def run_video_test(args):
                           f"{obj['class_name']:<22} | {obj['conf']*100:>5.1f}% | {obj['status_qc']:<25} | Track #{obj['track_id']}")
 
                 # Draw inspection line on frame
-                insp_y = int(args.inspection_line * frame_h)
-                cv2.line(annotated_frame, (0, insp_y), (frame_w, insp_y), (0, 255, 255), 1, cv2.LINE_AA)
-                cv2.putText(annotated_frame, "INSPECTION LINE", (10, insp_y - 8),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1, cv2.LINE_AA)
+                if tracker.is_horizontal:
+                    insp_x = int(args.inspection_line * frame_w)
+                    cv2.line(annotated_frame, (insp_x, 0), (insp_x, frame_h), (0, 255, 255), 1, cv2.LINE_AA)
+                    cv2.putText(annotated_frame, "INSPECTION LINE", (min(insp_x + 8, max(10, frame_w - 150)), 40),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1, cv2.LINE_AA)
+                else:
+                    insp_y = int(args.inspection_line * frame_h)
+                    cv2.line(annotated_frame, (0, insp_y), (frame_w, insp_y), (0, 255, 255), 1, cv2.LINE_AA)
+                    cv2.putText(annotated_frame, "INSPECTION LINE", (10, max(16, insp_y - 8)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1, cv2.LINE_AA)
             else:
                 # Mode tanpa tracker (legacy: proses setiap deteksi per-frame)
                 for det in frame_detections:
                     total_deteksi += 1
                     esp32_ack = ""
-                    if uart and det['angle'] is not None:
+                    if uart and uart.is_connected and det['angle'] is not None:
                         x1, y1, x2, y2 = det['bbox']
                         cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
-                        x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
-                        berhasil = uart.kirim_deteksi(
-                            obj_id=total_deteksi,
-                            class_id=det['class_id'],
-                            x_mm=x_mm,
-                            y_mm=y_mm,
-                            angle_deg=det['angle'],
-                            servo_correction_deg=det['correction'],
-                            force=True,
-                        )
-                        if berhasil:
-                            dbg = format_ascii_debug(total_deteksi, det['class_id'], x_mm, y_mm, det['angle'], det['correction'])
-                            print(f"    [UART -> STM32] Frame {frame_count:>5}: {dbg.strip()}")
-                            esp32_ack = "QUEUED"
-                        else:
-                            esp32_ack = "NOT_READY_OR_REJECTED"
+                        try:
+                            x_mm, y_mm = coord_mapper.pixel_to_mm(cx, cy)
+                        except ValueError:
+                            esp32_ack = "MAP_ERR"
+                            x_mm = None
+                        if x_mm is not None:
+                            x_send_mm = x_mm
+                            x_blocked = False
+                            if x_guard is not None:
+                                x_dec = x_guard.evaluate(x_mm)
+                                if not x_dec.allowed:
+                                    x_blocked = True
+                                    esp32_ack = "BLOCKED_X_LIMIT"
+                                else:
+                                    x_send_mm = x_dec.x_machine_mm
+                            if not x_blocked:
+                                wire_id = total_deteksi % 65536
+                                berhasil = uart.kirim_deteksi(
+                                    obj_id=wire_id,
+                                    class_id=det['class_id'],
+                                    x_mm=x_send_mm,
+                                    y_mm=y_mm,
+                                    angle_deg=det['angle'],
+                                    servo_correction_deg=det['correction'],
+                                    force=True,
+                                )
+                                if berhasil:
+                                    dbg = format_ascii_debug(wire_id, det['class_id'], x_send_mm, y_mm, det['angle'], det['correction'])
+                                    print(f"    [UART -> STM32] Frame {frame_count:>5}: {dbg.strip()}")
+                                    esp32_ack = "QUEUED"
+                                else:
+                                    esp32_ack = "NOT_READY_OR_REJECTED"
 
                     hasil_rekap.append([
                         total_deteksi, frame_count,
                         format_waktu(timestamp_video),
-                        f"{t_inf_ms:.1f}", 1,
+                        f"{t_inf_ms:.1f}", total_deteksi,
                         det['class_name'], f"{det['conf']:.3f}",
                         f"[{det['bbox'][0]},{det['bbox'][1]},{det['bbox'][2]},{det['bbox'][3]}]",
                         f"{det['angle']:.1f}" if det['angle'] is not None else "N/A", f"{det['sudut_ref']:.1f}", f"{det['deviasi']:+.1f}",
@@ -439,8 +496,8 @@ if __name__ == "__main__":
                         help='Path ke file video (.mp4, .avi, .mov, .mkv)')
     parser.add_argument('--weights', type=str, default=str(DEFAULT_MODEL),
                         help='Path model .pt (default: best.pt)')
-    parser.add_argument('--conf', type=float, default=0.40,
-                        help='Confidence threshold (default: 0.40)')
+    parser.add_argument('--conf', type=float, default=0.55,
+                        help='Confidence threshold (default: 0.55)')
     parser.add_argument('--iou', type=float, default=0.45,
                         help='NMS IoU threshold (default: 0.45)')
     parser.add_argument('--no-uart', action='store_true',
@@ -456,8 +513,10 @@ if __name__ == "__main__":
     parser.add_argument('--output', type=str, default=str(DEFAULT_OUTPUT_DIR),
                         help='Folder output hasil pengujian')
     # Conveyor tracker parameters
+    parser.add_argument('--flow-dir', type=str, default='up', choices=list(VALID_FLOW_DIRS),
+                        help='Arah gerak sabuk konveyor pada layar (default: up)')
     parser.add_argument('--inspection-line', type=float, default=0.5,
-                        help='Inspection line Y fraction (0.0=top, 1.0=bottom)')
+                        help='Inspection line fraction along flow axis (0.0..1.0)')
     parser.add_argument('--max-disappeared', type=int, default=15,
                         help='Max frames before dropping track')
     parser.add_argument('--max-distance', type=float, default=80.0,

@@ -715,15 +715,36 @@ def detect_realtime(args):
         )
 
         print(
-            "\n[✓] Kamera aktif! Kontrol: [H] Home STM32 | [A] Abort STM32 | [S] Screenshot | [Q] Keluar"
+            "\n[✓] Kamera aktif! Kontrol: [H] Home | [N] Home+Ack R-Neutral | [A] Abort | [S] Screenshot | [Q] Keluar"
         )
         window_name = "QC Kapasitor Real-Time v2.1 (Husein TA)"
         window_initialized = False
+        window_pos: tuple[int, int] | None = None
+        if args.window_pos:
+            parts = [p.strip() for p in args.window_pos.split(",")]
+            if len(parts) != 2:
+                print(f"[ERROR] Format --window-pos harus 'X,Y', diterima {args.window_pos!r}.")
+                sys.exit(2)
+            window_pos = (int(parts[0]), int(parts[1]))
+        window_size: tuple[int, int] | None = None
+        if args.window_size:
+            parts = [p.strip() for p in args.window_size.split(",")]
+            if len(parts) != 2:
+                print(f"[ERROR] Format --window-size harus 'W,H', diterima {args.window_size!r}.")
+                sys.exit(2)
+            window_size = (max(320, int(parts[0])), max(240, int(parts[1])))
+        if window_pos is not None and sys.platform == "win32":
+            try:
+                import ctypes
+
+                ctypes.windll.user32.SetProcessDPIAware()
+            except (AttributeError, OSError):
+                pass
         fps_history = deque(maxlen=30)
         pending_picks: deque[dict] = deque(maxlen=PENDING_PICK_MAXLEN)
         auto_home_sent = False
         frame_idx = 0
-        counts_ui = {"pass": 0, "reorient": 0, "reject": 0}
+        counts_ui = {"pass": 0, "reorient": 0, "reject": 0, "blocked": 0}
         cam_src = getattr(cap, "source", None)
         is_live_camera = (
             cap.backend_name == "sdk"
@@ -970,6 +991,7 @@ def detect_realtime(args):
                     if x_guard is not None:
                         x_dec = x_guard.evaluate(x_mm)
                         if not x_dec.allowed:
+                            counts_ui["blocked"] += 1
                             print(
                                 f"[SAFETY BLOCK X] Track #{obj['track_id']} | "
                                 f"X_grid={x_mm:.1f} mm, X_machine={x_dec.x_machine_mm:.1f} mm "
@@ -1204,9 +1226,14 @@ def detect_realtime(args):
                     health = uart.diagnostic_health
                     fw_state = health.get("firmware_state")
                     fw_name = FIRMWARE_STATE_NAMES.get(fw_state, "WAIT")
+                    status_bits = int(health.get("status_bits") or 0)
+                    r_neutral_req = bool(status_bits & (1 << 15))
                     if health.get("fault"):
                         uart_status = f"STM32: ERR ({uart.port})"
                         c_uart = (38, 38, 239)
+                    elif r_neutral_req:
+                        uart_status = f"STM32: R_NEUTRAL! [N] ({uart.port})"
+                        c_uart = (0, 140, 255)
                     elif uart.is_ready and uart.has_inflight_pick:
                         uart_status = f"STM32: BUSY ({uart.port})"
                         c_uart = (0, 215, 255)
@@ -1222,8 +1249,9 @@ def detect_realtime(args):
 
                 header_text = (
                     f"{cap.backend_name.upper()} | FPS:{avg_fps:.1f} | {uart_status} | "
-                    f"Q:{len(pending_picks)} | P:{counts_ui['pass']} R:{counts_ui['reorient']} X:{counts_ui['reject']} | "
-                    "[H]Home [A]Abort [S]SS [Q]Quit"
+                    f"Q:{len(pending_picks)} | P:{counts_ui['pass']} R:{counts_ui['reorient']} "
+                    f"X:{counts_ui['reject']} B:{counts_ui['blocked']} | "
+                    "[H]Home [N]R-Ack [A]Abort [S]SS [Q]Quit"
                 )
                 cv2.putText(
                     annotated_frame,
@@ -1267,7 +1295,10 @@ def detect_realtime(args):
 
                 if not window_initialized:
                     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-                    cv2.resizeWindow(window_name, disp_w, disp_h)
+                    target_w, target_h = window_size if window_size is not None else (disp_w, disp_h)
+                    cv2.resizeWindow(window_name, target_w, target_h)
+                    if window_pos is not None:
+                        cv2.moveWindow(window_name, window_pos[0], window_pos[1])
                     window_initialized = True
 
                 cv2.imshow(window_name, display_frame)
@@ -1282,6 +1313,19 @@ def detect_realtime(args):
                             print(f"[UART] Gagal kirim HOME (0x04): {uart.diagnostic_health}")
                     else:
                         print("[INFO] UART tidak aktif — perintah HOME diabaikan.")
+                elif key == ord("n"):
+                    if uart and uart.is_connected:
+                        if uart.kirim_home_ack_r_neutral():
+                            print(
+                                "[UART → STM32] Perintah HOME+ACK R-NEUTRAL (0x04 'RN'/'OK') dikirim "
+                                "(pastikan nozzle R sudah diputar manual ke netral)."
+                            )
+                        else:
+                            print(
+                                f"[UART] Gagal kirim HOME+ACK R-NEUTRAL: {uart.diagnostic_health}"
+                            )
+                    else:
+                        print("[INFO] UART tidak aktif — perintah HOME+ACK R-NEUTRAL diabaikan.")
                 elif key == ord("a"):
                     pending_picks.clear()
                     if uart and uart.is_connected:
@@ -1609,6 +1653,18 @@ if __name__ == "__main__":
         "--record-video",
         action="store_true",
         help="Rekam video ber-anotasi (recording.mp4) ke direktori sesi",
+    )
+    parser.add_argument(
+        "--window-pos",
+        type=str,
+        default=None,
+        help="Posisi jendela preview 'X,Y' piksel (mis. '2200,10' untuk layar extend)",
+    )
+    parser.add_argument(
+        "--window-size",
+        type=str,
+        default=None,
+        help="Ukuran jendela preview 'W,H' piksel (mis. '1360,1020' rasio 4:3)",
     )
     args = parser.parse_args()
     detect_realtime(args)

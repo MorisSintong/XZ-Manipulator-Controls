@@ -23,6 +23,7 @@ if "!CAM_CHOICE!"=="3" set "CAM_BACKEND=sdk"
 echo.
 set "CAM_SOURCE=0"
 set /p CAM_SOURCE="  Sumber kamera/video [default 0]: "
+if defined CAM_SOURCE set "CAM_SOURCE=!CAM_SOURCE:"=!"
 if "!CAM_SOURCE!"=="" set "CAM_SOURCE=0"
 
 echo.
@@ -48,14 +49,17 @@ if not defined PYTHON_CMD (
     exit /b 1
 )
 
+set "CAM_CFG_ARG="
+if exist "camera_config.json" if /i not "!CAM_BACKEND!"=="opencv" set "CAM_CFG_ARG=--camera-config camera_config.json"
+
 if "!MODE!"=="2" (
     echo.
     echo   [INFO] Mode AUTO-CAPTURE tiap 1 detik, backend: !CAM_BACKEND!, sumber: !CAM_SOURCE!
-    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --camera-backend !CAM_BACKEND! --source "!CAM_SOURCE!" --auto --interval 1.0
+    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --camera-backend !CAM_BACKEND! --source "!CAM_SOURCE!" !CAM_CFG_ARG! --auto --interval 1.0 %*
 ) else (
     echo.
     echo   [INFO] Mode MANUAL/INTERAKTIF, backend: !CAM_BACKEND!, sumber: !CAM_SOURCE!
-    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --camera-backend !CAM_BACKEND! --source "!CAM_SOURCE!"
+    !PYTHON_CMD! "04_Source_Code\tools\capture_dataset.py" --camera-backend !CAM_BACKEND! --source "!CAM_SOURCE!" !CAM_CFG_ARG! %*
 )
 
 echo.

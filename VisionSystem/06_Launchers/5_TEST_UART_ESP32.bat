@@ -1,5 +1,6 @@
 @echo off
 setlocal
+chcp 65001 >nul 2>&1
 cd /d "%~dp0\.."
 echo.
 echo ================================================================
@@ -21,6 +22,10 @@ if not defined PYTHON_CMD (
     exit /b 1
 )
 
-%PYTHON_CMD% 04_Source_Code\test_uart_esp32.py --port AUTO --angle 180.0
+set "UART_PORT=AUTO"
+set /p UART_PORT="  Port COM STM32/ESP32 (mis. COM11, default AUTO): "
+if "%UART_PORT%"=="" set "UART_PORT=AUTO"
+
+%PYTHON_CMD% 04_Source_Code\test_uart_esp32.py --port %UART_PORT% --angle 180.0 %*
 echo.
 pause

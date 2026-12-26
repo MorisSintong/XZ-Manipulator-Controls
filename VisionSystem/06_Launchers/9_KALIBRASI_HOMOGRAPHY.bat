@@ -61,12 +61,15 @@ if not defined PYTHON_CMD (
     exit /b 1
 )
 
+set "CAM_CFG_ARG="
+if exist "camera_config.json" if /i not "!CAM_BACKEND!"=="opencv" set "CAM_CFG_ARG=--camera-config camera_config.json"
+
 echo.
 echo   [INFO] Kontrol: klik=tambah titik, Z=undo, ENTER/C=hitung, S=simpan, Q/ESC=keluar
 if "!MODE!"=="2" (
-    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --output "!OUT_PATH!"
+    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --output "!OUT_PATH!" %*
 ) else (
-    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --camera-backend !CAM_BACKEND! --source "!SRC_VALUE!" --output "!OUT_PATH!"
+    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --camera-backend !CAM_BACKEND! --source "!SRC_VALUE!" !CAM_CFG_ARG! --output "!OUT_PATH!" %*
 )
 
 echo.

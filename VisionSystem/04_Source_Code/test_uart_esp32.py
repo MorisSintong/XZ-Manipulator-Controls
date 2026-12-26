@@ -23,7 +23,9 @@ def main():
     parser = argparse.ArgumentParser(description="Test Komunikasi Serial UART ESP32")
     parser.add_argument('--port', type=str, default="AUTO", help='Port COM ESP32 (misal AUTO, COM3, COM4)')
     parser.add_argument('--baudrate', type=int, default=115200, help='Baudrate serial (default: 115200)')
-    parser.add_argument('--angle', type=float, default=180.0, help='Sudut koreksi yang ingin diuji (0, 90, 180, -90, dsb.)')
+    parser.add_argument('--angle', type=float, default=180.0, help='Sudut koreksi CW yang ingin diuji (0, 90, 180, -90, dsb.)')
+    parser.add_argument('--x-mm', type=float, default=100.0, help='Koordinat X uji dalam mm (default: 100.0, aman di dalam [10.0, 213.9])')
+    parser.add_argument('--y-mm', type=float, default=70.0, help='Koordinat Y uji dalam mm (default: 70.0)')
     parser.add_argument('--esp32-ascii', action='store_true', help='Kirim teks legacy ASCII langsung ke bridge ESP32 (PING / K<id>,S<sudut>,R<koreksi>)')
     args = parser.parse_args()
 
@@ -44,7 +46,7 @@ def main():
 
     koreksi = args.angle
     cls_id = 1 if abs(koreksi) < 1.0 else 2
-    sudut_act = abs(koreksi) % 360.0
+    sudut_act = (-koreksi) % 360.0
 
     if args.esp32_ascii:
         try:
@@ -89,18 +91,20 @@ def main():
             print("    3. Gunakan --port COMx jika lebih dari satu port aktif.\n")
             sys.exit(1)
 
-        print("\n[1] Mengirim heartbeat biner 18-byte (0x02)...")
-        hb_ok = uart.kirim(encode_heartbeat_packet(seq=1), force=True)
+        print("\n[1] Mengirim heartbeat biner 18-byte (0x02) & menunggu STM32 READY (maks 3.0 dtk)...")
+        hb_ok = uart.kirim(encode_heartbeat_packet(seq=65534), force=True)
         print(f"    Heartbeat queued: {hb_ok}")
-        time.sleep(0.5)
+        deadline = time.monotonic() + 3.0
+        while not uart.is_ready and time.monotonic() < deadline:
+            time.sleep(0.1)
 
-        dbg = format_ascii_debug(1, cls_id, 0.0, 0.0, sudut_act, koreksi)
+        dbg = format_ascii_debug(1, cls_id, args.x_mm, args.y_mm, sudut_act, koreksi)
         print(f"\n[2] Mengirim paket deteksi biner 18-byte (0x01): {dbg.strip()}")
         det_ok = uart.kirim_deteksi(
             obj_id=1,
             class_id=cls_id,
-            x_mm=0.0,
-            y_mm=0.0,
+            x_mm=args.x_mm,
+            y_mm=args.y_mm,
             angle_deg=sudut_act,
             servo_correction_deg=koreksi,
             force=True,

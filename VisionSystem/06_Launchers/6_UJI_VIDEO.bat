@@ -10,9 +10,11 @@ echo ============================================================
 echo.
 
 :: Minta input path video dari pengguna
+set "VIDEO_PATH="
 set /p VIDEO_PATH="  Masukkan path file video (contoh: D:\video\test.mp4): "
+if defined VIDEO_PATH set "VIDEO_PATH=!VIDEO_PATH:"=!"
 
-if "%VIDEO_PATH%"=="" (
+if "!VIDEO_PATH!"=="" (
     echo [ERROR] Path video tidak boleh kosong!
     pause
     exit /b 1
@@ -41,19 +43,24 @@ if not defined PYTHON_CMD (
     exit /b 1
 )
 
+set "HOMO_ARG="
+if exist "homography.json" set "HOMO_ARG=--homography homography.json"
+
 if "!MODE!"=="1" (
     echo.
     echo   [INFO] Menjalankan dengan UART AUTO...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" --uart-port AUTO --save-video
+    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --uart-port AUTO --save-video %*
 ) else if "!MODE!"=="2" (
-    set /p COM_PORT="  Masukkan port COM STM32 (contoh: COM9): "
+    set "COM_PORT=AUTO"
+    set /p COM_PORT="  Masukkan port COM STM32 [default AUTO, contoh: COM11]: "
+    if "!COM_PORT!"=="" set "COM_PORT=AUTO"
     echo.
     echo   [INFO] Menjalankan dengan UART port !COM_PORT!...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" --uart-port !COM_PORT! --save-video
+    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --uart-port !COM_PORT! --save-video %*
 ) else (
     echo.
     echo   [INFO] Menjalankan mode OFFLINE ^(tanpa UART^)...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" --no-uart --save-video
+    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --no-uart --save-video %*
 )
 
 echo.

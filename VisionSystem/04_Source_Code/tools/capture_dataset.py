@@ -42,6 +42,7 @@ from utils.camera_source import (
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 RESULT_DIR = ROOT_DIR / "05_Hasil_Pengujian"
+DEFAULT_CAMERA_CONFIG = ROOT_DIR / "camera_config.json"
 
 CSV_HEADER = [
     "filename",
@@ -105,8 +106,18 @@ def _source_fps(cap: BaseCameraSource | cv2.VideoCapture, default: float = 30.0)
 
 def open_source(args: argparse.Namespace) -> tuple[BaseCameraSource, bool]:
     """Buka sumber kamera (OpenCV / Hikrobot MVS SDK) atau file video."""
-    cap = create_camera_from_args(args)
     src_str = str(args.source)
+    if (
+        getattr(args, "camera_config", None) is None
+        and getattr(args, "camera_backend", "auto") != "opencv"
+        and src_str.isdigit()
+        and DEFAULT_CAMERA_CONFIG.is_file()
+    ):
+        args.camera_config = str(DEFAULT_CAMERA_CONFIG)
+        print(f"[INFO] Memuat profil kamera otomatis: {DEFAULT_CAMERA_CONFIG.name}")
+    elif getattr(args, "camera_config", None) and str(args.camera_config).lower() == "none":
+        args.camera_config = None
+    cap = create_camera_from_args(args)
     is_file = (
         cap.backend_name == "opencv"
         and not src_str.isdigit()
@@ -216,6 +227,7 @@ def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, arg
     last_msg = ""
     metrics = (0.0, 0.0)
     got_frame = False
+    window_ready = False
     try:
         while True:
             ok, frame = cap.read()
@@ -231,12 +243,21 @@ def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, arg
             fails = 0
             got_frame = True
 
+            if not window_ready:
+                cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+                fh, fw = frame.shape[:2]
+                scale = min(960.0 / max(fw, 1), 720.0 / max(fh, 1), 1.0)
+                cv2.resizeWindow(WINDOW_NAME, max(320, int(fw * scale)), max(240, int(fh * scale)))
+                window_ready = True
+
             if recording:
                 if video_writer is None:
                     h, w = frame.shape[:2]
+                    rec_name = f"recording_{datetime.now():%Y%m%d_%H%M%S}.mp4"
                     video_writer = cv2.VideoWriter(
-                        str(writer.output_dir / "recording.mp4"),
+                        str(writer.output_dir / rec_name),
                         cv2.VideoWriter_fourcc(*"mp4v"), src_fps, (w, h))
+                    last_msg = f"Merekam: {rec_name}"
                 video_writer.write(frame)
 
             if frame_idx % HUD_EVERY_N_FRAMES == 0:

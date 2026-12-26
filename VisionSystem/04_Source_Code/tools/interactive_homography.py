@@ -42,6 +42,7 @@ from utils.camera_source import (
 from utils.uart_protocol import PixelToConveyorMapper
 
 DEFAULT_OUTPUT = SOURCE_DIR.parent / "05_Hasil_Pengujian" / "homography.json"
+DEFAULT_CAMERA_CONFIG = SOURCE_DIR.parent / "camera_config.json"
 WINDOW_NAME = "Kalibrasi Homography"
 MAX_CONSECUTIVE_TIMEOUTS = 10
 
@@ -80,8 +81,8 @@ def _open_fitted_window(frame_w: int, frame_h: int) -> None:
             user32 = ctypes.windll.user32
             screen_w = int(user32.GetSystemMetrics(0))
             screen_h = int(user32.GetSystemMetrics(1))
-        except Exception:
-            pass
+        except (AttributeError, OSError, ValueError):
+            screen_w, screen_h = 1280, 720
     # Sisakan ruang untuk title bar dan taskbar.
     scale = min(0.95 * screen_w / frame_w, 0.82 * screen_h / frame_h, 1.0)
     cv2.resizeWindow(WINDOW_NAME, max(320, int(frame_w * scale)), max(240, int(frame_h * scale)))
@@ -251,6 +252,16 @@ def _draw_clicking(frame: np.ndarray, session: _ClickSession, status: str) -> np
 
 
 def _open_source(args: argparse.Namespace) -> BaseCameraSource:
+    if (
+        getattr(args, "camera_config", None) is None
+        and getattr(args, "camera_backend", "auto") != "opencv"
+        and str(getattr(args, "source", "0")).isdigit()
+        and DEFAULT_CAMERA_CONFIG.is_file()
+    ):
+        args.camera_config = str(DEFAULT_CAMERA_CONFIG)
+        print(f"[INFO] Memuat profil kamera otomatis: {DEFAULT_CAMERA_CONFIG.name}")
+    elif getattr(args, "camera_config", None) and str(args.camera_config).lower() == "none":
+        args.camera_config = None
     try:
         cap = create_camera_from_args(args)
     except (RuntimeError, OSError, ImportError, ValueError) as exc:

@@ -132,10 +132,13 @@ def diagnose_roi(roi_bgr: np.ndarray, class_name: str = "Elco_Benar") -> dict[st
     """
     valid = _valid_roi(roi_bgr)
     height, width = (roi_bgr.shape[:2] if roi_bgr is not None and roi_bgr.ndim >= 2 else (0, 0))
+    roi = _to_bgr(roi_bgr) if valid else None
 
     t0 = time.perf_counter()
+    diag = analisis_sudut_kontur(roi, collect_debug=True) if roi is not None else None
     sudut, _ref, dev, kor, arah, status, aksi, _uart = evaluasi_qc_dan_servo(
-        1, class_name, roi_bgr if valid else None)
+        1, class_name, roi, analysis=diag
+    )
     t_ms = (time.perf_counter() - t0) * 1000.0
 
     res: dict[str, Any] = {
@@ -145,18 +148,16 @@ def diagnose_roi(roi_bgr: np.ndarray, class_name: str = "Elco_Benar") -> dict[st
         "t_ms": t_ms, "width": int(width), "height": int(height), "metode": "ROI tidak valid",
     }
 
-    if not valid:
+    if not valid or roi is None or diag is None:
         blank = [_Tile(None, t) for t in (
-            "(1) ROI asli", "(2) Gray + Blur 5x5", "(3) Otsu BINARY",
-            "(4) Otsu BINARY_INV", "(5) Kontur + sumbu mayor")]
+            "(1) ROI asli", "(2) Gray + Blur 5x5", "(3) Mask BG_DIFF",
+            "(4) Otsu Fallback", "(5) Kontur + sumbu mayor")]
         for tile in blank:
             tile.note("ROI TIDAK VALID (<5x5 / kosong)")
         tiles = [t.canvas for t in blank] + [_metrics_tile(res, class_name)]
         res["montage"] = _assemble(tiles)
         return res
 
-    roi = _to_bgr(roi_bgr)
-    diag = analisis_sudut_kontur(roi, collect_debug=True)
     masks = diag.get("masks", {})
     mask_name = diag.get("mask_name", "NONE")
     selected_mask = diag.get("selected_mask")
