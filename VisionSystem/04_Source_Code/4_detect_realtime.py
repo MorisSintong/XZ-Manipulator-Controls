@@ -1341,7 +1341,7 @@ def detect_realtime(args):
                     fw_state = health.get("firmware_state")
                     fw_name = FIRMWARE_STATE_NAMES.get(fw_state, "WAIT")
                     status_bits = int(health.get("status_bits") or 0)
-                    r_neutral_req = bool(status_bits & (1 << 15))
+                    r_neutral_req = bool(status_bits & (1 << 18))
                     if health.get("fault"):
                         uart_status = f"STM32: ERR ({uart.port})"
                         c_uart = (38, 38, 239)
@@ -1668,9 +1668,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--flow-dir",
         type=str,
-        default="up",
+        default="down",
         choices=list(VALID_FLOW_DIRS),
-        help="Arah gerak sabuk konveyor pada layar (default: up = bawah ke atas sesuai kalibrasi kamera)",
+        help="Arah gerak sabuk konveyor pada layar (default: down = atas ke bawah sesuai arah konveyor)",
     )
     parser.add_argument(
         "--inspection-line",

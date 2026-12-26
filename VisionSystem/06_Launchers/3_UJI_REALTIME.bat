@@ -43,14 +43,14 @@ if exist "homography.json" set "HOMO_ARG=--homography homography.json"
 
 echo.
 echo   Arah gerak sabuk konveyor pada layar:
-echo   [1] up    (bawah ke atas — sesuai kalibrasi kamera terpasang, default)
-echo   [2] down  (atas ke bawah)
+echo   [1] down  (atas ke bawah — sesuai arah konveyor, default)
+echo   [2] up    (bawah ke atas)
 echo   [3] right (kiri ke kanan)
 echo   [4] left  (kanan ke kiri)
 set FLOW_CHOICE=1
 set /p FLOW_CHOICE="  Pilihan arah (1/2/3/4, default 1): "
-set FLOW_DIR=up
-if "%FLOW_CHOICE%"=="2" set FLOW_DIR=down
+set FLOW_DIR=down
+if "%FLOW_CHOICE%"=="2" set FLOW_DIR=up
 if "%FLOW_CHOICE%"=="3" set FLOW_DIR=right
 if "%FLOW_CHOICE%"=="4" set FLOW_DIR=left
 

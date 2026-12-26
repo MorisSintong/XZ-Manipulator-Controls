@@ -522,8 +522,8 @@ if __name__ == "__main__":
     parser.add_argument('--output', type=str, default=str(DEFAULT_OUTPUT_DIR),
                         help='Folder output hasil pengujian')
     # Conveyor tracker parameters
-    parser.add_argument('--flow-dir', type=str, default='up', choices=list(VALID_FLOW_DIRS),
-                        help='Arah gerak sabuk konveyor pada layar (default: up)')
+    parser.add_argument('--flow-dir', type=str, default='down', choices=list(VALID_FLOW_DIRS),
+                        help='Arah gerak sabuk konveyor pada layar (default: down)')
     parser.add_argument('--inspection-line', type=float, default=0.5,
                         help='Inspection line fraction along flow axis (0.0..1.0)')
     parser.add_argument('--max-disappeared', type=int, default=15,
