@@ -1,0 +1,15 @@
+﻿Prioritas,Temuan,Bukti,Tindakan,Referensi
+P0,Mock 11/11 salah dinyatakan real/current,Mock memakai ASCII ACK sementara active replies D3 7E 0x81-83,Tandai 11/11 sebagai kompatibilitas z_bounce saja,MotorControls/Emulation/README.md:19; docs/architecture/communication_protocol.md:110
+P0,Legacy STM32F446RE diabaikan,Folder legacy mengarsipkan Nucleo; default H723 Octopus Pro,"Pertahankan H723, tidak campur I2C1/I2C3 lama",legacy/README.md:1; MotorControls/MotionFirmware/CMakeLists.txt:14-19
+P0,Klasifikasi bukan gate motor,"Runtime kirim semua class; firmware menerima 0,1,2 sebagai PICK",Kebutuhan reject/bypass harus direview dan dibuktikan sebelum real-sort,VisionSystem/04_Source_Code/4_detect_realtime.py:156-175; MotorControls/MotionFirmware/Apps/motion_diagnostics/Src/motion_executor.c:180-205
+P0,Model output mungkin OBB,"runtime mengiterasi r.boxes, bukan r.obb",Konfirmasi jenis weights; jika OBB adjust runtime dan test,VisionSystem/04_Source_Code/4_detect_realtime.py:100-113
+P0,Angle kelas tidak sinkron,"QC angle memakai kata benar/salah dan deviasi, kirim class_id asli ke firmware",Lacak mismatch class_id vs aksi QC,VisionSystem/04_Source_Code/utils/angle_calculator.py:204-244; VisionSystem/04_Source_Code/4_detect_realtime.py:125-175
+P0,RTT tidak sama dengan Python binary serial,RTT debug human logs; uart 115200 binary duplex,Pisahkan capture log RTT vs UART binary,MotorControls/MotionFirmware/Apps/motion_diagnostics/README.md:1-80
+P0,Default firmware dry-run Z,"safe_z=0, pick_depth=0; vacuum/servo not active",Jangan klaim end-to-end success dari COMMAND_RESULT,MotorControls/MotionFirmware/CMakeLists.txt:14-31; README.md:9-34
+P0,False crossing triggered,"tracker pakai centroid>=line, tanpa previous_y check",Test muncul pertama kali di bawah garis,VisionSystem/04_Source_Code/utils/conveyor_tracker.py:113-125
+P0,Bounds ON != qualified hardware,MOTION_DIAG_BOUNDS_CONFIRMED ON default compile but physical clearance not measured,Tidak menganggap firmware flag sebagai verifikasi fisik,MotorControls/MotionFirmware/CMakeLists.txt:21-31; MotorControls/MotionFirmware/Apps/motion_diagnostics/README.md:30-110
+P1,Pixel mm default scalar,"X/Y pixel conversion scalar, must calibrate world origin",Verifikasi koordinat X vs manipulator externally,VisionSystem/04_Source_Code/4_detect_realtime.py:78-81
+P1,Tracking ID same object after loss,greedy centroid+timeout; possible re-trigger,"Uji crossing, frame loss, adjacent objects",VisionSystem/04_Source_Code/utils/conveyor_tracker.py:70-125
+P1,ESP32 fallback tidak kompatibel,"ESP32 bench replies ASCII, main expects binary STATUS",Jangan pakai bench bridge untuk live motion gate,VisionSystem/README.md:65-70
+P1,Actual hardware values unknown,ZIP tidak membuktikan board/firmware build currently flashed or physically qualified,"Foto board, config dump, log homing READY, external measurement",MotorControls/MotionFirmware/README.md:65-120
+P1,best.pt/gitignored dataset absent,Model/dataset not in snapshot; no mAP physical verified,Request actual weights and test set to compute metrics,VisionSystem/README.md:142-153
