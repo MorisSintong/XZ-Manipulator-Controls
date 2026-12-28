@@ -7,7 +7,7 @@
  * Host simulation of the hardware behind xz_seq_ops_t. Besides modelling axis
  * motion it enforces the safety invariants on every operation and tick, so a
  * regression in ANY scenario shows up as sim->violations != 0:
- *   - PLC Ready (HE0-/PA0) is high only with Z parked at safe_z while in READY, or
+ *   - PLC Ready (optional HE3/PB11) is high only with Z parked at safe_z while in READY, or
  *     during pre-trigger MOVE_X_PICK / WAIT_PLC when require_plc_trigger is on,
  *   - vacuum is energized only between VACUUM_GRIP and VACUUM_RELEASE,
  *   - X/R move only with Z idle exactly at safe height; Z moves only with X/R idle,
@@ -311,7 +311,7 @@ static void sim_set_cap_detected(void *ctx, bool on)
 {
     sim_t *s = (sim_t *)ctx;
     if (on && s->non_cap_detected) {
-        ++s->violations; /* HE0 and HE1 must never be active together */
+        ++s->violations; /* HE0/PA0 and HE2/PB0 must never be active together */
     }
     if (on != s->cap_detected) {
         if (on) {
@@ -329,7 +329,7 @@ static void sim_set_non_cap_detected(void *ctx, bool on)
 {
     sim_t *s = (sim_t *)ctx;
     if (on && s->cap_detected) {
-        ++s->violations; /* HE0 and HE1 must never be active together */
+        ++s->violations; /* HE0/PA0 and HE2/PB0 must never be active together */
     }
     if (on != s->non_cap_detected) {
         if (on) {
@@ -512,7 +512,7 @@ static void sim_boot(sim_t *s)
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_UNHOMED);
 }
 
-/* HOME from UNHOMED/FAULT/READY; verifies HE0-/PA0 stays low until READY is reached. */
+/* HOME from UNHOMED/FAULT/READY; verifies PLC Ready stays low until READY is reached. */
 static void sim_do_home(sim_t *s)
 {
     const xz_cmd_t home = cmd_simple(XZ_CMD_HOME);
@@ -689,7 +689,7 @@ static void test_plc_trigger_required_but_missing_is_config_fault(void)
 
 /* ---- homing ---------------------------------------------------------------------------- */
 
-static void test_home_flow_reaches_ready_with_fan0_high(void)
+static void test_home_flow_reaches_ready_with_plc_ready_high(void)
 {
     sim_t *s = &g_sim;
     sim_reset(s);
@@ -886,7 +886,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
 
     const xz_cmd_t pick = cmd_pick(obj, cls, PICK_X_01MM, corr);
     sim_submit(s, &pick);
-    /* X pre-positions immediately at safe_z while HE0-/PA0 stays HIGH so the belt feeds. */
+    /* X pre-positions immediately at safe_z while PLC Ready stays HIGH so the belt feeds. */
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
@@ -896,7 +896,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
     XZ_CHECK(s->plc_ready);
 
-    /* Without a PLC edge Z never descends, vacuum stays off, and HE0-/PA0 stays HIGH. */
+    /* Without a PLC edge Z never descends, vacuum stays off, and PLC Ready stays HIGH. */
     sim_run(s, 50U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
     XZ_CHECK_EQ(s->move_count, moves0 + 1U); /* X pre-position only */
@@ -904,7 +904,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
 
-    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops HE0-/PA0 LOW. */
+    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops PLC Ready LOW. */
     s->plc_raw = true;
     bool done = false;
     bool z_started = false;
@@ -1127,7 +1127,7 @@ static void test_plc_wait_timeout_cancels_without_fault(void)
     XZ_CHECK_EQ(xz_seq_faults(&s->seq), 0U);
     XZ_CHECK(xz_seq_is_homed(&s->seq));
 
-    /* Standby return completes cleanly with no duplicate reply and restores HE0-/PA0 HIGH. */
+    /* Standby return completes cleanly with no duplicate reply and restores PLC Ready HIGH. */
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 200U));
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->pos[XZ_AXIS_X], STANDBY_X_STEPS);
@@ -1240,7 +1240,7 @@ static void test_estop_mid_vacuum_grip_forces_safe_state_and_needs_healthy_home(
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
     XZ_CHECK_EQ(s->home_z_calls, 1U);
 
-    /* Releasing the E-Stop is not recovery: fault stays latched, HE0-/PA0 low. */
+    /* Releasing the E-Stop is not recovery: fault stays latched, PLC Ready low. */
     s->estop = false;
     sim_tick(s);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
@@ -1590,7 +1590,7 @@ static void test_edge_arriving_during_x_preposition_triggers_pick_immediately(vo
     XZ_CHECK(s->plc.edge_latched);
     XZ_CHECK(s->plc_ready);
 
-    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops HE0-/PA0 LOW. */
+    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops PLC Ready LOW. */
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_MOVE_Z_PICK_DOWN, 100U));
     XZ_CHECK(!s->plc.edge_latched);
     XZ_CHECK(!s->plc_ready);
@@ -2056,9 +2056,9 @@ static void test_abort_mid_return_standby_r_unwind_sets_uncertain(void)
     expect_clean_sim(s);
 }
 
-/* HE0 (cap) and HE1 (non-cap) fire mutually-exclusive 1000 ms pulses on PICK accept
+/* HE0/PA0 (cap) and HE2/PB0 (non-cap) fire mutually-exclusive 1000 ms pulses on PICK accept
  * and clear immediately on ABORT. */
-static void test_detect_pulse_he0_he1_and_abort(void)
+static void test_detect_pulse_he0_he2_and_abort(void)
 {
     sim_t *s = &g_sim;
     sim_reset(s);
@@ -2068,7 +2068,7 @@ static void test_detect_pulse_he0_he1_and_abort(void)
     sim_boot(s);
     sim_do_home(s);
 
-    /* Capacitor (GOOD / class 1) -> HE0 pulses for exactly 1000 ms, HE1 stays off. */
+    /* Capacitor (GOOD / class 1) -> HE0 pulses for exactly 1000 ms, HE2/PB0 stays off. */
     const xz_cmd_t cap_cmd = cmd_pick(301U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
     sim_submit(s, &cap_cmd);
     XZ_CHECK(s->cap_detected);
@@ -2082,7 +2082,7 @@ static void test_detect_pulse_he0_he1_and_abort(void)
     XZ_CHECK_EQ((uint32_t)(s->cap_fall_ms - s->cap_rise_ms), 1000U);
     XZ_CHECK_EQ(s->non_cap_rise, 0U);
 
-    /* Non-capacitor (NON_ELCO / class 0) -> HE1 pulses for 1000 ms, drops immediately on ABORT. */
+    /* Non-capacitor (NON_ELCO / class 0) -> HE2/PB0 pulse drops immediately on ABORT. */
     const xz_cmd_t non_cap_cmd = cmd_pick(302U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
     sim_submit(s, &non_cap_cmd);
     XZ_CHECK(!s->cap_detected);
@@ -2098,10 +2098,39 @@ static void test_detect_pulse_he0_he1_and_abort(void)
     expect_clean_sim(s);
 }
 
+static void test_detect_pulse_break_before_make(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    s->cfg.detect_pulse_ms = 1000U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Submit each new class as soon as READY returns, before the old pulse expires. */
+    const xz_cmd_t first = cmd_pick(303U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    const xz_cmd_t second = cmd_pick(304U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    const xz_cmd_t third = cmd_pick(305U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &first);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, s->cfg.detect_pulse_ms));
+    XZ_CHECK(s->cap_detected && !s->non_cap_detected);
+    sim_submit(s, &second);
+    XZ_CHECK(!s->cap_detected && s->non_cap_detected);
+    expect_clean_sim(s); /* Both callbacks check for overlap at every write. */
+
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, s->cfg.detect_pulse_ms));
+    XZ_CHECK(!s->cap_detected && s->non_cap_detected);
+    sim_submit(s, &third);
+    XZ_CHECK(s->cap_detected && !s->non_cap_detected);
+    expect_clean_sim(s);
+}
+
 int main(void)
 {
     XZ_RUN(test_init_requires_every_mandatory_op);
-    XZ_RUN(test_detect_pulse_he0_he1_and_abort);
+    XZ_RUN(test_detect_pulse_break_before_make);
+    XZ_RUN(test_detect_pulse_he0_he2_and_abort);
     XZ_RUN(test_stale_plc_edge_older_than_timeout_is_discarded);
     XZ_RUN(test_abort_after_rotate_r_unwinds_hose_on_recovery_home);
     XZ_RUN(test_abort_mid_rotate_r_sets_uncertain_and_skips_blind_unwind);
@@ -2109,7 +2138,7 @@ int main(void)
     XZ_RUN(test_boot_drives_safe_outputs);
     XZ_RUN(test_invalid_config_parks_in_fault_and_refuses_everything);
     XZ_RUN(test_plc_trigger_required_but_missing_is_config_fault);
-    XZ_RUN(test_home_flow_reaches_ready_with_fan0_high);
+    XZ_RUN(test_home_flow_reaches_ready_with_plc_ready_high);
     XZ_RUN(test_home_timeout_latches_fault);
     XZ_RUN(test_pick_rejected_when_unhomed);
     XZ_RUN(test_pick_rejected_when_bounds_not_confirmed);

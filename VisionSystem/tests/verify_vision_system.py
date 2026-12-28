@@ -1209,22 +1209,33 @@ class TestIntegration(unittest.TestCase):
             sudut_act, _s_ref, _dev, kor_servo, _arah, _st_qc, _aksi, _uart_msg = \
                 evaluasi_qc_dan_servo(1, "Elco_Benar", roi)
 
+            # Normalize CW [0, 360) correction to signed wire [-180.0, +180.0]
+            corr_units = round(float(kor_servo) * 10) % 3600
+            if corr_units > 1800:
+                corr_units -= 3600
+            wire_corr = corr_units / 10.0
+
             # Build binary UART packet
             mapper = PixelToConveyorMapper(pixels_per_mm_x=5.0, pixels_per_mm_y=5.0)
             x_mm, y_mm = mapper.pixel_to_mm(320.0, 240.0)
 
+            cls_id = 1 if abs(_dev) < 15.0 else 2
             pkt = encode_detection_packet(
-                obj_id=1, class_id=1,
+                obj_id=1, class_id=cls_id,
                 x_mm=x_mm, y_mm=y_mm,
                 angle_deg=sudut_act,
-                servo_correction_deg=kor_servo
+                servo_correction_deg=wire_corr
             )
 
             # Decode and verify
             decoded = decode_detection_packet(pkt)
             self.assertIsNotNone(decoded, f"Failed to decode packet for angle {target_angle}")
             assert decoded is not None
+            self.assertEqual(decoded['class_id'], cls_id)
             self.assertAlmostEqual(decoded['angle_deg'], sudut_act, places=0)
+            self.assertAlmostEqual(decoded['servo_correction_deg'], wire_corr, places=1)
+            self.assertGreaterEqual(decoded['servo_correction_deg'], -180.0)
+            self.assertLessEqual(decoded['servo_correction_deg'], 180.0)
 
 
 # =============================================================================

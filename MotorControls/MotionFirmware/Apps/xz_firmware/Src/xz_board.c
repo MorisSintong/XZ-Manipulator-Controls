@@ -88,7 +88,7 @@ _Static_assert((BOARD_MICROSTEPS >= 1U) && (BOARD_MICROSTEPS <= 256U)
 #define ENC_HEALTH_TIMEOUT_MS   5U     /* 3 sequential reads at 100 kHz ~ 1.2 ms */
 #define ENC_CONFIG_TIMEOUT_MS   10U
 #define FOLLOW_HITS             3U
-#define Z_MIN_PROBE_HITS        2U     /* 2 ms debounce on J40/PC5 inductive probe */
+#define Z_MIN_PROBE_HITS        2U     /* consecutive active samples on distinct HAL ticks */
 #define I2C_RECOVER_CLOCKS      9U
 
 #define R_STEPS_PER_DEG         ((float)XZ_USTEPS_PER_REV / 360.0f)
@@ -276,6 +276,7 @@ static bool g_rtt_last_vac;
 static bool g_rtt_last_cap;
 static bool g_rtt_last_non_cap;
 static bool g_rtt_last_zprobe;
+static uint32_t g_t_z_probe_ms;
 static uint8_t g_z_probe_hits;
 static uint32_t g_rtt_drops;
 
@@ -320,6 +321,32 @@ static void pin_write(GPIO_TypeDef *port, uint16_t pin, bool high)
 static bool pin_read(const GPIO_TypeDef *port, uint16_t pin)
 {
     return (port->IDR & (uint32_t)pin) != 0U;
+}
+
+static bool z_min_probe_raw_active(void)
+{
+    const bool level = pin_read(XZ_Z_MIN_PROBE_GPIO_Port, XZ_Z_MIN_PROBE_Pin);
+#if XZ_Z_MIN_PROBE_ACTIVE_HIGH
+    return level;
+#else
+    return !level;
+#endif
+}
+
+/* Motion admission and supervision share one PC5 sample per millisecond tick.
+ * Missed ticks do not count as samples; one inactive sample clears the probe. */
+static bool z_min_probe_debounced(void)
+{
+    const uint32_t now_ms = HAL_GetTick();
+    if (now_ms != g_t_z_probe_ms) {
+        g_t_z_probe_ms = now_ms;
+        if (!z_min_probe_raw_active()) {
+            g_z_probe_hits = 0U;
+        } else if (g_z_probe_hits < Z_MIN_PROBE_HITS) {
+            ++g_z_probe_hits;
+        }
+    }
+    return g_z_probe_hits >= Z_MIN_PROBE_HITS;
 }
 
 static int32_t round_to_i32(float x)
@@ -991,9 +1018,6 @@ static xz_err_t home_start(uint8_t hw, uint32_t now_ms)
     stepgen_set_limits(hw, INT32_MIN, INT32_MAX);
     (void)stepgen_take_limit_hit(hw);
     driver_enable(hw, true);
-    if (!a->enabled) {
-        return XZ_ERR_STATE;
-    }
     home_enter(a, HOME_PREP, now_ms);
     return XZ_OK;
 }
@@ -1007,8 +1031,8 @@ static void home_step(uint8_t hw, uint32_t now_ms)
         break;
     case HOME_PREP:
         if (elapsed_ms(now_ms, a->t_state) >= (uint32_t)a->cfg.home_prep_ms) {
-            if (a->cfg.home_backoff_mm > 0.0f) {
-                /* Leave the home end first so the MIN seek gets a free run. */
+            /* Skip downward backoff at the lower limit; seek upward directly. */
+            if ((a->cfg.home_backoff_mm > 0.0f) && !((hw == HW_Z) && z_min_probe_debounced())) {
                 seek_arm(a, now_ms);
                 stepgen_move_to(hw, sat_add(stepgen_position(hw),
                                             mm_to_steps(a, a->cfg.home_backoff_mm)),
@@ -1315,16 +1339,18 @@ static xz_err_t op_start_home_x(void *ctx)
 
 static xz_err_t move_linear(uint8_t hw, int32_t target_steps)
 {
-    const board_axis_t *a = &g_axes[hw];
+    board_axis_t *a = &g_axes[hw];
     if (!a->homed || !a->enabled || (a->home != HOME_IDLE) || !driver_configured(hw)) {
         return XZ_ERR_STATE;
     }
     if ((target_steps < 0) || (target_steps > a->travel_steps)) {
         return XZ_ERR_RANGE;
     }
-    board_axis_t *am = &g_axes[hw];
-    am->cruising = false;
-    am->t_sg_poll = HAL_GetTick();
+    if ((hw == HW_Z) && (target_steps > stepgen_position(hw)) && z_min_probe_debounced()) {
+        return XZ_ERR_HW; /* Interlock blocks descent, not upward recovery. */
+    }
+    a->cruising = false;
+    a->t_sg_poll = HAL_GetTick();
     stepgen_move_to(hw, target_steps, a->run_speed, a->run_accel);
     return XZ_OK;
 }
@@ -1516,38 +1542,16 @@ static void rtt_log_boot(uint32_t now_ms)
     rtt_emit(n);
 }
 
-static bool z_min_probe_raw_active(void)
-{
-    const bool level = pin_read(XZ_Z_MIN_PROBE_GPIO_Port, XZ_Z_MIN_PROBE_Pin);
-#if XZ_Z_MIN_PROBE_ACTIVE_HIGH
-    return level;
-#else
-    return !level;
-#endif
-}
-
-static bool z_min_probe_debounced(void)
-{
-    if (z_min_probe_raw_active()) {
-        if (g_z_probe_hits < Z_MIN_PROBE_HITS) {
-            ++g_z_probe_hits;
-        }
-    } else {
-        g_z_probe_hits = 0U;
-    }
-    return g_z_probe_hits >= Z_MIN_PROBE_HITS;
-}
-
 static void rtt_log_state(uint32_t now_ms, xz_state_t from, xz_state_t to,
                           bool plc, bool vac, bool cap, bool non_cap, bool zprobe)
 {
     const int n = snprintf(
         g_rtt_line, sizeof(g_rtt_line),
         "{\"t\":%" PRIu32 ",\"ev\":\"state\",\"from\":\"%s\",\"to\":\"%s\","
-        "\"faults\":%" PRIu32 ",\"homed\":%u,\"estop\":0,\"plc\":%u,"
+        "\"faults\":%" PRIu32 ",\"r_neutral_required\":%u,\"homed\":%u,\"estop\":0,\"plc\":%u,"
         "\"vac\":%u,\"cap\":%u,\"ncap\":%u,\"zprobe\":%u}\n",
         now_ms, rtt_state_name(from), rtt_state_name(to), g_seq.faults,
-        (unsigned int)g_seq.homed_mask, plc ? 1U : 0U, vac ? 1U : 0U,
+        g_seq.r_uncertain ? 1U : 0U, (unsigned int)g_seq.homed_mask, plc ? 1U : 0U, vac ? 1U : 0U,
         cap ? 1U : 0U, non_cap ? 1U : 0U, zprobe ? 1U : 0U);
     rtt_emit(n);
 }
@@ -1564,12 +1568,12 @@ static void rtt_log_stat(uint32_t now_ms)
     const int n = snprintf(
         g_rtt_line, sizeof(g_rtt_line),
         "{\"t\":%" PRIu32 ",\"ev\":\"stat\",\"st\":\"%s\",\"faults\":%" PRIu32 ","
-        "\"homed\":%u,\"x_st\":%" PRId32 ",\"z_st\":%" PRId32 ","
+        "\"r_neutral_required\":%u,\"homed\":%u,\"x_st\":%" PRId32 ",\"z_st\":%" PRId32 ","
         "\"x_enc\":%" PRId32 ",\"z_enc\":%" PRId32 ",\"x_agc\":%u,\"z_agc\":%u,"
         "\"x_drv\":%" PRIu32 ",\"z_drv\":%" PRIu32 ",\"usb_up\":%u,"
         "\"rx_ok\":%" PRIu32 ",\"rx_err\":%" PRIu32 ",\"rej\":%" PRIu32 ","
         "\"drops\":%" PRIu32 ",\"rtt_drops\":%" PRIu32 "}\n",
-        now_ms, rtt_state_name(g_seq.state), g_seq.faults,
+        now_ms, rtt_state_name(g_seq.state), g_seq.faults, g_seq.r_uncertain ? 1U : 0U,
         (unsigned int)g_seq.homed_mask, stepgen_position(HW_X),
         stepgen_position(HW_Z), (int32_t)sx.total_counts,
         (int32_t)sz.total_counts, (unsigned int)sx.agc, (unsigned int)sz.agc,
@@ -1736,6 +1740,13 @@ static void axes_service(uint32_t now_ms)
     for (uint8_t hw = 0U; hw < HW_COUNT; ++hw) {
         board_axis_t *a = &g_axes[hw];
         if (a->home != HOME_IDLE) {
+            /* MIN retract moves down. Check before arming and through completion,
+             * even when velocity is zero at either end of the move. */
+            if ((hw == HW_Z) && z_probe
+                && ((a->home == HOME_SETTLE_MIN) || (a->home == HOME_RETRACT_MIN))) {
+                home_fail(hw);
+                continue;
+            }
             if ((hw == HW_Z) && z_probe && (stepgen_velocity(HW_Z) > 0.0f)) {
                 if (a->home == HOME_BACKOFF) {
                     stepgen_halt(HW_Z);
@@ -1908,8 +1919,9 @@ void fw_app_init(void)
     g_rtt_last_vac = xz_vacuum_output(&g_seq.vacuum);
     g_rtt_last_cap = xz_detect_pulse_cap_output(&g_seq.detect_pulse);
     g_rtt_last_non_cap = xz_detect_pulse_non_cap_output(&g_seq.detect_pulse);
+    g_t_z_probe_ms = g_last_tick_ms;
     g_z_probe_hits = 0U;
-    g_rtt_last_zprobe = z_min_probe_raw_active();
+    g_rtt_last_zprobe = false;
     g_rtt_drops = 0U;
     g_initialized = true;
     rtt_log_boot(g_last_tick_ms);

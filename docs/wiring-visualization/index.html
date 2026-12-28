@@ -40,6 +40,7 @@ table.jumpers tr.selected td:first-child::before,table.pins tr.pin-spot.selected
 table.jumpers tr.selected.warn-item td:first-child::before,table.pins tr.pin-spot.selected.warn-item td:first-child::before{border-color:#d95c00;background:#d95c00}
 table.jumpers tr.selected.danger-item td:first-child::before,table.pins tr.pin-spot.selected.danger-item td:first-child::before{border-color:#cd002f;background:#cd002f}
 #spotLayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.tag.spot[hidden]{display:none}
 .tag.spot{pointer-events:auto;background:#f0fbfa;border:2px solid var(--teal);color:#063e38;box-shadow:0 3px 12px #05332e33;padding:4px 8px 4px 11px;display:inline-flex;align-items:center;gap:6px;max-width:calc(100% - 12px)}
 .tag.spot:before{border-left:2px solid var(--teal)}
 .tag.spot:after{background:var(--teal);width:7px;height:7px;left:calc(var(--tip) - 4px);top:calc(100% + var(--stem) - 4px)}
@@ -110,29 +111,29 @@ const jumpers = [
   ['J64 · HE0–HE3','V_FUSED · fixed 24 V. No J58–J61 setting.','warn'],
   ['Relay H/L × 4','L · active LOW','warn'],
   ['J38','12 V (2–5)','warn'],
-  ['J84 · PULL UP','Remove for PNP','danger'],
+  ['J84 · PULL UP','Install for NPN','warn'],
   ['J19 · DIAG3','Remove · MOTOR3 empty','danger'],
   ['J68 · V_BUS','Remove at 24 V','danger'],
   ['CN2','Pull both shunts','danger'],
   ['SB12','Closed: omit NRST','warn'],
   ['MOTOR7','Empty · PA14 is SWCLK','danger']
 ];
-const firmware = '<p class="warn"><b>Firmware status.</b> <code>xz_board.h</code> is aligned for J33 / PG11 active-LOW (<code>XZ_PLC_IN</code>, <code>GPIO_PULLUP</code>), PA0 (HE0- Ready), and PA3 (HE1- Vacuum). PB0 (HE2-) and PB11 (HE3-) logic for CH3 and CH4 is still pending.</p>';
+const firmware = '<p class="ok"><b>Firmware status.</b> <code>xz_board.h</code> is aligned for J33 / PG11 active-LOW (<code>XZ_PLC_IN</code>, <code>GPIO_PULLUP</code>), PA0 (HE0- Capacitor 1 s pulse), PA3 (HE1- Vacuum ON/OFF), and PB0 (HE2- Non-capacitor 1 s pulse). PB11 (HE3-) is spare/unwired (optional Ready via <code>-DXZ_BOARD_PLC_READY_ON_HE3=1</code>).</p>';
 const summary = [
   '24 V bench · STM32H723ZET6. Select the XZ manipulator or a cable to inspect it. Select X_Carriage_Optimal for a close-up of the R motor and vacuum pickup.',
   'X and Z use NEMA 17 motors. MOTOR2 drives the NEMA 11 on X_Carriage_Optimal. Set each used motor selector to MAIN POWER (24 V), not MOTOR_POWER. Select SPI under each TMC2240. Align pin 1 before seating.',
   'Two devices at 0x36 require separate hardware buses. Each gets its own 3.3 V feed from U8. The red × marks an empty contact, not a connection.',
-  'J64 · HE0- to HE3- → IN1 to IN4. A HIGH GPIO drives a HY1904C through U3 (CD4504B, 3.3 V → 12 V). The MOSFET pulls its relay input LOW, closing COM to NO to source +24 V to the PLC. R75–R78 (10 kΩ) keep the outputs OFF during reset.',
-  'PLC 100.01 actuates the spare panel relay after belt stop and settle. The isolated contact pulls PG11 LOW. The PNP probe alone drives J40.',
+  'J64 · HE0- to HE2- → IN1 to IN3 (CH4 / HE3- spare, unwired). A HIGH GPIO drives a HY1904C through U3 (CD4504B, 3.3 V → 12 V). The MOSFET pulls its relay input LOW, closing COM to NO to sink field 0 V (COM1–3) into the sinking OMRON PLC input bank (PLC COM = +24 V). R75–R78 (10 kΩ) keep the outputs OFF during reset.',
+  'PLC 100.01 actuates the spare panel relay after belt stop and settle. The isolated contact pulls PG11 LOW. The LJ12A3-4-Z/BX NPN NO probe alone drives J40 (J38 = 12 V, J84 installed).',
   'Use a 3.3 V USB-UART adapter at 115200 8N1, or native USB-C with the TinyUSB CDC profile. Both paths are shown for comparison.',
   'NUCLEO-F446RE · MB1136 converted to J-Link OB. Count CN4 from the dot nearest CN1. J72 runs left to right from its square pad by D39, drivers at the top.'
 ];
 const checks = [
-  'Disconnect power before wiring. Keep all external voltage off J33. Use J33 exclusively for the isolated PLC dry contact and reserve J40 exclusively for the PNP Z probe.',
+  'Disconnect power before wiring. Keep all external voltage off J33. Use J33 exclusively for the isolated PLC dry contact and reserve J40 exclusively for the NPN NO Z probe.',
   'Never hot-plug motors or drivers. Verify coil pairs, module rating and polarity. Fuse each branch and size wires for actual loads. Use common returns. Never feed a driver from two supplies.',
   'Leave J43 pin 4 (5 V) completely empty. Check R1: if open, supply both VCC and 3V3 with 3.3 V. Keep pull-ups at 3.3 V. Ground DIR locally; never float it or ground PGO.',
   'Power off: set all H/L jumpers to L. Leave HE0+–HE3+ and all relay NC terminals open. The + terminals and SS54 flybacks are fixed to V_FUSED (24 V MAIN POWER), independent of J58–J61. Do not use BED_OUT / PA1 (separate BED_POWER). Drive the valve through a rated, default-off driver with flyback protection, never directly from a heater or fan output.',
-  'Meter-check COM and NO isolation from mains and 24 V. Never apply 5 V or 24 V to PG11. Ignore the legacy PLC → J40 route in the ladder notes. B1 is firmware only: keep the separate NC PLC 0.02 stop in the contactor power path; require a fresh Start after a trip.',
+  'Meter-check COM and NO isolation from mains and 24 V. Never apply 5 V or 24 V to PG11. Ignore the legacy PLC → J40 route in the ladder notes. B1/PG15 is not wired on this rig (B1_EXTI_IRQn disabled): rely on the independent external PLC 0.02 / contactor E-Stop chain plus software CMD_ABORT / off.',
   'Leave both J26 5 V pins open. Remove J68 for 24 V operation (USB data only). Fit J68 only for USB-only bench power with no motors.',
   'Remove both CN2 shunts. CN2 does not isolate reset: leave CN4 pin 5 open unless SB12 is desoldered. Power the SKR separately; VTref senses only. Keep MOTOR7 empty and PA13 off LED duty.'
 ];
@@ -372,7 +373,7 @@ mount(driver,'tmc2240',-103,-110,0,.2);
 mark(driver,'TMC2240',-103,.2,-95,24,4);
 tag(1,driver.name,-103,12,-118,30);
 const machine=part(0,'XZ manipulator','4040 column, 2020 boom and X_Carriage_Optimal. Select the head for a close-up or choose a subsystem to trace its harness.',[
-  ['MOTOR0 / MOTOR1','X / Z · NEMA 17'],['MOTOR2','R · NEMA 11 · TMC2240'],['J73 / J43','X / Z · AS5600'],['J40 · PC5','M12 PNP probe'],['Vacuum valve','Suction nozzle']
+  ['MOTOR0 / MOTOR1','X / Z · NEMA 17'],['MOTOR2','R · NEMA 11 · TMC2240'],['J73 / J43','X / Z · AS5600'],['J40 · PC5','M12 NPN NO probe'],['Vacuum valve','Suction nozzle']
 ]);
 const toBench=mount(machine,assembly.key,-135,-142,-Math.PI/2);
 const machineRoot=templates.get(assembly.key).root;
@@ -471,15 +472,15 @@ mark(swd,'PC  /  USB',-121,.1,91,31,8,ivory,charcoal);
 wire(swd,'Vision PC','CN1 Mini-B · J-Link OB','#58646d',[[-105.5,.1,91],[-98,4,88],[-90,4,72],[-72,4,69],[-68,4,74],nucleo(-20,3.6,-41.25)],1.55,false);
 tag(6,'J72 · 1 → 5',15,13,16,46);tag(6,'CN4 · 1 → 6',-33,10,95,34);tag(6,'CN2 · open',-60,10,101,12);tag(6,'J-Link OB',-65,6,91,15,true);
 
-const relays=part(3,'4-channel relay · 24 V','Tie DC− to the SKR return. DC+ may feed COM1 only when both sides share the same supply, as shown. Otherwise use PLC field +24 V for COM1 and field 0 V for PLC COM.');
-const plc=part(3,'OMRON · CP1E / CP1L / CP2E','Representative CP-series chassis. Input addresses are functional labels; verify the installed PLC terminal layout.',[['Input COM','Field 0 V'],['0.02 · NC','Industrial E-Stop'],['0.04','Station sensor'],['100.00','Conveyor contactor'],['100.01','Spare relay coil circuit']]);
+const relays=part(3,'4-channel relay · 24 V','Tie DC− to the SKR return. Daisy-chain COM1 → COM2 → COM3 from field 0 V (DC−) so closing NO sinks each OMRON PLC input (PLC Input COM = +24 V). Leave CH4 unwired.');
+const plc=part(3,'OMRON · CP1E / CP1L / CP2E','Representative CP-series chassis. Input addresses are functional labels; verify the installed PLC terminal layout.',[['Input COM','Field +24 V (sinking bank)'],['0.02 · NC','Industrial E-Stop'],['0.04','Station sensor'],['100.00','Conveyor contactor'],['100.01','Spare relay coil circuit']]);
 // J64 on the beta GLB: housing x = −61.2498…−21.2194 mm, front face z = 45.7821.
 // With MOTOR0 at the top, each right-hand opening is HE−. Use its recessed throat centre.
 const channels = [
-  [-53.7479,'PA0','Ready / ~Busy','Q1 HY1904C · D7 SS54 · LED D11','HIGH permits feed. LOW holds the belt during pick, homing or fault.'],
-  [-43.7657,'PA3','Vacuum ON','Q3 HY1904C · D8 SS54 · LED D12','15 s hard ON cutoff. This signal is a request, not a coil power feed.'],
-  [-33.7327,'PB0','Is Cap','Q6 HY1904C · D10 SS54 · LED D13','Extra 1 · hardware only; firmware pending.'],
-  [-23.7251,'PB11','Not Cap','Q4 HY1904C · D14 SS54 · LED D17','Extra 2 · hardware only; firmware pending.']
+  [-53.7479,'PA0','Is Cap (1 s pulse)','Q1 HY1904C · D7 SS54 · LED D11','1 s pulse on accepted capacitor PICK to latch PLC self-lock.'],
+  [-43.7657,'PA3','Vacuum ON','Q3 HY1904C · D8 SS54 · LED D12','15 s hard ON cutoff. LOW on boot/fault/abort.'],
+  [-33.7327,'PB0','Not Cap (1 s pulse)','Q6 HY1904C · D10 SS54 · LED D13','1 s pulse on accepted non-capacitor PICK to latch PLC self-lock.'],
+  [-23.7251,'PB11','Spare / unwired','Q4 HY1904C · D14 SS54 · LED D17','Forced LOW / disconnected (optional Ready via -DXZ_BOARD_PLC_READY_ON_HE3=1).']
 ];
 const relay=mount(relays,'relay_4ch_24v',157,9,Math.PI/2);
 const cp=mount(plc,'omron_plc',263,7,Math.PI/2);
@@ -501,7 +502,7 @@ for(const i of [0,1]) {
     [start,[start[0],24+7*i,start[2]],[-101+9*i,23+7*i,17],[-87+5*i,18,60],[-67,16,83-5*i],[-40,16,lane(i)],...inputRoute(i)],1.06,false);
 }
 mark(plc,'OMRON',269,84.6,-6,19,3.5);
-wire(relays,'Field 0 V · DC−','PLC input COM',ground,[dcMinus,[140,18,33],[142,21,22],[145,24,-18],[156,31,-36],[193,47,-41],[225.5,74,-28.75],plcTerminal(11)],1,false);
+wire(relays,'Field +24 V · DC+','PLC input COM',power,[dcPlus,[140,18,33],[142,21,22],[145,24,-18],[156,31,-36],[193,47,-41],[225.5,74,-28.75],plcTerminal(11)],1,false);
 relays.channels=[];
 let previousCOM;
 for(const [i,[x,pin,task,stageName,description]] of channels.entries()) {
@@ -516,15 +517,20 @@ for(const [i,[x,pin,task,stageName,description]] of channels.entries()) {
   const z=lane(i+2);
   wire(item,`J64 HE${i}- · ${pin}`,`IN${n} · LOW`,i%2?cyan:signal,
     [he,skr(x,he[1],51),[x+2,14,z-7],[x+10,16,z-1],...inputRoute(i+2)],.86);
-  wire(item,previousCOM?`COM${i}`:'DC+ · 24 V',`COM${n}`,power,
-    previousCOM?bridge(previousCOM,com,23,[184,23,com[2]+8]):bridge(dcPlus,com,25,[153,25,49],[173,25,45]),.98,false);
-  previousCOM=com;
-  wire(item,`NO${n} · +24 V`,`PLC ${addr} · ${task}`,i%2?cyan:signal,
-    [no,[181,26,no[2]],[203,52,plcIn[2]],[224,72,plcIn[2]],plcIn],.96);
+  if (i < 3) {
+    wire(item,previousCOM?`COM${i}`:'DC− · 0 V',`COM${n}`,ground,
+      previousCOM?bridge(previousCOM,com,23,[184,23,com[2]+8]):bridge(dcMinus,com,25,[153,25,49],[173,25,45]),.98,false);
+    previousCOM=com;
+    wire(item,`NO${n} · 0 V`,`PLC ${addr} · ${task}`,i%2?cyan:signal,
+      [no,[181,26,no[2]],[203,52,plcIn[2]],[224,72,plcIn[2]],plcIn],.96);
+    plc.pins.push([`${addr} · ${task}`,`NO${n}`]);
+  } else {
+    item.pins.push(['COM4 / NO4', 'Disconnected (spare)']);
+    plc.pins.push([`${addr} · Spare`, 'Unwired']);
+  }
   item.pins.push([`J64 HE${i}+`, 'V_FUSED · 24 V · leave open'],[`NC${n}`,'Open'],['H/L','L']);
-  plc.pins.push([`${addr} · ${task}`,`NO${n}`]);
 }
-tag(3,'J64 · HE0-–HE3-',-41.235,19.4,41,25);tag(3,'24 V · Active LOW',149,19,-22,28,true);tag(3,'COM1–4',177,11,8,66);tag(3,'OMRON PLC',264,85,-17,15,true);
+tag(3,'J64 · HE0-–HE3-',-41.235,19.4,41,25);tag(3,'24 V · Active LOW',149,19,-22,28,true);tag(3,'COM1–3 · 0 V',177,11,8,66);tag(3,'OMRON PLC',264,85,-17,15,true);
 const valve=part(3,'Vacuum solenoid · 12/24 V','Use a driver and supply matched to the installed coil, with flyback protection and fail-safe OFF. The ladder reference does not specify the vacuum output terminal.');
 const solenoid=mount(valve,'vacuum_valve',228,-127);
 mark(valve,'DRIVER + FLYBACK',164,.1,-127,42,8,ivory,charcoal);
@@ -540,22 +546,16 @@ wire(carriage,'Vacuum valve · work port','MPCF rotary union · 6 mm PU hose','#
 carriage.channels=[motors[2]];
 
 const trigger=part(4,'J33 · STOP3 / E_MIN','R27 (10 kΩ to 3.3 V) holds idle HIGH; R31/C15 filter at 100 Ω / 0.1 µF. At 0.33 mA wetting current, intermittent silver contacts may need an extra 1 kΩ to 3.3 V (~3.6 mA).');
-const stop=part(4,'B1 · firmware stop','PG15 triggers EXTI15_10_IRQn when shorted LOW. R28 pulls up to 3.3 V through 10 kΩ; R32/C16 filter at 100 Ω / 0.1 µF. Not a safety-rated stop.');
-const probe=part(4,'J40 · M12 PNP Z probe','LJ12A3 on the Z-limit bracket · 5–36 V. Check pin 3 continuity to R46 before power-up. At 12 V, R46 (1 kΩ / 0.6 W) limits U16 to ~10 mA (~0.11 W), no added resistor. If changed to VIN / 24 V, add 2.2 kΩ ≥ 0.5 W in series on Black.');
+const probe=part(4,'J40 · M12 NPN NO Z probe','LJ12A3-4-Z/BX (6–36 V DC, NPN NO) on the Z-limit bracket. J38 = 12 V, J84 installed (enables R188 12 kΩ pull-up for NPN open-collector sink). Clear = HIGH, metal = LOW (triggered).');
 const j33=i=>skr(53.47,11.2,32.59+(i-2)*2.5);
-const j34=i=>skr(53.47,11.2,43.77+(i-2)*2.5);
 const j40=i=>skr(62.44+(i-2)*2.5,11.2,47.24);
 const panel=mount(trigger,'spare_panel_relay',235,112,Math.PI/2);
-const b1=mount(stop,'estop_b1',36,131);
 // The full STEP already includes the M12 barrel, target, boot and cable.
 probe.sourcePath=machine.sourcePath;
 wire(trigger,'PLC 100.01','Panel relay coil circuit',charcoal,[plcTerminal(0,false),[303,73,52],[287,46,82],[265,36,96],panel(9.75,29.35,30)],1.65);
 wire(trigger,'J33.2 · GND','Isolated COM',ground,bridge(j33(2),panel(9.75,29.35,-30),35,[82,35,55],[156,35,66],[194,35,86]),.86,false);
 wire(trigger,'Isolated NO','J33.3 · PG11 LOW',signal,bridge(panel(3.25,29.35,-30),j33(3),39,[192,39,92],[155,39,72],[80,39,60]),.91);
 trigger.pins.push(['J33.1 · 5 V','Open'],['J19 · DIAG3','Removed'],['MOTOR3','Empty']);
-mark(stop,'B1',36,78.1,131,15,9);
-wire(stop,'J34 · GND','B1 return',ground,[j34(2),[54,18,54],[41,15,78],b1(5,15,-34)],.92,false);
-wire(stop,'B1 · short to GND','J34 · PG15 LOW','#b82b50',[b1(10,15,-34),[46,15,78],[58,18,54],j34(3)],.92);
 for(const [i,color] of ['#85431b','#1761cb','#13171c'].entries()) {
   const d=2.5*(i-1);
   const path=[j40(i+1),[62+d,23,56],[90+d,32,60],[106+d,42,23],[107+d,44,-88],
@@ -563,8 +563,8 @@ for(const [i,color] of ['#85431b','#1761cb','#13171c'].entries()) {
   if(i===2) path.reverse();
   wire(probe,['J40.1 · +12 V','J40.2 · 0 V','Black · OUT'][i],['Brown · +V','Blue · GND','J40.3 · PC5'][i],color,path,.94,i===2);
 }
-probe.pins.push(['J38 · 2–5','12 V'],['J84','Remove · disables R188'],['Clear','R51 100 kΩ · LOW'],['Metal','+12 V → EL357C → 3.3 V HIGH']);
-tag(4,'Dry contact',235,56,109,15,true);tag(4,'J33 · PG11',54,12,33,20);tag(4,'J40 · PC5',63,11,47,12);tag(4,'B1 · Firmware',36,78,124,13,true);
+probe.pins.push(['J38 · 2–5','12 V'],['J84','Install · enables R188 (NPN)'],['Clear','R188 → EL357C ON → PC5 HIGH'],['Metal','NPN sinks to 0 V → R51 LOW']);
+tag(4,'Dry contact',235,56,109,15,true);tag(4,'J33 · PG11',54,12,33,20);tag(4,'J40 · PC5',63,11,47,12);
 tag(4,'M12 · Z probe',...toBench(-36.3437,265,70),28,false,probe);
 
 // Exact 3D locations for the 9 power-off jumper checklist entries (CAD-verified mm).
@@ -611,7 +611,7 @@ const jumperSpots = [
       { pos: skr(70.45, 6.4, 46.93), size: [4.6, 3.6, 4.0], accent: true }
     ],
     callout: 'J84 · PULL UP',
-    detail: 'Remove for PNP · disables R188 (12 kΩ)'
+    detail: 'Install for NPN · enables R188 (12 kΩ)'
   },
   { // 4: J19 · DIAG3
     system: 4, tone: 'danger',
@@ -777,7 +777,7 @@ rowSpots.set(machine.pins[2], boxSpot([
 rowSpots.set(machine.pins[3], boxSpot([
   { pos: toBench(-36.34, 265, 52), size: [24, 24, 68], accent: true },
   { pos: skr(62.44, 7.5, 46.94), size: [10.6, 9.4, 6.8], accent: true }
-], 'J40 · PC5 · Z Probe', 'M12 PNP inductive probe on Z-limit bracket → J40', { leads: leadsFor(probe), reveal: [probe, machine], dir: [.55, .85, -.9] }));
+], 'J40 · PC5 · Z Probe', 'LJ12A3-4-Z/BX NPN NO inductive probe on Z-limit bracket → J40', { leads: leadsFor(probe), reveal: [probe, machine], dir: [.55, .85, -.9] }));
 rowSpots.set(machine.pins[4], boxSpot([
   { pos: solenoid(11, 24, 0), size: [68, 49, 26], accent: true },
   { pos: anchors.vacuumHead, size: [22, 34, 22], accent: true }
@@ -848,16 +848,16 @@ rowSpots.set(swd.pins[7], boxSpot([
 
 // 9. Relay channel non-wire rows (HE+, NC, H/L)
 for (const [i, ch] of relays.channels.entries()) {
-  const n = i + 1, x = channels[i][0], u = -24.75 + 16.5 * i;
-  rowSpots.set(ch.pins[3], boxSpot([{ pos: skr(x - 5.0, 9.12, 44.0), size: [4.2, 5.4, 4.4], accent: true }], `J64 HE${i}+ (Leave open)`, 'Fixed 24 V V_FUSED — wire only right-hand HE− throat', { tone: 'danger', dir: [-.12, 2.0, .85], minW: 66, minH: 52 }));
-  rowSpots.set(ch.pins[4], boxSpot([{ pos: relay(u - 5.08, 6.6, 20.0), size: [9.6, 10.6, 5.2], accent: true }], `Relay NC${n} (Leave open)`, 'Use COM & NO only — leave NC unconnected', { tone: 'danger', dir: [.6, 1.9, .6], minW: 72, minH: 58 }));
-  rowSpots.set(ch.pins[5], boxSpot([{ pos: relay(u, 5.2, -16.8), size: [4.6, 6.8, 8.4], accent: true }], `CH${n} · H/L → L`, 'Set channel trigger jumper to L (active LOW)', { tone: 'warn', dir: [-.7, 1.95, .5], minW: 76, minH: 62 }));
+  const n = i + 1, x = channels[i][0], u = -24.75 + 16.5 * i, base = ch.pins.length - 3;
+  rowSpots.set(ch.pins[base], boxSpot([{ pos: skr(x - 5.0, 9.12, 44.0), size: [4.2, 5.4, 4.4], accent: true }], `J64 HE${i}+ (Leave open)`, 'Fixed 24 V V_FUSED — wire only right-hand HE− throat', { tone: 'danger', dir: [-.12, 2.0, .85], minW: 66, minH: 52 }));
+  rowSpots.set(ch.pins[base + 1], boxSpot([{ pos: relay(u - 5.08, 6.6, 20.0), size: [9.6, 10.6, 5.2], accent: true }], `Relay NC${n} (Leave open)`, 'Use COM & NO only — leave NC unconnected', { tone: 'danger', dir: [.6, 1.9, .6], minW: 72, minH: 58 }));
+  rowSpots.set(ch.pins[base + 2], boxSpot([{ pos: relay(u, 5.2, -16.8), size: [4.6, 6.8, 8.4], accent: true }], `CH${n} · H/L → L`, 'Set channel trigger jumper to L (active LOW)', { tone: 'warn', dir: [-.7, 1.95, .5], minW: 76, minH: 62 }));
 }
 
 // 10. OMRON PLC rows
 const plcComLead = leadMatching(relays, r => r[1] === 'PLC input COM');
 const plc1001Lead = leadMatching(trigger, r => r[0] === 'PLC 100.01');
-rowSpots.set(plc.pins[0], boxSpot([plcBox(11, true, true)], 'PLC Input COM', 'Field 0 V return from relay DC−', { leads: plcComLead ? [plcComLead] : undefined, dir: [-.25, 1.4, .95], minW: 115, minH: 90 }));
+rowSpots.set(plc.pins[0], boxSpot([plcBox(11, true, true)], 'PLC Input COM', 'Field +24 V common from relay DC+ (sinking PLC inputs)', { leads: plcComLead ? [plcComLead] : undefined, dir: [-.25, 1.4, .95], minW: 115, minH: 90 }));
 rowSpots.set(plc.pins[1], boxSpot([plcBox(0, true, true)], 'PLC 0.02 · NC E-Stop', 'Hardware industrial E-Stop input (contactor safety chain)', { tone: 'danger', dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
 rowSpots.set(plc.pins[2], boxSpot([plcBox(1, true, true)], 'PLC 0.04 · Station Sensor', 'Conveyor station part-present sensor', { dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
 rowSpots.set(plc.pins[3], boxSpot([plcBox(1, false, true)], 'PLC 100.00 · Conveyor', 'Conveyor belt contactor output', { tone: 'warn', dir: [.55, 1.45, .85], minW: 96, minH: 76 }));
@@ -868,7 +868,7 @@ for (let i = 0; i < 4; i++) {
   rowSpots.set(plc.pins[5 + i], boxSpot([
     plcBox(i + 2, true, true),
     { pos: relay(u + 5.08, 6.6, 20.0), size: [9.6, 10.6, 5.2], accent: true }
-  ], `PLC 0.0${i+5} ← NO${n}`, `${task} (+24 V sourced from relay CH${n} NO${n})`, { leads: noLead ? [noLead] : undefined, dir: [-.15, 1.45, .95], minW: 130, minH: 100 }));
+  ], `PLC 0.0${i+5} ← NO${n}`, i < 3 ? `${task} (0 V sunk by relay CH${n} NO${n})` : 'Spare channel — disconnected', { leads: noLead ? [noLead] : undefined, dir: [-.15, 1.45, .95], minW: 130, minH: 100 }));
 }
 
 // 11. J33 trigger & J40 probe non-wire rows
@@ -880,11 +880,11 @@ rowSpots.set(probe.pins[4], jumperSpots[3]);
 rowSpots.set(probe.pins[5], boxSpot([
   { pos: skr(73.50, 6.2, 39.56), size: [5.2, 3.4, 5.0], accent: true },
   { pos: [j40(3)[0], 8.2, j40(3)[2]], size: [3.2, 8.2, 5.4], accent: true }
-], 'Z Probe · Clear (LOW)', 'No metal → U16 (EL357C) OFF → R51 holds PC5 LOW', { dir: [.22, 2.25, .75], minW: 64, minH: 52 }));
+], 'Z Probe · Clear (HIGH)', 'No metal → J84/R188 drives U16 (EL357C) ON → PC5 HIGH', { dir: [.22, 2.25, .75], minW: 64, minH: 52 }));
 rowSpots.set(probe.pins[6], boxSpot([
   { pos: toBench(-36.34, 265, 52), size: [24, 24, 68], accent: true },
   { pos: skr(73.50, 6.2, 39.56), size: [5.2, 3.4, 5.0], accent: true }
-], 'Z Probe · Metal (HIGH)', '+12 V on Black → R46 (1 kΩ) → U16 → PC5 3.3 V HIGH', { tone: 'warn', leads: leadsFor(probe).slice(2), dir: [.55, .85, -.9] }));
+], 'Z Probe · Metal (LOW)', 'NPN sinks Black to 0 V → U16 OFF → R51 pulls PC5 LOW (triggered)', { tone: 'warn', leads: leadsFor(probe).slice(2), dir: [.55, .85, -.9] }));
 
 function rectLoopGeometry(rx, rz) {
   const pts = [V(-rx, 0, -rz), V(rx, 0, -rz), V(rx, 0, rz), V(-rx, 0, rz)];
@@ -1179,6 +1179,7 @@ function inspector(open) {
 function updateVisibility() {
   const revealSet = activeReveal ? new Set(activeReveal) : null;
   const spotLeadSet = activeSpotLeads ? new Set(activeSpotLeads) : null;
+  const spotLeadList = spotLeadSet ? [...spotLeadSet] : null;
   for (const { mesh, item: owner, opacity, shadow } of layers) {
     const shared = (owner === plc && system === 4) ||
       (owner === supply && system === 3 && !mesh.userData.row) ||
@@ -1186,7 +1187,7 @@ function updateVisibility() {
     const revealed = !!(
       revealSet?.has(owner) ||
       (activeLead && (mesh === activeLead.tube || (!mesh.userData.row && owner === activeLead.item))) ||
-      (spotLeadSet && [...spotLeadSet].some(l => mesh === l.tube || (!mesh.userData.row && owner === l.item)))
+      (spotLeadList && spotLeadList.some(l => mesh === l.tube || (!mesh.userData.row && owner === l.item)))
     );
     const ghost = revealed ? false : (
       owner === machine ? ![0, 1, 2, 4].includes(system) :

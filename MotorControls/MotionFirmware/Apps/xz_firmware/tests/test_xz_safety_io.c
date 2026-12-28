@@ -288,7 +288,7 @@ static void test_detect_pulse_one_shot_mutual_exclusion_and_wrap(void)
     XZ_CHECK(!xz_detect_pulse_cap_output(&p));
     XZ_CHECK(!xz_detect_pulse_non_cap_output(&p));
 
-    /* Triggering non-cap (HE1) immediately clears active cap (HE0), and force_off clears both. */
+    /* Non-cap (HE2/PB0) immediately clears active cap (HE0/PA0), and force_off clears both. */
     xz_detect_pulse_trigger(&p, true, 2000U);
     XZ_CHECK(xz_detect_pulse_cap_output(&p));
     xz_detect_pulse_trigger(&p, false, 2200U);

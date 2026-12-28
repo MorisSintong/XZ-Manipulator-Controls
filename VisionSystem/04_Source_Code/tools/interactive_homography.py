@@ -21,8 +21,11 @@ Mode headless (tanpa GUI):
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import cv2
@@ -195,9 +198,45 @@ def _calibrate_and_save(
     overlay_out: Path,
     grid_step_mm: float,
 ) -> int:
+    preserved_belt_meta: dict[str, float] | None = None
+    if output.is_file():
+        try:
+            existing = json.loads(output.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"[PERINGATAN] Gagal membaca metadata lama dari {output}: {exc}")
+            existing = None
+        if isinstance(existing, dict) and isinstance(existing.get("conveyor_belt_mm"), dict):
+            preserved_belt_meta = {
+                str(k): float(v)
+                for k, v in existing["conveyor_belt_mm"].items()
+                if isinstance(v, (int, float)) and math.isfinite(float(v))
+            }
+            if preserved_belt_meta:
+                print(
+                    "[INFO] Metadata conveyor_belt_mm lama dipertahankan. "
+                    "Verifikasi kembali offset X0 bila posisi kamera/rel fisik berubah."
+                )
+
     mapper = PixelToConveyorMapper.from_point_correspondences(px_pts, mm_pts)
     overlay = render_homography_overlay(base, mapper, px_pts, mm_pts, grid_step_mm)
-    mapper.save_homography(output, pixel_points=px_pts, world_mm_points=mm_pts)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{output.stem}_", suffix=".tmp", dir=str(output.parent)
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        os.close(fd)
+        mapper.save_homography(
+            tmp_path,
+            pixel_points=px_pts,
+            world_mm_points=mm_pts,
+            conveyor_belt_mm=preserved_belt_meta,
+        )
+        os.replace(tmp_path, output)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
     overlay_out.parent.mkdir(parents=True, exist_ok=True)
     if not cv2.imwrite(str(overlay_out), overlay):
         raise OSError(f"Gagal menulis overlay: {overlay_out}")

@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 cd /d "%~dp0\.."
 echo.
@@ -56,12 +56,35 @@ if "%FLOW_CHOICE%"=="4" set FLOW_DIR=left
 
 echo.
 echo   Port serial STM32 (ketik COMx, mis. COM11, AUTO, atau OFF untuk tanpa UART):
-set UART_INPUT=AUTO
+set "UART_INPUT=AUTO"
 set /p UART_INPUT="  Port UART (default AUTO): "
+if not defined UART_INPUT set "UART_INPUT=AUTO"
+set "UART_INPUT=!UART_INPUT:"=!"
 
-set "UART_ARG=--uart-port %UART_INPUT%"
-if /i "%UART_INPUT%"=="OFF" set "UART_ARG=--no-uart"
+set "UART_ARG="
+if /i "!UART_INPUT!"=="AUTO" (
+    set "UART_ARG=--uart-port AUTO"
+) else if /i "!UART_INPUT!"=="OFF" (
+    set "UART_ARG=--no-uart"
+) else (
+    echo(!UART_INPUT!| findstr /r /i "^COM[0-9][0-9]*$" >nul
+    if errorlevel 1 (
+        echo [ERROR] Port UART tidak valid: "!UART_INPUT!". Gunakan AUTO, OFF, atau COM^<n^>.
+        pause
+        endlocal & exit /b 1
+    )
+    set "UART_ARG=--uart-port "!UART_INPUT!""
+)
 
-%PYTHON_CMD% 04_Source_Code\4_detect_realtime.py --camera-backend %CAM_BACKEND% --source 0 %CAM_CFG_ARG% %HOMO_ARG% --conf 0.55 --flow-dir %FLOW_DIR% %UART_ARG% %*
+"%PYTHON_CMD%" "04_Source_Code\4_detect_realtime.py" --camera-backend "%CAM_BACKEND%" --source 0 !CAM_CFG_ARG! !HOMO_ARG! --conf 0.55 --flow-dir "%FLOW_DIR%" !UART_ARG! %*
+set "RC=!ERRORLEVEL!"
 echo.
+if !RC! equ 0 (
+    echo ================================================================
+    echo   SELESAI.
+    echo ================================================================
+) else (
+    echo [ERROR] Program berakhir dengan kode galat !RC!.
+)
 pause
+endlocal & exit /b %RC%

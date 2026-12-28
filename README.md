@@ -21,7 +21,7 @@ flowchart LR
     C -->|I2C1 / I2C4| E[Dual AS5600 Encoders<br/>Sector 3 LUT Calibrated]
     C -->|J64 HE1- PA3 -> 24V Relay| F[Vacuum Solenoid &<br/>Venturi Suction Cup]
     G[Conveyor Belt] <-->|Sensors & Stop-Under-Boom| H[OMRON PLC<br/>Ladder Logic]
-    H <-->|PG11 Trigger / PA0 Ready| C
+    H <-->|PG11 Trigger / PA0 Cap / PB0 Non-Cap| C
 ```
 
 ---
@@ -36,14 +36,14 @@ flowchart LR
 | **Stage 4 `XZ-Firmware` + Wiring** | ✅ **Code, safety hardening & 3D/2D wiring atlas complete** | [`Apps/xz_firmware/README.md`](MotorControls/MotionFirmware/Apps/xz_firmware/README.md) (`6/6` host CTest), [`docs/wiring-visualization/`](docs/wiring-visualization/README.md) |
 | **Physical Stage 4 Cell Qualification** | ⏳ **Next To-Do (Active Bench Testing & Data Gathering)** | End-to-end physical pick-rotate-place trials pending hardware measurements below |
 
-> **Architecture Decision (Bare-Metal Superloop + Pre-Positioning):** Stage 4 stays on the deterministic bare-metal superloop + priority-tiered hardware ISRs (`EXTI` prio 0, `TIM23`/`TIM5`/`TIM2` prio 1–3) rather than adding FreeRTOS prematurely (400 MHz Cortex-M7 has ample headroom with no slow blocking workloads). Because an XZ+R gantry has no along-belt $Y$ tracking axis, `XZ-Firmware` **pre-positions X** as soon as Vision sends `PICK` while keeping `PA0` Ready HIGH, then waits for the PLC optical sensor (`PG11`) to stop the capacitor under the boom before plunging Z.
+> **Architecture Decision (Bare-Metal Superloop + Pre-Positioning):** Stage 4 stays on the deterministic bare-metal superloop + priority-tiered hardware ISRs (`TIM23`/`TIM5`/`TIM2` prio 1–3; `PG15` EXTI disabled — hardware E-Stop is external on the OMRON PLC chain) rather than adding FreeRTOS prematurely (400 MHz Cortex-M7 has ample headroom with no slow blocking workloads). Because an XZ+R gantry has no along-belt $Y$ tracking axis, `XZ-Firmware` **pre-positions X** as soon as Vision sends `PICK`, pulses `PA0` (cap) or `PB0` (non-cap) for 1 s to latch PLC self-lock, and waits for `PG11` before plunging Z.
 
 ### Immediate Next To-Do (Bench Testing & Data Gathering)
 1. **Z & R Direction + 128 µstep Verification (`M0`/`M2`):** Low-current jog to confirm `XZ_BOARD_Z_INVERT_DIR` (preventing downward homing into the belt) and `R` CW/CCW sign, then qualify StallGuard4 homing (`sg4_thrs_home`) and timer ISR headroom at 128 µsteps on the assembled rig.
 2. **Conveyor Travel Time & Coasting Data:** Measure `Sensor 1 → Sensor 2` transit time (confirming X pre-positioning budget; consider setting `standby_x_01mm` near belt center `~1120` to halve worst-case X travel from `2.14 s` to `1.12 s`) and stopping/coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000` / `TIMH 0001`.
-3. **Machine-Frame Calibration (`X0`, `SAFE_Z`, `PICK_DEPTH` per Size Bucket):** Measure the single machine origin offset `X0` at homography anchor `P1`, qualify `J40/PC5` PNP inductive Z lower-travel stop, set `SAFE_Z` + `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`) + `place_pass_x`/`place_reject_x`, and verify whether capacitor height parallax ($h_{\text{cap}}$) correction is needed.
+3. **Machine-Frame Calibration (`X0`, `SAFE_Z`, `PICK_DEPTH` per Size Bucket):** Measure the single machine origin offset `X0` at homography anchor `P1`, qualify `J40/PC5` NPN NO inductive Z lower-travel stop (`LJ12A3-4-Z/BX`, `J38=12V`, `J84` installed), set `SAFE_Z` + `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`) + `place_pass_x`/`place_reject_x`, and verify whether capacitor height parallax ($h_{\text{cap}}$) correction is needed.
 4. **Vacuum Dwell & Thermal Envelope:** Measure physical Venturi grip/release dwell (`150 ms` / `100 ms` defaults) on real capacitors and verify TMC2240 driver temperatures inside the enclosed `SKR_Enclosure` hood during sustained cycles.
-5. **End-to-End Closed-Loop Sorting Trials (`N = 100`):** Run live Vision (`4_detect_realtime.py` with `camera_config.json` + `homography.json` + `--session-dir`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC ladder (`TUGAS_AKHIR_CX.cxp`) and log quantitative accuracy, repeatability, and cycle-time evidence into `docs/testing/`.
+5. **End-to-End Closed-Loop Sorting Trials (`N = 100`):** Run live Vision (`4_detect_realtime.py` with `camera_config.json` + `homography.json`, auto-logging to a session dir or explicit `--session-dir <path>`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC ladder (`TUGAS_AKHIR_CX.cxp`) and log quantitative accuracy, repeatability, and cycle-time evidence into `docs/testing/`.
 
 ---
 
@@ -58,7 +58,7 @@ docs/
 │   ├── communication_protocol.md     # 18-byte Host->STM32 UART/USB-CDC frame, size buckets, R-ack & CRC16
 │   └── motion_diagnostics_design.md  # Dual-axis STM32->Host binary records, status bits & metrology
 ├── hardware/
-│   ├── wiring.md                     # SKR Octopus Pro V1.1, TMC2240, AS5600, J64 relays, PG11 PLC & PC5 probe
+│   ├── wiring.md                     # SKR Octopus Pro V1.1, TMC2240, AS5600, J64 relays (HE0–2), PG11 PLC & PC5 NPN probe
 │   ├── bom_and_mechanics.md          # Bill of Materials, XZ+R gantry mechanics, SKR enclosure & Z-Limit
 │   ├── diagnostics_datasheet_notes.md # Verified AS5600 & TMC2240 datasheet reference and open questions
 │   └── Datasheets/                   # Bundled official vendor PDFs (TMC2240 Rev 2, AS5600 v1-06)

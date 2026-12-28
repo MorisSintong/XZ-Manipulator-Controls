@@ -28,9 +28,10 @@ def evaluate(args):
     if not model_path.exists():
         print(f"[ERROR] Bobot model tidak ditemukan: {model_path}")
         sys.exit(1)
-    if not data_yaml.exists():
-        print(f"[ERROR] File konfigurasi dataset tidak ditemukan: {data_yaml}")
+    if not data_yaml.is_file():
+        print(f"[ERROR] File konfigurasi dataset tidak ditemukan atau bukan file: {data_yaml}")
         sys.exit(1)
+    data_yaml = data_yaml.resolve()
 
     print("=" * 70)
     print("  EVALUASI PERFORMA MODEL YOLO26 PADA DATASET UJI")
@@ -93,6 +94,7 @@ def evaluate(args):
         f.write("=================================================================\n")
         f.write(f"Model Checkpoint : {model_path.name}\n")
         f.write(f"Dataset Evaluasi : {data_yaml.parent.name} ({args.split} split)\n")
+        f.write(f"Dataset Path     : {data_yaml}\n")
         f.write(f"mAP@0.5          : {map50:.4f} ({map50*100:.2f}%)\n")
         f.write(f"mAP@0.5:0.95     : {map50_95:.4f} ({map50_95*100:.2f}%)\n")
         f.write(f"Precision (Avg)  : {prec:.4f} ({prec*100:.2f}%)\n")

@@ -62,7 +62,7 @@ The deployed command uses a fixed-length 18-byte binary frame with synchronizati
   - Legacy payload-only CRC (`0x82BB`, omitting `AA 55`) is **rejected**.
 
 ### Operational & Coordinate Rules
-- **Supported message types:** Firmware accepts `0x01`, `0x02`, `0x03`, and `0x04`. Live `VisionSystem` (`4_detect_realtime.py` → `vision_command.py`) emits `0x01` (Pick, skipping `Elco_Benar` by default unless `--pick-pass` is passed; optional `--enable-size-buckets` packs capacitor size in `CLASS_ID` bits `4..5`) and optional `--auto-home` (`0x04`); `0x02` (Heartbeat) is emitted by `DiagnosticReceiver` (`motion_diagnostics.commands.control_packet(2, ...)`); `motion-diag` additionally emits `0x03` (Abort), `0x04` (Re-home), and `home_ack_r_neutral_packet()` (`x_01mm = 0x524E` `'RN'`, `y_01mm = 0x4F4B` `'OK'`) when clearing `StatusBits.R_NEUTRAL_REQUIRED` (bit 18) in `xz_firmware`.
+- **Supported message types:** Firmware accepts `0x01`, `0x02`, `0x03`, and `0x04`. Live `VisionSystem` (`4_detect_realtime.py` → `vision_command.py`) emits `0x01` (Pick, skipping `Elco_Benar` by default unless `--pick-pass` is passed; optional `--enable-size-buckets` packs capacitor size in `CLASS_ID` bits `4..5`), optional `--auto-home` (`0x04`), and R-neutral recovery via keyboard **`N`** (`home_ack_r_neutral_packet()` / `ack_r_neutral` sentinel `x_01mm = 0x524E` `'RN'`, `y_01mm = 0x4F4B` `'OK'` when clearing `StatusBits.R_NEUTRAL_REQUIRED` bit 18 in `xz_firmware` — **not** ordinary `motion-diag rehome`). `0x02` (Heartbeat) is emitted by `DiagnosticReceiver` (`motion_diagnostics.commands.control_packet(2, ...)`); `motion-diag` emits `0x03` (Abort) and ordinary `0x04` (Re-home).
 - **Coordinate meaning:** `POS_Y_MM` is **conveyor longitudinal $Y$**, **not manipulator vertical $Z$**. Safe $Z$ height and pick depth are firmware configuration parameters (`motion_config.c` in `motion_diagnostics`, or `xz_config.h` `pick_depth_by_size_01mm[4]` in `xz_firmware`).
 - **Profile behavior:** In `motion_diagnostics`, `POS_Y_MM`, `CLASS_ID`, `ANGLE_DEG`, and `CORRECTION_DEG` are validated and echoed without actuating vacuum or rotation hardware. In Stage 4 `xz_firmware`, `CLASS_ID` selects the destination bin, rotation requirement, and size-bucketed pick depth, `CORRECTION_DEG` drives the NEMA 11 R-axis (`TIM23`), and `PA3`/`PA0`/`PG11` run the vacuum and PLC stop-under-boom handshake.
 
@@ -102,7 +102,7 @@ def crc16_ccitt(data: bytes) -> int:
 
 ## 4. STM32 Reception & Ring-Buffer State Machine
 
-To prevent CPU overhead, the STM32 USART2 peripheral runs in **DMA Circular Mode** (`DMA1_Stream0` RX / `DMA1_Stream1` TX). An incoming stream parser processes bytes via an interrupt-free state machine:
+In **`motion_diagnostics`**, `USART2` runs in **DMA Circular Mode** (`DMA1_Stream0` RX / `DMA1_Stream1` TX). In **`xz_firmware`**, `USART2` RX uses an interrupt-driven (ISR) byte ring buffer alongside non-blocking TinyUSB `USB1_OTG_HS` CDC. In both profiles, the foreground stream parser processes bytes via an interrupt-free state machine:
 
 ```text
  [WAIT_PREAMBLE_1: 0xAA] -> [WAIT_PREAMBLE_2: 0x55] -> [RECEIVE_PAYLOAD: 12 Bytes]

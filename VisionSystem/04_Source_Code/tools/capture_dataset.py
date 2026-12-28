@@ -12,7 +12,7 @@ Contoh:
 Tombol (mode GUI):
     SPACE / S : simpan frame (PNG) + catat ke metadata.csv
     A         : aktif/nonaktifkan auto-capture tiap --interval detik
-    R         : mulai/hentikan rekam video mentah (recording.mp4)
+    R         : mulai/hentikan rekam video mentah (recording_<YYYYMMDD_HHMMSS>.mp4)
     G         : tampilkan/sembunyikan grid + garis inspeksi
     Q / ESC   : keluar
 """
@@ -222,7 +222,7 @@ def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, arg
     auto = args.auto
     show_grid = True
     frame_idx = 0
-    last_auto_t = time.monotonic() - max(args.interval, 0.0)
+    last_auto_t = (0.0 if is_file else time.monotonic()) - max(args.interval, 0.0)
     fails = 0
     last_msg = ""
     metrics = (0.0, 0.0)
@@ -253,19 +253,33 @@ def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, arg
             if recording:
                 if video_writer is None:
                     h, w = frame.shape[:2]
-                    rec_name = f"recording_{datetime.now():%Y%m%d_%H%M%S}.mp4"
-                    video_writer = cv2.VideoWriter(
-                        str(writer.output_dir / rec_name),
+                    stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
+                    rec_path = writer.output_dir / f"recording_{stamp}.mp4"
+                    rec_idx = 1
+                    while rec_path.exists():
+                        rec_path = writer.output_dir / f"recording_{stamp}_{rec_idx}.mp4"
+                        rec_idx += 1
+                    candidate_writer = cv2.VideoWriter(
+                        str(rec_path),
                         cv2.VideoWriter_fourcc(*"mp4v"), src_fps, (w, h))
-                    last_msg = f"Merekam: {rec_name}"
-                video_writer.write(frame)
+                    if not candidate_writer.isOpened():
+                        candidate_writer.release()
+                        recording = False
+                        last_msg = f"ERROR: gagal membuka rekaman {rec_path.name}"
+                        print(f"[ERROR] Gagal membuka VideoWriter: {rec_path}", file=sys.stderr)
+                    else:
+                        video_writer = candidate_writer
+                        last_msg = f"Merekam: {rec_path.name}"
+                if video_writer is not None:
+                    video_writer.write(frame)
 
             if frame_idx % HUD_EVERY_N_FRAMES == 0:
                 metrics = compute_frame_metrics(frame)
 
-            now = time.monotonic()
+            # File video: waktu deterministik dari frame_idx / src_fps; kamera/stream: jam dinding.
+            now = frame_idx / src_fps if is_file else time.monotonic()
             do_save = False
-            if auto and now - last_auto_t >= args.interval:
+            if auto and (args.interval <= 0 or now - last_auto_t >= args.interval):
                 do_save = True
                 last_auto_t = now
 

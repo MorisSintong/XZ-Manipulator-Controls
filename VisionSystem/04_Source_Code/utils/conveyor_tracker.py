@@ -31,13 +31,22 @@ class TrackInfo:
         cls_init = int(detection.get("class_id", 1))
         self.class_history: deque[int] = deque(maxlen=angle_window)
         self.class_history.append(cls_init)
-        self.angle_history: deque[float] = deque(maxlen=angle_window)
-        if cls_init != 0 and "angle" in detection and detection["angle"] is not None:
-            self.angle_history.append(float(detection["angle"]))
-        self.diameter_history: deque[float] = deque(maxlen=angle_window)
+        self.angle_history: deque[float | None] = deque(maxlen=angle_window)
+        ang_init = detection.get("angle")
+        if (
+            cls_init != 0
+            and ang_init is not None
+            and math.isfinite(float(ang_init))
+        ):
+            self.angle_history.append(float(ang_init))
+        else:
+            self.angle_history.append(None)
+        self.diameter_history: deque[float | None] = deque(maxlen=angle_window)
         diam = detection.get("diameter_mm")
         if diam is not None and math.isfinite(float(diam)) and float(diam) > 0.0:
             self.diameter_history.append(float(diam))
+        else:
+            self.diameter_history.append(None)
 
 
 class ConveyorTracker:
@@ -163,11 +172,20 @@ class ConveyorTracker:
                     track.disappeared = 0
                     cls_j = int(detections[j].get("class_id", 1))
                     track.class_history.append(cls_j)
-                    if cls_j != 0 and "angle" in detections[j] and detections[j]["angle"] is not None:
-                        track.angle_history.append(float(detections[j]["angle"]))
+                    ang_j = detections[j].get("angle")
+                    if (
+                        cls_j != 0
+                        and ang_j is not None
+                        and math.isfinite(float(ang_j))
+                    ):
+                        track.angle_history.append(float(ang_j))
+                    else:
+                        track.angle_history.append(None)
                     diam_j = detections[j].get("diameter_mm")
                     if diam_j is not None and math.isfinite(float(diam_j)) and float(diam_j) > 0.0:
                         track.diameter_history.append(float(diam_j))
+                    else:
+                        track.diameter_history.append(None)
 
                     used_tracks.add(i)
                     used_detections.add(j)
@@ -213,27 +231,29 @@ class ConveyorTracker:
                     result_dict = track.detection.copy()
                     orig_class_id = int(result_dict.get('class_id', 1))
                     result_dict['yolo_class_id'] = orig_class_id
+                    valid_angles = [a for a in track.angle_history if a is not None]
+                    valid_diams = [d for d in track.diameter_history if d is not None]
                     # Smoothing mayoritas kelas: hindari 1 frame flicker ke Bukan_Kapasitor (0)
                     # pada objek yang mayoritas framenya adalah kapasitor Elco (1/2)
                     elco_votes = sum(1 for c in track.class_history if c != 0)
                     non_elco_votes = len(track.class_history) - elco_votes
                     effective_is_elco = (
                         orig_class_id != 0
-                        or (elco_votes > non_elco_votes and len(track.angle_history) > 0)
+                        or (elco_votes > non_elco_votes and len(valid_angles) > 0)
                     )
-                    if effective_is_elco and len(track.angle_history) == 0:
+                    if effective_is_elco and len(valid_angles) == 0:
                         # Keep track armed past the line until a valid angle arrives
                         track.rearmed = True
                         continue
                     track.triggered = True
                     track.rearmed = False
                     result_dict['angle_raw'] = result_dict.get('angle')
-                    result_dict['angle_samples'] = len(track.angle_history)
-                    if effective_is_elco and len(track.angle_history) > 1:
-                        final_angle = circular_median_deg(track.angle_history)
+                    result_dict['angle_samples'] = len(valid_angles)
+                    if effective_is_elco and len(valid_angles) > 1:
+                        final_angle = circular_median_deg(valid_angles)
                         result_dict['angle'] = final_angle
-                    elif effective_is_elco and len(track.angle_history) == 1:
-                        final_angle = float(track.angle_history[-1])
+                    elif effective_is_elco and len(valid_angles) == 1:
+                        final_angle = float(valid_angles[-1])
                         result_dict['angle'] = final_angle
                     else:
                         final_angle = result_dict.get('angle')
@@ -265,9 +285,9 @@ class ConveyorTracker:
                                 result_dict['status_qc'] = "SALAH (PERLU REORIENTASI)"
                             if 'aksi' in result_dict:
                                 result_dict['aksi'] = f"PUTAR SERVO CW {kor:.1f}°"
-                    result_dict['diameter_samples'] = len(track.diameter_history)
-                    if len(track.diameter_history) > 0:
-                        result_dict['diameter_mm'] = float(median(track.diameter_history))
+                    result_dict['diameter_samples'] = len(valid_diams)
+                    if len(valid_diams) > 0:
+                        result_dict['diameter_mm'] = float(median(valid_diams))
                     result_dict['track_id'] = t_id
                     result_dict['centroid'] = track.centroid
                     trigger_list.append(result_dict)

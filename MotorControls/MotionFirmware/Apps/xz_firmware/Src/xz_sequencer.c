@@ -60,7 +60,7 @@ static uint8_t xz_state_to_wire(xz_state_t state)
  * States where Z is safely parked at safe_z and the conveyor is permitted to
  * feed a capacitor to Sensor 2. When require_plc_trigger is true, X
  * pre-positioning (MOVE_X_PICK) and waiting for the PLC trigger (WAIT_PLC)
- * keep HE0-/PA0 HIGH so a Ready-gated conveyor can deliver the capacitor to
+ * keep optional Ready (HE3/PB11) HIGH so a Ready-gated conveyor can deliver the capacitor to
  * the pickup station without deadlocking. Any fault, E-Stop, homing, or
  * descent below safe_z immediately drives it LOW.
  */
@@ -93,12 +93,17 @@ static void apply_outputs(const xz_seq_t *s)
 {
     s->ops->set_vacuum(s->ops->ctx, xz_vacuum_output(&s->vacuum));
     s->ops->set_plc_ready(s->ops->ctx, seq_plc_ready_level(s));
-    if (s->ops->set_cap_detected != NULL) {
-        s->ops->set_cap_detected(s->ops->ctx, xz_detect_pulse_cap_output(&s->detect_pulse));
+    /* Break before make: HE0 falls before HE2 rises, and rises only after HE2 falls. */
+    const bool cap = xz_detect_pulse_cap_output(&s->detect_pulse);
+    if (!cap && (s->ops->set_cap_detected != NULL)) {
+        s->ops->set_cap_detected(s->ops->ctx, false);
     }
     if (s->ops->set_non_cap_detected != NULL) {
         s->ops->set_non_cap_detected(s->ops->ctx,
                                      xz_detect_pulse_non_cap_output(&s->detect_pulse));
+    }
+    if (cap && (s->ops->set_cap_detected != NULL)) {
+        s->ops->set_cap_detected(s->ops->ctx, true);
     }
 }
 

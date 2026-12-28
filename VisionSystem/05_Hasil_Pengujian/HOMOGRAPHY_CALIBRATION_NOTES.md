@@ -17,4 +17,4 @@ Catatan penggunaan:
 - Valid hanya selama posisi/fokus kamera dan tinggi bidang kerja tidak berubah; ulangi kalibrasi bila bergeser.
 - Bidang kalibrasi = permukaan sabuk. Koreksi tinggi kapasitor (h_cap) belum diterapkan.
 - Koordinat grid relatif terhadap P1; mesin: `X_machine = X0 + X_grid` (atur `X0` lewat `--x-offset-mm` atau `conveyor_belt_mm.x_offset_mm` setelah diukur di bench).
-- Pengaman batas X sisi host (`XSafetyGuard`) aktif otomatis saat homography dimuat: menolak target di luar zona aman sabuk `[x_min + margin, x_max - margin]` (`[7.4, 186.9] mm`) dan di luar soft-limit mesin `[10.0, 213.9] mm` sebelum dikirim ke STM32.
+- Pengaman batas X sisi host (`XSafetyGuard`) aktif otomatis saat homography dimuat: menolak target di luar zona aman sabuk `[x_min + margin, x_max - margin]` (`[7.4, 186.9] mm`) dan di luar soft-limit mesin `[10.0, 213.5] mm` (hard span `223.5 mm`) sebelum dikirim ke STM32.

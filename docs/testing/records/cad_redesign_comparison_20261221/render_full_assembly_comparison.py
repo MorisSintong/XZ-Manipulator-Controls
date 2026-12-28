@@ -2,13 +2,14 @@
 and compose the Prior vs. After full-assembly comparison figure.
 
 Run with the build123d v0.14 Python environment:
-    C:/Tools/build123d/Scripts/python.exe render_full_assembly_comparison.py
+    python render_full_assembly_comparison.py
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -249,10 +250,12 @@ def build_prior(*, prefix: bool = True, flat_for_glb: bool = True) -> Compound:
     When flat_for_glb=False, preserves the 27-child top-level assembly tree
     matching baseline_audit.json while coloring every leaf solid.
     """
-    audit = json.load(AUDIT_PATH.open(encoding="utf8"))["parts"]
+    with AUDIT_PATH.open(encoding="utf8") as f:
+        audit = json.load(f)["parts"]
     non_empty = [r for r in audit if r["solids"] > 0]
     raw = import_step(PRIOR_STEP)
-    assert len(raw.children) == len(non_empty)
+    if len(raw.children) != len(non_empty):
+        raise RuntimeError(f"Prior STEP child count {len(raw.children)} != audit {len(non_empty)}")
 
     flat: list[Solid] = []
     grouped: list[Compound | Solid] = []
@@ -330,7 +333,7 @@ def after_mat_key(name: str, solid: Solid) -> str:
         return "rubber_black"
     if name.startswith("Z-Limit "):
         return "steel_machined"
-    if name.startswith("GT2 ") and "envelope" in name:
+    if (name.startswith("GT2 ") and "envelope" in name) or name == "GT2 idler 20T":
         return "alu_brushed"
     if name.startswith("GT2 "):
         return "rubber_black"
@@ -377,7 +380,8 @@ def build_after(*, prefix: bool = True) -> Compound:
     for ci, child in enumerate(raw.children):
         name = child.label or f"part_{ci}"
         solids = list(child.solids())
-        assert len(solids) == 1, name
+        if len(solids) != 1:
+            raise RuntimeError(f"Expected 1 solid for {name}, got {len(solids)}")
         s = solids[0]
         mk = after_mat_key(name, s)
         out.append(apply_mat(s, name, mk, prefix=prefix))
@@ -389,12 +393,34 @@ def update_baseline_step() -> None:
     orig = import_step(PRIOR_STEP)
     orig_solids, orig_vol = len(orig.solids()), orig.volume
     colored = build_prior(prefix=False, flat_for_glb=False)
-    assert len(colored.solids()) == orig_solids
-    assert abs(colored.volume - orig_vol) < 1e-2
-    assert export_step(colored, PRIOR_STEP)
-    check = import_step(PRIOR_STEP)
-    assert len(check.children) == 27 and len(check.solids()) == orig_solids
-    assert abs(check.volume - orig_vol) < 0.05
+    if len(colored.solids()) != orig_solids or abs(colored.volume - orig_vol) >= 1e-2:
+        raise RuntimeError(
+            f"Colored prior geometry mismatch: solids={len(colored.solids())}/{orig_solids}, "
+            f"volume={colored.volume:.3f}/{orig_vol:.3f}"
+        )
+    fd, tmp_name = tempfile.mkstemp(
+        dir=PRIOR_STEP.parent, prefix=f".{PRIOR_STEP.stem}-", suffix=".step"
+    )
+    os.close(fd)
+    tmp_step = Path(tmp_name)
+    try:
+        if not export_step(colored, tmp_step):
+            raise RuntimeError(f"Failed STEP export to {tmp_step}")
+        check = import_step(tmp_step)
+        if (
+            len(check.children) != 27
+            or len(check.solids()) != orig_solids
+            or abs(check.volume - orig_vol) >= 0.05
+        ):
+            raise RuntimeError(
+                f"STEP round-trip mismatch: children={len(check.children)}, "
+                f"solids={len(check.solids())}/{orig_solids}, "
+                f"volume={check.volume:.3f}/{orig_vol:.3f}"
+            )
+        os.replace(tmp_step, PRIOR_STEP)
+    except BaseException:
+        tmp_step.unlink(missing_ok=True)
+        raise
     print(
         f"Updated {PRIOR_STEP.relative_to(ROOT)} with colors & labels "
         f"({len(check.children)} groups, {len(check.solids())} solids, "
@@ -782,9 +808,11 @@ def compose_plate(prior_png: Path, after_png: Path, out_path: Path) -> None:
         draw.line((x0, 112, x0 + panel_w, 112), fill=color, width=5)
 
         with Image.open(png_path) as img:
-            assert img.mode == "RGBA"
+            if img.mode != "RGBA":
+                raise RuntimeError(f"Expected RGBA PNG, got {img.mode}: {png_path}")
             box = img.getbbox()
-            assert box is not None, png_path
+            if box is None:
+                raise RuntimeError(f"Empty PNG image: {png_path}")
             crop = img.crop(box)
             # Generous viewport height & width with balanced optical centering
             crop.thumbnail((1040, 1150), Image.Resampling.LANCZOS)
@@ -881,31 +909,54 @@ def main() -> None:
             worker = work / "blender_worker.py"
             worker.write_text(BLENDER_SCRIPT, encoding="utf8")
 
-            prior_glb = work / "prior_pbr.glb"
-            after_glb = work / "after_pbr.glb"
-            prior_png = work / "prior.png"
-            after_png = work / "after.png"
+            jobs: list[tuple[Path, Path]] = []
+            prior_png = args.prior_png
+            if prior_png is None:
+                prior_glb = work / "prior_pbr.glb"
+                prior_png = work / "prior.png"
+                print("Exporting Prior PBR GLB via build123d + bd_materials...", flush=True)
+                ok = export_gltf(
+                    build_prior(prefix=True, flat_for_glb=True),
+                    prior_glb,
+                    binary=True,
+                    linear_deflection=0.06,
+                    angular_deflection=0.15,
+                )
+                if not ok:
+                    raise RuntimeError(f"Failed GLB export: {prior_glb}")
+                jobs.append((prior_glb, prior_png))
 
-            print("Exporting Prior PBR GLB via build123d + bd_materials...", flush=True)
-            assert export_gltf(
-                build_prior(prefix=True, flat_for_glb=True),
-                prior_glb,
-                binary=True,
-                linear_deflection=0.06,
-                angular_deflection=0.15,
-            )
-            print("Exporting After PBR GLB via build123d + bd_materials...", flush=True)
-            assert export_gltf(
-                build_after(prefix=True),
-                after_glb,
-                binary=True,
-                linear_deflection=0.06,
-                angular_deflection=0.15,
-            )
+            after_png = args.after_png
+            if after_png is None:
+                after_glb = work / "after_pbr.glb"
+                after_png = work / "after.png"
+                print("Exporting After PBR GLB via build123d + bd_materials...", flush=True)
+                ok = export_gltf(
+                    build_after(prefix=True),
+                    after_glb,
+                    binary=True,
+                    linear_deflection=0.06,
+                    angular_deflection=0.15,
+                )
+                if not ok:
+                    raise RuntimeError(f"Failed GLB export: {after_glb}")
+                jobs.append((after_glb, after_png))
 
-            for glb, png in ((prior_glb, prior_png), (after_glb, after_png)):
+            for glb, png in jobs:
                 subprocess.run(
-                    [str(blender_exe), "-b", "--python", str(worker), "--", str(glb), str(png), "2200", "2000"],
+                    [
+                        str(blender_exe),
+                        "-b",
+                        "--python-exit-code",
+                        "1",
+                        "--python",
+                        str(worker),
+                        "--",
+                        str(glb),
+                        str(png),
+                        "2200",
+                        "2000",
+                    ],
                     check=True,
                 )
             compose_plate(prior_png, after_png, OUT_FIG)

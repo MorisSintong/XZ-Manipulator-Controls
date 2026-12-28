@@ -503,3 +503,27 @@ def test_home_abort_controls_and_inflight_pick_tracking(tmp_path):
     finally:
         pick_gate.set()
         receiver.close()
+
+
+def test_command_result_r_neutral_required_clears_ready(tmp_path):
+    ser = FakeSerial()
+    receiver = DiagnosticReceiver(ser, tmp_path / "r_neutral_cmd.csv").start()
+    try:
+        await_condition(lambda: receiver.ready)
+        cmd_res = CommandResult(
+            Header(
+                record_type=0x81,
+                payload_len=312,
+                record_seq=2,
+                timestamp_ms=2,
+                status_bits=1 << 18,  # R_NEUTRAL_REQUIRED
+                obj_id=42,
+                command_type=1,
+            )
+        )
+        with ser.lock:
+            ser.rx.extend(encode_record(cmd_res))
+        await_condition(lambda: not receiver.ready)
+        assert receiver.health["status_bits"] & (1 << 18)
+    finally:
+        receiver.close()

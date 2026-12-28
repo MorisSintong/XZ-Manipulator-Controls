@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 cd /d "%~dp0\.."
 echo.
@@ -24,8 +24,27 @@ if not defined PYTHON_CMD (
 
 set "UART_PORT=AUTO"
 set /p UART_PORT="  Port COM STM32/ESP32 (mis. COM11, default AUTO): "
-if "%UART_PORT%"=="" set "UART_PORT=AUTO"
+if not defined UART_PORT set "UART_PORT=AUTO"
+set "UART_PORT=!UART_PORT:"=!"
 
-%PYTHON_CMD% 04_Source_Code\test_uart_esp32.py --port %UART_PORT% --angle 180.0 %*
+if /i not "!UART_PORT!"=="AUTO" (
+    echo(!UART_PORT!| findstr /r /i "^COM[0-9][0-9]*$" >nul
+    if errorlevel 1 (
+        echo [ERROR] Port COM tidak valid: "!UART_PORT!". Gunakan AUTO atau COM^<n^>.
+        pause
+        endlocal & exit /b 1
+    )
+)
+
+"%PYTHON_CMD%" "04_Source_Code\test_uart_esp32.py" --port "!UART_PORT!" --angle 180.0 %*
+set "RC=!ERRORLEVEL!"
 echo.
+if !RC! equ 0 (
+    echo ================================================================
+    echo   SELESAI.
+    echo ================================================================
+) else (
+    echo [ERROR] Pengujian UART berakhir dengan kode galat !RC!.
+)
 pause
+endlocal & exit /b %RC%

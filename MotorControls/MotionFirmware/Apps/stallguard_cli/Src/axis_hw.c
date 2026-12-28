@@ -5,6 +5,7 @@
  */
 #include "axis_hw.h"
 
+#include "app_config.h"
 #include "console.h"
 #include "encoder.h"
 #include "main.h"
@@ -151,7 +152,7 @@ void axis_hw_init_probes(void)
 
 bool axis_hw_min_probe_triggered(uint8_t ax)
 {
-    if (ax != 0U) {
+    if (ax != APP_AXIS_Z) {
         return false;
     }
     return HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_5) == GPIO_PIN_RESET;

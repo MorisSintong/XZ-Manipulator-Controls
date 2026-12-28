@@ -27,7 +27,6 @@ static uint16_t prefetch_raw[2];
 static bool prefetch_valid[2];
 static volatile uint32_t rx_laps;
 static uint32_t rx_base, driver_poll_us;
-static bool initialized;
 static bool sensor_configured[2];
 static uint32_t timer_offset[2];
 static bool prev_home_pending;
@@ -596,7 +595,6 @@ void motion_board_init(void) {
     (void)driver_evidence_poll(&drivers, i);
   }
   encoder_sampler_poll(&encoders, true);
-  initialized = true;
   uart_transport_recover(&uart, recovery_io);
   motion_executor_boot(&executor, clock_us(NULL));
 }

@@ -29,9 +29,9 @@ if "!MODE!"=="2" (
 ) else (
     echo.
     echo   Pilih backend kamera:
-    echo   [1] Auto (Hikrobot MVS SDK jika terpasang, fallback OpenCV)
-    echo   [2] Kamera OpenCV (Webcam / USB UVC / RTSP)
-    echo   [3] Kamera SDK Hikrobot (MV-CE050-30UC / MVS)
+    echo   [1] Auto ^(Hikrobot MVS SDK jika terpasang, fallback OpenCV^)
+    echo   [2] Kamera OpenCV ^(Webcam / USB UVC / RTSP^)
+    echo   [3] Kamera SDK Hikrobot ^(MV-CE050-30UC / MVS^)
     set "CAM_CHOICE=1"
     set /p CAM_CHOICE="  Pilihan [default 1]: "
     if "!CAM_CHOICE!"=="" set "CAM_CHOICE=1"
@@ -66,15 +66,22 @@ if exist "camera_config.json" if /i not "!CAM_BACKEND!"=="opencv" set "CAM_CFG_A
 
 echo.
 echo   [INFO] Kontrol: klik=tambah titik, Z=undo, ENTER/C=hitung, S=simpan, Q/ESC=keluar
+set "RC=0"
 if "!MODE!"=="2" (
-    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --output "!OUT_PATH!" %*
+    "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --output "!OUT_PATH!" %*
+    set "RC=!ERRORLEVEL!"
 ) else (
-    !PYTHON_CMD! "04_Source_Code\tools\interactive_homography.py" --camera-backend !CAM_BACKEND! --source "!SRC_VALUE!" !CAM_CFG_ARG! --output "!OUT_PATH!" %*
+    "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --camera-backend !CAM_BACKEND! --source "!SRC_VALUE!" !CAM_CFG_ARG! --output "!OUT_PATH!" %*
+    set "RC=!ERRORLEVEL!"
 )
 
 echo.
-echo ============================================================
-echo   SELESAI. Hasil: !OUT_PATH!
-echo ============================================================
+if !RC! equ 0 (
+    echo ============================================================
+    echo   SELESAI. Hasil: !OUT_PATH!
+    echo ============================================================
+) else (
+    echo [ERROR] Kalibrasi homography berakhir dengan kode galat !RC!.
+)
 pause
-endlocal
+endlocal & exit /b %RC%

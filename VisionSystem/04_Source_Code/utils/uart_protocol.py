@@ -180,13 +180,18 @@ class PixelToConveyorMapper:
                 self.set_homography(data["homography"])
                 rms = data.get("rms_error_mm")
                 self.homography_rms_error_mm = float(rms) if rms is not None else None
-                raw_belt = data.get("conveyor_belt_mm")
-                if isinstance(raw_belt, dict):
+                if "conveyor_belt_mm" in data:
+                    raw_belt = data["conveyor_belt_mm"]
+                    if not isinstance(raw_belt, dict):
+                        raise ValueError(
+                            f"conveyor_belt_mm harus berupa objek JSON/dict, diterima {type(raw_belt).__name__}."
+                        )
                     self.belt_metadata = {
-                        str(k): float(v)
+                        str(k): _parse_finite_float(v, f"conveyor_belt_mm[{k!r}]")
                         for k, v in raw_belt.items()
-                        if isinstance(v, (int, float)) and math.isfinite(float(v))
                     }
+                else:
+                    self.belt_metadata = None
             else:
                 self.set_homography(data)
                 self.homography_rms_error_mm = None
@@ -242,8 +247,18 @@ DEFAULT_BELT_X_MIN_MM = 2.4
 DEFAULT_BELT_X_MAX_MM = 191.9
 DEFAULT_BELT_MARGIN_MM = 5.0
 DEFAULT_MACHINE_X_MIN_MM = 10.0
-DEFAULT_MACHINE_X_MAX_MM = 213.9
-HARD_MACHINE_X_SPAN_MM = 224.0
+DEFAULT_MACHINE_X_MAX_MM = 213.5
+HARD_MACHINE_X_SPAN_MM = 223.5
+
+
+def _parse_finite_float(value: object, name: str) -> float:
+    """Parse a finite numeric value, rejecting bools, strings that aren't numbers, NaN, and Inf."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} harus berupa angka finite, diterima {value!r}.")
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError(f"{name} harus finite, diterima {value!r}.")
+    return parsed
 
 
 @dataclass(frozen=True)
@@ -261,7 +276,7 @@ class XSafetyGuard:
     Pengaman batas sumbu X sisi host (defense-in-depth bersama soft-limit xz_firmware).
 
     Menolak (tidak meng-clamp) target PICK di luar zona aman sabuk konveyor 190 mm
-    maupun di luar soft-limit mekanis manipulator X ([10.0, 213.9] mm default).
+    maupun di luar soft-limit mekanis manipulator X ([10.0, 213.5] mm default).
     """
 
     def __init__(
@@ -335,27 +350,34 @@ class XSafetyGuard:
         machine_x_max_mm: float = DEFAULT_MACHINE_X_MAX_MM,
     ) -> "XSafetyGuard":
         """Bangun XSafetyGuard dari metadata homography.json dengan override CLI opsional."""
-        meta = belt_metadata or {}
+        if belt_metadata is not None and not isinstance(belt_metadata, dict):
+            raise ValueError(
+                f"conveyor_belt_mm harus berupa dict, diterima {type(belt_metadata).__name__}."
+            )
+        meta: dict[str, float] = {}
+        if belt_metadata is not None:
+            for k, v in belt_metadata.items():
+                meta[str(k)] = _parse_finite_float(v, f"conveyor_belt_mm[{k!r}]")
         return cls(
             belt_x_min_mm=(
                 belt_x_min_mm
                 if belt_x_min_mm is not None
-                else float(meta.get("x_min_mm", DEFAULT_BELT_X_MIN_MM))
+                else meta.get("x_min_mm", DEFAULT_BELT_X_MIN_MM)
             ),
             belt_x_max_mm=(
                 belt_x_max_mm
                 if belt_x_max_mm is not None
-                else float(meta.get("x_max_mm", DEFAULT_BELT_X_MAX_MM))
+                else meta.get("x_max_mm", DEFAULT_BELT_X_MAX_MM)
             ),
             belt_margin_mm=(
                 belt_margin_mm
                 if belt_margin_mm is not None
-                else float(meta.get("margin_mm", DEFAULT_BELT_MARGIN_MM))
+                else meta.get("margin_mm", DEFAULT_BELT_MARGIN_MM)
             ),
             x_offset_mm=(
                 x_offset_mm
                 if x_offset_mm is not None
-                else float(meta.get("x_offset_mm", 0.0))
+                else meta.get("x_offset_mm", 0.0)
             ),
             machine_x_min_mm=machine_x_min_mm,
             machine_x_max_mm=machine_x_max_mm,
@@ -381,14 +403,15 @@ class XSafetyGuard:
                 xm,
                 f"X_grid {xg:.1f} > batas aman kanan sabuk {self.safe_belt_x_max_mm:.1f} mm",
             )
-        if xm < self.machine_x_min_mm:
+        xm_wire = round(xm, 1)
+        if xm < self.machine_x_min_mm or xm_wire < self.machine_x_min_mm:
             return XSafetyDecision(
                 False,
                 xg,
                 xm,
                 f"X_machine {xm:.1f} < soft-limit X_min {self.machine_x_min_mm:.1f} mm",
             )
-        if xm > self.machine_x_max_mm:
+        if xm > self.machine_x_max_mm or xm_wire > self.machine_x_max_mm:
             return XSafetyDecision(
                 False,
                 xg,

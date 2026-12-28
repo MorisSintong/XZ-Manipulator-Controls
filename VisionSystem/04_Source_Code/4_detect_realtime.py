@@ -92,7 +92,8 @@ VISION_EVENT_COLUMNS = [
     "conf",
     "px_x",
     "px_y",
-    "x_mm",
+    "x_grid_mm",
+    "x_machine_mm",
     "y_mm",
     "diameter_mm",
     "size_bucket",
@@ -195,9 +196,6 @@ def _letterbox_fast(im, imgsz: int = 640, stride: int = 32):
         cv2.BORDER_CONSTANT,
         value=(114, 114, 114),
     )
-
-
-_suppress_overlapping_boxes = suppress_overlapping_boxes
 
 
 def _box_iou(
@@ -451,7 +449,7 @@ class _FastYOLODetector:
                         x2 = min(max(int(row[2]), 0), frame_w)
                         y2 = min(max(int(row[3]), 0), frame_h)
                         detections.append(((x1, y1, x2, y2), int(row[5]), float(row[4])))
-                    return _suppress_overlapping_boxes(detections, iou)
+                    return suppress_overlapping_boxes(detections, iou)
                 except (RuntimeError, AttributeError, ValueError, TypeError) as exc:
                     print(f"[WARN] Replay CUDA Graph gagal ({exc}); fallback model.predict().")
                     self._disabled = True
@@ -480,7 +478,7 @@ class _FastYOLODetector:
                 x2 = min(max(int(xyxy[2]), 0), frame_w)
                 y2 = min(max(int(xyxy[3]), 0), frame_h)
                 detections.append(((x1, y1, x2, y2), cls_id, conf_val))
-        return _suppress_overlapping_boxes(detections, iou)
+        return suppress_overlapping_boxes(detections, iou)
 
 
 class _LatestFrameGrabber:
@@ -685,6 +683,15 @@ def detect_realtime(args):
                 "Kalibrasi VisionSystem/homography.json sebelum uji pick fisik!"
             )
 
+        x_offset_mm = 0.0
+        if args.x_offset_mm is not None:
+            x_offset_mm = float(args.x_offset_mm)
+        elif (
+            coord_mapper.belt_metadata is not None
+            and "x_offset_mm" in coord_mapper.belt_metadata
+        ):
+            x_offset_mm = float(coord_mapper.belt_metadata["x_offset_mm"])
+
         x_guard: XSafetyGuard | None = None
         if coord_mapper.homography is not None and not args.no_x_guard:
             try:
@@ -693,7 +700,7 @@ def detect_realtime(args):
                     belt_x_min_mm=args.belt_x_min_mm,
                     belt_x_max_mm=args.belt_x_max_mm,
                     belt_margin_mm=args.belt_margin_mm,
-                    x_offset_mm=args.x_offset_mm,
+                    x_offset_mm=x_offset_mm,
                     machine_x_min_mm=args.x_machine_min_mm,
                     machine_x_max_mm=args.x_machine_max_mm,
                 )
@@ -708,7 +715,10 @@ def detect_realtime(args):
                 f"soft-limit mesin [{x_guard.machine_x_min_mm:.1f}, {x_guard.machine_x_max_mm:.1f}] mm)"
             )
         elif args.no_x_guard:
-            print("[WARN] Pengaman batas X sisi host DINONAKTIFKAN (--no-x-guard).")
+            print(
+                f"[WARN] Pengaman batas X sisi host DINONAKTIFKAN (--no-x-guard); "
+                f"transformasi X0={x_offset_mm:+.1f} mm tetap aktif."
+            )
 
         x_ruler_ticks: list[tuple[int, int]] = []
         x_guard_lines: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
@@ -820,6 +830,25 @@ def detect_realtime(args):
                 pass
         fps_history = deque(maxlen=30)
         pending_picks: deque[dict] = deque(maxlen=PENDING_PICK_MAXLEN)
+
+        def _clear_pending_picks(reason: str) -> int:
+            dropped_count = len(pending_picks)
+            while pending_picks:
+                dropped_item = pending_picks.popleft()
+                if session_logger is not None:
+                    session_logger.counts["uart_dropped"] += 1
+                    session_logger.log_event(
+                        {
+                            **dropped_item["event_base"],
+                            "action": dropped_item["action"],
+                            "uart_sent": False,
+                        }
+                    )
+            if dropped_count:
+                print(
+                    f"[UART] Antrean FIFO host ({dropped_count} item) dikosongkan ({reason})."
+                )
+            return dropped_count
         auto_home_sent = False
         frame_idx = 0
         counts_ui = {"pass": 0, "reorient": 0, "reject": 0, "blocked": 0}
@@ -896,6 +925,7 @@ def detect_realtime(args):
                 raw_boxes = _reverify_cluttered_non_elco(
                     frame, raw_boxes, detector, conf=args.conf, iou=args.iou
                 )
+                raw_boxes = suppress_overlapping_boxes(raw_boxes, args.iou)
                 yolo_ms = (time.perf_counter() - t_yolo0) * 1000.0
                 if not cg_announced:
                     accel_mode = (
@@ -906,6 +936,25 @@ def detect_realtime(args):
                     print(f"  Inference Mode: {accel_mode}")
                     cg_announced = True
 
+                # ─── Clear stale FIFO picks on safety fault, homing, or R-neutral latch ───
+                uart_blocking_reason: str | None = None
+                if uart is not None and uart.is_connected:
+                    _u_health = uart.diagnostic_health
+                    _u_state = _u_health.get("firmware_state")
+                    _u_bits = int(_u_health.get("status_bits") or 0)
+                    if _u_health.get("fault"):
+                        uart_blocking_reason = "fault"
+                    elif _u_state == 5:
+                        uart_blocking_reason = "firmware_fault"
+                    elif _u_state == 4:
+                        uart_blocking_reason = "estop"
+                    elif _u_state == 1:
+                        uart_blocking_reason = "homing"
+                    elif _u_bits & (1 << 18):
+                        uart_blocking_reason = "r_neutral_required"
+                if uart_blocking_reason is not None and pending_picks:
+                    _clear_pending_picks(uart_blocking_reason)
+
                 # ─── Auto-HOME sekali bila --auto-home dan STM32 melaporkan UNHOMED ───
                 if (
                     args.auto_home
@@ -914,6 +963,7 @@ def detect_realtime(args):
                     and uart.is_connected
                     and uart.diagnostic_health.get("firmware_state") == 0
                 ):
+                    _clear_pending_picks("auto-home")
                     if uart.kirim_home():
                         auto_home_sent = True
                         print("[UART → STM32] Auto-HOME (0x04) dikirim ke STM32.")
@@ -1056,7 +1106,8 @@ def detect_realtime(args):
                         "conf": round(float(obj.get("conf", 0.0)), 4),
                         "px_x": round(float(cx), 2),
                         "px_y": round(float(cy), 2),
-                        "x_mm": round(float(x_mm), 3),
+                        "x_grid_mm": round(float(x_mm), 3),
+                        "x_machine_mm": round(float(x_mm + x_offset_mm), 3),
                         "y_mm": round(float(y_mm), 3),
                         "diameter_mm": (
                             round(float(diam_mm), 2) if diam_mm is not None else ""
@@ -1101,7 +1152,7 @@ def detect_realtime(args):
                         continue
 
                     # Pengaman batas X sisi host: tolak target PICK di luar sabuk 190 mm / batas X mesin
-                    x_send_mm = x_mm
+                    x_send_mm = x_mm + x_offset_mm
                     if x_guard is not None:
                         x_dec = x_guard.evaluate(x_mm)
                         if not x_dec.allowed:
@@ -1122,7 +1173,7 @@ def detect_realtime(args):
                                 )
                             continue
                         x_send_mm = x_dec.x_machine_mm
-                        event_base["x_mm"] = round(float(x_send_mm), 3)
+                        event_base["x_machine_mm"] = round(float(x_send_mm), 3)
 
                     if final_cls == 1:
                         action = "PICK_PASS"
@@ -1146,6 +1197,19 @@ def detect_realtime(args):
                         )
                         print(f"[SIM {action}] Track #{obj['track_id']}: {debug_str.strip()}")
                         if session_logger is not None:
+                            session_logger.log_event(
+                                {**event_base, "action": action, "uart_sent": False}
+                            )
+                        continue
+
+                    # Jangan masukkan deteksi baru ke FIFO saat STM32 fault / homing / R-neutral
+                    if uart_blocking_reason is not None:
+                        print(
+                            f"[UART BLOCKED:{uart_blocking_reason}] Track #{obj['track_id']} "
+                            "tidak dimasukkan ke antrean FIFO."
+                        )
+                        if session_logger is not None:
+                            session_logger.counts["uart_dropped"] += 1
                             session_logger.log_event(
                                 {**event_base, "action": action, "uart_sent": False}
                             )
@@ -1420,19 +1484,21 @@ def detect_realtime(args):
                 if key == ord("q"):
                     break
                 elif key == ord("h"):
+                    _clear_pending_picks("manual-home")
                     if uart and uart.is_connected:
                         if uart.kirim_home():
-                            print("[UART → STM32] Perintah HOME (0x04) dikirim.")
+                            print("[UART → STM32] Perintah HOME (0x04) dikirim; antrean host dikosongkan.")
                         else:
                             print(f"[UART] Gagal kirim HOME (0x04): {uart.diagnostic_health}")
                     else:
                         print("[INFO] UART tidak aktif — perintah HOME diabaikan.")
                 elif key == ord("n"):
+                    _clear_pending_picks("r-neutral-home")
                     if uart and uart.is_connected:
                         if uart.kirim_home_ack_r_neutral():
                             print(
                                 "[UART → STM32] Perintah HOME+ACK R-NEUTRAL (0x04 'RN'/'OK') dikirim "
-                                "(pastikan nozzle R sudah diputar manual ke netral)."
+                                "(pastikan nozzle R sudah diputar manual ke netral); antrean host dikosongkan."
                             )
                         else:
                             print(
@@ -1441,7 +1507,7 @@ def detect_realtime(args):
                     else:
                         print("[INFO] UART tidak aktif — perintah HOME+ACK R-NEUTRAL diabaikan.")
                 elif key == ord("a"):
-                    pending_picks.clear()
+                    _clear_pending_picks("abort")
                     if uart and uart.is_connected:
                         if uart.kirim_abort():
                             print("[UART → STM32] Perintah ABORT (0x03) dikirim; antrean host dikosongkan.")
@@ -1661,8 +1727,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--corr-timeout",
         type=float,
-        default=25.0,
-        help="Timeout korelasi balasan STM32 dalam detik (default: 25.0 s untuk WAIT_PLC + pick)",
+        default=45.0,
+        help="Timeout korelasi balasan STM32 dalam detik (default: 45.0 s untuk HOME penuh + standby + WAIT_PLC + pick)",
     )
     # Conveyor tracker parameters
     parser.add_argument(
@@ -1744,7 +1810,7 @@ if __name__ == "__main__":
         "--x-machine-max-mm",
         type=float,
         default=DEFAULT_MACHINE_X_MAX_MM,
-        help=f"Soft-limit maksimum sumbu X manipulator dalam mm (default: {DEFAULT_MACHINE_X_MAX_MM}, selaras xz_config.h)",
+        help=f"Soft-limit maksimum sumbu X manipulator dalam mm (default: {DEFAULT_MACHINE_X_MAX_MM}, hard span 223.5 mm, selaras xz_config.h)",
     )
     parser.add_argument(
         "--no-x-guard",

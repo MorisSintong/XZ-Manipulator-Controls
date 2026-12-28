@@ -167,7 +167,7 @@ typedef struct {
     uint32_t vacuum_grip_dwell_ms;     /**< Dwell after energizing vacuum. */
     uint32_t vacuum_release_dwell_ms;  /**< Dwell after de-energizing vacuum. */
     uint32_t vacuum_max_on_ms;         /**< Hard ON ceiling, <= XZ_VACUUM_MAX_ON_MS. */
-    uint32_t detect_pulse_ms;          /**< HE0 (cap) / HE1 (non-cap) PLC pulse width; 0 disables. */
+    uint32_t detect_pulse_ms;          /**< HE0/PA0 (cap) or HE2/PB0 (non-cap) pulse; 0 disables. */
 
     uint32_t plc_debounce_ms;          /**< PG11 debounce, 5..10 ms. */
     uint32_t plc_trigger_timeout_ms;   /**< WAIT_PLC give-up time. */

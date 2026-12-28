@@ -33,8 +33,8 @@ def train(args):
     print(f"  Device         : {'CUDA (GPU)' if torch.cuda.is_available() else 'CPU'}")
     print("=" * 60)
 
-    if not data_yaml.exists():
-        print(f"[ERROR] File konfigurasi dataset tidak ditemukan: {data_yaml}")
+    if not data_yaml.is_file():
+        print(f"[ERROR] File konfigurasi dataset tidak ditemukan atau bukan file: {data_yaml}")
         sys.exit(1)
 
     # Inisialisasi model (Pretrained Transfer Learning)

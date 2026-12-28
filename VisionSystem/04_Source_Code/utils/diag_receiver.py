@@ -16,8 +16,17 @@ try:
     )
     from motion_diagnostics.correlation import Correlator
     from motion_diagnostics.csv_io import CsvWriter, record_rows
-    from motion_diagnostics.frames import HomeResult, Status, StreamDecoder
-    from motion_diagnostics.status_bits import command_succeeded, host_ready
+    from motion_diagnostics.frames import (
+        CommandResult,
+        HomeResult,
+        Status,
+        StreamDecoder,
+    )
+    from motion_diagnostics.status_bits import (
+        StatusBits,
+        command_succeeded,
+        host_ready,
+    )
 except ModuleNotFoundError:
     _pkg_src = (
         Path(__file__).resolve().parents[3] / "packages" / "motion_diagnostics" / "src"
@@ -31,8 +40,37 @@ except ModuleNotFoundError:
     )
     from motion_diagnostics.correlation import Correlator
     from motion_diagnostics.csv_io import CsvWriter, record_rows
-    from motion_diagnostics.frames import HomeResult, Status, StreamDecoder
-    from motion_diagnostics.status_bits import command_succeeded, host_ready
+    from motion_diagnostics.frames import (
+        CommandResult,
+        HomeResult,
+        Status,
+        StreamDecoder,
+    )
+    from motion_diagnostics.status_bits import (
+        StatusBits,
+        command_succeeded,
+        host_ready,
+    )
+
+# Firmware State enum value for READY (motion/motion_diagnostics convention)
+_FIRMWARE_STATE_READY = 2
+
+# Critical fault bits on COMMAND_RESULT that invalidate readiness (motion blocked / latched fault).
+# Ordinary per-object soft-limit rejections carry REJECTED | LIMIT_FAULT (0x8008) and keep READY.
+_COMMAND_LATCHING_FAULT_BITS = (
+    StatusBits.ABORTED
+    | StatusBits.NOT_HOMED
+    | StatusBits.DRIVER_FAULT
+    | StatusBits.ENCODER_INVALID
+    | StatusBits.SAMPLE_OVERRUN
+    | StatusBits.STEP_TIMING_FAULT
+    | StatusBits.MSCNT_MISMATCH
+    | StatusBits.TX_BACKPRESSURE
+    | StatusBits.HOME_FAILED
+    | StatusBits.CONFIG_INVALID
+    | StatusBits.POSITION_UNCERTAIN
+    | StatusBits.R_NEUTRAL_REQUIRED
+)
 
 
 class DiagnosticReceiver:
@@ -273,11 +311,22 @@ class DiagnosticReceiver:
             self._set_ready(False)
         with self._state_lock:
             self.last_status_bits = record.header.status_bits
-        if isinstance(record, Status):
+        if isinstance(record, CommandResult):
+            bits = record.header.status_bits
+            is_latching = bool(bits & _COMMAND_LATCHING_FAULT_BITS) or (
+                bool(bits & StatusBits.LIMIT_FAULT)
+                and not bool(bits & StatusBits.REJECTED)
+            )
+            if is_latching:
+                self._set_ready(False)
+        elif isinstance(record, Status):
             with self._state_lock:
                 self.last_firmware_state = record.status.state
                 self.last_homed_mask = record.status.homed_mask
-            healthy = host_ready(record.status.homed_mask, record.header.status_bits)
+            healthy = (
+                record.status.state == _FIRMWARE_STATE_READY
+                and host_ready(record.status.homed_mask, record.header.status_bits)
+            )
             if not healthy:
                 self._set_ready(False)
             elif context["match_status"] == "matched":
@@ -288,7 +337,7 @@ class DiagnosticReceiver:
             )
             with self._state_lock:
                 self.last_homed_mask = 3 if healthy else 0
-                self.last_firmware_state = 2 if healthy else 5
+                self.last_firmware_state = _FIRMWARE_STATE_READY if healthy else 5
             if not healthy:
                 self._set_ready(False)
             elif context["match_status"] in ("matched", "unsolicited"):

@@ -25,7 +25,7 @@ Pure core modules (`Inc/xz_*.h`, `Src/xz_*.c`) MUST NOT include `stm32h7xx_hal.h
 ## 2. System FSM & Transitions
 
 ```text
-BOOT -> UNHOMED -> HOMING_Z -> HOMING_X -> READY
+BOOT -> UNHOMED -> HOMING_Z -> HOMING_X -> RETURN_STANDBY -> READY
                                              │ (valid PICK accepted)
                     ┌────────────────────────┘
                     ▼
@@ -39,9 +39,10 @@ BOOT -> UNHOMED -> HOMING_Z -> HOMING_X -> READY
                     ▼
         MOVE_X_PLACE -> MOVE_Z_PLACE_DOWN -> VACUUM_RELEASE -> MOVE_Z_PLACE_UP -> RETURN_STANDBY -> READY
 
-Any state ──(E-Stop PG15)──────────────► ESTOP (latched)
-Any state ──(axis/vac/timeout fault)───► FAULT (latched)
-ESTOP/FAULT ──(explicit clear + healthy)► UNHOMED
+Any state ──(software CMD_ABORT / ESTOP)─► ESTOP (latched)
+Any state ──(axis/vac/timeout fault)─────► FAULT (latched)
+ESTOP ──(release / clear)────────────────► FAULT
+FAULT ──(recovery HOME + healthy)────────► HOMING_Z
 ```
 
 ---

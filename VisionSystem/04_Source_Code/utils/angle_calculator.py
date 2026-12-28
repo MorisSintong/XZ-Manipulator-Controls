@@ -232,12 +232,6 @@ def _fit_robust_border_stats(
     return cv2.absdiff(img, plane_f.astype(np.uint8)), sigma, dark_deficit, bg_luma
 
 
-def _fit_robust_border_diff(img: np.ndarray) -> tuple[np.ndarray, float]:
-    """Wrapper kompatibel-mundur yang mengembalikan (diff_u8, sigma)."""
-    diff_u8, sigma, _, _ = _fit_robust_border_stats(img)
-    return diff_u8, sigma
-
-
 def _filter_small_components(mask: np.ndarray, min_area: int) -> np.ndarray:
     """Buang noise titik kecil sambil mempertahankan kawat kaki logam yang tipis."""
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
@@ -288,7 +282,7 @@ def extract_padded_roi(
     Potong ROI dari frame dengan margin latar kecil di sekeliling bounding box YOLO.
 
     Margin 8 px+ memastikan tepi ROI berisi sabuk konveyor murni sehingga
-    `_fit_robust_border_diff` (BG_DIFF) tidak terganggu oleh bodi kapasitor yang
+    `_fit_robust_border_stats` (BG_DIFF) tidak terganggu oleh bodi kapasitor yang
     menempel ketat pada 3 sisi bounding box vertikal/horizontal.
     """
     roi, _ = extract_padded_roi_with_origin(
@@ -779,7 +773,18 @@ def suppress_overlapping_boxes(
     """Class-agnostic IoU + containment (IoS) NMS safeguard (keeps highest-confidence class per physical object)."""
     if len(detections) <= 1:
         return detections
-    ordered = sorted(detections, key=lambda item: item[2], reverse=True)
+    ordered = sorted(
+        detections,
+        key=lambda item: (
+            -float(item[2]),
+            -max(0, item[0][2] - item[0][0]) * max(0, item[0][3] - item[0][1]),
+            item[0][1],
+            item[0][0],
+            item[0][3],
+            item[0][2],
+            int(item[1]),
+        ),
+    )
     kept: list[tuple[tuple[int, int, int, int], int, float]] = []
     for det in ordered:
         x1, y1, x2, y2 = det[0]

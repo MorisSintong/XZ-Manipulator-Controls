@@ -6,7 +6,7 @@ dalam satu montase 2x3 (960x640):
 
     (1) ROI asli + kotak + panah polaritas + titik pt1/pt2
     (2) Grayscale + GaussianBlur 5x5
-    (3) Mask Otsu BINARY            (4) Mask Otsu BINARY_INV
+    (3) Mask BG_DIFF                (4) Mask Otsu (BINARY / BINARY_INV)
     (5) Kontur terpilih + sumbu mayor
     (6) Panel metrik (sudut, deviasi, koreksi servo, status, b1, b2, kontras, waktu)
 

@@ -26,7 +26,9 @@ echo   [1] Dengan STM32 UART (AUTO detect port)
 echo   [2] Dengan STM32 UART (Pilih port manual)
 echo   [3] Tanpa UART / Offline (--no-uart)
 echo.
-set /p MODE="  Pilihan (1/2/3): "
+set "MODE=3"
+set /p MODE="  Pilihan (1/2/3, default 3): "
+if "!MODE!"=="" set "MODE=3"
 
 cd /d "%~dp0\.."
 
@@ -46,25 +48,43 @@ if not defined PYTHON_CMD (
 set "HOMO_ARG="
 if exist "homography.json" set "HOMO_ARG=--homography homography.json"
 
+set "RC=0"
 if "!MODE!"=="1" (
     echo.
     echo   [INFO] Menjalankan dengan UART AUTO...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --uart-port AUTO --save-video %*
+    "!PYTHON_CMD!" "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --uart-port AUTO --save-video %*
+    set "RC=!ERRORLEVEL!"
 ) else if "!MODE!"=="2" (
     set "COM_PORT=AUTO"
     set /p COM_PORT="  Masukkan port COM STM32 [default AUTO, contoh: COM11]: "
-    if "!COM_PORT!"=="" set "COM_PORT=AUTO"
+    if not defined COM_PORT set "COM_PORT=AUTO"
+    set "COM_PORT=!COM_PORT:"=!"
+    if /i not "!COM_PORT!"=="AUTO" (
+        echo(!COM_PORT!| findstr /r /i "^COM[0-9][0-9]*$" >nul
+        if errorlevel 1 (
+            echo [ERROR] Port COM tidak valid: "!COM_PORT!". Gunakan AUTO atau COM^<n^>.
+            pause
+            endlocal & exit /b 1
+        )
+    )
     echo.
     echo   [INFO] Menjalankan dengan UART port !COM_PORT!...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --uart-port !COM_PORT! --save-video %*
+    "!PYTHON_CMD!" "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --uart-port "!COM_PORT!" --save-video %*
+    set "RC=!ERRORLEVEL!"
 ) else (
     echo.
     echo   [INFO] Menjalankan mode OFFLINE ^(tanpa UART^)...
-    %PYTHON_CMD% "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --no-uart --save-video %*
+    "!PYTHON_CMD!" "04_Source_Code\6_test_video.py" --video "!VIDEO_PATH!" !HOMO_ARG! --no-uart --save-video %*
+    set "RC=!ERRORLEVEL!"
 )
 
 echo.
-echo ============================================================
-echo   SELESAI. Hasil tersimpan di 05_Hasil_Pengujian\video_test_results\
-echo ============================================================
+if !RC! equ 0 (
+    echo ============================================================
+    echo   SELESAI. Hasil tersimpan di 05_Hasil_Pengujian\video_test_results\
+    echo ============================================================
+) else (
+    echo [ERROR] Pengujian video berakhir dengan kode galat !RC!.
+)
 pause
+endlocal & exit /b %RC%

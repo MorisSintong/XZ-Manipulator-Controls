@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import tempfile
 from io import BytesIO
 from math import isclose, sqrt
 from pathlib import Path
@@ -34,7 +36,7 @@ from Hardware.CAD.Production.Frame import zlimit_v2 as limit
 from Hardware.CAD.Production.X_Carriage_Optimal import model as optimal
 
 from . import pack_models
-from .generate_wiring_parts import BLACK, BLUE, BRASS, GRAPHITE, GREEN, SILVER, SLATE
+from .generate_wiring_parts import BLACK, BLUE, GREEN
 
 KEY = 'xz_manipulator_full_optimal'
 STEP = Path(__file__).with_name(KEY + '.step')
@@ -65,12 +67,10 @@ PBR_BY_RGB = {
     ALU_BRUSHED: bm.metals.aluminum(finish=bm.finishes.brushed()),
     ALU_BEAD: bm.metals.aluminum(finish=bm.finishes.bead_blast()),
     ALU_DARK: bm.metals.aluminum(finish=bm.finishes.anodize(Color(f'#{ALU_DARK:06x}'))),
-    SILVER: bm.metals.aluminum(finish=bm.finishes.brushed()),
     STEEL: bm.metals.stainless(finish=bm.finishes.brushed()),
     CHROME: bm.metals.alloy_steel(finish=bm.finishes.chrome()),
     STEEL_DARK: bm.metals.alloy_steel(finish=bm.finishes.black_oxide()),
     ZINC_CAST: bm.metals.mild_steel(finish=bm.finishes.bead_blast()),
-    BRASS: bm.metals.brass(finish=bm.finishes.brushed()),
     BRASS_MACHINED: bm.metals.brass(finish=bm.finishes.brushed()),
     GREEN: bm.plastics.fr4(color=Color(f'#{GREEN:06x}')),
     HIWIN_GREEN: bm.plastics.pom(color=Color(f'#{HIWIN_GREEN:06x}'), finish=bm.finishes.bead_blast()),
@@ -78,8 +78,6 @@ PBR_BY_RGB = {
     BLUE: bm.plastics.tpu(color=Color(f'#{BLUE:06x}'), finish=bm.finishes.bead_blast()),
     TEAL_PRINT: bm.plastics.pla(color=Color(f'#{TEAL_PRINT:06x}'), process=bm.processes.fdm()),
     TEAL_BRIGHT: bm.plastics.pla(color=Color(f'#{TEAL_BRIGHT:06x}'), process=bm.processes.fdm()),
-    GRAPHITE: bm.metals.mild_steel(finish=bm.finishes.powder_coat(Color(f'#{GRAPHITE:06x}'), bm.finishes.Sheen.MATTE)),
-    SLATE: bm.plastics.pla(color=Color(f'#{SLATE:06x}'), process=bm.processes.fdm()),
 }
 
 
@@ -192,7 +190,7 @@ def build() -> tuple[Compound, dict[str, Shape]]:
             for i, solid in enumerate(item.solids()):
                 add(f'{name} {i+1}', solid, finish(code, solid))
     if not MOUNTS.union(STOCK).issubset(refs):
-        raise ValueError('Missing FullAsm occurrences: ' + str(MOUNTS.union(STOCK) - refs.keys()))
+        raise ValueError('Missing FullAsm occurrences: ' + str(sorted(MOUNTS.union(STOCK) - refs.keys())))
 
     add('Z-Limit', import_step(p.PARTS / 'Z-Limit.step'), TEAL_PRINT)
     colors = {'Target face': BLUE, 'LJ12A3': BRASS_MACHINED, 'Boot': BLACK, 'Cable': BLACK}
@@ -281,15 +279,25 @@ def main() -> None:
     model, refs = build()
     bounds = model.bounding_box()
     count, volume = len(model.solids()), model.volume
-    if not model.is_valid or not export_step(model, STEP):
-        raise ValueError('Invalid assembly or failed STEP export')
-    loaded = import_step(STEP)
-    if (not loaded.is_valid or len(loaded.solids()) != count
-            or not isclose(loaded.volume, volume, rel_tol=1e-6)
-            or not np.allclose(tuple(loaded.bounding_box().size), tuple(bounds.size), atol=1e-5)
-            or any(c.label.lower().startswith(('theta-', 'x-carriage', 'tabs', '10-mgn12c'))
-                   for c in occurrences(loaded))):
-        raise ValueError('STEP round-trip or inventory mismatch')
+    if not model.is_valid:
+        raise ValueError('Invalid assembly')
+    fd, tmp_name = tempfile.mkstemp(dir=STEP.parent, prefix=f'.{STEP.stem}-', suffix='.step')
+    os.close(fd)
+    tmp_step = Path(tmp_name)
+    try:
+        if not export_step(model, tmp_step):
+            raise ValueError('Failed STEP export')
+        loaded = import_step(tmp_step)
+        if (not loaded.is_valid or len(loaded.solids()) != count
+                or not isclose(loaded.volume, volume, rel_tol=1e-6)
+                or not np.allclose(tuple(loaded.bounding_box().size), tuple(bounds.size), atol=1e-5)
+                or any(c.label.lower().startswith(('theta-', 'x-carriage', 'tabs', '10-mgn12c'))
+                       for c in occurrences(loaded))):
+            raise ValueError('STEP round-trip or inventory mismatch')
+        os.replace(tmp_step, STEP)
+    except BaseException:
+        tmp_step.unlink(missing_ok=True)
+        raise
     print(f'{STEP}: {count} valid solids, {volume:.3f} mm³, {bounds}', flush=True)
     source = STEP.relative_to(pack_models.ROOT).as_posix()
     parts = pack_models.simplify(list(pack_models.indexed(KEY, STEP)))

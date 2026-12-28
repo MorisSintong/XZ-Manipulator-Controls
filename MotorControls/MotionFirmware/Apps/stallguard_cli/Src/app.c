@@ -9,7 +9,7 @@
  *   driver health       every 25 ms  DRV_STATUS / SPI status (round robin)
  *   driver ADC          every 1 s    chip temperature and VM
  *   sequencer           every 1 ms   homing order, cycle start, fault fan-out
- *   telemetry, LED, button, console commands
+ *   telemetry, LED, console commands
  */
 #include "app.h"
 
@@ -151,9 +151,9 @@ static const he_pin_t k_he_pins[HE_CH_COUNT] = {
 };
 
 static bool g_he_on[HE_CH_COUNT];
-static bool g_he_timed[HE_CH_COUNT];
-static uint32_t g_he_start_ms[HE_CH_COUNT];
-static uint32_t g_he_dur_ms[HE_CH_COUNT];
+static uint32_t g_he_pulse_start_ms[HE_CH_COUNT];
+static uint32_t g_he_pulse_ms[HE_CH_COUNT]; /* zero for latched outputs */
+static uint32_t g_he_vac_start_ms;
 
 static void he_write(uint8_t ch, bool on) {
   if (ch >= HE_CH_COUNT) {
@@ -163,8 +163,25 @@ static void he_write(uint8_t ch, bool on) {
                     on ? GPIO_PIN_SET : GPIO_PIN_RESET);
   g_he_on[ch] = on;
   if (!on) {
-    g_he_timed[ch] = false;
+    g_he_pulse_ms[ch] = 0U;
   }
+}
+
+static void he_activate(uint8_t ch, uint32_t pulse_ms) {
+  const uint32_t now = HAL_GetTick();
+
+  if (ch == HE_CH_CAP) {
+    he_write(HE_CH_NON_CAP, false);
+  } else if (ch == HE_CH_NON_CAP) {
+    he_write(HE_CH_CAP, false);
+  }
+  /* Pulse commands can replace a pulse, never renew continuous vacuum time. */
+  if ((ch == HE_CH_VAC) && !g_he_on[ch]) {
+    g_he_vac_start_ms = now;
+  }
+  g_he_pulse_start_ms[ch] = now;
+  g_he_pulse_ms[ch] = pulse_ms;
+  he_write(ch, true);
 }
 
 static void he_all_off(void) {
@@ -193,12 +210,21 @@ static void he_init(void) {
 
 static void he_step(uint32_t now) {
   uint8_t ch;
+
+  if (g_sys == SYS_FAULT) {
+    he_all_off();
+    return;
+  }
+  if (g_he_on[HE_CH_VAC] && ((now - g_he_vac_start_ms) >= HE_VAC_MAX_ON_MS)) {
+    he_write(HE_CH_VAC, false);
+    axis_hw_log("[HE] %s OFF (15 s safety cutoff)", k_he_pins[HE_CH_VAC].label);
+  }
   for (ch = 0U; ch < HE_CH_COUNT; ch++) {
-    if (g_he_on[ch] && g_he_timed[ch] &&
-        ((uint32_t)(now - g_he_start_ms[ch]) >= g_he_dur_ms[ch])) {
+    const uint32_t ms = g_he_pulse_ms[ch];
+    if ((ms != 0U) && ((now - g_he_pulse_start_ms[ch]) >= ms)) {
       he_write(ch, false);
       axis_hw_log("[HE] %s OFF (timer %lu ms)", k_he_pins[ch].label,
-                  (unsigned long)g_he_dur_ms[ch]);
+                  (unsigned long)ms);
     }
   }
 }
@@ -1139,6 +1165,13 @@ static bool cal_flash_guard_idle(const char *cmd) {
                    cmd);
     return false;
   }
+  /* Neither the sweep nor flash operations can service relay deadlines. */
+  for (uint8_t ch = 0U; ch < HE_CH_COUNT; ch++) {
+    if (g_he_on[ch]) {
+      console_printf("%s refused: send 'he off' first\r\n", cmd);
+      return false;
+    }
+  }
   return true;
 }
 
@@ -1564,11 +1597,14 @@ static int parse_he_channel(const char *s) {
 }
 
 static void cmd_he(int argc, char *argv[]) {
+  const char *op = (argc >= 3) ? argv[2] : "";
+  const bool pulse = strcmp(op, "pulse") == 0;
+  const bool on = (strcmp(op, "1") == 0) || (strcmp(op, "on") == 0);
+  const bool off = (strcmp(op, "0") == 0) || (strcmp(op, "off") == 0);
   int ch_i;
   uint8_t ch;
-  uint32_t now;
 
-  if (argc < 2) {
+  if ((argc == 1) || ((argc == 2) && (strcmp(argv[1], "status") == 0))) {
     console_printf("[HE] %s=%u  %s=%u  %s=%u  %s=%u\r\n",
                    k_he_pins[0].label, g_he_on[0] ? 1U : 0U,
                    k_he_pins[1].label, g_he_on[1] ? 1U : 0U,
@@ -1576,62 +1612,39 @@ static void cmd_he(int argc, char *argv[]) {
                    k_he_pins[3].label, g_he_on[3] ? 1U : 0U);
     return;
   }
-  if (strcmp(argv[1], "off") == 0) {
+  if ((argc == 2) && (strcmp(argv[1], "off") == 0)) {
     he_all_off();
     LOG("[HE] all outputs OFF");
     return;
   }
   ch_i = parse_he_channel(argv[1]);
-  if ((ch_i < 0) || (argc < 3)) {
-    console_printf(
-        "usage: he [0|1|2|3|cap|ncap|vac|off] [0|1|pulse] [ms]\r\n");
+  if ((ch_i < 0) || (!on && !off && !pulse) ||
+      ((argc != 3) && !(pulse && (argc == 4)))) {
+    console_printf("usage: he [status|off] or he <ch> <off|0|on|1|pulse [ms]>\r\n");
     return;
   }
   ch = (uint8_t)ch_i;
-  now = HAL_GetTick();
-  if ((strcmp(argv[2], "0") == 0) || (strcmp(argv[2], "off") == 0)) {
+  if (off) {
     he_write(ch, false);
     LOG("[HE] %s = OFF", k_he_pins[ch].label);
-  } else if ((strcmp(argv[2], "1") == 0) || (strcmp(argv[2], "on") == 0)) {
-    if (ch == HE_CH_CAP) {
-      he_write(HE_CH_NON_CAP, false);
-    } else if (ch == HE_CH_NON_CAP) {
-      he_write(HE_CH_CAP, false);
-    }
-    he_write(ch, true);
-    if (ch == HE_CH_VAC) {
-      g_he_timed[ch] = true;
-      g_he_start_ms[ch] = now;
-      g_he_dur_ms[ch] = HE_VAC_MAX_ON_MS;
-      LOG("[HE] %s = ON (15 s safety cutoff)", k_he_pins[ch].label);
-    } else {
-      g_he_timed[ch] = false;
-      LOG("[HE] %s = ON", k_he_pins[ch].label);
-    }
-  } else if (strcmp(argv[2], "pulse") == 0) {
+  } else if (g_sys == SYS_FAULT) {
+    LOG("[HE] outputs disabled during fault");
+  } else if (on) {
+    he_activate(ch, 0U);
+    LOG("[HE] %s = ON%s", k_he_pins[ch].label,
+        (ch == HE_CH_VAC) ? " (15 s safety cutoff)" : "");
+  } else {
     uint32_t ms = HE_DEFAULT_PULSE_MS;
     const uint32_t limit =
         (ch == HE_CH_VAC) ? HE_VAC_MAX_ON_MS : HE_MAX_PULSE_MS;
-    if (argc >= 4) {
-      if (!cmd_parse_u32(argv[3], &ms) || (ms < 10U) || (ms > limit)) {
-        console_printf("pulse duration must be 10..%lu ms\r\n",
-                       (unsigned long)limit);
-        return;
-      }
+    if ((argc == 4) &&
+        (!cmd_parse_u32(argv[3], &ms) || (ms < 10U) || (ms > limit))) {
+      console_printf("pulse duration must be 10..%lu ms\r\n",
+                     (unsigned long)limit);
+      return;
     }
-    if (ch == HE_CH_CAP) {
-      he_write(HE_CH_NON_CAP, false);
-    } else if (ch == HE_CH_NON_CAP) {
-      he_write(HE_CH_CAP, false);
-    }
-    he_write(ch, true);
-    g_he_timed[ch] = true;
-    g_he_start_ms[ch] = now;
-    g_he_dur_ms[ch] = ms;
+    he_activate(ch, ms);
     LOG("[HE] %s = PULSE %lu ms", k_he_pins[ch].label, (unsigned long)ms);
-  } else {
-    console_printf(
-        "usage: he [0|1|2|3|cap|ncap|vac|off] [0|1|pulse] [ms]\r\n");
   }
 }
 
@@ -1665,7 +1678,7 @@ static const cmd_t k_cmds[] = {
      cmd_lut_clear},
     {"rtt", "[0|1] [hz]", "unified RTT Ch 1 telemetry (10..1000 Hz, default 500)",
      cmd_rtt},
-    {"he", "[ch|off] [0|1|pulse]",
+    {"he", "[status|off|ch] [0|1|pulse [ms]]",
      "test J64 relays: HE0=Cap, HE1=Vacuum, HE2=NonCap, HE3=Spare", cmd_he},
 };
 
@@ -1963,7 +1976,7 @@ static void sequence(void) {
 }
 
 /* ------------------------------------------------------------------------ */
-/* Telemetry, LED, button                                                   */
+/* Telemetry, LED                                                           */
 /* ------------------------------------------------------------------------ */
 
 static void telemetry(uint32_t now) {
@@ -2127,7 +2140,7 @@ void app_init(void) {
 }
 
 void app_run(void) {
-  const uint32_t now = HAL_GetTick();
+  uint32_t now;
   const bool usb_conn = console_usb_connected();
   uint8_t ax;
   int c;
@@ -2143,10 +2156,12 @@ void app_run(void) {
       execute(g_line.buf);
     }
   }
+  now = HAL_GetTick();
   if (now == g_last_tick) {
     return;
   }
   g_last_tick = now;
+  he_step(now);
 
   {
     const uint32_t enc_period =
@@ -2166,7 +2181,6 @@ void app_run(void) {
     axis_ctrl_step(ax);
   }
   rot_step(now);
-  he_step(now);
   sync_driver_state();
   if ((now - g_t_enc_diag) >= 125U) {
     g_t_enc_diag = now;

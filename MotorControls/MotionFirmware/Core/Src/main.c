@@ -586,7 +586,6 @@ static void MX_GPIO_Init(void)
 
   /* EXTI interrupt init*/
   HAL_NVIC_SetPriority(B1_EXTI_IRQn, 15, 0);
-  HAL_NVIC_EnableIRQ(B1_EXTI_IRQn);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
   /* PG15 (B1 / STOP7) hardware E-Stop is not wired on this rig; keep EXTI disabled. */

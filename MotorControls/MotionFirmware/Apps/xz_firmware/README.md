@@ -19,14 +19,20 @@
 | Heartbeat / status LED | `PD15` / `FAN5` | Ready/active/fault indication |
 | X axis | `TIM5` (prio `2`), `SPI1`, `I2C1` | `I2C1` encoder on `PB8`/`PB9` (`J73`) |
 | Z axis | `TIM2` (prio `3`), `SPI1`, `I2C4` | `I2C4` encoder on `PB6`/`PB7` (`J43`, `3.3V` from `J35` Pin 3) |
-| R/theta axis | `TIM23` (prio `1`), `SPI1` | Open-loop NEMA 11 (`36T:36T` 1:1 gear); interrupted move latches `R_NEUTRAL_REQUIRED` (bit 18) |
+| R/theta axis | `TIM23` (prio `1`), `SPI1` | Open-loop NEMA 11 (`1:1`, `XZ_R_STEPS_NUM/DEN = 64/9` in `xz_config.h`; CAD `36T:36T`); interrupted move latches `R_NEUTRAL_REQUIRED` (bit 18) |
 | Host binary link | `PA11`/`PA12` USB-C CDC; `PD5`/`PD6` `USART2` (`J26`) | 18-byte VisionSystem frames (incl. size buckets in `class_id` bits `4..5`) and `D3 7E` replies |
 
 ## Build
 
 ```powershell
+# Inert safe defaults (bounds_confirmed=0, dry_run=1) -> build/Release-XZFirmware/XZ-Firmware.{elf,hex,bin}
 cmake --preset Release-XZFirmware
 cmake --build --preset Release-XZFirmware --target XZ-Firmware
+
+# Live-calibrated commissioning preset (XZ_LIVE_CALIBRATED=ON: bounds_confirmed=1, dry_run=0, place_z=138.6 mm)
+# NOTE: Both place_pass_x and place_reject_x are currently equal at 110.0 mm (1100) for commissioning until separate bin coordinates are measured.
+cmake --preset Release-XZFirmware-Live
+cmake --build --preset Release-XZFirmware-Live --target XZ-Firmware
 ```
 
 ## Host tests
@@ -55,6 +61,6 @@ just test-host-xz
 - **Conveyor timing & `standby_x` tuning:** Measure `Sensor 1 → Sensor 2` transit time and belt coasting distance $d_{\text{coast}}$ on the real conveyor; consider setting `XZ_DEFAULT_STANDBY_X_01MM` near belt center (`~1120` = `112 mm`) to halve worst-case X pre-positioning time (`2.14 s → 1.12 s`).
 - **Machine datum & size-bucketed Z depths:** Measure the single machine offset `X0` at homography anchor `P1` (`VisionSystem/homography.json`, `0.116 mm RMS`), qualify `SAFE_Z`, `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`), `place_pass_x`/`place_reject_x`, and real vacuum grip/release dwell (`150 ms` / `100 ms` defaults).
 - **Wiring safety checks (power off):** Verify the spare conveyor panel relay `COM`/`NO` dry contact wired to `J33` (`STOP3`/`PG11`) is isolated from `24 V`/mains, `J19` (`DIAG3`) is removed, and `MOTOR3` is empty.
-- **Z lower-travel inductive probe:** `LJ12A3-4-Z/BX` NPN NO on `J40` (`PROBE`/`PC5`) with `J38 = 12 V` and `J84` installed (`PC5 = 1` clear, `0` triggered) — verified live on hardware (`136.24 mm` travel from Z-MAX hard stop to probe).
+- **Z lower-travel inductive probe:** `LJ12A3-4-Z/BX` NPN NO on `J40` (`PROBE`/`PC5`) with `J38 = 12 V` and `J84` installed (`PC5 = 1` clear, `0` triggered) — `XZ_Z_HOME_SPAN_01MM = 1446` (`144.60 mm` travel from top hard stop to lowered probe; earlier probe mount measured `136.24 mm`).
 - **Commissioning flags:** Keep `bounds_confirmed=false` and `dry_run=true` until mechanical limits and safe travel are confirmed. Use `-DXZ_BOARD_DEBUG_FREEZE_IWDG=1` and/or `-DXZ_BOARD_REQUIRE_ENCODERS=0` only during bench bring-up; keep both at production defaults (`0` / `1`) for release builds.
 - **R-axis neutral recovery:** If an E-Stop/fault interrupts `ROTATE_R` or R unwind, `STATUS` sets `XZ_DIAG_R_NEUTRAL_REQUIRED` (bit 18) and `HOME` is rejected until the operator restores the nozzle to neutral and sends `HOME` with `x_01mm = 0x524E` (`'RN'`) and `y_01mm = 0x4F4B` (`'OK'`).
