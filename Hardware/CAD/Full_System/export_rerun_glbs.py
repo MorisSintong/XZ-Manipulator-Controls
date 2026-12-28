@@ -1,0 +1,168 @@
+"""Split full_hardware_assembly.glb into static + animated sub-GLBs for Rerun 3D SIL.
+
+Run with the build123d interpreter:
+  C:/Users/limbongmoris/Tools/build123d/Scripts/python.exe Hardware/CAD/Full_System/export_rerun_glbs.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import numpy as np
+import trimesh
+
+HERE = Path(__file__).resolve().parent
+_ASM_SPEC = importlib.util.spec_from_file_location(
+    "assemble_full_hardware", HERE / "assemble_full_hardware.py"
+)
+assert _ASM_SPEC is not None and _ASM_SPEC.loader is not None
+_ASM_MOD = importlib.util.module_from_spec(_ASM_SPEC)
+_ASM_SPEC.loader.exec_module(_ASM_MOD)
+PICK = float(_ASM_MOD.PICK)
+X_REF = float(_ASM_MOD.X_REF)
+
+SRC_GLB = HERE / "full_hardware_assembly.glb"
+OUT_DIR = HERE / "rerun_glb"
+
+# build123d export_gltf writes glTF Y-up ([X, Z, -Y]); Rerun Asset3D renders
+# vertex coordinates verbatim inside ViewCoordinates.RIGHT_HAND_Z_UP.
+# Rotate +90 deg about X so every exported sub-GLB is native FrameASm Z-up ([X, Y, Z]).
+R_GLTF_TO_ZUP = np.array(
+    [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, -1.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ],
+    dtype=np.float64,
+)
+
+BOOM_PREFIXES = (
+    "ZGantry",
+    "X-",
+    "Encoder-Housing-x",
+    "Idler ",
+    "GT2 ",
+    "03-",
+    "08-",
+    "11-",
+    "14-",
+    "15-",
+    "16-",
+    "17-",
+    "19-",
+    "23-",
+)
+LEADSCREW_PREFIXES = ("21-", "18-")
+NOZZLE_ROT_NAMES = frozenset(
+    {
+        "Optimal Wheel",
+        "Optimal Shaft",
+        "Optimal Collet",
+        "Optimal Bellows",
+        "Optimal Inner 0",
+        "Optimal Inner 1",
+    }
+)
+PINION_ROT_NAMES = frozenset({"Optimal Pinion"})
+
+
+def classify(geom_name: str) -> str:
+    if geom_name in NOZZLE_ROT_NAMES:
+        return "r_nozzle"
+    if geom_name in PINION_ROT_NAMES:
+        return "r_pinion"
+    if geom_name.startswith("Optimal "):
+        return "x_saddle"
+    if geom_name.startswith(BOOM_PREFIXES):
+        return "z_boom"
+    if geom_name.startswith(LEADSCREW_PREFIXES):
+        return "z_leadscrew"
+    return "static_system"
+
+
+def main() -> None:
+    if not SRC_GLB.is_file():
+        raise FileNotFoundError(f"Missing {SRC_GLB}; run assemble_full_hardware.py first.")
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    scene = trimesh.load_scene(SRC_GLB, process=False)
+
+    buckets: dict[str, list[tuple[str, trimesh.Trimesh]]] = {
+        "static_system": [],
+        "z_leadscrew": [],
+        "z_boom": [],
+        "x_saddle": [],
+        "r_pinion": [],
+        "r_nozzle": [],
+    }
+    bellows_bounds: np.ndarray | None = None
+    belt_bounds: np.ndarray | None = None
+
+    for node_name in scene.graph.nodes_geometry:
+        xform, geom_name = scene.graph[node_name]
+        if not isinstance(geom_name, str):
+            continue
+        geom = scene.geometry[geom_name]
+        if not isinstance(geom, trimesh.Trimesh):
+            continue
+        mesh = geom.copy()
+        mesh.apply_transform(R_GLTF_TO_ZUP @ xform)
+        if geom_name == "Optimal Bellows":
+            bellows_bounds = mesh.bounds.copy()
+        elif geom_name == "ConvBelt":
+            belt_bounds = mesh.bounds.copy()
+        buckets[classify(geom_name)].append((node_name, mesh))
+
+    assert bellows_bounds is not None and belt_bounds is not None
+    # Measure exact rotation pivots in FrameASm Z-up coordinates (meters).
+    # For r_nozzle, lock X/Y to the exact Optimal Bellows suction-cup axis.
+    pivots: dict[str, np.ndarray] = {}
+    for key in ("z_leadscrew", "r_pinion", "r_nozzle"):
+        pts = np.vstack([m.bounds for _, m in buckets[key]])
+        ctr = 0.5 * (pts.min(axis=0) + pts.max(axis=0))
+        if key == "r_nozzle":
+            ctr[0] = 0.5 * (bellows_bounds[0, 0] + bellows_bounds[1, 0])
+            ctr[1] = 0.5 * (bellows_bounds[0, 1] + bellows_bounds[1, 1])
+        pivots[key] = ctr
+        # Recenter rotating meshes around their local pivot so Rerun Transform3D spins cleanly
+        for _, m in buckets[key]:
+            m.apply_translation(-ctr)
+
+    for key, items in buckets.items():
+        sub = trimesh.Scene()
+        for name, m in items:
+            sub.add_geometry(m, node_name=name, geom_name=name)
+        out_path = OUT_DIR / f"{key}.glb"
+        sub.export(out_path)
+        print(f"Wrote {out_path.name}: {len(items)} meshes ({out_path.stat().st_size / 1024:.1f} KiB)")
+
+    # Nozzle tip center in FrameASm Z-up: X/Y center, min Z (lowest suction lip)
+    nozzle_tip = np.array(
+        [
+            0.5 * (bellows_bounds[0, 0] + bellows_bounds[1, 0]),
+            0.5 * (bellows_bounds[0, 1] + bellows_bounds[1, 1]),
+            bellows_bounds[0, 2],
+        ]
+    )
+    belt_top_z_m = float(belt_bounds[1, 2])
+    z_ref_mm = round(float(PICK) - (float(nozzle_tip[2]) - belt_top_z_m) * 1000.0, 6)
+
+    meta = {
+        "frame": "FrameASm Z-up meters",
+        "pivots_m": {k: [float(c) for c in v] for k, v in pivots.items()},
+        "nozzle_tip_ref_m": [float(c) for c in nozzle_tip],
+        "belt_bounds_m": {
+            "min": [float(c) for c in belt_bounds[0]],
+            "max": [float(c) for c in belt_bounds[1]],
+        },
+        "x_ref_mm": float(X_REF),
+        "z_ref_mm": z_ref_mm,
+    }
+    (OUT_DIR / "pivots.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print("Wrote pivots.json:", json.dumps(meta, indent=2))
+
+
+if __name__ == "__main__":
+    main()
