@@ -38,6 +38,11 @@ void xz_plc_in_sample(xz_plc_in_t *plc, bool raw_active, uint32_t now_ms)
                 ++plc->glitch_count; /* returned before qualifying */
             }
             plc->raw_pending = false;
+            if (!plc->stable) {
+                /* Returned to stable-inactive after a sub-debounce glitch:
+                 * restore arming if a gated window (e.g. HE2) disarmed it. */
+                plc->armed = true;
+            }
         } else {
             plc->raw_pending = true;
         }
@@ -78,6 +83,17 @@ bool xz_plc_in_consume_edge(xz_plc_in_t *plc)
     const bool edge = plc->edge_latched;
     plc->edge_latched = false;
     return edge;
+}
+
+void xz_plc_in_discard_pending_and_edge(xz_plc_in_t *plc)
+{
+    if (plc == NULL) {
+        return;
+    }
+    plc->edge_latched = false;
+    if (plc->raw || (plc->stable_known && plc->stable)) {
+        plc->armed = false;
+    }
 }
 
 bool xz_plc_in_consume_fresh_edge(xz_plc_in_t *plc, uint32_t now_ms, uint32_t max_age_ms)

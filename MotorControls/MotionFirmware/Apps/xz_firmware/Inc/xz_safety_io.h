@@ -52,6 +52,12 @@ bool xz_plc_in_level(const xz_plc_in_t *plc);
 /** Return and clear the latched rising edge. */
 XZ_NODISCARD bool xz_plc_in_consume_edge(xz_plc_in_t *plc);
 /**
+ * Clear any latched rising edge and disarm any currently-active raw/stable
+ * pulse so a transition that began during a gated window (e.g. HE2) cannot
+ * qualify after the window ends; re-arms once the line returns stable-inactive.
+ */
+void xz_plc_in_discard_pending_and_edge(xz_plc_in_t *plc);
+/**
  * Return and clear the latched rising edge only if it is not stuck-high and
  * arrived within max_age_ms of now_ms (stale or stuck-high edges are discarded).
  */

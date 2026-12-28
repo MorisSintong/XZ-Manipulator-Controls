@@ -216,7 +216,8 @@ static xz_err_t op_move_r(void *ctx, int32_t delta_steps)
     a->homing = false;
     a->busy = (delta_steps != 0);
     if (a->busy && p->inject_r_fault && !p->r_fault_injected) {
-        p->r_fault_at_ms = p->sim_now_ms + 20U;
+        /* Fire on the very next plant tick so fault injection never races with --speed-scale. */
+        p->r_fault_at_ms = p->sim_now_ms;
     }
     return XZ_OK;
 }
@@ -335,6 +336,7 @@ int main(int argc, char **argv)
     uint32_t drop_rx_byte = 0U; /* 1-based byte index to drop, 0 = disabled */
     bool dry_run = false;
     bool quiet = false;
+    uint32_t telemetry_ms = 0U;
 
     for (int i = 1; i < argc; ++i) {
         if ((strcmp(argv[i], "--port") == 0) && ((i + 1) < argc)) {
@@ -360,10 +362,13 @@ int main(int argc, char **argv)
             dry_run = true;
         } else if (strcmp(argv[i], "--quiet") == 0) {
             quiet = true;
+        } else if ((strcmp(argv[i], "--telemetry-ms") == 0) && ((i + 1) < argc)) {
+            telemetry_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if ((strcmp(argv[i], "-h") == 0) || (strcmp(argv[i], "--help") == 0)) {
             printf("Usage: xz_firmware_sim [--port N] [--speed-scale F] [--auto-plc-ms N]\n"
                    "  [--plc-timeout] [--plc-trigger-timeout-ms N] [--auto-home]\n"
-                   "  [--inject-r-fault] [--drop-rx-byte N] [--dry-run] [--quiet]\n");
+                   "  [--inject-r-fault] [--drop-rx-byte N] [--dry-run] [--quiet]\n"
+                   "  [--telemetry-ms N]\n");
             return 0;
         }
     }
@@ -493,6 +498,7 @@ int main(int argc, char **argv)
 
     xz_state_t prev_state = xz_seq_state(&seq);
     uint32_t rx_byte_count = 0U;
+    uint32_t last_tel_ms = 0U;
 
     for (;;) {
         const uint32_t now_ms = (uint32_t)(wall_ms_now() - t0);
@@ -579,6 +585,17 @@ int main(int argc, char **argv)
                     (unsigned)prev_state, (unsigned)st_after, (unsigned)plant.vacuum,
                     (unsigned)plant.cap_detected, (unsigned)plant.non_cap_detected);
             prev_state = st_after;
+        }
+
+        if ((telemetry_ms > 0U) && ((now_ms - last_tel_ms) >= telemetry_ms)) {
+            last_tel_ms = now_ms;
+            fprintf(stderr, "SIL_TEL,%u,%u,%d,%d,%d,%u,%u,%u,%u,%u,%u,%u\n", now_ms,
+                    (unsigned)st_after, plant.ax[XZ_AXIS_X].pos_steps,
+                    plant.ax[XZ_AXIS_Z].pos_steps, plant.ax[XZ_AXIS_R].pos_steps,
+                    (unsigned)plant.vacuum, (unsigned)plant.plc_ready,
+                    (unsigned)plant.cap_detected, (unsigned)plant.non_cap_detected,
+                    (unsigned)plant.plc_level, plant.rx_frames, plant.tx_frames);
+            fflush(stderr);
         }
 
         sleep_ms(1U);

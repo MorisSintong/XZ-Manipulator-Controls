@@ -609,7 +609,7 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
     }
     reasons |= s->faults;
     const bool busy = (s->state != XZ_STATE_READY) || s->pick_active || s->home_active
-        || s->estop_input;
+        || s->estop_input || xz_detect_pulse_non_cap_output(&s->detect_pulse);
     bool reject = busy || (reasons != 0U);
     if (!reject && xz_dedupe_is_duplicate(&s->dedupe, cmd->obj_id, s->now_ms)) {
         reject = true;
@@ -627,6 +627,20 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
         return;
     }
     xz_dedupe_record(&s->dedupe, cmd->obj_id, s->now_ms);
+    /* Pulse HE0 (capacitor detected) or HE2 (non-capacitor) for PLC self-lock. */
+    const bool is_capacitor = (xz_proto_class_base(cmd->class_id) != XZ_CLASS_NON_ELCO);
+    xz_detect_pulse_trigger(&s->detect_pulse, is_capacitor, s->now_ms);
+    if (!is_capacitor) {
+        /* NON_ELCO pass-through: pulse HE2 for OMRON PLC cycle selection only;
+         * do not actuate X/Z/R axes or vacuum. Consume any pre-latched PLC edge
+         * so a subsequent capacitor PICK cannot descend on a stale trigger. */
+        if (s->plc != NULL) {
+            xz_plc_in_discard_pending_and_edge(s->plc);
+        }
+        apply_outputs(s);
+        emit_command_result(s, cmd, seq, base_status_bits(s) | XZ_DIAG_SUCCESS, NULL, NULL);
+        return;
+    }
     s->pick_active = true;
     s->pick_cmd = *cmd;
     s->pick_seq = seq;
@@ -634,9 +648,6 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
     for (uint8_t i = 0U; i < XZ_REPLY_PHASES; ++i) {
         s->phase_flags[i] = 0U;
     }
-    /* Pulse HE0 (capacitor detected) or HE2 (non-capacitor) for PLC self-lock. */
-    const bool is_capacitor = (xz_proto_class_base(cmd->class_id) != XZ_CLASS_NON_ELCO);
-    xz_detect_pulse_trigger(&s->detect_pulse, is_capacitor, s->now_ms);
     /* Pre-position X at safe_z immediately while the conveyor feeds the part. */
     enter_state(s, XZ_STATE_MOVE_X_PICK);
 }
@@ -742,7 +753,15 @@ void xz_seq_step(xz_seq_t *s, uint32_t now_ms, bool estop_active)
     s->now_ms = now_ms;
     s->estop_input = estop_active;
     xz_dedupe_expire(&s->dedupe, now_ms);
+    const bool he2_was_active = xz_detect_pulse_non_cap_output(&s->detect_pulse);
     xz_detect_pulse_tick(&s->detect_pulse, now_ms);
+    if ((s->plc != NULL)
+        && (he2_was_active || xz_detect_pulse_non_cap_output(&s->detect_pulse))) {
+        /* Discard any PG11 edge or in-flight debounce transition originating
+         * during a NON_ELCO HE2 pass-through pulse (including on the expiry
+         * tick) so a subsequent capacitor PICK cannot descend on it. */
+        xz_plc_in_discard_pending_and_edge(s->plc);
+    }
     const bool vacuum_timeout = xz_vacuum_tick(&s->vacuum, now_ms);
     if (estop_active) {
         if (s->state != XZ_STATE_ESTOP) {

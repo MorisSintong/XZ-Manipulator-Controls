@@ -10,7 +10,7 @@
 #include "xz_config.h"
 
 /** Vision class ids carried in the PICK frame. */
-#define XZ_CLASS_NON_ELCO   0U  /**< Non-capacitor / unclassified: reject bin, no rotation. */
+#define XZ_CLASS_NON_ELCO   0U  /**< Non-capacitor: HE2 pulse-only pass-through (no pick motion; reject bin constant retained for kinematics). */
 #define XZ_CLASS_GOOD       1U  /**< Elco Benar (correct polarity): pass bin, no rotation. */
 #define XZ_CLASS_REVERSED   2U  /**< Elco Terbalik (reversed): rotate, then pass bin. */
 #define XZ_CLASS_MAX        XZ_CLASS_REVERSED
