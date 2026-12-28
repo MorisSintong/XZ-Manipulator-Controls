@@ -53,15 +53,24 @@ class KoneksiUART:
             return
         self.port = target
         try:
-            self.ser = serial.Serial()
-            self.ser.port = target
-            self.ser.baudrate = self.baudrate
-            self.ser.timeout = 0.05
-            self.ser.inter_byte_timeout = 0.005
-            self.ser.write_timeout = 0.2
-            self.ser.dtr = False
-            self.ser.rts = False
-            self.ser.open()
+            if "://" in target:
+                # Virtual UART / SIL transport (e.g. socket://127.0.0.1:7777).
+                self.ser = serial.serial_for_url(
+                    target,
+                    baudrate=self.baudrate,
+                    timeout=0.05,
+                    write_timeout=0.2,
+                )
+            else:
+                self.ser = serial.Serial()
+                self.ser.port = target
+                self.ser.baudrate = self.baudrate
+                self.ser.timeout = 0.05
+                self.ser.inter_byte_timeout = 0.005
+                self.ser.write_timeout = 0.2
+                self.ser.dtr = False
+                self.ser.rts = False
+                self.ser.open()
             self.receiver = DiagnosticReceiver(
                 self.ser, self.csv_path, self.config, timeout=self.timeout
             ).start()

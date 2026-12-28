@@ -256,7 +256,8 @@ class DiagnosticReceiver:
                 data = self.serial.read(512)
                 self.correlator.expire()
                 if (
-                    not self.ready
+                    not self.stop.is_set()
+                    and not self.ready
                     and not self.fault
                     and time.monotonic() - self._heartbeat_at > 1
                 ):

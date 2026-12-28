@@ -56,3 +56,11 @@ foreach(name IN ITEMS config protocol safety_io kinematics watchdog sequencer)
     target_compile_options(test_xz_${name} PRIVATE ${XZ_STRICT_FLAGS})
     add_test(NAME xz_${name} COMMAND test_xz_${name})
 endforeach()
+
+# Native C11 Software-in-the-Loop (SIL) virtual UART server over TCP (`socket://`).
+add_executable(xz_firmware_sim ${XZ_APP_DIR}/sim/xz_firmware_sim.c)
+target_link_libraries(xz_firmware_sim PRIVATE xz_core)
+target_compile_options(xz_firmware_sim PRIVATE -Wall -Wextra -Werror)
+if(WIN32)
+    target_link_libraries(xz_firmware_sim PRIVATE ws2_32)
+endif()
