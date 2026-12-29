@@ -66,7 +66,7 @@ The physical sorting manipulator is a 2-Axis Cartesian Robot operating in the ve
 | **Power Supply** | Industrial SMPS | 24V DC, 10A (240W) | 1 | Powers stepper drivers, PLC, and solenoid valves |
 | **Logic Supply** | Step-down Regulators | 24V ➔ 5V (3A) and 5V/24V ➔ 3.3V | 1 set | Powers auxiliary 5V loads and 3.3V logic/sensors as required |
 | **Vision Camera** | Overhead Inspection Camera | **Hikrobot `MV-CE050-30UC`** (USB3 Vision / MVS SDK) | 1 | `BayerGR8`, 2×2 hardware binning (`1296×972`), `8 ms` exposure, `0 dB` gain, `28.86 FPS` live (`UserSet1`) |
-| **Conveyor PLC** | Programmable Logic Controller| OMRON CP2E / CP1E | 1 | Relay/Transistor outputs for AC/DC conveyor motor & interlocks |
+| **Conveyor PLC** | Programmable Logic Controller| Panasonic FP0H-C32T | 1 | 16 DI / 16 DO sinking transistor PLC (`X0`–`X4`, `Y000`–`Y004`) |
 
 ---
 
@@ -75,7 +75,7 @@ The physical sorting manipulator is a 2-Axis Cartesian Robot operating in the ve
 The vacuum suction request is issued from STM32 **`PA3` (`J64 HE1−`, onboard `HY1904C` low-side MOSFET)** through CH2 of the **4-channel 24 V active-LOW relay module** (`docs/hardware/wiring.md`), with a hard firmware ceiling of `XZ_VACUUM_MAX_ON_MS = 15,000 ms`:
 
 ```text
-    STM32 PA3 (J64 HE1−) ➔ 4-Ch 24V Active-LOW Relay (CH2) ➔ PLC 0.06 / Dedicated Valve Driver (flyback-protected) ➔ 24V Solenoid Valve ➔ Venturi Ejector
+    STM32 PA3 (J64 HE1−) ➔ 4-Ch 24V Active-LOW Relay (CH2) ➔ FP0H X4 → Y000 (flyback-protected) ➔ 24V Solenoid Valve ➔ Venturi Ejector
 ```
 
 - **Pick Action:** `PA3` asserts HIGH (`HE1−` pulls low) $\to$ relay closes $\to$ solenoid valve energized $\to$ Venturi generator creates vacuum (`150 ms` grip dwell).

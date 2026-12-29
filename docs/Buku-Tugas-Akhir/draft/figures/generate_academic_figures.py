@@ -350,10 +350,10 @@ def controller() -> None:
     p.rule(220)
     p.text(5, 230, 'STM32', NAVY, bold=True, align='left')
     p.text(144, 230, 'Relay 4 kanal', NAVY, bold=True)
-    p.text(278, 230, 'OMRON CP2E', NAVY, bold=True, align='right')
+    p.text(278, 230, 'Panasonic FP0H-C32T', NAVY, bold=True, align='right')
     p.box(102, 239, 84, 35, SAND, AMBER)
-    for y, pin, channel, address in [(248, 'J64  HE0−/PA0', 'CH1', '0.05   Ready'),
-                                     (265, 'J64  HE1−/PA3', 'CH2', '0.06   Vacuum')]:
+    for y, pin, channel, address in [(248, 'J64  HE3−/PB11', 'CH4', 'X3   Ready'),
+                                     (265, 'J64  HE1−/PA3', 'CH2', 'X4   Vacuum')]:
         p.text(5, y, pin, align='left')
         p.arrow((75, y), (101, y), AMBER, lw=0.85)
         p.text(118, y, channel, NAVY, bold=True)
@@ -368,7 +368,7 @@ def controller() -> None:
     p.arrow((100, 287), (56, 287), SLATE)
     p.text(144, 287, 'Kontak kering')
     p.arrow((207, 287), (188, 287), SLATE)
-    p.text(213, 287, '100.01', NAVY, bold=True, align='left')
+    p.text(213, 287, 'Y004', NAVY, bold=True, align='left')
     p.rule(300)
     p.text(6, 316, 'E-Stop firmware', RED, bold=True, align='left', size=8)
     p.arrow((82, 316), (94, 316), RED)

@@ -8,7 +8,7 @@
   "source_sha256": "9d00166321083073cb3606f6796a0848946e98ab8937378a7ca9fe984d01991d",
   "metadata": {
     "references_sha256": {
-      "VisionSystem/04_Source_Code/utils/angle_calculator.py": "5782836d97963e910f61526bc702fcb8dbbf43dd4653c57b9f3876a447f87a9c"
+      "VisionSystem/04_Source_Code/utils/angle_calculator.py": "f874c4ab90cf4da554f34acb63a7a4ca72225324433fe42407993cfddb1282be"
     }
   }
 }

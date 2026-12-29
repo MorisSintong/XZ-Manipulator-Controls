@@ -277,35 +277,35 @@ Setiap driver sumbu memiliki \textit{hardware timer} sendiri [35] sehingga ketig
 
 Untuk mencegah kegagalan senyap (\textit{hang}), firmware menerapkan pengawasan keaktifan (\textit{liveness}) pada empat subsistem: \texttt{SEQ} (\textit{sequencer}), \texttt{ENCODER}, \texttt{PLC}, dan \texttt{COMMS} [56]. Setiap subsistem harus melapor ke pengawas dalam tenggat 250 ms. Penyegaran \textit{watchdog} perangkat keras \texttt{IWDG1} (periode sekitar 1 s) [35] dilakukan oleh \textit{foreground} hanya apabila keempat subsistem telah melapor; apabila salah satu berhenti melapor, penyegaran dihentikan sehingga \textit{watchdog} mereset mikrokontroler [56]. Pengawas keaktifan tidak menggantikan fungsi keselamatan perangkat keras: pengawas hanya mendeteksi \textit{firmware} yang macet, bukan kondisi bahaya fisik.
 
-\section{PLC OMRON CP2E dan \textit{Interlock} Digital Diskret}
+\section{PLC Panasonic FP0H-C32T dan \textit{Interlock} Digital Diskret}
 
-\subsection{PLC CP2E}
+\subsection{PLC Panasonic FP0H-C32T}
 
-\textit{Programmable Logic Controller} (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara \textit{real-time} [10], [62]. Sistem ini menggunakan PLC OMRON seri CP2E (Gambar 2.8) sebagai pengendali subsistem konveyor; proyek \textit{ladder} CX-Programmer dikonfigurasi untuk perangkat CP2E. CP2E merupakan \textit{micro} PLC untuk mesin skala kecil hingga menengah yang menjalankan logika berulang melalui siklus \textit{scan} (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan \textit{Ladder Diagram} (LD) [10]. Varian CP2E berbeda pada jumlah I/O, catu daya, tipe keluaran, kapasitas program, dan fasilitas komunikasi, sehingga tipe lengkap perangkat terpasang ditetapkan setelah verifikasi label unit fisik [10].
+\textit{Programmable Logic Controller} (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara \textit{real-time} [10], [62]. Sistem ini menggunakan PLC Panasonic seri \textbf{FP0H-C32T} (Gambar 2.8) sebagai pengendali subsistem konveyor; program \textit{ladder} IEC 61131-3 disusun untuk lingkungan \textbf{Control FPWIN Pro7} [10]. FP0H-C32T merupakan \textit{compact} PLC 24 V DC dengan 16 masukan digital (\texttt{X0}–\texttt{XF}) dan 16 keluaran transistor tipe \textit{sinking} (\texttt{Y000}–\texttt{Y00F}) yang menjalankan logika berulang melalui siklus \textit{scan} (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan \textit{Ladder Diagram} (LD) [10].
 
 \begin{figure}[H]
   \centering
   \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/orig/g2_4_plc_omron_cp2e.png}
-  \caption{PLC OMRON CP2E}
+  \caption{PLC Panasonic FP0H-C32T (foto unit fisik menyusul menggantikan ilustrasi arsip)}
 \end{figure}
 
 
 \subsection{\textit{Interlock} Diskret antara STM32 dan PLC}
 
-PLC dan STM32 dihubungkan melalui sinyal I/O diskret 24 V yang terisolasi galvanik, tanpa jaringan data. Pemisahan tingkat tegangan diperlukan karena PLC bekerja pada 24 V, sedangkan I/O mikrokontroler bertegangan 3,3 V. Isolasi galvanik dicapai melalui relay 24 V dan kontak kering, bukan hubungan langsung. Tabel 2.4 merangkum jalur sinyal sistem desain final.
+PLC dan STM32 dihubungkan melalui sinyal I/O diskret 24 V yang terisolasi galvanik, tanpa jaringan data. Pemisahan tingkat tegangan diperlukan karena PLC bekerja pada 24 V, sedangkan I/O mikrokontroler bertegangan 3,3 V. Isolasi galvanik dicapai melalui modul relai 24 V 4-kanal (\textit{sinking} dengan \texttt{COM1}–\texttt{COM4} = 0 V lapangan dan \texttt{COM} masukan PLC = +24 V lapangan) serta kontak kering relai panel. Tabel 2.4 merangkum jalur sinyal sistem desain final.
 
 \begingroup
 \fontsize{6.8}{8.3}\selectfont\setlength{\tabcolsep}{2.8pt}
 \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
-\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2226\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1596\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1916\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1817\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2446\linewidth - 2\tabcolsep\relax}}
-\caption{Jalur sinyal \textit{interlock} antara STM32 dan PLC}\\
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2281\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1541\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1965\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1825\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2387\linewidth - 2\tabcolsep\relax}}
+\caption{Jalur sinyal \textit{interlock} antara STM32 dan PLC Panasonic FP0H-C32T}\\
 \toprule
-\rowcolor{TableHeaderBg} \textbf{Sinyal} & \textbf{Arah} & \textbf{Sisi STM32} & \textbf{Sisi PLC} & \textbf{Polaritas dan isolasi} \\
+\rowcolor{TableHeaderBg} \textbf{Sinyal} & \textbf{Arah} & \textbf{Sisi STM32} & \textbf{Sisi PLC (\texttt{FP0H-C32T})} & \textbf{Polaritas dan isolasi} \\
 \midrule
 \endfirsthead
 \multicolumn{5}{l}{\footnotesize\textit{(Lanjutan \tablename\ \thetable)}}\\
 \toprule
-\rowcolor{TableHeaderBg} \textbf{Sinyal} & \textbf{Arah} & \textbf{Sisi STM32} & \textbf{Sisi PLC} & \textbf{Polaritas dan isolasi} \\
+\rowcolor{TableHeaderBg} \textbf{Sinyal} & \textbf{Arah} & \textbf{Sisi STM32} & \textbf{Sisi PLC (\texttt{FP0H-C32T})} & \textbf{Polaritas dan isolasi} \\
 \midrule
 \endhead
 \midrule
@@ -313,9 +313,11 @@ PLC dan STM32 dihubungkan melalui sinyal I/O diskret 24 V yang terisolasi galvan
 \endfoot
 \bottomrule
 \endlastfoot
-\textit{Ready} (manipulator siap menerima benda) & STM32 \texorpdfstring{$\rightarrow$}{->} PLC & \texttt{PA0} melalui keluaran \texttt{HE0\texorpdfstring{$-$}{-}} (J64) & Masukan \texttt{0.05} & Aktif tinggi pada \texttt{PA0}; relay 24 V 4-kanal aktif rendah (\texttt{HE0–HE3}) \\
-Permintaan vakum & STM32 \texorpdfstring{$\rightarrow$}{->} PLC & \texttt{PA3} melalui keluaran \texttt{HE1\texorpdfstring{$-$}{-}} (J64) & Masukan \texttt{0.06} & Relay 24 V \\
-\textit{Trigger} (benda berhenti dan stabil) & PLC \texorpdfstring{$\rightarrow$}{->} STM32 & \texttt{PG11} (J33/\texttt{STOP3}) & Keluaran \texttt{100.01}, kontak kering relay panel cadangan & Aktif rendah; terisolasi melalui kontak kering relay \\
+Klasifikasi Kapasitor (\texttt{I\_\allowbreak{}Cap}) & STM32 \texorpdfstring{$\rightarrow$}{->} PLC & \texttt{PA0} melalui keluaran \texttt{HE0\texorpdfstring{$-$}{-}} (J64, CH1) & Masukan \texttt{X0} & Pulsa 1 s; relai 24 V aktif rendah (\texttt{H/\allowbreak{}L = L}) \\
+Permintaan vakum (\texttt{I\_\allowbreak{}Vac}) & STM32 \texorpdfstring{$\rightarrow$}{->} PLC & \texttt{PA3} melalui keluaran \texttt{HE1\texorpdfstring{$-$}{-}} (J64, CH2) & Masukan \texttt{X4} \texorpdfstring{$\rightarrow$}{->} \texttt{Y000} & Relai 24 V; batas ON keras 15 s di firmware \\
+Klasifikasi Non-Kapasitor (\texttt{I\_\allowbreak{}NonCap}) & STM32 \texorpdfstring{$\rightarrow$}{->} PLC & \texttt{PB0} melalui keluaran \texttt{HE2\texorpdfstring{$-$}{-}} (J64, CH3) & Masukan \texttt{X2} & Pulsa 1 s; relai 24 V aktif rendah \\
+\textit{Ready} / Safe-Z (\texttt{I\_\allowbreak{}MCU\_\allowbreak{}Rdy}) & STM32 \texorpdfstring{$\rightarrow$}{->} PLC & \texttt{PB11} melalui keluaran \texttt{HE3\texorpdfstring{$-$}{-}} (J64, CH4) & Masukan \texttt{X3} & HIGH saat siap (\texttt{XZ\_\allowbreak{}BOARD\_\allowbreak{}PLC\_\allowbreak{}READY\_\allowbreak{}ON\_\allowbreak{}HE3=1}); relai 24 V \\
+\textit{Trigger} (benda berhenti dan stabil) & PLC \texorpdfstring{$\rightarrow$}{->} STM32 & \texttt{PG11} (J33/\texttt{STOP3}) & Keluaran \texttt{Y004} (\texttt{O\_\allowbreak{}PG11}), kontak kering relai panel & Aktif rendah; terisolasi melalui kontak kering relai \\
 \textit{Emergency stop} firmware & Eksternal \texorpdfstring{$\rightarrow$}{->} STM32 & \texttt{PG15} (J34/\texttt{STOP7}) & – & Pemasukan ke firmware untuk menghentikan gerak \\
 Batas $Z$ (sensor induktif PNP) & Sensor \texorpdfstring{$\rightarrow$}{->} STM32 & \texttt{PC5} (J40/\texttt{PROBE}) & – & PNP 24 V diisolasi optokopler \texttt{EL357C} ke 3,3 V \\
 \end{longtable}
@@ -323,9 +325,9 @@ Batas $Z$ (sensor induktif PNP) & Sensor \texorpdfstring{$\rightarrow$}{->} STM3
 
 Sumber: spesifikasi perkabelan dan \textit{interlock} PLC sistem (Subbab 3.4.5).
 
-Urutan serah-terima (\textit{handshake}) pada saat manipulator melayani satu benda adalah sebagai berikut. (1) Apabila manipulator sudah menyelesaikan \textit{homing} dan dalam keadaan sehat, \texttt{PA0} bernilai tinggi pada keadaan \texttt{READY}, \texttt{MOVE\_\allowbreak{}X\_\allowbreak{}PICK}, dan \texttt{WAIT\_\allowbreak{}PLC} bila \textit{trigger} wajib, sehingga PLC mengetahui bahwa benda boleh diteruskan. (2) PLC menghentikan sabuk ketika sensor kedua mendeteksi benda pada posisi ambil, menunggu waktu stabilisasi (\textit{settling}), lalu mengaktifkan keluaran \texttt{100.01} sehingga \texttt{PG11} turun ke tingkat rendah. (3) Setelah \textit{debounce} 8 ms, \textit{sequencer} menurunkan sumbu $Z$ dan menurunkan \texttt{PA0}, yang menahan benda berikutnya di PLC sampai urutan \texttt{RETURN\_\allowbreak{}STANDBY} selesai. (4) Setelah manipulator kembali ke posisi siaga, \texttt{PA0} dinaikkan kembali dan PLC melanjutkan sabuk. \texttt{PA0} sengaja tidak diturunkan segera setelah paket PICK diterima, agar sabuk tidak berhenti sebelum benda tiba di posisi pengambilan; sumbu $X$ dapat bergerak ke posisi pra-pengambilan selagi sabuk masih berjalan. Apabila \textit{trigger} tidak datang dalam 10 detik, perintah dibatalkan dengan status \texttt{CANCELLED}, ID objek dilupakan, dan manipulator parkir kembali (Subbab 3.6.3).
+Urutan serah-terima (\textit{handshake}) pada saat manipulator melayani satu benda kapasitor adalah sebagai berikut. (1) Konveyor berjalan secara umpan kontinu (\textit{continuous feed}) segera setelah PLC berada pada mode \texttt{RUN} (tanpa tombol \textit{Start}/\textit{Stop}/\textit{E-Stop} panel; pemutusan daya dilakukan melalui sakelar utama). Apabila manipulator sudah menyelesaikan \textit{homing} dan dalam keadaan sehat, \texttt{PB11} (\texttt{HE3\texorpdfstring{$-$}{-}} \texorpdfstring{$\rightarrow$}{->} \texttt{X3}) bernilai tinggi pada keadaan \texttt{READY}, \texttt{MOVE\_\allowbreak{}X\_\allowbreak{}PICK}, dan \texttt{WAIT\_\allowbreak{}PLC} bila \textit{trigger} wajib. (2) Saat penglihatan mendeteksi kapasitor, STM32 mengirim pulsa 1 s pada \texttt{PA0} (\texttt{HE0\texorpdfstring{$-$}{-}} \texorpdfstring{$\rightarrow$}{->} \texttt{X0}) sehingga PLC mengunci siklus kapasitor. Ketika Sensor 2 (\texttt{X1}) mendeteksi benda di bawah \textit{boom}, PLC menghentikan konveyor (\texttt{Y003} OFF), menunggu stabilisasi \texttt{T\_\allowbreak{}Settle = 80 ms}, lalu mengaktifkan \texttt{Y004} (\texttt{O\_\allowbreak{}PG11}) hanya bila \texttt{X3} (\texttt{I\_\allowbreak{}MCU\_\allowbreak{}Rdy}) sedang ON sehingga \texttt{PG11} turun ke tingkat rendah. (3) Setelah \textit{debounce} 8 ms, \textit{sequencer} menurunkan sumbu $Z$ dan menurunkan \texttt{PB11} (\texttt{X3} OFF), yang mengunci sinyal pengakuan (\textit{ACK}) di PLC dan menahan konveyor sampai urutan \texttt{RETURN\_\allowbreak{}STANDBY} selesai. (4) Setelah manipulator kembali ke posisi siaga, \texttt{PB11} (\texttt{X3}) dinaikkan kembali, konveyor berjalan selama \texttt{3,5 s} (\texttt{T\_\allowbreak{}GoSilB}) menuju Silinder B (\texttt{Y002}, dorong \texttt{4 s} + tarik \texttt{0,5 s}), lalu konveyor kembali ke umpan kontinu. Untuk benda non-kapasitor (\texttt{PB0}/\texttt{HE2\texorpdfstring{$-$}{-}} \texorpdfstring{$\rightarrow$}{->} \texttt{X2}), konveyor berjalan \texttt{2,5 s} (\texttt{T\_\allowbreak{}GoSilA}) lalu berhenti untuk Silinder A (\texttt{Y001}, dorong \texttt{5 s} + tarik \texttt{0,5 s}). Apabila \textit{trigger} tidak datang dalam 10 detik, perintah dibatalkan dengan status \texttt{CANCELLED}, ID objek dilupakan, dan manipulator parkir kembali (Subbab 3.6.3).
 
-Parameter \textit{timer} pada rancangan \textit{ladder}, misalnya \texttt{TIMH 0000 \#0045} (contoh 450 ms) untuk jeda menuju titik henti dan \texttt{TIMH 0001 \#0008} (80 ms) untuk \textit{settling}, adalah nilai rancangan yang harus disetel berdasarkan jarak luncur (\textit{coast}) sabuk yang sebenarnya (Subbab 3.6.4).
+Parameter \textit{timer} IEC 61131-3 \texttt{TON} pada \textit{ladder} (\texttt{T\_\allowbreak{}Settle} 80 ms, \texttt{T\_\allowbreak{}GoSilA} 2,5 s, \texttt{T\_\allowbreak{}SilA} 5 s, \texttt{T\_\allowbreak{}RetSilA} 0,5 s, \texttt{T\_\allowbreak{}GoSilB} 3,5 s, \texttt{T\_\allowbreak{}SilB} 4 s, dan \texttt{T\_\allowbreak{}RetSilB} 0,5 s) telah diverifikasi melalui 5 skenario simulasi otomatis \texttt{rungkit} dan dapat disetel ulang sesuai kecepatan sabuk aktual di lapangan (Subbab 3.6.4).
 
 \subsection{Alasan Pemakaian I/O Diskret dan Bukan Modbus TCP/IP}
 
@@ -691,7 +693,7 @@ Berdasarkan celah tersebut, penelitian ini merancang dan mengimplementasikan sis
   \item \textbf{Deteksi dan estimasi orientasi.} YOLO26 (\texttt{yolo26n}) mendeteksi kapasitor dengan HBB; orientasi sudut kontinu dihitung terpisah oleh estimator PCA dengan petunjuk massa runcing (\texttt{BG\_\allowbreak{}DIFF} + \texttt{taper\_\allowbreak{}mass}) sehingga sudut tidak dibatasi pada beberapa kelas diskret.
   \item \textbf{Koreksi fisik.} Manipulator kartesian XZ + R: sumbu $X$ dan $Z$ memindahkan \textit{end-effector} vakum, dan sumbu $R$ (motor langkah NEMA 11, rasio 1:1) memutar kapasitor sesuai koreksi kontinu \texorpdfstring{$\pm$}{+/-}180°. Sistem ini menggantikan rancangan awal berupa mikro-servo PWM.
   \item \textbf{Pengendali gerak.} STM32H723ZET6 pada SKR Octopus Pro V1.1, firmware \textit{bare-metal} dengan tiga driver TMC2240 (STEP/DIR), pengawasan \textit{error} pengikutan oleh dua encoder AS5600 pada sumbu $X$ dan $Z$, serta \textit{watchdog} empat subsistem.
-  \item \textbf{Integrasi industri.} Serah-terima dengan PLC CP2E melalui \textit{interlock} diskret 24 V terisolasi, tanpa Modbus TCP/IP; komunikasi \textit{host} melalui paket UART 18 byte ber-CRC16 dan respons biner.
+  \item \textbf{Integrasi industri.} Serah-terima dengan PLC Panasonic FP0H-C32T melalui \textit{interlock} diskret 24 V terisolasi (\texttt{X0}–\texttt{X4}, \texttt{Y000}–\texttt{Y004}), tanpa Modbus TCP/IP; komunikasi \textit{host} melalui paket UART 18 byte ber-CRC16 dan respons biner.
 \end{itemize}
 
 Pernyataan pada daftar di atas adalah pernyataan tentang perancangan dan implementasi firmware dan perangkat lunak. Pembuktian kinerja sel terpasang secara menyeluruh (siklus ambil–putar–tempatkan–kembali dengan konveyor) dinilai pada Bab IV sesuai bukti yang tersedia, dan status kualifikasinya dirangkum pada Subbab 2.16.
@@ -703,7 +705,7 @@ Tabel 2.10 memetakan setiap subbab landasan teori ke modul rancangan yang menggu
 \begingroup
 \fontsize{7.5}{9.2}\selectfont\setlength{\tabcolsep}{3.5pt}
 \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
-\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1347\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2420\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3449\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2784\linewidth - 2\tabcolsep\relax}}
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1333\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2355\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3351\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2961\linewidth - 2\tabcolsep\relax}}
 \caption{Pemetaan landasan teori terhadap modul rancangan}\\
 \toprule
 \rowcolor{TableHeaderBg} \textbf{Subbab} & \textbf{Landasan teori} & \textbf{Modul rancangan} & \textbf{Keluaran utama} \\
@@ -724,7 +726,7 @@ Tabel 2.10 memetakan setiap subbab landasan teori ke modul rancangan yang menggu
 2.3 & YOLO26, \textit{CUDA Graph} & Detektor HBB & Kelas dan HBB; latensi 10,30 ms \\
 2.4 & Konveyor dan pelacakan & Konveyor PLC dan \texttt{ConveyorTracker} & ID objek, kelas final, \textit{queue} FIFO \\
 2.5–2.6 & STM32H723, \textit{superloop}, ISR, \textit{watchdog} & Firmware pengendali gerak & Pembangkit pulsa tiga sumbu, penerimaan UART \\
-2.7 & PLC CP2E, I/O diskret & \textit{Interlock} STM32–PLC & \textit{Ready}, \textit{Trigger}, permintaan vakum \\
+2.7 & PLC Panasonic FP0H-C32T, I/O diskret & \textit{Interlock} STM32–PLC & Klasifikasi (\texttt{X0}/\texttt{X2}), \textit{Ready} (\texttt{X3}), vakum (\texttt{X4}), \textit{Trigger} (\texttt{Y004}\texorpdfstring{$\rightarrow$}{->}\texttt{PG11}) \\
 2.8 & AS5600, LUT & Umpan balik posisi dan proteksi & Pengawasan \textit{error} pengikutan \\
 2.9 & UART 18 byte, CRC16 & Protokol \textit{host}–STM32 & Paket \texttt{PICK}/\texttt{STATUS}/\texttt{ABORT}/\texttt{HOME} dan respons \\
 2.10 & TMC2240, StallGuard4 & Driver sumbu dan \textit{homing} & \texorpdfstring{$\mu$}{u}step/mm, \textit{homing} sensorless \\

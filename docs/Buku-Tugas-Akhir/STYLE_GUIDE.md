@@ -41,7 +41,7 @@ These topics were added after the planning-phase `TA-2026.docx` (new hardware/te
 - General: `rangkaian pengujian`, `kondisi`, `*sweep*`, `*plateau*` (avoid `kampanye pengujian`, `rezim`, `plato`).
 
 ### 2.3 Keep Upright & Context-Sensitive Words
-- **Keep upright:** Proper nouns, hardware, protocols, acronyms (`YOLO26`, `yolo26n`, `Hikrobot MV-CE050-30UC`, `STM32H723ZET6`, `SKR Octopus Pro V1.1`, `TMC2240`, `AS5600`, `PLC OMRON CP2E`, `UART`, `SPI`, `I2C`, `DMA`, `CRC16`, `NMS`, `PCA`, `ROI`, `GPU`, `CPU`, `HAL`, `SEGGER RTT`, `PLA+`, `GT2`). Wrap code identifiers, filenames, pins, and CLI flags in backticks `` ` ``.
+- **Keep upright:** Proper nouns, hardware, protocols, acronyms (`YOLO26`, `yolo26n`, `Hikrobot MV-CE050-30UC`, `STM32H723ZET6`, `SKR Octopus Pro V1.1`, `TMC2240`, `AS5600`, `PLC Panasonic FP0H-C32T`, `UART`, `SPI`, `I2C`, `DMA`, `CRC16`, `NMS`, `PCA`, `ROI`, `GPU`, `CPU`, `HAL`, `SEGGER RTT`, `PLA+`, `GT2`). Wrap code identifiers, filenames, pins, and CLI flags in backticks `` ` ``.
 - **Do not blindly find-and-replace:**
   - `penyangga` / `penopang`: use `penopang` / `penahan mekanis` for structural support, `*support*` for 3D-printing supports, and `*buffer*` **only** for RAM/UART/RTT ring buffers.
   - `selubung`: keep `selubung` for the physical sleeve of an electrolytic capacitor; use `*envelope*` for speed-acceleration envelopes.

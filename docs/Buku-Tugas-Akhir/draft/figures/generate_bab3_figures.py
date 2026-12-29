@@ -195,7 +195,7 @@ def electrical(d: Diagram) -> None:
     d.box(147, 221, WIDTH - 151, 112, SAND)
     d.line((MID, 218), (MID, 333), dashed=True)
     d.text(70.5, 231, "SKR · J64 HE0–HE3", 8.9, NAVY, True)
-    d.text(213, 231, "PLC OMRON CP2E · 24 V", 8.9, NAVY, True)
+    d.text(213, 231, "PLC Panasonic FP0H-C32T · 24 V", 8.9, NAVY, True)
     d.text(70.5, 244, "Relai 4 kanal · 24 V · aktif-LOW", 8.1, SLATE)
     d.text(213, 244, "Kontak NO · input PLC", 8.1, SLATE)
 
@@ -212,17 +212,18 @@ def electrical(d: Diagram) -> None:
         for offset in (12, 21):
             d.dot(at(offset), y, 1.1, ink)
 
-    for y, gpio, signal in [(258, "PA0 · HE0− · CH1", "0.05 · Ready"), (270, "PA3 · HE1− · CH2", "0.06 · Vakum")]:
+    for y, gpio, signal in [(258, "PB11 · HE3− · CH4", "X3 · Ready"), (270, "PA3 · HE1− · CH2", "X4 · Vakum")]:
         d.text(13, y, gpio, 8.5, NAVY, True, "left")
         relay(y, 1, TEAL)
         d.text(182, y, signal, 8.5, NAVY, True, "left")
-    d.text(13, 281, "HE2− / HE3− · cadangan", 8, SLATE, False, "left")
+    d.text(13, 281, "PA0·HE0− / PB0·HE2−", 8, SLATE, False, "left")
+    d.text(182, 281, "X0 Cap · X2 NonCap", 8, SLATE, False, "left")
     d.line((147, 288), (WIDTH - 4, 288), color=WHITE, weight=1.5)
     d.text(70.5, 300, "Kontak kering · COM/NO", 8.4, NAVY, True)
-    d.text(213, 300, "Relai panel cadangan", 8.4, NAVY, True)
+    d.text(213, 300, "Relai panel (Y004)", 8.4, NAVY, True)
     d.text(13, 313, "J33/PG11", 8.6, BLUE, True, "left")
     relay(313, -1, BLUE)
-    d.text(182, 313, "Output 100.01", 8.5, NAVY, True, "left")
+    d.text(182, 313, "Output Y004", 8.5, NAVY, True, "left")
     d.text(13, 325, "LOW saat terhubung ke GND", 8, SLATE, False, "left")
     d.text(182, 325, "Objek siap", 8, SLATE, False, "left")
 

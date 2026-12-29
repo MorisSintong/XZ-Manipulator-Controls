@@ -1291,7 +1291,7 @@ A6 & Pergeseran Z saat daya hilang (5 detik, tanpa beban) & \texorpdfstring{$-$}
 \begingroup
 \fontsize{6.8}{8.3}\selectfont\setlength{\tabcolsep}{2.8pt}
 \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
-\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.2888\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1390\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1562\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1123\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1622\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1416\linewidth - 2\tabcolsep\relax}}
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3064\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1363\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1530\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1097\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1562\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.1385\linewidth - 2\tabcolsep\relax}}
 \caption{\texttt{[TBD]} \texttt{INT-01}: uji komunikasi PC–STM32 (UART 18 \textit{byte} CRC16) dan \textit{handshake} STM32–PLC langsung}\\
 \toprule
 \rowcolor{TableHeaderBg} \textbf{Uji} & \textbf{Ulangan} & \textbf{Berhasil} & \textbf{Gagal} & \textbf{Waktu respons rata-rata} & \textbf{Catatan} \\
@@ -1309,8 +1309,8 @@ A6 & Pergeseran Z saat daya hilang (5 detik, tanpa beban) & \texorpdfstring{$-$}
 \endlastfoot
 PC \texorpdfstring{$\rightarrow$}{->} STM32, paket \texttt{PICK} (COM11, 115200 8N1) & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
 PC \texorpdfstring{$\rightarrow$}{->} STM32, paket \texttt{STATUS} & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
-STM32 \texorpdfstring{$\rightarrow$}{->} PLC, \texttt{Ready} (0.05) melalui \texttt{J64 HE0–HE3} & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
-PLC \texorpdfstring{$\rightarrow$}{->} STM32, \texttt{100.01} melalui \texttt{PG11} / \texttt{PA0} & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
+STM32 \texorpdfstring{$\rightarrow$}{->} PLC, \texttt{Ready} (\texttt{X3}, \texttt{HE3\texorpdfstring{$-$}{-}}/\texttt{PB11}) dan klasifikasi (\texttt{X0}/\texttt{X2}) melalui \texttt{J64 HE0–HE3} & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
+PLC \texorpdfstring{$\rightarrow$}{->} STM32, \texttt{Y004} (\texttt{O\_\allowbreak{}PG11}) melalui \texttt{PG11} / \texttt{X3} (\texttt{PB11}) & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
 \textit{E-Stop} \texttt{J34/\allowbreak{}STOP7/\allowbreak{}PG15} memotong gerak & 10 & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} & \texttt{[TBD]} \\
 \end{longtable}
 \endgroup

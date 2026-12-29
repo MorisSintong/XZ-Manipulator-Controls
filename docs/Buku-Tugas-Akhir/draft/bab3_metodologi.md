@@ -1,6 +1,6 @@
 # BAB III METODOLOGI PENELITIAN DAN PERANCANGAN SISTEM
 
-Bab ini menguraikan metodologi penelitian dan rancangan teknis sistem koreksi orientasi kapasitor elektrolit (*Elco*) berbasis *machine vision* dan manipulator kartesian XZ dengan sumbu rotasi R. Rancangan dijabarkan menurut urutan alur penelitian (Subbab 3.1), akuisisi dan pengelolaan dataset (Subbab 3.2), arsitektur *pipeline* *machine vision* (Subbab 3.3), perancangan elektrikal (Subbab 3.4), perancangan mekanikal dan redesain CAD (Subbab 3.5), perancangan sistem pergerakan dan sekuens manipulator (Subbab 3.6), serta metodologi pengujian subsistem dan sistem terintegrasi (Subbab 3.7 dan 3.8). Seluruh spesifikasi dalam bab ini mengacu pada konfigurasi terpasang pada repositori proyek: pengendali gerak BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6), tiga *driver* TMC2240, dua *encoder* AS5600, kamera industri Hikrobot MV-CE050-30UC, dan PLC OMRON CP2E sebagai pengendali konveyor.
+Bab ini menguraikan metodologi penelitian dan rancangan teknis sistem koreksi orientasi kapasitor elektrolit (*Elco*) berbasis *machine vision* dan manipulator kartesian XZ dengan sumbu rotasi R. Rancangan dijabarkan menurut urutan alur penelitian (Subbab 3.1), akuisisi dan pengelolaan dataset (Subbab 3.2), arsitektur *pipeline* *machine vision* (Subbab 3.3), perancangan elektrikal (Subbab 3.4), perancangan mekanikal dan redesain CAD (Subbab 3.5), perancangan sistem pergerakan dan sekuens manipulator (Subbab 3.6), serta metodologi pengujian subsistem dan sistem terintegrasi (Subbab 3.7 dan 3.8). Seluruh spesifikasi dalam bab ini mengacu pada konfigurasi terpasang pada repositori proyek: pengendali gerak BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6), tiga *driver* TMC2240, dua *encoder* AS5600, kamera industri Hikrobot MV-CE050-30UC, dan PLC Panasonic FP0H-C32T sebagai pengendali konveyor.
 
 ## 3.1 Perancangan Penelitian
 
@@ -8,7 +8,7 @@ Bab ini menguraikan metodologi penelitian dan rancangan teknis sistem koreksi or
 
 Studi literatur dilakukan untuk membangun landasan teori pada bidang *computer vision* untuk inspeksi komponen elektronik, deteksi objek satu tahap keluarga YOLO, estimasi orientasi objek, kendali motor *stepper* dengan umpan balik *encoder* magnetik, dan integrasi PLC pada lini konveyor. Hasil telaah pada Bab II menunjukkan bahwa sebagian besar penelitian terdahulu berhenti pada deteksi dan klasifikasi kapasitor, sedangkan koreksi orientasi secara otomatis oleh manipulator belum menjadi bagian dari alur kerja yang sama. Celah tersebut menjadi dasar kontribusi penelitian ini.
 
-Telaah komponen dilakukan terhadap model YOLO26, kamera Hikrobot MV-CE050-30UC beserta MVS SDK, mikrokontroler STM32H723ZET6 pada papan SKR Octopus Pro V1.1, *driver* motor TMC2240 (antarmuka SPI, mode StallGuard4), *encoder* magnetik AS5600 (12-bit, alamat I²C 7-bit `0x36`), PLC OMRON CP2E, serta protokol komunikasi biner UART berbingkai tetap 18 byte dengan CRC16-CCITT. Spesifikasi yang dihasilkan pada tahap ini dikunci menjadi arsitektur acuan pada Subbab 3.1.3.
+Telaah komponen dilakukan terhadap model YOLO26, kamera Hikrobot MV-CE050-30UC beserta MVS SDK, mikrokontroler STM32H723ZET6 pada papan SKR Octopus Pro V1.1, *driver* motor TMC2240 (antarmuka SPI, mode StallGuard4), *encoder* magnetik AS5600 (12-bit, alamat I²C 7-bit `0x36`), PLC Panasonic FP0H-C32T, serta protokol komunikasi biner UART berbingkai tetap 18 byte dengan CRC16-CCITT. Spesifikasi yang dihasilkan pada tahap ini dikunci menjadi arsitektur acuan pada Subbab 3.1.3.
 
 ### 3.1.2 Alur Penelitian Model-V
 
@@ -35,7 +35,7 @@ Sistem terdiri atas tiga domain pengendali dengan tanggung jawab yang dipisahkan
 
 1. **PC *host* (subsistem visi komputer, Python).** Mengakuisisi citra, menjalankan deteksi YOLO26n, mengestimasi sudut dan polaritas, melacak objek pada konveyor, mengonversi koordinat piksel menjadi milimeter melalui homografi 3×3, mengambil keputusan kendali mutu (QC), dan mengirim perintah ke STM32.
 2. **Pengendali gerak STM32H723ZET6 (SKR Octopus Pro V1.1).** Menjalankan firmware *bare-metal* C11 berarsitektur *superloop* (`fw_app_poll()`) tanpa sistem operasi *real-time*. Menjalankan *sequencer* manipulator, pembangkitan pulsa STEP melalui interupsi *timer* `TIM2`/`TIM5`/`TIM23`, supervisi *encoder*, dan *handshake* diskret dengan PLC.
-3. **PLC OMRON CP2E.** Mengendalikan konveyor (pengindeksan, penghentian, dan restart) melalui sensor jalur dan relai panel. PLC tidak menerima perintah dari PC; sinkronisasi PLC dan STM32 dilakukan melalui sinyal diskret 24 V yang terisolasi secara galvanik (Subbab 3.4.5). Dengan demikian, jalur Modbus TCP/IP yang semula dipertimbangkan pada tahap perencanaan tidak digunakan pada sistem final.
+3. **PLC Panasonic FP0H-C32T.** Mengendalikan konveyor umpan kontinu (`Y003`), katup vakum (`Y000`), silinder sortasi A/B (`Y001`/`Y002`), dan pemicu *boom* (`Y004` → relai panel → `PG11`) melalui Sensor 2 (`X1`) dan empat saluran relai 24 V. PLC tidak menerima perintah dari PC; sinkronisasi PLC dan STM32 dilakukan melalui sinyal diskret 24 V yang terisolasi secara galvanik (Subbab 3.4.5). Dengan demikian, jalur Modbus TCP/IP yang semula dipertimbangkan pada tahap perencanaan tidak digunakan pada sistem final.
 
 Alur operasi satu objek adalah sebagai berikut. Konveyor membawa kapasitor melewati area deteksi kamera. Pada kamera, YOLO26n menentukan *bounding box* dan kelas, estimator geometri menghitung sudut dan polaritas, dan *tracker* memicu keputusan satu kali (*one-shot*) ketika objek melintasi garis inspeksi. Kapasitor kelas *Elco_Benar* (orientasi sudah benar) secara baku dilewatkan tanpa diambil. Kapasitor kelas *Elco_Salah* dan benda asing masuk ke *queue* FIFO *host* dan dikirim sebagai perintah `PICK` satu per satu ketika STM32 melaporkan status `READY`. Setelah objek terdeteksi pada sensor penghenti konveyor dan stabil, PLC memicu STM32 melalui kontak kering; manipulator menurunkan sumbu Z, mengaktifkan vakum, mengangkat objek, memutar sumbu R sebesar koreksi sudut, menempatkan objek pada bin yang dikonfigurasi, dan kembali ke posisi siaga.
 
@@ -327,32 +327,32 @@ RTT kanal 1 dikonfigurasi 32 KB pada mode `SEGGER_RTT_MODE_NO_BLOCK_SKIP` untuk 
 
 ### 3.4.5 *Handshake* Diskret PLC, Sensor, dan Batas Isolasi
 
-Sinkronisasi dengan PLC OMRON CP2E dilakukan melalui sinyal diskret. Arah STM32 ke PLC menggunakan modul relai 4 kanal 24 V yang dipicu aktif-LOW (jumper H/L pada posisi L) dari terminal negatif keluaran MOSFET `J64` `HE0` sampai `HE3`. Terminal `+` tiap kanal terpasang permanen ke `V_FUSED` (24 V `MAIN POWER`), sehingga bahaya *back-feed* jumper `J58`–`J61` pada keluaran `FAN0`–`FAN3` tidak ada. Hanya terminal `HE−` yang disambung ke `IN1`–`IN4`; terminal `HE+` dan kontak NC relai dibiarkan kosong. Resistor *pull-down* 10 kΩ pada masukan *gate* MOSFET menjamin keadaan awal OFF saat *boot*. Keluaran GPIO HIGH menyalakan MOSFET sehingga masukan relai ditarik rendah (relai aktif).
+Sinkronisasi dengan PLC Panasonic FP0H-C32T dilakukan melalui sinyal diskret. Arah STM32 ke PLC menggunakan modul relai 4 kanal 24 V yang dipicu aktif-LOW (jumper H/L pada posisi L) dari terminal negatif keluaran MOSFET `J64` `HE0` sampai `HE3`. Terminal `+` tiap kanal terpasang permanen ke `V_FUSED` (24 V `MAIN POWER`), sehingga bahaya *back-feed* jumper `J58`–`J61` pada keluaran `FAN0`–`FAN3` tidak ada. Hanya terminal `HE−` yang disambung ke `IN1`–`IN4`; terminal `HE+` dan kontak NC relai dibiarkan kosong. Resistor *pull-down* 10 kΩ pada masukan *gate* MOSFET menjamin keadaan awal OFF saat *boot*. Keluaran GPIO HIGH menyalakan MOSFET sehingga masukan relai ditarik rendah (relai aktif).
 
-Table: Tabel 3.13 Fungsi saluran diskret SKR dan PLC.
+Table: Tabel 3.13 Fungsi saluran diskret SKR dan PLC Panasonic FP0H-C32T.
 
-| Saluran | Fungsi | Pin / konektor | Terhubung ke | Status firmware |
+| Saluran | Fungsi | Pin / konektor | Terhubung ke (`FP0H-C32T`) | Status firmware |
 |:--|:--|:--|:--|:--|
-| CH1 | *Ready* (HIGH = siap, LOW = sibuk/*hold*/gagal) | PA0, `J64` `HE0−` | Masukan PLC `0.05` | Aktif |
-| CH2 | Permintaan vakum | PA3, `J64` `HE1−` | Masukan PLC `0.06` | Aktif; batas ON keras 15 s |
-| CH3 | Cadangan | PB0, `J64` `HE2−` | Masukan PLC `0.07` | Hanya perangkat keras; logika belum diimplementasikan |
-| CH4 | Cadangan | PB11, `J64` `HE3−` | Masukan PLC `0.08` | Hanya perangkat keras; logika belum diimplementasikan |
-| Pemicu PLC | Objek siap dikoreksi (kontak kering) | PG11, `J33` (`STOP3`) pin 3 | Relai panel cadangan (COM pada pin 2, NO pada pin 3) dari keluaran PLC `100.01` | Aktif-LOW, *debounce* 8 ms |
+| CH1 | Klasifikasi Kapasitor (`I_Cap`) | PA0, `J64` `HE0−` | Masukan PLC `X0` | Aktif; pulsa 1 s saat `PICK` valid |
+| CH2 | Permintaan vakum (`I_Vac`) | PA3, `J64` `HE1−` | Masukan PLC `X4` → `Y000` | Aktif; batas ON keras 15 s |
+| CH3 | Klasifikasi Non-Kapasitor (`I_NonCap`) | PB0, `J64` `HE2−` | Masukan PLC `X2` | Aktif; pulsa 1 s untuk Silinder A |
+| CH4 | *Ready* / Safe-Z (`I_MCU_Rdy`) | PB11, `J64` `HE3−` | Masukan PLC `X3` | Aktif (`XZ_BOARD_PLC_READY_ON_HE3=1`) |
+| Pemicu PLC | Objek siap dikoreksi (kontak kering) | PG11, `J33` (`STOP3`) pin 3 | Relai panel (COM pada pin 2, NO pada pin 3) dari keluaran PLC `Y004` (`O_PG11`) | Aktif-LOW, *debounce* 8 ms |
 | *E-Stop* firmware | Tombol `B1` | PG15, `J34` (`STOP7`) | Tombol berhenti | Aktif-LOW, EXTI15_10, *abort* terkunci |
 | Batas bawah Z | Sensor induktif PNP 5–36 V | PC5, `J40` (`PROBE`) | Sensor pada kolom Z (suplai 12 V via `J38`, `J84` dilepas) | HIGH bila ada logam; masuk melalui optokopler `EL357C` |
 
-Arah PLC ke STM32 memakai kontak kering relai panel cadangan yang diisolasi dari 24 V dan tegangan jala: kontak COM dihubungkan ke GND (`J33` pin 2) dan NO ke `PG11` (`J33` pin 3), sedangkan pin 5 V (`J33` pin 1) tidak dipakai. Masukan `STOP3` memiliki *pull-up* 10 kΩ (R27) ke 3,3 V dan filter RC 100 Ω/0,1 µF (R31/C15); tegangan 5 V atau 24 V tidak boleh dialirkan ke `PG11`. Relai terbuka menghasilkan `PG11` HIGH (idle); relai tertutup menghasilkan LOW (aktif). Jumper `J19` (`DIAG3`) dilepas dan soket `MOTOR3` dikosongkan. Sensor induktif Z memakai `R46` (1 kΩ, 0,6 W) dan optokopler `EL357C` pada papan; sensor mendeteksi sisi blok Z yang bergerak melalui dudukan tetap `Z-Limit`.
+Arah PLC ke STM32 memakai kontak kering relai panel yang diisolasi dari 24 V dan tegangan jala: kontak COM dihubungkan ke GND (`J33` pin 2) dan NO ke `PG11` (`J33` pin 3), sedangkan pin 5 V (`J33` pin 1) tidak dipakai. Masukan `STOP3` memiliki *pull-up* 10 kΩ (R27) ke 3,3 V dan filter RC 100 Ω/0,1 µF (R31/C15); tegangan 5 V atau 24 V tidak boleh dialirkan ke `PG11`. Relai terbuka menghasilkan `PG11` HIGH (idle); relai tertutup menghasilkan LOW (aktif). Jumper `J19` (`DIAG3`) dilepas dan soket `MOTOR3` dikosongkan. Sensor induktif Z memakai `R46` (1 kΩ, 0,6 W) dan optokopler `EL357C` pada papan; sensor mendeteksi sisi blok Z yang bergerak melalui dudukan tetap `Z-Limit`.
 
-Tombol `B1` pada `J34` hanyalah penghenti firmware (*software-polled*/EXTI) dan **bukan** rangkaian keselamatan industri. E-Stop industri adalah rantai terpisah pada masukan PLC NC `0.02` dan jalur daya koil kontaktor. Perintah vakum pada `PA3` adalah **permintaan**: katup solenoid Venturi 12/24 V memerlukan keluaran PLC atau driver eksternal sesuai peringkat dengan proteksi *flyback* dan keadaan baku OFF, dan tidak boleh disambung langsung ke keluaran `HE`/`FAN`. Terminal PLC untuk katup vakum belum ditetapkan pada acuan ladder.
+Tombol `B1` pada `J34` hanyalah penghenti firmware (*software-polled*/EXTI) dan **bukan** rangkaian keselamatan industri. Pada konfigurasi konveyor umpan kontinu tanpa tombol *Start*/*Stop*/*E-Stop* panel, pemutusan darurat sistem dilakukan melalui sakelar daya utama fisik. Perintah vakum pada `PA3` adalah **permintaan** yang diteruskan PLC FP0H-C32T secara langsung dari `X4` ke keluaran katup solenoid `Y000` (`O_Vac`), sehingga katup solenoid tidak pernah disambung langsung ke keluaran `HE`/`FAN` papan SKR.
 
 Table: Tabel 3.14 Batas isolasi galvanik dan domain referensi.
 
 | Batas | Sisi A | Sisi B | Mekanisme |
 |:--|:--|:--|:--|
-| STM32 ke PLC | Referensi 0 V SKR dan DC− modul relai | Domain lapangan PLC (COM masukan PLC dan suplai lapangan) | Kontak relai 4 kanal (COM ke +24 V lapangan, NO ke masukan PLC) |
-| PLC ke STM32 | Keluaran PLC `100.01` dan kumparan relai panel | `PG11` (3,3 V) | Kontak kering COM/NO relai panel; tanpa tegangan lapangan pada `J33` |
+| STM32 ke PLC | Referensi 0 V SKR dan DC− modul relai | Domain lapangan PLC (`COM` masukan FP0H = +24 V lapangan) | Kontak relai 4 kanal (`COM1`–`COM4` ke 0 V lapangan, `NO1`–`NO4` menenggelamkan masukan `X0`/`X4`/`X2`/`X3`) |
+| PLC ke STM32 | Keluaran PLC `Y004` (`O_PG11`) dan kumparan relai panel | `PG11` (3,3 V) | Kontak kering COM/NO relai panel; tanpa tegangan lapangan pada `J33` |
 | Sensor Z ke STM32 | Sensor PNP 12 V (`J38`) | `PC5` (3,3 V) | Optokopler `EL357C` pada papan |
-| Keselamatan | E-Stop industri: PLC `0.02` dan kontaktor | `B1`/`PG15` firmware | Rantai terpisah; `B1` bukan fungsi keselamatan |
+| Keselamatan | Sakelar daya utama fisik (memutus suplai sistem) | `B1`/`PG15` firmware | Rantai terpisah; `B1` bukan fungsi keselamatan |
 
 ## 3.5 Perancangan Mekanikal dan Redesain CAD (Desain Final 36T:36T)
 
@@ -548,11 +548,11 @@ Table: Tabel 3.20 Parameter waktu dan keselamatan *sequencer* firmware.
 | Jendela dedupe `obj_id` | 2.000 ms | `XZ_DEFAULT_DEDUPE_WINDOW_MS` |
 | Jeda antarbyte *frame* | 20 ms | `XZ_DEFAULT_FRAME_TIMEOUT_MS` |
 
-### 3.6.4 Interlock PLC dan Celah Integrasi *Pass-Through*
+### 3.6.4 Interlock PLC dan Logika *Ladder* Panasonic FP0H-C32T
 
-Spesifikasi *handshake* PLC menetapkan sensor penghenti kedua (Sensor 2), waktu tunda *coast* contoh `TIMH 0000 #0045` (450 ms, atau langsung bila sensor tepat di bawah boom), waktu stabilisasi `TIMH 0001 #0008` (80 ms), masukan `0.05` (*Ready*) dan `0.06` (vakum), keluaran `100.01` (pemicu), dan E-Stop NC `0.02`. Nilai `TIMH` adalah rancangan yang harus disetel berdasarkan jarak *coast* aktual, dan dibedakan dari kedua `TIM #100` pada proyek *ladder* PLC versi sebelumnya. Proyek lama tersebut belum sinkron dengan spesifikasi ladder Tahap 4 (antara lain me-*reset* `System_Run` saat DONE), sehingga ladder tersimpan harus diperbarui sebelum kualifikasi sel.
+Program *ladder* IEC 61131-3 (`Program_Ladder/FP0H_Conveyor_Fixed.ldt`, 17 *rung*) dirancang untuk Panasonic FP0H-C32T dengan mode umpan kontinu (`Y003` koil tunggal tanpa tombol *Start*/*Stop*/*E-Stop* panel). Masukan meliputi `X0` (`I_Cap`), `X1` (`I_Sens2` / Sensor 2 di bawah *boom*), `X2` (`I_NonCap`), `X3` (`I_MCU_Rdy`), dan `X4` (`I_Vac`); keluaran meliputi `Y000` (`O_Vac`), `Y001` (`O_SilA`, non-kapasitor), `Y002` (`O_SilB`, kapasitor), `Y003` (`O_Conv`), dan `Y004` (`O_PG11`).
 
-Terdapat satu persyaratan *interlock* pada integrasi. Secara baku *host* melewatkan *Elco_Benar* tanpa `PICK`, sedangkan rancangan *rung* ladder menahan setiap benda yang mengaktifkan Sensor 2 sambil menunggu transisi `PA0`. **[INFERENSI]** Benda kelas PASS yang tiba di Sensor 2 dapat menyebabkan konveyor *hold* tanpa siklus MCU yang menyelesaikannya (potensi *deadlock*). Jalur pintas (*bypass*) atau izin *skip* untuk PLC belum terlihat pada acuan. Persyaratan rancangan adalah salah satu dari: (a) mengaktifkan `--pick-pass` sehingga setiap benda menerima siklus lengkap, atau (b) menambahkan *bypass* pada ladder berdasarkan sinyal klasifikasi (saluran CH3/CH4, `PB0`/`PB11`, tersedia di perangkat keras tetapi logikanya belum diimplementasikan). Skenario pengujian INT-02 pertama memverifikasi bahwa objek PASS tidak menyebabkan *deadlock* (Subbab 3.8.2); status ini tidak dinyatakan terpecahkan sebelum diuji.
+Dua mekanisme keamanan utama diverifikasi pada simulasi `rungkit` (5 skenario, 3.889 *scan*): (1) *rung* pemicu `Y004` disyaratkan oleh `T_Settle (80 ms) & (I_MCU_Rdy | O_PG11) & !M_Ack` dan *ACK* hanya dikunci ketika `O_PG11 & !I_MCU_Rdy`, sehingga kondisi `X3` OFF saat benda tiba di `X1` menahan konveyor tanpa menimbulkan pengakuan palsu (*false ACK*); dan (2) pemisahan jalur klasifikasi `X0` (kapasitor) vs `X2` (non-kapasitor) memastikan hanya benda berklasifikasi `I_Cap` yang dihentikan di bawah *boom*, sedangkan benda *pass-through* (`Elco_Benar`) yang tidak memicu `X0` maupun `X2` melintas tanpa *deadlock*. Skenario pengujian `INT-02` tetap digunakan untuk memverifikasi perilaku ini pada perangkat keras langsung (Subbab 3.8.2).
 
 ## 3.7 Metodologi Pengujian Subsistem
 

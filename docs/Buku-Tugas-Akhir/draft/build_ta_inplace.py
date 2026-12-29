@@ -1230,7 +1230,7 @@ def collect_orig_text_pool(slot: dict) -> list[str]:
 def build_biodata_section(doc: Document, builder: DocBuilder) -> list:
     authors = [
         ("Husein Alhamid", "4212301035", "Machine Vision (Kamera Hikrobot, YOLO26n, PCA, Homografi, Protokol UART)"),
-        ("Moris Sintong HL", "4212301036", "Firmware & Kendali Gerak (STM32H723, TMC2240, AS5600), Mekanikal & Elektrikal, PLC CP2E"),
+        ("Moris Sintong HL", "4212301036", "Firmware & Kendali Gerak (STM32H723, TMC2240, AS5600), Mekanikal & Elektrikal, PLC Panasonic FP0H-C32T"),
         ("Audi Aulia Ikhsan", "4212301058", "Dataset, Validasi Data, Pengujian Subsistem & Terintegrasi"),
     ]
     out = []
@@ -1547,7 +1547,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         add_lines=["Catatan implementasi: pada tahap perencanaan awal diusulkan FreeRTOS, namun implementasi final menggunakan arsitektur *bare-metal* C11 *superloop* deterministik dengan interupsi *hardware timer* dan *watchdog* `IWDG1` empat subsistem untuk kesederhanaan verifikasi waktu-nyata."],
         comment="Teori RTOS dipertahankan sebagai pembanding; implementasi aktual beralih ke bare-metal superloop + hardware timer + IWDG1.",
     )
-    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller OMRON CP2E", comment="Foto PLC asli (Gambar 2.8) dipertahankan; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PG11/PG15/PC5).")
+    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller Panasonic FP0H-C32T", comment="Foto PLC arsip (Gambar 2.8) ditandai untuk diganti foto fisik FP0H-C32T; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PB0/PB11/PG11/PG15/PC5).")
     sl_29 = fill_b2("2.9 ", ["2.8", "2.8.1", "2.8.2"], keep_figs=True, comment="Foto AS5600 asli (Gambar 2.9) dipertahankan (typo caption A5600 → AS5600 diperbaiki); bus Z diperbarui I2C3 → I2C4, ditambah LUT Flash 256-bin & follow-check.")
     for e in sl_29["el"].getparent():
         if p_style(e) == "Caption" and "A5600" in p_text(e):
@@ -1597,7 +1597,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     fill_b3("3.1.2", ["3.1.2", "3.1.3"], keep_figs=True)
     fill_b3("3.1.3", ["3.3.3"], keep_figs=True)
     fill_b3("3.1.4", ["3.1.4"])
-    fill_b3("3.1.5", [], add_lines=["Integrasi subsistem menghubungkan *pipeline* penglihatan PC (kamera Hikrobot, `yolo26n`, PCA, homografi 3×3, *tracker* 4 arah), komunikasi UART 18 *byte* CRC16-CCITT ke STM32H723ZET6 (SKR Octopus Pro V1.1), dan *handshake* diskret 24 V terisolasi ke PLC OMRON CP2E. Kualifikasi fisik sel terintegrasi (Tahap 4) masih berstatus `[TBD]`."])
+    fill_b3("3.1.5", [], add_lines=["Integrasi subsistem menghubungkan *pipeline* penglihatan PC (kamera Hikrobot, `yolo26n`, PCA, homografi 3×3, *tracker* 4 arah), komunikasi UART 18 *byte* CRC16-CCITT ke STM32H723ZET6 (SKR Octopus Pro V1.1), dan *handshake* diskret 24 V terisolasi ke PLC Panasonic FP0H-C32T. Kualifikasi fisik sel terintegrasi (Tahap 4) masih berstatus `[TBD]`."])
     fill_b3("3.1.6", [], add_lines=["Seluruh data pengujian subsistem dianalisis secara kuantitatif (mean, median, $1\\sigma$, P95/P99, MAE, RMSE, INL) dan dibedakan secara tegas antara hasil terukur dan item terintegrasi yang belum diuji (`[TBD]`)."])
 
     # 3.2 Perancangan Akuisisi dan Pengelolaan Dataset
@@ -1719,7 +1719,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         "| Jalur Komunikasi | Data / Perintah | Hasil Codec / Uji Meja | Status Tautan Langsung |",
         "|:--|:--|:--|:--|",
         "| PC → STM32 (`USART2`, 115200 8N1) | Paket 18 *byte* CRC16 (`PICK`/`STATUS`/`ABORT`/`HOME`) | 1.000/1.000 valid; 500/500 korup ditolak; 11,3 µs | `[TBD]` (`INT-01`) |",
-        "| STM32 ↔ PLC OMRON CP2E | Diskret 24 V (`PA0`/`PA3`→`0.05`/`0.06`, `100.01`→`PG11`) | Logika & isolasi terverifikasi di rancangan | `[TBD]` (`INT-01`) |",
+        "| STM32 ↔ PLC Panasonic FP0H-C32T | Diskret 24 V (`PA0`/`PA3`/`PB0`/`PB11`→`X0`/`X4`/`X2`/`X3`, `Y004`→`PG11`) | Logika ladder 17 rung & isolasi terverifikasi (5/5 rungkit) | `[TBD]` (`INT-01`) |",
     ])
     fill_b3("3.8.6", [], add_lines=["Pengujian alur terintegrasi (`INT-02`: deteksi → konveyor berhenti → *pick-and-place* → konveyor jalan kembali) berstatus `[TBD]` sampai kualifikasi fisik Tahap 4 selesai. Hasil pengujian subsistem penglihatan langsung (499/500) disajikan pada Bab 4."])
     fill_b3("3.8.7", [], add_lines=["Pengujian waktu siklus terintegrasi (`INT-03`, target ≤ 2,5 detik) berstatus `[TBD]`. Sebagai pembanding, siklus gerak tiga sumbu tersimulasi tanpa penglihatan/PLC/vakum membutuhkan rata-rata 14,98 detik (Bab 4)."])
