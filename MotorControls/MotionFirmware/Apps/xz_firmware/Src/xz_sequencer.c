@@ -446,8 +446,14 @@ static void state_wait_plc(xz_seq_t *s)
         return;
     }
     if (elapsed_ms(s->now_ms, s->state_entry_ms) >= s->cfg->plc_trigger_timeout_ms) {
-        /* No part arrived at the boom: cancel cleanly and park X back at standby. */
+        /* No part arrived at the boom: cancel cleanly and park X back at standby.
+         * Disarm any pending/late PG11 from the cancelled object so it cannot
+         * authorize Z-descent for the next submitted PICK. */
         s->pick_active = false;
+        s->plc_cancel_rearm_required = true;
+        if (s->plc != NULL) {
+            xz_plc_in_discard_pending_and_edge(s->plc);
+        }
         /* Let the vision system retry this obj_id after a cancelled wait. */
         xz_dedupe_forget(&s->dedupe, s->pick_cmd.obj_id);
         emit_command_result(s, &s->pick_cmd, s->pick_seq,
@@ -640,6 +646,12 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
         apply_outputs(s);
         emit_command_result(s, cmd, seq, base_status_bits(s) | XZ_DIAG_SUCCESS, NULL, NULL);
         return;
+    }
+    if (s->plc_cancel_rearm_required) {
+        if (s->plc != NULL) {
+            xz_plc_in_discard_pending_and_edge(s->plc);
+        }
+        s->plc_cancel_rearm_required = false;
     }
     s->pick_active = true;
     s->pick_cmd = *cmd;

@@ -95,6 +95,7 @@ class DiagnosticReceiver:
         self.raw_chunks = queue.Queue(max(128, capacity))
         self.stop = threading.Event()
         self._state_lock = threading.Lock()
+        self._submit_lock = threading.Lock()
         self.fault = None
         self.ready = False
         self.last_firmware_state: int | None = None
@@ -195,29 +196,32 @@ class DiagnosticReceiver:
             command = decode_command(frame)
         except (ValueError, TypeError) as exc:
             return self.reject_admission(exc)
-        if (
-            self.stop.is_set()
-            or self.fault
-            or (command.command_type == 1 and not self.ready)
-        ):
-            return self.reject_admission(self.fault or "serial session is not ready")
         # Control traffic is allowed before READY; it does not clear a fault.
         if force_control and command.command_type == 1:
             return self.reject_admission("pick cannot bypass readiness")
-        try:
-            sent = self.correlator.register(command, **metadata)
-            self.tx.put_nowait((frame, sent.host_send_seq))
-            return True
-        except queue.Full:
-            self.correlator.mark_sent(sent.host_send_seq, False)
-            self._count("overflows")
-            self._count("admission_failures")
-            self._fail("TX queue overflow")
-        except ValueError as exc:
-            self.reject_admission(exc)
-            if "exhausted" in str(exc):
-                self._fail(exc)
-            return False
+        with self._submit_lock:
+            if (
+                self.stop.is_set()
+                or self.fault
+                or (command.command_type == 1 and not self.ready)
+            ):
+                return self.reject_admission(self.fault or "serial session is not ready")
+            sent = None
+            try:
+                sent = self.correlator.register(command, **metadata)
+                self.tx.put_nowait((frame, sent.host_send_seq))
+                return True
+            except queue.Full:
+                if sent is not None:
+                    self.correlator.mark_sent(sent.host_send_seq, False)
+                self._count("overflows")
+                self._count("admission_failures")
+                self._fail("TX queue overflow")
+            except ValueError as exc:
+                self.reject_admission(exc)
+                if "exhausted" in str(exc):
+                    self._fail(exc)
+                return False
         return False
 
     def _writer(self):
@@ -227,9 +231,13 @@ class DiagnosticReceiver:
             except queue.Empty:
                 continue
             try:
-                with self.correlator.lock:
-                    belongs_to_session = seq in self.correlator.sent
-                if not belongs_to_session or self.fault:
+                with self._submit_lock:
+                    with self.correlator.lock:
+                        belongs_to_session = seq in self.correlator.sent
+                    if self.stop.is_set() or not belongs_to_session or self.fault:
+                        self.correlator.mark_sent(seq, False)
+                        continue
+                if self.stop.is_set():
                     self.correlator.mark_sent(seq, False)
                     continue
                 if self.serial.write(frame) != len(frame):
@@ -376,9 +384,7 @@ class DiagnosticReceiver:
         except Exception as exc:  # noqa: BLE001 - worker boundary must publish every failure
             self._fail(exc)
 
-    def close(self, timeout=1.0):
-        self.ready = False
-        self.stop.set()
+    def _cancel_serial_io(self):
         for name in ("cancel_read", "cancel_write"):
             cancel = getattr(self.serial, name, None)
             if cancel:
@@ -386,9 +392,20 @@ class DiagnosticReceiver:
                     cancel()
                 except (OSError, RuntimeError) as exc:
                     self._fail(f"serial cancellation failed: {exc}")
+
+    def close(self, timeout=1.0):
         deadline = time.monotonic() + timeout
+        with self._submit_lock:
+            self.ready = False
+            self.stop.set()
+        self._cancel_serial_io()
         for thread in self.threads:
-            thread.join(max(0, deadline - time.monotonic()))
+            remaining = max(0.0, deadline - time.monotonic())
+            thread.join(min(0.05, remaining))
+            if thread.is_alive() and time.monotonic() < deadline:
+                # Re-cancel once if worker entered serial I/O just before stop took effect
+                self._cancel_serial_io()
+                thread.join(max(0.0, deadline - time.monotonic()))
         if any(t.is_alive() for t in self.threads):
             self._fail("shutdown timeout: I/O worker did not terminate")
         self.correlator.expire(float("inf"))

@@ -33,16 +33,11 @@ void xz_plc_in_sample(xz_plc_in_t *plc, bool raw_active, uint32_t now_ms)
     if (raw_active != plc->raw) {
         plc->raw = raw_active;
         plc->raw_change_ms = now_ms;
-        if (plc->stable_known && (raw_active == plc->stable)) {
+        if (plc->stable_known && (raw_active == plc->stable) && (plc->armed || plc->stable)) {
             if (plc->raw_pending) {
                 ++plc->glitch_count; /* returned before qualifying */
             }
             plc->raw_pending = false;
-            if (!plc->stable) {
-                /* Returned to stable-inactive after a sub-debounce glitch:
-                 * restore arming if a gated window (e.g. HE2) disarmed it. */
-                plc->armed = true;
-            }
         } else {
             plc->raw_pending = true;
         }

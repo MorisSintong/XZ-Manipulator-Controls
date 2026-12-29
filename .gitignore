@@ -198,6 +198,7 @@ $RECYCLE.BIN/
 *.log
 !**/validated-run.log
 !docs/testing/records/**/*.log
+!MotorControls/MotionFirmware/logs/**/*.log
 *.tmp
 *.temp
 *.crash

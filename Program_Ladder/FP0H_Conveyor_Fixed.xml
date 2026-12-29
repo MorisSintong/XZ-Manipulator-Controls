@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <project xmlns="http://www.plcopen.org/xml/tc6_0201" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <fileHeader companyName="" productName="rungkit" productVersion="0.1" creationDateTime="2026-12-29T10:22:14"/>
+  <fileHeader companyName="" productName="rungkit" productVersion="0.1" creationDateTime="2026-12-29T16:15:00"/>
   <contentHeader name="FP0H_Conveyor_Fixed">
     <coordinateInfo>
       <fbd>
@@ -140,12 +140,20 @@
                 <xhtml:p>STM32 Acknowledged PG11 Trigger (I_MCU_Rdy dropped OFF)</xhtml:p>
               </documentation>
             </variable>
+            <variable name="M_VacSeen">
+              <type>
+                <BOOL/>
+              </type>
+              <documentation>
+                <xhtml:p>STM32 Activated Vacuum (X4) After ACK (distinguishes real pick from fault+HOME)</xhtml:p>
+              </documentation>
+            </variable>
             <variable name="M_PickDone">
               <type>
                 <BOOL/>
               </type>
               <documentation>
-                <xhtml:p>STM32 Completed Pick Cycle (I_MCU_Rdy returned ON)</xhtml:p>
+                <xhtml:p>STM32 Completed Pick Cycle (M_Ack &amp; M_VacSeen &amp; I_MCU_Rdy returned ON)</xhtml:p>
               </documentation>
             </variable>
             <variable name="M_SilB_End">
@@ -922,10 +930,10 @@
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="55" height="20" width="480">
+          <comment localId="55" height="20" width="600">
             <position x="10" y="1600"/>
             <content>
-              <xhtml:p>Capacitor: Latch Pick Complete When STM32 Returns I_MCU_Rdy ON</xhtml:p>
+              <xhtml:p>Capacitor: Latch Vacuum Seen During Active Busy Pick (Rejects Fault+HOME False PickDone)</xhtml:p>
             </content>
           </comment>
           <leftPowerRail localId="56" height="160" width="4">
@@ -948,7 +956,7 @@
             </connectionPointOut>
             <variable>M_Ack</variable>
           </contact>
-          <contact localId="58" negated="false" edge="none" height="20" width="40">
+          <contact localId="58" negated="true" edge="none" height="20" width="40">
             <position x="200" y="1630"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
@@ -963,6 +971,20 @@
             <variable>I_MCU_Rdy</variable>
           </contact>
           <contact localId="59" negated="false" edge="none" height="20" width="40">
+            <position x="320" y="1630"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="58">
+                <position x="320" y="1640"/>
+                <position x="240" y="1640"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>I_Vac</variable>
+          </contact>
+          <contact localId="60" negated="false" edge="none" height="20" width="40">
             <position x="80" y="1710"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
@@ -974,18 +996,18 @@
             <connectionPointOut>
               <relPosition x="40" y="10"/>
             </connectionPointOut>
-            <variable>M_PickDone</variable>
+            <variable>M_VacSeen</variable>
           </contact>
-          <contact localId="60" negated="true" edge="none" height="20" width="40">
-            <position x="320" y="1630"/>
+          <contact localId="61" negated="true" edge="none" height="20" width="40">
+            <position x="440" y="1630"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="58">
-                <position x="320" y="1640"/>
-                <position x="240" y="1640"/>
-              </connection>
               <connection refLocalId="59">
-                <position x="320" y="1640"/>
+                <position x="440" y="1640"/>
+                <position x="360" y="1640"/>
+              </connection>
+              <connection refLocalId="60">
+                <position x="440" y="1640"/>
                 <position x="120" y="1720"/>
               </connection>
             </connectionPointIn>
@@ -994,48 +1016,104 @@
             </connectionPointOut>
             <variable>M_CapDone</variable>
           </contact>
-          <coil localId="61" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="440" y="1630"/>
+          <coil localId="62" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="560" y="1630"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="60">
-                <position x="440" y="1640"/>
-                <position x="360" y="1640"/>
+              <connection refLocalId="61">
+                <position x="560" y="1640"/>
+                <position x="480" y="1640"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
               <relPosition x="40" y="10"/>
             </connectionPointOut>
-            <variable>M_PickDone</variable>
+            <variable>M_VacSeen</variable>
           </coil>
-          <rightPowerRail localId="62" height="160" width="4">
-            <position x="620" y="1630"/>
+          <rightPowerRail localId="63" height="160" width="4">
+            <position x="740" y="1630"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="61">
-                <position x="620" y="1640"/>
-                <position x="480" y="1640"/>
+              <connection refLocalId="62">
+                <position x="740" y="1640"/>
+                <position x="600" y="1640"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="63" height="20" width="360">
+          <comment localId="64" height="20" width="720">
             <position x="10" y="1850"/>
             <content>
-              <xhtml:p>Capacitor: Transit 3.5s From Boom to Cylinder B (Y002)</xhtml:p>
+              <xhtml:p>Capacitor: Latch Pick Done When Vacuum Released and I_MCU_Rdy Returns ON</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="64" height="80" width="4">
+          <leftPowerRail localId="65" height="160" width="4">
             <position x="20" y="1880"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="65" negated="false" edge="none" height="20" width="40">
+          <contact localId="66" negated="false" edge="none" height="20" width="40">
             <position x="80" y="1880"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="64">
+              <connection refLocalId="65">
                 <position x="80" y="1890"/>
+                <position x="24" y="1890"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_Ack</variable>
+          </contact>
+          <contact localId="67" negated="false" edge="none" height="20" width="40">
+            <position x="200" y="1880"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="66">
+                <position x="200" y="1890"/>
+                <position x="120" y="1890"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_VacSeen</variable>
+          </contact>
+          <contact localId="68" negated="true" edge="none" height="20" width="40">
+            <position x="320" y="1880"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="67">
+                <position x="320" y="1890"/>
+                <position x="240" y="1890"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>I_Vac</variable>
+          </contact>
+          <contact localId="69" negated="false" edge="none" height="20" width="40">
+            <position x="440" y="1880"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="68">
+                <position x="440" y="1890"/>
+                <position x="360" y="1890"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>I_MCU_Rdy</variable>
+          </contact>
+          <contact localId="70" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="1960"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="65">
+                <position x="80" y="1970"/>
                 <position x="24" y="1890"/>
               </connection>
             </connectionPointIn>
@@ -1044,123 +1122,80 @@
             </connectionPointOut>
             <variable>M_PickDone</variable>
           </contact>
-          <contact localId="66" negated="true" edge="none" height="20" width="40">
-            <position x="200" y="1880"/>
+          <contact localId="71" negated="true" edge="none" height="20" width="40">
+            <position x="560" y="1880"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="65">
-                <position x="200" y="1890"/>
-                <position x="120" y="1890"/>
+              <connection refLocalId="69">
+                <position x="560" y="1890"/>
+                <position x="480" y="1890"/>
+              </connection>
+              <connection refLocalId="70">
+                <position x="560" y="1890"/>
+                <position x="120" y="1970"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
               <relPosition x="40" y="10"/>
             </connectionPointOut>
-            <variable>M_SilB_End</variable>
+            <variable>M_CapDone</variable>
           </contact>
-          <inVariable localId="67" height="20" width="60" negated="false">
-            <position x="250" y="1920"/>
-            <connectionPointOut>
-              <relPosition x="60" y="10"/>
-            </connectionPointOut>
-            <expression>T#3500ms</expression>
-          </inVariable>
-          <block localId="68" typeName="TON" instanceName="T_GoSilB" height="60" width="60">
-            <position x="320" y="1880"/>
-            <inputVariables>
-              <variable formalParameter="IN">
-                <connectionPointIn>
-                  <relPosition x="0" y="20"/>
-                  <connection refLocalId="66">
-                    <position x="320" y="1900"/>
-                    <position x="240" y="1890"/>
-                  </connection>
-                </connectionPointIn>
-              </variable>
-              <variable formalParameter="PT">
-                <connectionPointIn>
-                  <relPosition x="0" y="40"/>
-                  <connection refLocalId="67">
-                    <position x="320" y="1920"/>
-                    <position x="310" y="1930"/>
-                  </connection>
-                </connectionPointIn>
-              </variable>
-            </inputVariables>
-            <inOutVariables/>
-            <outputVariables>
-              <variable formalParameter="Q">
-                <connectionPointOut>
-                  <relPosition x="60" y="20"/>
-                </connectionPointOut>
-              </variable>
-              <variable formalParameter="ET">
-                <connectionPointOut>
-                  <relPosition x="60" y="40"/>
-                </connectionPointOut>
-              </variable>
-            </outputVariables>
-          </block>
-          <rightPowerRail localId="69" height="80" width="4">
-            <position x="500" y="1880"/>
+          <coil localId="72" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="680" y="1880"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="68" formalParameter="Q">
-                <position x="500" y="1890"/>
-                <position x="380" y="1900"/>
+              <connection refLocalId="71">
+                <position x="680" y="1890"/>
+                <position x="600" y="1890"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_PickDone</variable>
+          </coil>
+          <rightPowerRail localId="73" height="160" width="4">
+            <position x="860" y="1880"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="72">
+                <position x="860" y="1890"/>
+                <position x="720" y="1890"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="70" height="20" width="360">
-            <position x="10" y="2020"/>
+          <comment localId="74" height="20" width="360">
+            <position x="10" y="2100"/>
             <content>
-              <xhtml:p>Capacitor: Latch Cylinder B (Y002) Until 4s Push Completes</xhtml:p>
+              <xhtml:p>Capacitor: Transit 3.5s From Boom to Cylinder B (Y002)</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="71" height="160" width="4">
-            <position x="20" y="2050"/>
+          <leftPowerRail localId="75" height="80" width="4">
+            <position x="20" y="2130"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="72" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="2050"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="71">
-                <position x="80" y="2060"/>
-                <position x="24" y="2060"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>T_GoSilB.Q</variable>
-          </contact>
-          <contact localId="73" negated="false" edge="none" height="20" width="40">
+          <contact localId="76" negated="false" edge="none" height="20" width="40">
             <position x="80" y="2130"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="71">
+              <connection refLocalId="75">
                 <position x="80" y="2140"/>
-                <position x="24" y="2060"/>
+                <position x="24" y="2140"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
               <relPosition x="40" y="10"/>
             </connectionPointOut>
-            <variable>O_SilB</variable>
+            <variable>M_PickDone</variable>
           </contact>
-          <contact localId="74" negated="true" edge="none" height="20" width="40">
-            <position x="200" y="2050"/>
+          <contact localId="77" negated="true" edge="none" height="20" width="40">
+            <position x="200" y="2130"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="72">
-                <position x="200" y="2060"/>
-                <position x="120" y="2060"/>
-              </connection>
-              <connection refLocalId="73">
-                <position x="200" y="2060"/>
+              <connection refLocalId="76">
+                <position x="200" y="2140"/>
                 <position x="120" y="2140"/>
               </connection>
             </connectionPointIn>
@@ -1169,48 +1204,91 @@
             </connectionPointOut>
             <variable>M_SilB_End</variable>
           </contact>
-          <coil localId="75" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="320" y="2050"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="74">
-                <position x="320" y="2060"/>
-                <position x="240" y="2060"/>
-              </connection>
-            </connectionPointIn>
+          <inVariable localId="78" height="20" width="60" negated="false">
+            <position x="250" y="2170"/>
             <connectionPointOut>
-              <relPosition x="40" y="10"/>
+              <relPosition x="60" y="10"/>
             </connectionPointOut>
-            <variable>O_SilB</variable>
-          </coil>
-          <rightPowerRail localId="76" height="160" width="4">
-            <position x="500" y="2050"/>
+            <expression>T#3500ms</expression>
+          </inVariable>
+          <block localId="79" typeName="TON" instanceName="T_GoSilB" height="60" width="60">
+            <position x="320" y="2130"/>
+            <inputVariables>
+              <variable formalParameter="IN">
+                <connectionPointIn>
+                  <relPosition x="0" y="20"/>
+                  <connection refLocalId="77">
+                    <position x="320" y="2150"/>
+                    <position x="240" y="2140"/>
+                  </connection>
+                </connectionPointIn>
+              </variable>
+              <variable formalParameter="PT">
+                <connectionPointIn>
+                  <relPosition x="0" y="40"/>
+                  <connection refLocalId="78">
+                    <position x="320" y="2170"/>
+                    <position x="310" y="2180"/>
+                  </connection>
+                </connectionPointIn>
+              </variable>
+            </inputVariables>
+            <inOutVariables/>
+            <outputVariables>
+              <variable formalParameter="Q">
+                <connectionPointOut>
+                  <relPosition x="60" y="20"/>
+                </connectionPointOut>
+              </variable>
+              <variable formalParameter="ET">
+                <connectionPointOut>
+                  <relPosition x="60" y="40"/>
+                </connectionPointOut>
+              </variable>
+            </outputVariables>
+          </block>
+          <rightPowerRail localId="80" height="80" width="4">
+            <position x="500" y="2130"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="75">
-                <position x="500" y="2060"/>
-                <position x="360" y="2060"/>
+              <connection refLocalId="79" formalParameter="Q">
+                <position x="500" y="2140"/>
+                <position x="380" y="2150"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="77" height="20" width="240">
+          <comment localId="81" height="20" width="360">
             <position x="10" y="2270"/>
             <content>
-              <xhtml:p>Capacitor: Cylinder B 4s Push Timer</xhtml:p>
+              <xhtml:p>Capacitor: Latch Cylinder B (Y002) Until 4s Push Completes</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="78" height="80" width="4">
+          <leftPowerRail localId="82" height="160" width="4">
             <position x="20" y="2300"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="79" negated="false" edge="none" height="20" width="40">
+          <contact localId="83" negated="false" edge="none" height="20" width="40">
             <position x="80" y="2300"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="78">
+              <connection refLocalId="82">
                 <position x="80" y="2310"/>
+                <position x="24" y="2310"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>T_GoSilB.Q</variable>
+          </contact>
+          <contact localId="84" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="2380"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="82">
+                <position x="80" y="2390"/>
                 <position x="24" y="2310"/>
               </connection>
             </connectionPointIn>
@@ -1219,31 +1297,99 @@
             </connectionPointOut>
             <variable>O_SilB</variable>
           </contact>
-          <inVariable localId="80" height="20" width="60" negated="false">
-            <position x="130" y="2340"/>
+          <contact localId="85" negated="true" edge="none" height="20" width="40">
+            <position x="200" y="2300"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="83">
+                <position x="200" y="2310"/>
+                <position x="120" y="2310"/>
+              </connection>
+              <connection refLocalId="84">
+                <position x="200" y="2310"/>
+                <position x="120" y="2390"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_SilB_End</variable>
+          </contact>
+          <coil localId="86" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="320" y="2300"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="85">
+                <position x="320" y="2310"/>
+                <position x="240" y="2310"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>O_SilB</variable>
+          </coil>
+          <rightPowerRail localId="87" height="160" width="4">
+            <position x="500" y="2300"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="86">
+                <position x="500" y="2310"/>
+                <position x="360" y="2310"/>
+              </connection>
+            </connectionPointIn>
+          </rightPowerRail>
+          <comment localId="88" height="20" width="240">
+            <position x="10" y="2520"/>
+            <content>
+              <xhtml:p>Capacitor: Cylinder B 4s Push Timer</xhtml:p>
+            </content>
+          </comment>
+          <leftPowerRail localId="89" height="80" width="4">
+            <position x="20" y="2550"/>
+            <connectionPointOut formalParameter="">
+              <relPosition x="4" y="10"/>
+            </connectionPointOut>
+          </leftPowerRail>
+          <contact localId="90" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="2550"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="89">
+                <position x="80" y="2560"/>
+                <position x="24" y="2560"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>O_SilB</variable>
+          </contact>
+          <inVariable localId="91" height="20" width="60" negated="false">
+            <position x="130" y="2590"/>
             <connectionPointOut>
               <relPosition x="60" y="10"/>
             </connectionPointOut>
             <expression>T#4s</expression>
           </inVariable>
-          <block localId="81" typeName="TON" instanceName="T_SilB" height="60" width="60">
-            <position x="200" y="2300"/>
+          <block localId="92" typeName="TON" instanceName="T_SilB" height="60" width="60">
+            <position x="200" y="2550"/>
             <inputVariables>
               <variable formalParameter="IN">
                 <connectionPointIn>
                   <relPosition x="0" y="20"/>
-                  <connection refLocalId="79">
-                    <position x="200" y="2320"/>
-                    <position x="120" y="2310"/>
+                  <connection refLocalId="90">
+                    <position x="200" y="2570"/>
+                    <position x="120" y="2560"/>
                   </connection>
                 </connectionPointIn>
               </variable>
               <variable formalParameter="PT">
                 <connectionPointIn>
                   <relPosition x="0" y="40"/>
-                  <connection refLocalId="80">
-                    <position x="200" y="2340"/>
-                    <position x="190" y="2350"/>
+                  <connection refLocalId="91">
+                    <position x="200" y="2590"/>
+                    <position x="190" y="2600"/>
                   </connection>
                 </connectionPointIn>
               </variable>
@@ -1262,35 +1408,35 @@
               </variable>
             </outputVariables>
           </block>
-          <rightPowerRail localId="82" height="80" width="4">
-            <position x="380" y="2300"/>
+          <rightPowerRail localId="93" height="80" width="4">
+            <position x="380" y="2550"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="81" formalParameter="Q">
-                <position x="380" y="2310"/>
-                <position x="260" y="2320"/>
+              <connection refLocalId="92" formalParameter="Q">
+                <position x="380" y="2560"/>
+                <position x="260" y="2570"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="83" height="20" width="480">
-            <position x="10" y="2440"/>
+          <comment localId="94" height="20" width="480">
+            <position x="10" y="2690"/>
             <content>
               <xhtml:p>Capacitor: Hold Belt Stopped 0.5s While Cylinder B Retracts, Then Clear</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="84" height="240" width="4">
-            <position x="20" y="2470"/>
+          <leftPowerRail localId="95" height="240" width="4">
+            <position x="20" y="2720"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="85" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="2470"/>
+          <contact localId="96" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="2720"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="84">
-                <position x="80" y="2480"/>
-                <position x="24" y="2480"/>
+              <connection refLocalId="95">
+                <position x="80" y="2730"/>
+                <position x="24" y="2730"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1298,13 +1444,13 @@
             </connectionPointOut>
             <variable>T_SilB.Q</variable>
           </contact>
-          <contact localId="86" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="2550"/>
+          <contact localId="97" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="2800"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="84">
-                <position x="80" y="2560"/>
-                <position x="24" y="2480"/>
+              <connection refLocalId="95">
+                <position x="80" y="2810"/>
+                <position x="24" y="2730"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1312,17 +1458,17 @@
             </connectionPointOut>
             <variable>M_SilB_End</variable>
           </contact>
-          <contact localId="87" negated="true" edge="none" height="20" width="40">
-            <position x="200" y="2470"/>
+          <contact localId="98" negated="true" edge="none" height="20" width="40">
+            <position x="200" y="2720"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="85">
-                <position x="200" y="2480"/>
-                <position x="120" y="2480"/>
+              <connection refLocalId="96">
+                <position x="200" y="2730"/>
+                <position x="120" y="2730"/>
               </connection>
-              <connection refLocalId="86">
-                <position x="200" y="2480"/>
-                <position x="120" y="2560"/>
+              <connection refLocalId="97">
+                <position x="200" y="2730"/>
+                <position x="120" y="2810"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1330,13 +1476,13 @@
             </connectionPointOut>
             <variable>M_CapDone</variable>
           </contact>
-          <coil localId="88" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="320" y="2470"/>
+          <coil localId="99" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="320" y="2720"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="87">
-                <position x="320" y="2480"/>
-                <position x="240" y="2480"/>
+              <connection refLocalId="98">
+                <position x="320" y="2730"/>
+                <position x="240" y="2730"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1344,31 +1490,31 @@
             </connectionPointOut>
             <variable>M_SilB_End</variable>
           </coil>
-          <inVariable localId="89" height="20" width="60" negated="false">
-            <position x="250" y="2590"/>
+          <inVariable localId="100" height="20" width="60" negated="false">
+            <position x="250" y="2840"/>
             <connectionPointOut>
               <relPosition x="60" y="10"/>
             </connectionPointOut>
             <expression>T#500ms</expression>
           </inVariable>
-          <block localId="90" typeName="TON" instanceName="T_RetSilB" height="60" width="60">
-            <position x="320" y="2550"/>
+          <block localId="101" typeName="TON" instanceName="T_RetSilB" height="60" width="60">
+            <position x="320" y="2800"/>
             <inputVariables>
               <variable formalParameter="IN">
                 <connectionPointIn>
                   <relPosition x="0" y="20"/>
-                  <connection refLocalId="87">
-                    <position x="320" y="2570"/>
-                    <position x="240" y="2480"/>
+                  <connection refLocalId="98">
+                    <position x="320" y="2820"/>
+                    <position x="240" y="2730"/>
                   </connection>
                 </connectionPointIn>
               </variable>
               <variable formalParameter="PT">
                 <connectionPointIn>
                   <relPosition x="0" y="40"/>
-                  <connection refLocalId="89">
-                    <position x="320" y="2590"/>
-                    <position x="310" y="2600"/>
+                  <connection refLocalId="100">
+                    <position x="320" y="2840"/>
+                    <position x="310" y="2850"/>
                   </connection>
                 </connectionPointIn>
               </variable>
@@ -1387,13 +1533,13 @@
               </variable>
             </outputVariables>
           </block>
-          <contact localId="91" negated="false" edge="none" height="20" width="40">
-            <position x="320" y="2630"/>
+          <contact localId="102" negated="false" edge="none" height="20" width="40">
+            <position x="320" y="2880"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="87">
-                <position x="320" y="2640"/>
-                <position x="240" y="2480"/>
+              <connection refLocalId="98">
+                <position x="320" y="2890"/>
+                <position x="240" y="2730"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1401,13 +1547,13 @@
             </connectionPointOut>
             <variable>T_RetSilB.Q</variable>
           </contact>
-          <coil localId="92" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="440" y="2630"/>
+          <coil localId="103" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="440" y="2880"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="91">
-                <position x="440" y="2640"/>
-                <position x="360" y="2640"/>
+              <connection refLocalId="102">
+                <position x="440" y="2890"/>
+                <position x="360" y="2890"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1415,49 +1561,49 @@
             </connectionPointOut>
             <variable>M_CapDone</variable>
           </coil>
-          <rightPowerRail localId="93" height="240" width="4">
-            <position x="620" y="2470"/>
+          <rightPowerRail localId="104" height="240" width="4">
+            <position x="620" y="2720"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="88">
-                <position x="620" y="2480"/>
-                <position x="360" y="2480"/>
+              <connection refLocalId="99">
+                <position x="620" y="2730"/>
+                <position x="360" y="2730"/>
               </connection>
             </connectionPointIn>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="90" formalParameter="Q">
-                <position x="620" y="2480"/>
-                <position x="380" y="2570"/>
+              <connection refLocalId="101" formalParameter="Q">
+                <position x="620" y="2730"/>
+                <position x="380" y="2820"/>
               </connection>
             </connectionPointIn>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="92">
-                <position x="620" y="2480"/>
-                <position x="480" y="2640"/>
+              <connection refLocalId="103">
+                <position x="620" y="2730"/>
+                <position x="480" y="2890"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="94" height="20" width="480">
-            <position x="10" y="2770"/>
+          <comment localId="105" height="20" width="480">
+            <position x="10" y="3020"/>
             <content>
               <xhtml:p>Non-Capacitor: Transit 2.5s From Boom to Cylinder A (Y001)</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="95" height="80" width="4">
-            <position x="20" y="2800"/>
+          <leftPowerRail localId="106" height="80" width="4">
+            <position x="20" y="3050"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="96" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="2800"/>
+          <contact localId="107" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="3050"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="95">
-                <position x="80" y="2810"/>
-                <position x="24" y="2810"/>
+              <connection refLocalId="106">
+                <position x="80" y="3060"/>
+                <position x="24" y="3060"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1465,13 +1611,13 @@
             </connectionPointOut>
             <variable>M_Active</variable>
           </contact>
-          <contact localId="97" negated="false" edge="none" height="20" width="40">
-            <position x="200" y="2800"/>
+          <contact localId="108" negated="false" edge="none" height="20" width="40">
+            <position x="200" y="3050"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="96">
-                <position x="200" y="2810"/>
-                <position x="120" y="2810"/>
+              <connection refLocalId="107">
+                <position x="200" y="3060"/>
+                <position x="120" y="3060"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1479,13 +1625,13 @@
             </connectionPointOut>
             <variable>M_NonCap</variable>
           </contact>
-          <contact localId="98" negated="true" edge="none" height="20" width="40">
-            <position x="320" y="2800"/>
+          <contact localId="109" negated="true" edge="none" height="20" width="40">
+            <position x="320" y="3050"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="97">
-                <position x="320" y="2810"/>
-                <position x="240" y="2810"/>
+              <connection refLocalId="108">
+                <position x="320" y="3060"/>
+                <position x="240" y="3060"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1493,31 +1639,31 @@
             </connectionPointOut>
             <variable>M_SilA_End</variable>
           </contact>
-          <inVariable localId="99" height="20" width="60" negated="false">
-            <position x="370" y="2840"/>
+          <inVariable localId="110" height="20" width="60" negated="false">
+            <position x="370" y="3090"/>
             <connectionPointOut>
               <relPosition x="60" y="10"/>
             </connectionPointOut>
             <expression>T#2500ms</expression>
           </inVariable>
-          <block localId="100" typeName="TON" instanceName="T_GoSilA" height="60" width="60">
-            <position x="440" y="2800"/>
+          <block localId="111" typeName="TON" instanceName="T_GoSilA" height="60" width="60">
+            <position x="440" y="3050"/>
             <inputVariables>
               <variable formalParameter="IN">
                 <connectionPointIn>
                   <relPosition x="0" y="20"/>
-                  <connection refLocalId="98">
-                    <position x="440" y="2820"/>
-                    <position x="360" y="2810"/>
+                  <connection refLocalId="109">
+                    <position x="440" y="3070"/>
+                    <position x="360" y="3060"/>
                   </connection>
                 </connectionPointIn>
               </variable>
               <variable formalParameter="PT">
                 <connectionPointIn>
                   <relPosition x="0" y="40"/>
-                  <connection refLocalId="99">
-                    <position x="440" y="2840"/>
-                    <position x="430" y="2850"/>
+                  <connection refLocalId="110">
+                    <position x="440" y="3090"/>
+                    <position x="430" y="3100"/>
                   </connection>
                 </connectionPointIn>
               </variable>
@@ -1536,35 +1682,35 @@
               </variable>
             </outputVariables>
           </block>
-          <rightPowerRail localId="101" height="80" width="4">
-            <position x="620" y="2800"/>
+          <rightPowerRail localId="112" height="80" width="4">
+            <position x="620" y="3050"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="100" formalParameter="Q">
-                <position x="620" y="2810"/>
-                <position x="500" y="2820"/>
+              <connection refLocalId="111" formalParameter="Q">
+                <position x="620" y="3060"/>
+                <position x="500" y="3070"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="102" height="20" width="360">
-            <position x="10" y="2940"/>
+          <comment localId="113" height="20" width="360">
+            <position x="10" y="3190"/>
             <content>
               <xhtml:p>Non-Capacitor: Latch Cylinder A (Y001) Until 5s Push Completes</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="103" height="160" width="4">
-            <position x="20" y="2970"/>
+          <leftPowerRail localId="114" height="160" width="4">
+            <position x="20" y="3220"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="104" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="2970"/>
+          <contact localId="115" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="3220"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="103">
-                <position x="80" y="2980"/>
-                <position x="24" y="2980"/>
+              <connection refLocalId="114">
+                <position x="80" y="3230"/>
+                <position x="24" y="3230"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1572,80 +1718,12 @@
             </connectionPointOut>
             <variable>T_GoSilA.Q</variable>
           </contact>
-          <contact localId="105" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="3050"/>
+          <contact localId="116" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="3300"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="103">
-                <position x="80" y="3060"/>
-                <position x="24" y="2980"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>O_SilA</variable>
-          </contact>
-          <contact localId="106" negated="true" edge="none" height="20" width="40">
-            <position x="200" y="2970"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="104">
-                <position x="200" y="2980"/>
-                <position x="120" y="2980"/>
-              </connection>
-              <connection refLocalId="105">
-                <position x="200" y="2980"/>
-                <position x="120" y="3060"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>M_SilA_End</variable>
-          </contact>
-          <coil localId="107" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="320" y="2970"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="106">
-                <position x="320" y="2980"/>
-                <position x="240" y="2980"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>O_SilA</variable>
-          </coil>
-          <rightPowerRail localId="108" height="160" width="4">
-            <position x="500" y="2970"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="107">
-                <position x="500" y="2980"/>
-                <position x="360" y="2980"/>
-              </connection>
-            </connectionPointIn>
-          </rightPowerRail>
-          <comment localId="109" height="20" width="240">
-            <position x="10" y="3190"/>
-            <content>
-              <xhtml:p>Non-Capacitor: Cylinder A 5s Push Timer</xhtml:p>
-            </content>
-          </comment>
-          <leftPowerRail localId="110" height="80" width="4">
-            <position x="20" y="3220"/>
-            <connectionPointOut formalParameter="">
-              <relPosition x="4" y="10"/>
-            </connectionPointOut>
-          </leftPowerRail>
-          <contact localId="111" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="3220"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="110">
-                <position x="80" y="3230"/>
+              <connection refLocalId="114">
+                <position x="80" y="3310"/>
                 <position x="24" y="3230"/>
               </connection>
             </connectionPointIn>
@@ -1654,92 +1732,17 @@
             </connectionPointOut>
             <variable>O_SilA</variable>
           </contact>
-          <inVariable localId="112" height="20" width="60" negated="false">
-            <position x="130" y="3260"/>
-            <connectionPointOut>
-              <relPosition x="60" y="10"/>
-            </connectionPointOut>
-            <expression>T#5s</expression>
-          </inVariable>
-          <block localId="113" typeName="TON" instanceName="T_SilA" height="60" width="60">
+          <contact localId="117" negated="true" edge="none" height="20" width="40">
             <position x="200" y="3220"/>
-            <inputVariables>
-              <variable formalParameter="IN">
-                <connectionPointIn>
-                  <relPosition x="0" y="20"/>
-                  <connection refLocalId="111">
-                    <position x="200" y="3240"/>
-                    <position x="120" y="3230"/>
-                  </connection>
-                </connectionPointIn>
-              </variable>
-              <variable formalParameter="PT">
-                <connectionPointIn>
-                  <relPosition x="0" y="40"/>
-                  <connection refLocalId="112">
-                    <position x="200" y="3260"/>
-                    <position x="190" y="3270"/>
-                  </connection>
-                </connectionPointIn>
-              </variable>
-            </inputVariables>
-            <inOutVariables/>
-            <outputVariables>
-              <variable formalParameter="Q">
-                <connectionPointOut>
-                  <relPosition x="60" y="20"/>
-                </connectionPointOut>
-              </variable>
-              <variable formalParameter="ET">
-                <connectionPointOut>
-                  <relPosition x="60" y="40"/>
-                </connectionPointOut>
-              </variable>
-            </outputVariables>
-          </block>
-          <rightPowerRail localId="114" height="80" width="4">
-            <position x="380" y="3220"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="113" formalParameter="Q">
-                <position x="380" y="3230"/>
-                <position x="260" y="3240"/>
+              <connection refLocalId="115">
+                <position x="200" y="3230"/>
+                <position x="120" y="3230"/>
               </connection>
-            </connectionPointIn>
-          </rightPowerRail>
-          <comment localId="115" height="20" width="480">
-            <position x="10" y="3360"/>
-            <content>
-              <xhtml:p>Non-Capacitor: Hold Belt Stopped 0.5s While Cylinder A Retracts, Then Clear</xhtml:p>
-            </content>
-          </comment>
-          <leftPowerRail localId="116" height="240" width="4">
-            <position x="20" y="3390"/>
-            <connectionPointOut formalParameter="">
-              <relPosition x="4" y="10"/>
-            </connectionPointOut>
-          </leftPowerRail>
-          <contact localId="117" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="3390"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
               <connection refLocalId="116">
-                <position x="80" y="3400"/>
-                <position x="24" y="3400"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>T_SilA.Q</variable>
-          </contact>
-          <contact localId="118" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="3470"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="116">
-                <position x="80" y="3480"/>
-                <position x="24" y="3400"/>
+                <position x="200" y="3230"/>
+                <position x="120" y="3310"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1747,194 +1750,49 @@
             </connectionPointOut>
             <variable>M_SilA_End</variable>
           </contact>
-          <contact localId="119" negated="true" edge="none" height="20" width="40">
-            <position x="200" y="3390"/>
+          <coil localId="118" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="320" y="3220"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
               <connection refLocalId="117">
-                <position x="200" y="3400"/>
-                <position x="120" y="3400"/>
+                <position x="320" y="3230"/>
+                <position x="240" y="3230"/>
               </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>O_SilA</variable>
+          </coil>
+          <rightPowerRail localId="119" height="160" width="4">
+            <position x="500" y="3220"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
               <connection refLocalId="118">
-                <position x="200" y="3400"/>
-                <position x="120" y="3480"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>M_NCapDone</variable>
-          </contact>
-          <coil localId="120" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="320" y="3390"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="119">
-                <position x="320" y="3400"/>
-                <position x="240" y="3400"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>M_SilA_End</variable>
-          </coil>
-          <inVariable localId="121" height="20" width="60" negated="false">
-            <position x="250" y="3510"/>
-            <connectionPointOut>
-              <relPosition x="60" y="10"/>
-            </connectionPointOut>
-            <expression>T#500ms</expression>
-          </inVariable>
-          <block localId="122" typeName="TON" instanceName="T_RetSilA" height="60" width="60">
-            <position x="320" y="3470"/>
-            <inputVariables>
-              <variable formalParameter="IN">
-                <connectionPointIn>
-                  <relPosition x="0" y="20"/>
-                  <connection refLocalId="119">
-                    <position x="320" y="3490"/>
-                    <position x="240" y="3400"/>
-                  </connection>
-                </connectionPointIn>
-              </variable>
-              <variable formalParameter="PT">
-                <connectionPointIn>
-                  <relPosition x="0" y="40"/>
-                  <connection refLocalId="121">
-                    <position x="320" y="3510"/>
-                    <position x="310" y="3520"/>
-                  </connection>
-                </connectionPointIn>
-              </variable>
-            </inputVariables>
-            <inOutVariables/>
-            <outputVariables>
-              <variable formalParameter="Q">
-                <connectionPointOut>
-                  <relPosition x="60" y="20"/>
-                </connectionPointOut>
-              </variable>
-              <variable formalParameter="ET">
-                <connectionPointOut>
-                  <relPosition x="60" y="40"/>
-                </connectionPointOut>
-              </variable>
-            </outputVariables>
-          </block>
-          <contact localId="123" negated="false" edge="none" height="20" width="40">
-            <position x="320" y="3550"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="119">
-                <position x="320" y="3560"/>
-                <position x="240" y="3400"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>T_RetSilA.Q</variable>
-          </contact>
-          <coil localId="124" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="440" y="3550"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="123">
-                <position x="440" y="3560"/>
-                <position x="360" y="3560"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>M_NCapDone</variable>
-          </coil>
-          <rightPowerRail localId="125" height="240" width="4">
-            <position x="620" y="3390"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="120">
-                <position x="620" y="3400"/>
-                <position x="360" y="3400"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="122" formalParameter="Q">
-                <position x="620" y="3400"/>
-                <position x="380" y="3490"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="124">
-                <position x="620" y="3400"/>
-                <position x="480" y="3560"/>
+                <position x="500" y="3230"/>
+                <position x="360" y="3230"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="126" height="20" width="720">
-            <position x="10" y="3690"/>
+          <comment localId="120" height="20" width="240">
+            <position x="10" y="3440"/>
             <content>
-              <xhtml:p>Conveyor Motor (Y003) — Single Coil, Stopped During Boom Pick &amp; Cylinder Push/Retract</xhtml:p>
+              <xhtml:p>Non-Capacitor: Cylinder A 5s Push Timer</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="127" height="80" width="4">
-            <position x="20" y="3720"/>
+          <leftPowerRail localId="121" height="80" width="4">
+            <position x="20" y="3470"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="128" negated="true" edge="none" height="20" width="40">
-            <position x="80" y="3720"/>
+          <contact localId="122" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="3470"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="127">
-                <position x="80" y="3730"/>
-                <position x="24" y="3730"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>M_HoldBoom</variable>
-          </contact>
-          <contact localId="129" negated="true" edge="none" height="20" width="40">
-            <position x="200" y="3720"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="128">
-                <position x="200" y="3730"/>
-                <position x="120" y="3730"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>O_SilB</variable>
-          </contact>
-          <contact localId="130" negated="true" edge="none" height="20" width="40">
-            <position x="320" y="3720"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="129">
-                <position x="320" y="3730"/>
-                <position x="240" y="3730"/>
-              </connection>
-            </connectionPointIn>
-            <connectionPointOut>
-              <relPosition x="40" y="10"/>
-            </connectionPointOut>
-            <variable>M_SilB_End</variable>
-          </contact>
-          <contact localId="131" negated="true" edge="none" height="20" width="40">
-            <position x="440" y="3720"/>
-            <connectionPointIn>
-              <relPosition x="0" y="10"/>
-              <connection refLocalId="130">
-                <position x="440" y="3730"/>
-                <position x="360" y="3730"/>
+              <connection refLocalId="121">
+                <position x="80" y="3480"/>
+                <position x="24" y="3480"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1942,13 +1800,92 @@
             </connectionPointOut>
             <variable>O_SilA</variable>
           </contact>
-          <contact localId="132" negated="true" edge="none" height="20" width="40">
-            <position x="560" y="3720"/>
+          <inVariable localId="123" height="20" width="60" negated="false">
+            <position x="130" y="3510"/>
+            <connectionPointOut>
+              <relPosition x="60" y="10"/>
+            </connectionPointOut>
+            <expression>T#5s</expression>
+          </inVariable>
+          <block localId="124" typeName="TON" instanceName="T_SilA" height="60" width="60">
+            <position x="200" y="3470"/>
+            <inputVariables>
+              <variable formalParameter="IN">
+                <connectionPointIn>
+                  <relPosition x="0" y="20"/>
+                  <connection refLocalId="122">
+                    <position x="200" y="3490"/>
+                    <position x="120" y="3480"/>
+                  </connection>
+                </connectionPointIn>
+              </variable>
+              <variable formalParameter="PT">
+                <connectionPointIn>
+                  <relPosition x="0" y="40"/>
+                  <connection refLocalId="123">
+                    <position x="200" y="3510"/>
+                    <position x="190" y="3520"/>
+                  </connection>
+                </connectionPointIn>
+              </variable>
+            </inputVariables>
+            <inOutVariables/>
+            <outputVariables>
+              <variable formalParameter="Q">
+                <connectionPointOut>
+                  <relPosition x="60" y="20"/>
+                </connectionPointOut>
+              </variable>
+              <variable formalParameter="ET">
+                <connectionPointOut>
+                  <relPosition x="60" y="40"/>
+                </connectionPointOut>
+              </variable>
+            </outputVariables>
+          </block>
+          <rightPowerRail localId="125" height="80" width="4">
+            <position x="380" y="3470"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="131">
-                <position x="560" y="3730"/>
-                <position x="480" y="3730"/>
+              <connection refLocalId="124" formalParameter="Q">
+                <position x="380" y="3480"/>
+                <position x="260" y="3490"/>
+              </connection>
+            </connectionPointIn>
+          </rightPowerRail>
+          <comment localId="126" height="20" width="480">
+            <position x="10" y="3610"/>
+            <content>
+              <xhtml:p>Non-Capacitor: Hold Belt Stopped 0.5s While Cylinder A Retracts, Then Clear</xhtml:p>
+            </content>
+          </comment>
+          <leftPowerRail localId="127" height="240" width="4">
+            <position x="20" y="3640"/>
+            <connectionPointOut formalParameter="">
+              <relPosition x="4" y="10"/>
+            </connectionPointOut>
+          </leftPowerRail>
+          <contact localId="128" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="3640"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="127">
+                <position x="80" y="3650"/>
+                <position x="24" y="3650"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>T_SilA.Q</variable>
+          </contact>
+          <contact localId="129" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="3720"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="127">
+                <position x="80" y="3730"/>
+                <position x="24" y="3650"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1956,13 +1893,222 @@
             </connectionPointOut>
             <variable>M_SilA_End</variable>
           </contact>
-          <coil localId="133" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="680" y="3720"/>
+          <contact localId="130" negated="true" edge="none" height="20" width="40">
+            <position x="200" y="3640"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="132">
-                <position x="680" y="3730"/>
-                <position x="600" y="3730"/>
+              <connection refLocalId="128">
+                <position x="200" y="3650"/>
+                <position x="120" y="3650"/>
+              </connection>
+              <connection refLocalId="129">
+                <position x="200" y="3650"/>
+                <position x="120" y="3730"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_NCapDone</variable>
+          </contact>
+          <coil localId="131" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="320" y="3640"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="130">
+                <position x="320" y="3650"/>
+                <position x="240" y="3650"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_SilA_End</variable>
+          </coil>
+          <inVariable localId="132" height="20" width="60" negated="false">
+            <position x="250" y="3760"/>
+            <connectionPointOut>
+              <relPosition x="60" y="10"/>
+            </connectionPointOut>
+            <expression>T#500ms</expression>
+          </inVariable>
+          <block localId="133" typeName="TON" instanceName="T_RetSilA" height="60" width="60">
+            <position x="320" y="3720"/>
+            <inputVariables>
+              <variable formalParameter="IN">
+                <connectionPointIn>
+                  <relPosition x="0" y="20"/>
+                  <connection refLocalId="130">
+                    <position x="320" y="3740"/>
+                    <position x="240" y="3650"/>
+                  </connection>
+                </connectionPointIn>
+              </variable>
+              <variable formalParameter="PT">
+                <connectionPointIn>
+                  <relPosition x="0" y="40"/>
+                  <connection refLocalId="132">
+                    <position x="320" y="3760"/>
+                    <position x="310" y="3770"/>
+                  </connection>
+                </connectionPointIn>
+              </variable>
+            </inputVariables>
+            <inOutVariables/>
+            <outputVariables>
+              <variable formalParameter="Q">
+                <connectionPointOut>
+                  <relPosition x="60" y="20"/>
+                </connectionPointOut>
+              </variable>
+              <variable formalParameter="ET">
+                <connectionPointOut>
+                  <relPosition x="60" y="40"/>
+                </connectionPointOut>
+              </variable>
+            </outputVariables>
+          </block>
+          <contact localId="134" negated="false" edge="none" height="20" width="40">
+            <position x="320" y="3800"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="130">
+                <position x="320" y="3810"/>
+                <position x="240" y="3650"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>T_RetSilA.Q</variable>
+          </contact>
+          <coil localId="135" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="440" y="3800"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="134">
+                <position x="440" y="3810"/>
+                <position x="360" y="3810"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_NCapDone</variable>
+          </coil>
+          <rightPowerRail localId="136" height="240" width="4">
+            <position x="620" y="3640"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="131">
+                <position x="620" y="3650"/>
+                <position x="360" y="3650"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="133" formalParameter="Q">
+                <position x="620" y="3650"/>
+                <position x="380" y="3740"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="135">
+                <position x="620" y="3650"/>
+                <position x="480" y="3810"/>
+              </connection>
+            </connectionPointIn>
+          </rightPowerRail>
+          <comment localId="137" height="20" width="720">
+            <position x="10" y="3940"/>
+            <content>
+              <xhtml:p>Conveyor Motor (Y003) — Single Coil, Stopped During Boom Pick &amp; Cylinder Push/Retract</xhtml:p>
+            </content>
+          </comment>
+          <leftPowerRail localId="138" height="80" width="4">
+            <position x="20" y="3970"/>
+            <connectionPointOut formalParameter="">
+              <relPosition x="4" y="10"/>
+            </connectionPointOut>
+          </leftPowerRail>
+          <contact localId="139" negated="true" edge="none" height="20" width="40">
+            <position x="80" y="3970"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="138">
+                <position x="80" y="3980"/>
+                <position x="24" y="3980"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_HoldBoom</variable>
+          </contact>
+          <contact localId="140" negated="true" edge="none" height="20" width="40">
+            <position x="200" y="3970"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="139">
+                <position x="200" y="3980"/>
+                <position x="120" y="3980"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>O_SilB</variable>
+          </contact>
+          <contact localId="141" negated="true" edge="none" height="20" width="40">
+            <position x="320" y="3970"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="140">
+                <position x="320" y="3980"/>
+                <position x="240" y="3980"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_SilB_End</variable>
+          </contact>
+          <contact localId="142" negated="true" edge="none" height="20" width="40">
+            <position x="440" y="3970"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="141">
+                <position x="440" y="3980"/>
+                <position x="360" y="3980"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>O_SilA</variable>
+          </contact>
+          <contact localId="143" negated="true" edge="none" height="20" width="40">
+            <position x="560" y="3970"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="142">
+                <position x="560" y="3980"/>
+                <position x="480" y="3980"/>
+              </connection>
+            </connectionPointIn>
+            <connectionPointOut>
+              <relPosition x="40" y="10"/>
+            </connectionPointOut>
+            <variable>M_SilA_End</variable>
+          </contact>
+          <coil localId="144" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="680" y="3970"/>
+            <connectionPointIn>
+              <relPosition x="0" y="10"/>
+              <connection refLocalId="143">
+                <position x="680" y="3980"/>
+                <position x="600" y="3980"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -1970,35 +2116,35 @@
             </connectionPointOut>
             <variable>O_Conv</variable>
           </coil>
-          <rightPowerRail localId="134" height="80" width="4">
-            <position x="860" y="3720"/>
+          <rightPowerRail localId="145" height="80" width="4">
+            <position x="860" y="3970"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="133">
-                <position x="860" y="3730"/>
-                <position x="720" y="3730"/>
+              <connection refLocalId="144">
+                <position x="860" y="3980"/>
+                <position x="720" y="3980"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>
-          <comment localId="135" height="20" width="240">
-            <position x="10" y="3860"/>
+          <comment localId="146" height="20" width="240">
+            <position x="10" y="4110"/>
             <content>
               <xhtml:p>Vacuum Solenoid (Y000) — Direct Mirror of STM32 X4</xhtml:p>
             </content>
           </comment>
-          <leftPowerRail localId="136" height="80" width="4">
-            <position x="20" y="3890"/>
+          <leftPowerRail localId="147" height="80" width="4">
+            <position x="20" y="4140"/>
             <connectionPointOut formalParameter="">
               <relPosition x="4" y="10"/>
             </connectionPointOut>
           </leftPowerRail>
-          <contact localId="137" negated="false" edge="none" height="20" width="40">
-            <position x="80" y="3890"/>
+          <contact localId="148" negated="false" edge="none" height="20" width="40">
+            <position x="80" y="4140"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="136">
-                <position x="80" y="3900"/>
-                <position x="24" y="3900"/>
+              <connection refLocalId="147">
+                <position x="80" y="4150"/>
+                <position x="24" y="4150"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -2006,13 +2152,13 @@
             </connectionPointOut>
             <variable>I_Vac</variable>
           </contact>
-          <coil localId="138" negated="false" storage="none" edge="none" height="20" width="40">
-            <position x="200" y="3890"/>
+          <coil localId="149" negated="false" storage="none" edge="none" height="20" width="40">
+            <position x="200" y="4140"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="137">
-                <position x="200" y="3900"/>
-                <position x="120" y="3900"/>
+              <connection refLocalId="148">
+                <position x="200" y="4150"/>
+                <position x="120" y="4150"/>
               </connection>
             </connectionPointIn>
             <connectionPointOut>
@@ -2020,13 +2166,13 @@
             </connectionPointOut>
             <variable>O_Vac</variable>
           </coil>
-          <rightPowerRail localId="139" height="80" width="4">
-            <position x="380" y="3890"/>
+          <rightPowerRail localId="150" height="80" width="4">
+            <position x="380" y="4140"/>
             <connectionPointIn>
               <relPosition x="0" y="10"/>
-              <connection refLocalId="138">
-                <position x="380" y="3900"/>
-                <position x="240" y="3900"/>
+              <connection refLocalId="149">
+                <position x="380" y="4150"/>
+                <position x="240" y="4150"/>
               </connection>
             </connectionPointIn>
           </rightPowerRail>

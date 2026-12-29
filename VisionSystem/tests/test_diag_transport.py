@@ -527,3 +527,33 @@ def test_command_result_r_neutral_required_clears_ready(tmp_path):
         assert receiver.health["status_bits"] & (1 << 18)
     finally:
         receiver.close()
+
+
+def test_close_respects_deadline_and_rejects_post_close_submit(tmp_path):
+    """close() honors its timeout even if serial.write blocks and rejects post-close submits."""
+    write_entered = threading.Event()
+    release_write = threading.Event()
+    ser = FakeSerial()
+    orig_write = ser.write
+
+    def blocking_write(frame):
+        if frame[0:2] == b"\xaa\x55" and frame[2] == 1:
+            write_entered.set()
+            release_write.wait(timeout=1.0)
+        return orig_write(frame)
+
+    receiver = DiagnosticReceiver(ser, tmp_path / "shutdown_deadline.csv")
+    ser.write = blocking_write
+    receiver.start()
+    try:
+        await_condition(lambda: receiver.ready)
+        assert receiver.submit(encode_detection_packet(77, 1, 100.0, 50.0, 0.0, 0.0))
+        assert write_entered.wait(timeout=1.0)
+        t0 = time.monotonic()
+        receiver.close(timeout=0.08)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 0.5
+        assert not receiver.submit(encode_detection_packet(78, 1, 100.0, 50.0, 0.0, 0.0))
+    finally:
+        release_write.set()
+        receiver.close(timeout=0.5)

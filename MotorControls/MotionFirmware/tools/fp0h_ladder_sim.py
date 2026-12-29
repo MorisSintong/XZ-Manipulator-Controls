@@ -71,6 +71,7 @@ class FP0HLadderSim:
         self.M_Active: bool = False
         self.M_HoldBoom: bool = False
         self.M_Ack: bool = False
+        self.M_VacSeen: bool = False
         self.M_PickDone: bool = False
         self.M_SilB_End: bool = False
         self.M_CapDone: bool = False
@@ -137,8 +138,13 @@ class FP0HLadderSim:
             (self.O_PG11 and not self.I_MCU_Rdy) or self.M_Ack
         ) and not self.M_CapDone
 
+        self.M_VacSeen = (
+            (self.M_Ack and not self.I_MCU_Rdy and self.I_Vac) or self.M_VacSeen
+        ) and not self.M_CapDone
+
         self.M_PickDone = (
-            (self.M_Ack and self.I_MCU_Rdy) or self.M_PickDone
+            (self.M_Ack and self.M_VacSeen and not self.I_Vac and self.I_MCU_Rdy)
+            or self.M_PickDone
         ) and not self.M_CapDone
 
         t_go_sil_b = self.T_GoSilB.update(self.M_PickDone and not self.M_SilB_End, dt)
@@ -225,6 +231,7 @@ class FP0HLadderSim:
             "M_Active": self.M_Active,
             "M_HoldBoom": self.M_HoldBoom,
             "M_Ack": self.M_Ack,
+            "M_VacSeen": self.M_VacSeen,
             "M_PickDone": self.M_PickDone,
             "M_SilA_End": self.M_SilA_End,
             "M_SilB_End": self.M_SilB_End,
@@ -243,7 +250,7 @@ def _run_self_tests() -> None:
     assert plc.O_SilB is False
     assert plc.O_PG11 is False
     assert plc.O_Vac is False
-    print("[PASS] 1/5 continuous feed")
+    print("[PASS] 1/6 continuous feed")
 
     # Test 2: capacitor cycle
     plc = FP0HLadderSim()
@@ -278,6 +285,11 @@ def _run_self_tests() -> None:
     assert plc.O_PG11 is False
     assert plc.O_Conv is False
 
+    plc.I_Vac = True
+    plc.run_ms(200.0)
+    assert plc.M_VacSeen is True
+    plc.I_Vac = False
+
     plc.run_ms(12000.0)
     assert plc.O_Conv is False
     assert plc.M_PickDone is False
@@ -294,7 +306,7 @@ def _run_self_tests() -> None:
     assert plc.O_Conv is True
     plc.wait_until("O_SilB", True, within_ms=1000.0)
     cap_silb_scan = plc.scan_count
-    assert cap_silb_scan == 1566, f"Expected O_SilB on at scan 1566, got {cap_silb_scan}"
+    assert cap_silb_scan == 1586, f"Expected O_SilB on at scan 1586, got {cap_silb_scan}"
     assert plc.O_Conv is False
 
     plc.run_ms(3800.0)
@@ -306,12 +318,12 @@ def _run_self_tests() -> None:
 
     plc.wait_until("O_Conv", True, within_ms=800.0)
     cap_done_scan = plc.scan_count
-    # M_CapDone pulses on scan 2016 and clears M_Active/M_Cap/resumes O_Conv on scan 2017.
-    assert cap_done_scan == 2017, f"Expected O_Conv resume after M_CapDone at scan 2017, got {cap_done_scan}"
+    # M_CapDone pulses on scan 2036 and clears M_Active/M_Cap/resumes O_Conv on scan 2037.
+    assert cap_done_scan == 2037, f"Expected O_Conv resume after M_CapDone at scan 2037, got {cap_done_scan}"
     assert plc.M_Active is False
     assert plc.M_Cap is False
     assert plc.O_SilB is False
-    print("[PASS] 2/5 capacitor cycle (exact scans: O_PG11=13, O_SilB=1566, resume=2017)")
+    print("[PASS] 2/6 capacitor cycle (exact scans: O_PG11=13, O_SilB=1586, resume=2037)")
 
     # Test 3: non-capacitor cycle
     plc = FP0HLadderSim()
@@ -354,7 +366,7 @@ def _run_self_tests() -> None:
     assert ncap_done_scan == 805, f"Expected O_Conv resume after M_NCapDone at scan 805, got {ncap_done_scan}"
     assert plc.M_Active is False
     assert plc.M_NonCap is False
-    print("[PASS] 3/5 non-capacitor cycle (exact scans: O_SilA=254, resume=805)")
+    print("[PASS] 3/6 non-capacitor cycle (exact scans: O_SilA=254, resume=805)")
 
     # Test 4: capacitor edge case (X3 OFF at X1 arrival)
     plc = FP0HLadderSim()
@@ -388,12 +400,17 @@ def _run_self_tests() -> None:
     assert plc.O_PG11 is False
     assert plc.O_Conv is False
 
+    plc.I_Vac = True
+    plc.run_ms(100.0)
+    assert plc.M_VacSeen is True
+    plc.I_Vac = False
+
     plc.I_MCU_Rdy = True
     plc.I_Sens2 = False
     plc.run_scans(2)
     assert plc.M_PickDone is True
     assert plc.O_Conv is True
-    print("[PASS] 4/5 capacitor edge case (X3 OFF at arrival)")
+    print("[PASS] 4/6 capacitor edge case (X3 OFF at arrival)")
 
     # Test 5: vacuum mirror
     plc = FP0HLadderSim()
@@ -406,7 +423,29 @@ def _run_self_tests() -> None:
     plc.I_Vac = False
     plc.run_scans(1)
     assert plc.O_Vac is False
-    print("[PASS] 5/5 vacuum mirror")
+    print("[PASS] 5/6 vacuum mirror")
+
+    # Test 6: fault/abort + HOME without vacuum grip must NOT latch PickDone
+    plc = FP0HLadderSim()
+    plc.I_MCU_Rdy = True
+    plc.run_scans(2)
+    plc.I_Cap = True
+    plc.run_scans(1)
+    plc.I_Cap = False
+    plc.I_Sens2 = True
+    plc.run_scans(1)
+    plc.wait_until("O_PG11", True, within_ms=200.0)
+    plc.I_MCU_Rdy = False
+    plc.run_scans(5)
+    assert plc.M_Ack is True
+    assert plc.M_VacSeen is False
+    plc.I_MCU_Rdy = True
+    plc.run_scans(10)
+    assert plc.M_PickDone is False
+    assert plc.M_HoldBoom is True
+    assert plc.O_Conv is False
+    assert plc.O_SilB is False
+    print("[PASS] 6/6 fault/abort + HOME without vacuum holds belt & blocks SilB")
 
     # Optional cross-check with rungkit if available on PATH
     rungkit = shutil.which("rungkit")
