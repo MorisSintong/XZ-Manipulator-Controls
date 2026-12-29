@@ -118,13 +118,13 @@ const jumpers = [
   ['SB12','Closed: omit NRST','warn'],
   ['MOTOR7','Empty · PA14 is SWCLK','danger']
 ];
-const firmware = '<p class="ok"><b>Firmware status.</b> <code>xz_board.h</code> is aligned for J33 / PG11 active-LOW (<code>XZ_PLC_IN</code>, <code>GPIO_PULLUP</code>), PA0 (HE0- Capacitor 1 s pulse), PA3 (HE1- Vacuum ON/OFF), and PB0 (HE2- Non-capacitor 1 s pulse). PB11 (HE3-) is spare/unwired (optional Ready via <code>-DXZ_BOARD_PLC_READY_ON_HE3=1</code>).</p>';
+const firmware = '<p class="ok"><b>Firmware status.</b> <code>xz_board.h</code> is aligned for Panasonic FP0H-C32T: J33 / PG11 active-LOW (<code>XZ_PLC_IN</code> ← <code>Y004</code>), PA0 (HE0- → <code>X0</code> Capacitor 1 s pulse), PA3 (HE1- → <code>X4</code> Vacuum), PB0 (HE2- → <code>X2</code> Non-capacitor 1 s pulse), and PB11 (HE3- → <code>X3</code> fail-safe PLC Ready, <code>XZ_BOARD_PLC_READY_ON_HE3=1</code>).</p>';
 const summary = [
   '24 V bench · STM32H723ZET6. Select the XZ manipulator or a cable to inspect it. Select X_Carriage_Optimal for a close-up of the R motor and vacuum pickup.',
   'X and Z use NEMA 17 motors. MOTOR2 drives the NEMA 11 on X_Carriage_Optimal. Set each used motor selector to MAIN POWER (24 V), not MOTOR_POWER. Select SPI under each TMC2240. Align pin 1 before seating.',
   'Two devices at 0x36 require separate hardware buses. Each gets its own 3.3 V feed from U8. The red × marks an empty contact, not a connection.',
-  'J64 · HE0- to HE2- → IN1 to IN3 (CH4 / HE3- spare, unwired). A HIGH GPIO drives a HY1904C through U3 (CD4504B, 3.3 V → 12 V). The MOSFET pulls its relay input LOW, closing COM to NO to sink field 0 V (COM1–3) into the sinking OMRON PLC input bank (PLC COM = +24 V). R75–R78 (10 kΩ) keep the outputs OFF during reset.',
-  'PLC 100.01 actuates the spare panel relay after belt stop and settle. The isolated contact pulls PG11 LOW. The LJ12A3-4-Z/BX NPN NO probe alone drives J40 (J38 = 12 V, J84 installed).',
+  'J64 · HE0- to HE3- → IN1 to IN4 (all 4 channels active). A HIGH GPIO drives a HY1904C through U3 (CD4504B, 3.3 V → 12 V). The MOSFET pulls its relay input LOW, closing COM to NO to sink field 0 V (COM1–4) into the sinking Panasonic FP0H-C32T input bank (PLC COM = +24 V). R75–R78 (10 kΩ) keep the outputs OFF during reset.',
+  'FP0H Y004 actuates the panel relay after 80 ms belt stop settle (only while X3 Ready is ON). The isolated contact pulls PG11 LOW. The LJ12A3-4-Z/BX NPN NO probe alone drives J40 (J38 = 12 V, J84 installed).',
   'Use a 3.3 V USB-UART adapter at 115200 8N1, or native USB-C with the TinyUSB CDC profile. Both paths are shown for comparison.',
   'NUCLEO-F446RE · MB1136 converted to J-Link OB. Count CN4 from the dot nearest CN1. J72 runs left to right from its square pad by D39, drivers at the top.'
 ];
@@ -472,15 +472,15 @@ mark(swd,'PC  /  USB',-121,.1,91,31,8,ivory,charcoal);
 wire(swd,'Vision PC','CN1 Mini-B · J-Link OB','#58646d',[[-105.5,.1,91],[-98,4,88],[-90,4,72],[-72,4,69],[-68,4,74],nucleo(-20,3.6,-41.25)],1.55,false);
 tag(6,'J72 · 1 → 5',15,13,16,46);tag(6,'CN4 · 1 → 6',-33,10,95,34);tag(6,'CN2 · open',-60,10,101,12);tag(6,'J-Link OB',-65,6,91,15,true);
 
-const relays=part(3,'4-channel relay · 24 V','Tie DC− to the SKR return. Daisy-chain COM1 → COM2 → COM3 from field 0 V (DC−) so closing NO sinks each OMRON PLC input (PLC Input COM = +24 V). Leave CH4 unwired.');
-const plc=part(3,'OMRON · CP1E / CP1L / CP2E','Representative CP-series chassis. Input addresses are functional labels; verify the installed PLC terminal layout.',[['Input COM','Field +24 V (sinking bank)'],['0.02 · NC','Industrial E-Stop'],['0.04','Station sensor'],['100.00','Conveyor contactor'],['100.01','Spare relay coil circuit']]);
+const relays=part(3,'4-channel relay · 24 V','Tie DC− to the SKR return. Daisy-chain COM1 → COM2 → COM3 → COM4 from field 0 V (DC−) so closing NO sinks each Panasonic FP0H-C32T input (PLC Input COM = +24 V).');
+const plc=part(3,'Panasonic · FP0H-C32T','Representative PLC chassis. Mapped to FP0H_Conveyor_Fixed.ldt (X0–X4, Y000–Y004).',[['Input COM','Field +24 V (sinking bank)'],['X0 / X2','Cap / Non-Cap 1 s pulse'],['X1','Sensor 2 (boom arrival)'],['X3 / X4','STM32 Ready / Vacuum req'],['Y000–Y004','Vac, SilA, SilB, Conv, PG11']]);
 // J64 on the beta GLB: housing x = −61.2498…−21.2194 mm, front face z = 45.7821.
 // With MOTOR0 at the top, each right-hand opening is HE−. Use its recessed throat centre.
 const channels = [
-  [-53.7479,'PA0','Is Cap (1 s pulse)','Q1 HY1904C · D7 SS54 · LED D11','1 s pulse on accepted capacitor PICK to latch PLC self-lock.'],
-  [-43.7657,'PA3','Vacuum ON','Q3 HY1904C · D8 SS54 · LED D12','15 s hard ON cutoff. LOW on boot/fault/abort.'],
-  [-33.7327,'PB0','Not Cap (1 s pulse)','Q6 HY1904C · D10 SS54 · LED D13','1 s pulse on accepted non-capacitor PICK to latch PLC self-lock.'],
-  [-23.7251,'PB11','Spare / unwired','Q4 HY1904C · D14 SS54 · LED D17','Forced LOW / disconnected (optional Ready via -DXZ_BOARD_PLC_READY_ON_HE3=1).']
+  [-53.7479,'PA0','Is Cap -> X0 (1 s)','Q1 HY1904C · D7 SS54 · LED D11','1 s pulse on accepted capacitor PICK to latch FP0H X0.'],
+  [-43.7657,'PA3','Vacuum -> X4 (Y000)','Q3 HY1904C · D8 SS54 · LED D12','15 s hard ON cutoff. LOW on boot/fault/abort.'],
+  [-33.7327,'PB0','Not Cap -> X2 (1 s)','Q6 HY1904C · D10 SS54 · LED D13','1 s pulse on accepted non-capacitor PICK to latch FP0H X2.'],
+  [-23.7251,'PB11','STM32 Ready -> X3','Q4 HY1904C · D14 SS54 · LED D17','Fail-safe Ready (XZ_BOARD_PLC_READY_ON_HE3=1); HIGH at safe_z, LOW during pick/home/fault.']
 ];
 const relay=mount(relays,'relay_4ch_24v',157,9,Math.PI/2);
 const cp=mount(plc,'omron_plc',263,7,Math.PI/2);
@@ -501,12 +501,13 @@ for(const i of [0,1]) {
   wire(relays,i?'PSU 0 V':'PSU +24 V',i?'DC−':'DC+',i?ground:power,
     [start,[start[0],24+7*i,start[2]],[-101+9*i,23+7*i,17],[-87+5*i,18,60],[-67,16,83-5*i],[-40,16,lane(i)],...inputRoute(i)],1.06,false);
 }
-mark(plc,'OMRON',269,84.6,-6,19,3.5);
+mark(plc,'FP0H-C32T',269,84.6,-6,19,3.5);
 wire(relays,'Field +24 V · DC+','PLC input COM',power,[dcPlus,[140,18,33],[142,21,22],[145,24,-18],[156,31,-36],[193,47,-41],[225.5,74,-28.75],plcTerminal(11)],1,false);
 relays.channels=[];
 let previousCOM;
+const fp0hAddrs=['X0','X4','X2','X3'];
 for(const [i,[x,pin,task,stageName,description]] of channels.entries()) {
-  const n=i+1,addr=`0.0${i+5}`,u=-24.75+16.5*i;
+  const n=i+1,addr=fp0hAddrs[i],u=-24.75+16.5*i;
   const item=part(3,`CH${n} · ${task}`,`${stageName}. ${description}`);
   item.sourcePath=relays.sourcePath;
   relays.channels.push(item);
@@ -530,7 +531,7 @@ for(const [i,[x,pin,task,stageName,description]] of channels.entries()) {
   }
   item.pins.push([`J64 HE${i}+`, 'V_FUSED · 24 V · leave open'],[`NC${n}`,'Open'],['H/L','L']);
 }
-tag(3,'J64 · HE0-–HE3-',-41.235,19.4,41,25);tag(3,'24 V · Active LOW',149,19,-22,28,true);tag(3,'COM1–3 · 0 V',177,11,8,66);tag(3,'OMRON PLC',264,85,-17,15,true);
+tag(3,'J64 · HE0-–HE3-',-41.235,19.4,41,25);tag(3,'24 V · Active LOW',149,19,-22,28,true);tag(3,'COM1–4 · 0 V',177,11,8,66);tag(3,'FP0H-C32T',264,85,-17,15,true);
 const valve=part(3,'Vacuum solenoid · 12/24 V','Use a driver and supply matched to the installed coil, with flyback protection and fail-safe OFF. The ladder reference does not specify the vacuum output terminal.');
 const solenoid=mount(valve,'vacuum_valve',228,-127);
 mark(valve,'DRIVER + FLYBACK',164,.1,-127,42,8,ivory,charcoal);
@@ -854,21 +855,21 @@ for (const [i, ch] of relays.channels.entries()) {
   rowSpots.set(ch.pins[base + 2], boxSpot([{ pos: relay(u, 5.2, -16.8), size: [4.6, 6.8, 8.4], accent: true }], `CH${n} · H/L → L`, 'Set channel trigger jumper to L (active LOW)', { tone: 'warn', dir: [-.7, 1.95, .5], minW: 76, minH: 62 }));
 }
 
-// 10. OMRON PLC rows
+// 10. Panasonic FP0H-C32T PLC rows
 const plcComLead = leadMatching(relays, r => r[1] === 'PLC input COM');
 const plc1001Lead = leadMatching(trigger, r => r[0] === 'PLC 100.01');
-rowSpots.set(plc.pins[0], boxSpot([plcBox(11, true, true)], 'PLC Input COM', 'Field +24 V common from relay DC+ (sinking PLC inputs)', { leads: plcComLead ? [plcComLead] : undefined, dir: [-.25, 1.4, .95], minW: 115, minH: 90 }));
-rowSpots.set(plc.pins[1], boxSpot([plcBox(0, true, true)], 'PLC 0.02 · NC E-Stop', 'Hardware industrial E-Stop input (contactor safety chain)', { tone: 'danger', dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
-rowSpots.set(plc.pins[2], boxSpot([plcBox(1, true, true)], 'PLC 0.04 · Station Sensor', 'Conveyor station part-present sensor', { dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
-rowSpots.set(plc.pins[3], boxSpot([plcBox(1, false, true)], 'PLC 100.00 · Conveyor', 'Conveyor belt contactor output', { tone: 'warn', dir: [.55, 1.45, .85], minW: 96, minH: 76 }));
-rowSpots.set(plc.pins[4], boxSpot([plcBox(0, false, true)], 'PLC 100.01 → Panel Relay', 'Drives spare panel relay coil for isolated PG11 trigger', { leads: plc1001Lead ? [plc1001Lead] : undefined, reveal: [trigger], dir: [.45, 1.35, .95], minW: 135, minH: 110 }));
+rowSpots.set(plc.pins[0], boxSpot([plcBox(11, true, true)], 'FP0H Input COM', 'Field +24 V common from relay DC+ (sinking FP0H inputs)', { leads: plcComLead ? [plcComLead] : undefined, dir: [-.25, 1.4, .95], minW: 115, minH: 90 }));
+rowSpots.set(plc.pins[1], boxSpot([plcBox(0, true, true)], 'FP0H X0 / X2 · Classification', 'Capacitor (X0) & Non-Cap (X2) 1 s classification inputs', { dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
+rowSpots.set(plc.pins[2], boxSpot([plcBox(1, true, true)], 'FP0H X1 · Sensor 2', 'Photoelectric boom-arrival sensor input', { dir: [-.35, 1.5, .9], minW: 96, minH: 76 }));
+rowSpots.set(plc.pins[3], boxSpot([plcBox(1, false, true)], 'FP0H X3 / X4 · Ready & Vac', 'STM32 Ready (X3) & Vacuum request (X4 -> Y000)', { dir: [.55, 1.45, .85], minW: 96, minH: 76 }));
+rowSpots.set(plc.pins[4], boxSpot([plcBox(0, false, true)], 'FP0H Y000–Y004 Outputs', 'Vac (Y000), SilA (Y001), SilB (Y002), Conv (Y003), PG11 relay (Y004)', { leads: plc1001Lead ? [plc1001Lead] : undefined, reveal: [trigger], dir: [.45, 1.35, .95], minW: 135, minH: 110 }));
 for (let i = 0; i < 4; i++) {
-  const n = i + 1, u = -24.75 + 16.5 * i, task = channels[i][2];
+  const n = i + 1, u = -24.75 + 16.5 * i, task = channels[i][2], addr = fp0hAddrs[i];
   const noLead = leadMatching(relays.channels[i], r => r[0].startsWith(`NO${n}`));
   rowSpots.set(plc.pins[5 + i], boxSpot([
     plcBox(i + 2, true, true),
     { pos: relay(u + 5.08, 6.6, 20.0), size: [9.6, 10.6, 5.2], accent: true }
-  ], `PLC 0.0${i+5} ← NO${n}`, i < 3 ? `${task} (0 V sunk by relay CH${n} NO${n})` : 'Spare channel — disconnected', { leads: noLead ? [noLead] : undefined, dir: [-.15, 1.45, .95], minW: 130, minH: 100 }));
+  ], `FP0H ${addr} ← NO${n}`, `${task} (0 V sunk by relay CH${n} NO${n})`, { leads: noLead ? [noLead] : undefined, dir: [-.15, 1.45, .95], minW: 130, minH: 100 }));
 }
 
 // 11. J33 trigger & J40 probe non-wire rows

@@ -11,7 +11,7 @@ Undergraduate Thesis Engineering Repository (*Tugas Akhir - Teknik Elektro / Sis
 This repository contains software, firmware, mechanical CAD, wiring visualizations, and test documentation for an automated capacitor inspection and sorting prototype:
 1. **Perception & Quality Control ([`VisionSystem/`](VisionSystem/README.md)):** Real-time overhead computer vision pipeline using a **Hikrobot `MV-CE050-30UC`** industrial camera (`MVS SDK`, Hardware Binning 2×2 `1296×972`, `8 ms` exposure, `0 dB` gain, `UserSet1`), **`yolo26n`** with **FP32 CUDA Graph** (`28.86 FPS` live, `99.80%` 4-class accuracy across 500 live frames), continuous $[0^\circ, 360^\circ)$ angle & `BG_DIFF + taper_mass` polarity (`DEFAULT_SUDUT_REF = 0.0°` compass UP = `BENAR`, `0/400` flips, `1σ = 0.11°–0.43°`), capacitor diameter/size-bucket estimation, L-to-R FIFO tracking with pass-through QC, and **calibrated 3×3 belt homography** ([`VisionSystem/homography.json`](VisionSystem/homography.json), **`0.116 mm RMS`** on `2026-12-23`).
 2. **Motion & Actuation ([`MotorControls/`](MotorControls/README.md)):** 2-Axis ($XZ$) + Rotation ($R/\theta$, NEMA 11 `36T:36T` 1:1 spur gear) manipulator firmware for **STM32H723ZET6** on a **BIGTREETECH SKR Octopus Pro V1.1** board, 3× **TMC2240** SPI stepper drivers, and dual **AS5600** 12-bit magnetic encoders (Flash Sector 3 LUT-calibrated to `±0.0117 mm` X / `±0.0019 mm` Z). The Stage 4 production profile **[`XZ-Firmware`](MotorControls/MotionFirmware/Apps/xz_firmware/README.md)** implements an 18-state pick-rotate-place sequencer with camera-guided X pre-positioning, PLC stop-under-boom handshake (`PG11`/`PA0`), vacuum control (`PA3`, 15 s cutoff), size-bucketed pick depths, E-Stop/fault/R-neutral recovery, and native USB-C CDC + `USART2` binary transport (currently shipping with safe `bounds_confirmed=false`, `dry_run=true` defaults pending physical Stage 4 bench qualification).
-3. **Conveyor & Material Handling ([`Program_Ladder/`](Program_Ladder/README.md)):** Industrial conveyor workstation interlocked via an **OMRON PLC** (`CP1E`/`CP1L`/`CP2E`) stopping the capacitor under the X-axis boom on Optical Sensor 2 (`TIMH` settle + `PG11`/`PA0` handshake).
+3. **Conveyor & Material Handling ([`Program_Ladder/`](Program_Ladder/README.md)):** Continuous-feed conveyor workstation interlocked via a **Panasonic `FP0H-C32T` PLC** (FPWIN Pro7, `X0`–`X4` / `Y000`–`Y004`) stopping the capacitor under the X-axis boom on Optical Sensor 2 (`X1`), with `80 ms` settle (`T_Settle`) + `Y004`/`PG11` trigger + `PB11`/`X3` Ready handshake and Cylinders A/B (`Y001`/`Y002`).
 
 ```mermaid
 flowchart LR
@@ -20,8 +20,8 @@ flowchart LR
     C -->|SPI1 + TIM2/TIM5/TIM23| D[3x TMC2240 Drivers<br/>X/Z NEMA 17 + R NEMA 11]
     C -->|I2C1 / I2C4| E[Dual AS5600 Encoders<br/>Sector 3 LUT Calibrated]
     C -->|J64 HE1- PA3 -> 24V Relay| F[Vacuum Solenoid &<br/>Venturi Suction Cup]
-    G[Conveyor Belt] <-->|Sensors & Stop-Under-Boom| H[OMRON PLC<br/>Ladder Logic]
-    H <-->|PG11 Trigger / PA0 Cap / PB0 Non-Cap| C
+    G[Conveyor Belt] <-->|Sensor 2 & Cylinders A/B| H[Panasonic FP0H-C32T<br/>Ladder Logic]
+    H <-->|Y004->PG11 / HE0-3 -> X0,X4,X2,X3| C
 ```
 
 ---
@@ -36,14 +36,14 @@ flowchart LR
 | **Stage 4 `XZ-Firmware` + Wiring** | ✅ **Code, safety hardening & 3D/2D wiring atlas complete** | [`Apps/xz_firmware/README.md`](MotorControls/MotionFirmware/Apps/xz_firmware/README.md) (`6/6` host CTest), [`docs/wiring-visualization/`](docs/wiring-visualization/README.md) |
 | **Physical Stage 4 Cell Qualification** | ⏳ **Next To-Do (Active Bench Testing & Data Gathering)** | End-to-end physical pick-rotate-place trials pending hardware measurements below |
 
-> **Architecture Decision (Bare-Metal Superloop + Pre-Positioning):** Stage 4 stays on the deterministic bare-metal superloop + priority-tiered hardware ISRs (`TIM23`/`TIM5`/`TIM2` prio 1–3; `PG15` EXTI disabled — hardware E-Stop is external on the OMRON PLC chain) rather than adding FreeRTOS prematurely (400 MHz Cortex-M7 has ample headroom with no slow blocking workloads). Because an XZ+R gantry has no along-belt $Y$ tracking axis, `XZ-Firmware` **pre-positions X** as soon as Vision sends `PICK`, pulses `PA0` (cap) or `PB0` (non-cap) for 1 s to latch PLC self-lock, and waits for `PG11` before plunging Z.
+> **Architecture Decision (Bare-Metal Superloop + Pre-Positioning):** Stage 4 stays on the deterministic bare-metal superloop + priority-tiered hardware ISRs (`TIM23`/`TIM5`/`TIM2` prio 1–3; `PG15` EXTI disabled; physical mains shutoff on conveyor panel) rather than adding FreeRTOS prematurely (400 MHz Cortex-M7 has ample headroom with no slow blocking workloads). Because an XZ+R gantry has no along-belt $Y$ tracking axis, `XZ-Firmware` **pre-positions X** as soon as Vision sends `PICK`, pulses `PA0` (`HE0-` → `X0`, cap) or `PB0` (`HE2-` → `X2`, non-cap) for 1 s while holding `PB11` (`HE3-` → `X3`) Ready HIGH, and waits for `PG11` (`Y004`) before plunging Z.
 
 ### Immediate Next To-Do (Bench Testing & Data Gathering)
 1. **Z & R Direction + 128 µstep Verification (`M0`/`M2`):** Low-current jog to confirm `XZ_BOARD_Z_INVERT_DIR` (preventing downward homing into the belt) and `R` CW/CCW sign, then qualify StallGuard4 homing (`sg4_thrs_home`) and timer ISR headroom at 128 µsteps on the assembled rig.
 2. **Conveyor Travel Time & Coasting Data:** Measure `Sensor 1 → Sensor 2` transit time (confirming X pre-positioning budget; consider setting `standby_x_01mm` near belt center `~1120` to halve worst-case X travel from `2.14 s` to `1.12 s`) and stopping/coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000` / `TIMH 0001`.
 3. **Machine-Frame Calibration (`X0`, `SAFE_Z`, `PICK_DEPTH` per Size Bucket):** Measure the single machine origin offset `X0` at homography anchor `P1`, qualify `J40/PC5` NPN NO inductive Z lower-travel stop (`LJ12A3-4-Z/BX`, `J38=12V`, `J84` installed), set `SAFE_Z` + `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`) + `place_pass_x`/`place_reject_x`, and verify whether capacitor height parallax ($h_{\text{cap}}$) correction is needed.
 4. **Vacuum Dwell & Thermal Envelope:** Measure physical Venturi grip/release dwell (`150 ms` / `100 ms` defaults) on real capacitors and verify TMC2240 driver temperatures inside the enclosed `SKR_Enclosure` hood during sustained cycles.
-5. **End-to-End Closed-Loop Sorting Trials (`N = 100`):** Run live Vision (`4_detect_realtime.py` with `camera_config.json` + `homography.json`, auto-logging to a session dir or explicit `--session-dir <path>`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC ladder (`TUGAS_AKHIR_CX.cxp`) and log quantitative accuracy, repeatability, and cycle-time evidence into `docs/testing/`.
+5. **End-to-End Closed-Loop Sorting Trials (`N = 100`):** Run live Vision (`4_detect_realtime.py` with `camera_config.json` + `homography.json`, auto-logging to a session dir or explicit `--session-dir <path>`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + Panasonic `FP0H-C32T` PLC ladder (`Program_Ladder/FP0H_Conveyor_Fixed.ldt` / `.xml`) and log quantitative accuracy, repeatability, and cycle-time evidence into `docs/testing/`.
 
 ---
 
@@ -81,7 +81,7 @@ XZ-Manipulator-Controls/
 ├── Hardware/              # BTT Octopus Pro V1.1 & Stepper Driver submodules + Production 16-part CAD / Enclosure
 ├── MotorControls/         # Embedded STM32 firmware profiles, C drivers, emulation, MATLAB & CLI tools
 ├── packages/              # Shared Python libraries (motion_diagnostics framing, status bits, CSV & metrics)
-├── Program_Ladder/        # OMRON PLC conveyor ladder logic (CX-Programmer)
+├── Program_Ladder/        # Panasonic FP0H-C32T conveyor ladder logic (FPWIN Pro7 / IEC 61131-3)
 ├── legacy/                # Archived legacy NUCLEO-STM32F446RE hardware & firmware artifacts
 └── VisionSystem/          # Host PC Python / yolo26n computer vision, calibrated homography & UART telemetry
 ```
@@ -100,7 +100,7 @@ XZ-Manipulator-Controls/
 | └── **[`tests/emulation/`](MotorControls/tests/emulation/)** | Automated STM32 UART protocol verification test suite | [`run_tests.py`](MotorControls/tests/emulation/run_tests.py) |
 | **[`packages/motion_diagnostics/`](packages/motion_diagnostics/)** | Shared Python wire decoder, CRC16, correlation registry, long-form CSV & metrology | [`packages/motion_diagnostics/README.md`](packages/motion_diagnostics/README.md), [`motion_diagnostics_design.md`](docs/architecture/motion_diagnostics_design.md) |
 | **[`VisionSystem/`](VisionSystem/)** | YOLO capacitor detection, continuous $[0^\circ, 360^\circ)$ orientation, circular-median smoothing, 3×3 homography calibration, conveyor tracking & bench debug tools (`04_Source_Code/tools/`) | [`VisionSystem/README.md`](VisionSystem/README.md) *(Indonesian)* |
-| **[`Program_Ladder/`](Program_Ladder/)** | OMRON PLC conveyor control ladder logic (CX-Programmer `.cxp`) | [`Program_Ladder/README.md`](Program_Ladder/README.md) |
+| **[`Program_Ladder/`](Program_Ladder/)** | Panasonic `FP0H-C32T` conveyor control ladder logic (FPWIN Pro7 / IEC 61131-3 `.ldt`/`.xml`/`.pdf`) | [`Program_Ladder/README.md`](Program_Ladder/README.md) |
 
 ---
 
@@ -120,7 +120,7 @@ You only need the toolchain for the subsystem(s) you plan to run. All Python pro
 | **Host C Unit Tests (`AS5600`, `TMC2240-Driver`, `motion_diagnostics`)** | **CMake `>=3.22`**, **Ninja**, host C11 compiler (`clang` or `gcc`), `ctest`, plus `arm-none-eabi-gcc` for the Cortex-M7 compile pass in `run_tests.ps1` | — |
 | **AS5600 Tuner (`as5600_tuner`)** | Same as STM32H723 Firmware Build (`ENABLE_SCRUTINY=ON`) | `scrutiny` CLI + `arm-none-eabi-c++filt` on `PATH` (for post-build `.sfd` generation & Scrutiny server/GUI), `rtt-bridge` (optional J-Link RTT-to-UDP bridge) |
 | **MATLAB Analysis (`MotorControls/matlab/`)** | MATLAB (R2023a+ recommended; Signal Processing Toolbox for FFT/PSD noise analysis) | Simulink (for closed-loop plant models) |
-| **Conveyor PLC (`Program_Ladder/`)** | **OMRON CX-Programmer** (`CX-One`, v9.x+) to open `TUGAS_AKHIR_CX.cxp` | OMRON CP1E / CP2E PLC + USB/RS-232C Host Link cable |
+| **Conveyor PLC (`Program_Ladder/`)** | **Panasonic Control FPWIN Pro7** (and `rungkit` for IEC `.ldt`/`.ldtest` simulation) | Panasonic `FP0H-C32T` PLC + USB programming cable |
 | **ESP32 Legacy Serial Bridge (`VisionSystem/.../firmware_esp32/`)** | Arduino IDE / `arduino-cli` with ESP32 board package + `ESP32Servo` library | ESP32 DevKit (legacy bridge only; primary target is STM32H723) |
 
 ---

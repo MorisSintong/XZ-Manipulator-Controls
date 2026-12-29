@@ -3,11 +3,11 @@
 
 /*
  * Pure logic for the safety-relevant discrete I/O:
- *   - PG11 (J33 STOP3) OMRON PLC "part in position" input debouncer (active-LOW),
- *   - PA0 (J64 HE0-) capacitor-detected 1 s pulse (triggers PLC self-lock),
- *   - PA3 (J64 HE1-) vacuum solenoid controller with a hard ON ceiling,
- *   - PB0 (J64 HE2-) non-capacitor-detected 1 s pulse (triggers PLC self-lock),
- *   - Optional fail-safe PLC Ready output predicate (HE3/PB11 unwired on this rig).
+ *   - PG11 (J33 STOP3) Panasonic FP0H-C32T PLC "part in position" input debouncer (active-LOW, Y004),
+ *   - PA0 (J64 HE0-) capacitor-detected 1 s pulse (FP0H X0 classification latch),
+ *   - PA3 (J64 HE1-) vacuum solenoid controller with a hard ON ceiling (FP0H X4 -> Y000),
+ *   - PB0 (J64 HE2-) non-capacitor-detected 1 s pulse (FP0H X2 classification latch),
+ *   - Fail-safe PLC Ready output predicate (HE3/PB11 -> FP0H X3, enabled by XZ_BOARD_PLC_READY_ON_HE3=1).
  * The board layer samples/drives the pins; nothing here touches hardware.
  * All functions run in the main superloop context only (not ISR-safe).
  */
@@ -96,7 +96,7 @@ bool xz_vacuum_timed_out(const xz_vacuum_t *vac);
 /** Clear the latched timeout; output remains OFF. */
 void xz_vacuum_clear_fault(xz_vacuum_t *vac);
 
-/* ---- PLC Ready output (optional; HE3/PB11 unwired on current rig) -------- */
+/* ---- PLC Ready output (HE3/PB11 -> Panasonic FP0H X3, default ON) -------- */
 
 /** Facts the Ready output depends on; every field must be filled. */
 typedef struct {

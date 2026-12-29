@@ -194,7 +194,7 @@ footer a { margin-right:16px }
   <section id="safety" aria-labelledby="safetyTitle">
     <h2 id="safetyTitle">Before applying power</h2>
     <div class="safety">
-      <div class="warn" id="alignment"><strong>Firmware Alignment</strong><code>xz_board.h</code> is aligned for <code>XZ_PLC_IN = PG11</code> active-LOW (<code>GPIOG</code>, <code>GPIO_PIN_11</code>, <code>GPIO_PULLUP</code>), <code>PA0</code> (HE0- Ready), and <code>PA3</code> (HE1- Vacuum). PB0 (HE2-) and PB11 (HE3-) CH3/CH4 logic remains pending. <b>Do not wire the legacy 100.01 → J40 route</b> — reserve J40 for the PNP Z probe.</div>
+      <div class="warn" id="alignment"><strong>Firmware Alignment</strong><code>xz_board.h</code> is aligned for Panasonic <code>FP0H-C32T</code>: <code>XZ_PLC_IN = PG11</code> active-LOW (<code>Y004</code>), <code>PA0</code> (HE0- → <code>X0</code> Cap 1 s), <code>PA3</code> (HE1- → <code>X4</code> Vacuum), <code>PB0</code> (HE2- → <code>X2</code> Non-Cap 1 s), and <code>PB11</code> (HE3- → <code>X3</code> Ready, <code>XZ_BOARD_PLC_READY_ON_HE3=1</code>). Reserve <code>J40</code> for the <code>LJ12A3-4-Z/BX</code> NPN NO Z probe.</div>
       <div class="danger"><strong>Keep the industrial E-Stop independent.</strong>B1 / PG15 is a firmware stop, not a safety circuit. Wire the physical E-Stop into the contactor coil power path. Keep the NC E-Stop (0.02) in series with SYS_RUN and the conveyor output (100.00). After a fault or E-Stop, require Start (0.00) again; Ready alone must never restart the belt.</div>
       <div class="danger"><strong>Protect the supplies and loads.</strong>Use 24 V at MAIN POWER (28 V maximum). Fuse and size wiring for actual currents; protect external loads separately. Keep the supply, board, sensors and external actuator returns at a common reference. Drive the vacuum valve from a rated PLC output or external driver with flyback protection and a fail-safe OFF state, not directly from a heater or fan header.</div>
       <div class="danger"><strong>Separate field voltage from logic.</strong>Meter-check the panel relay’s COM and NO for isolation from 24 V and mains. Never switch 5 V or 24 V into J33 pin 3. Leave J43 pin 4 empty. Check J40 pin 3 continuity to R46 with power off. Leave J64 HE0+–HE3+ and relay NC contacts open. Never substitute BED_OUT / PA1 (separate BED_POWER rail).</div>
@@ -217,10 +217,10 @@ const motors = [
   ['θ','MOTOR2_1',2,'open-loop','PF11','PG3','PG5','PC6','PG10']
 ];
 const channels = [
-  ['PA0','Q1','D7','D11','Ready / ~Busy','Active: HIGH = Ready; LOW = Busy, Hold or Fault.'],
-  ['PA3','Q3','D8','D12','Vacuum ON/OFF','Active: 15 s hard ON cutoff.'],
-  ['PB0','Q6','D10','D13','Extra 1: Is Cap','Provisioned in hardware; firmware pending.'],
-  ['PB11','Q4','D14','D17','Extra 2: Not Cap','Provisioned in hardware; firmware pending.']
+  ['PA0','Q1','D7','D11','Is Cap → X0','Active: 1 s pulse on accepted capacitor PICK.'],
+  ['PA3','Q3','D8','D12','Vacuum → X4','Active: 15 s hard ON cutoff (FP0H X4 → Y000).'],
+  ['PB0','Q6','D10','D13','Not Cap → X2','Active: 1 s pulse on accepted non-capacitor PICK.'],
+  ['PB11','Q4','D14','D17','STM32 Ready → X3','Active: HIGH at safe_z, LOW during pick/home/fault (XZ_BOARD_PLC_READY_ON_HE3=1).']
 ];
 // Each entry describes a functional cable, not a literal PCB position or conductor count.
 const routes = [
@@ -231,7 +231,7 @@ const routes = [
   ['host','USB-C host','TinyUSB CDC','USB-C','PA11 / PA12','USB_OTG_HS CDC bypasses PA9 VBUS sensing. Fit J68 only for USB-only bench power.'],
   ['debug','Nucleo CN4','J-Link OB','J72','PA13 / PA14','Cross pins 2 and 4. Remove both CN2 jumpers, leave MOTOR7 empty and use VTref as sense only.'],
   ...motors.map(([axis,socket,index,timer],i)=>['motor',i===2?'θ rotation':`${axis} motor`,i===2?'Optional':'NEMA 17',socket,`Driver ${i}`,`TMC2240 · motor=${index} · ${timer}. Set socket power to MAIN POWER and jumpers to SPI. Never hot-plug.`]),
-  ['relay','Relay → OMRON',channels.map(([gpio])=>gpio).join(' '),'J64','HE0-…HE3-','Wire the four switched negatives to IN1–IN4 in order. Set every H/L jumper to L. Leave HE0+–HE3+ (fixed 24 V) and all relay NC contacts open.'],
+  ['relay','Relay → FP0H-C32T',channels.map(([gpio])=>gpio).join(' '),'J64','HE0-…HE3-','Wire the four switched negatives to IN1–IN4 in order (X0, X4, X2, X3). Set every H/L jumper to L. Leave HE0+–HE3+ (fixed 24 V) and all relay NC contacts open.'],
   ['input','PLC dry contact','COM / NO','J33','PG11 · STOP3','PLC trigger: dry contact only, closed = LOW (aligned in xz_board.h). Remove J19 and keep MOTOR3 empty.'],
   ['input','Z lower probe','PNP · 12 V','J40','PC5 · PROBE','Set J38 to 12 V and remove J84. Brown = +12 V, Blue = GND, Black = signal. Metal drives PC5 HIGH through U16.'],
   ['input','B1 stop','Firmware only','J34','PG15 · STOP7','Short PG15 to ground for the firmware stop. This is not the industrial E-Stop chain.']
@@ -338,8 +338,8 @@ const blocked=(x,y)=>`<path stroke="#a2001e" stroke-width="3" d="M${x-6} ${y-6}l
 const caption={
   relay:`<h3>SKR sinks current. Relay contacts source 24 V.</h3>
     <p>Supply DC+ with 24 V and tie DC− to SKR 0 V. Set all four H/L jumpers to <b>L</b>. A HIGH GPIO drives a HY1904C through U3 (CD4504B), pulling IN low and closing COM to NO. R75–R78 (10 kΩ) hold the outputs OFF at reset.</p>
-    <p>Feed PLC field +24 V to COM1 and daisy-chain through COM4. Use DC+ only with one shared supply. Connect PLC input COM to field 0 V.</p>
-    <p><b>Active:</b> CH1 Ready (~Busy), CH2 Vacuum (15 s cutoff). <b>Firmware pending:</b> CH3 Is Cap and CH4 Not Cap.</p>
+    <p>Feed PLC field 0 V to COM1 and daisy-chain through COM4 so closing NO sinks each FP0H-C32T input. Connect PLC input COM to field +24 V.</p>
+    <p><b>Active (all 4 channels):</b> CH1 Is Cap (<code>X0</code>), CH2 Vacuum (<code>X4</code>, 15 s cutoff), CH3 Not Cap (<code>X2</code>), CH4 STM32 Ready (<code>X3</code>).</p>
     <p class="danger"><b>Leave HE0+–HE3+ and relay NC open.</b> The + terminals and SS54 flybacks are fixed to V_FUSED (24 V MAIN POWER), independent of J58–J61. Do not use BED_OUT / PA1 (separate BED_POWER).</p>`,
   encoder:`<h3>One Z cable, two adjacent headers</h3>
     <p>Use a 5-position JST-XH/Dupont housing on J43 with <b>no contact in position 4</b>. Use J43 pin 2 for ground as drawn, or J43 pin 5 or J35 pin 2. Take 3.3 V from J35 pin 3. Keep PC0 open.</p>
@@ -359,19 +359,19 @@ const caption={
 };
 function relayDrawing(w,mini) {
   const input=mini?106:208, out=mini?227:406;
-  let g=center(w/2,22,'Field +24 V → COM1 → COM2 → COM3 → COM4','name');
+  let g=center(w/2,22,'Field 0 V → COM1 → COM2 → COM3 → COM4 (sinking into FP0H COM = +24 V)','name');
   g+=box(input,42,out-input,245,'#f9eef5','#c383ac');
-  g+=center(input/2,65,'SKR · J64','label')+center((input+out)/2,65,'Relay · L','label')+center((w+out)/2,65,mini?'PLC':'OMRON PLC','label');
+  g+=center(input/2,65,'SKR · J64','label')+center((input+out)/2,65,'Relay · L','label')+center((w+out)/2,65,mini?'PLC':'FP0H-C32T','label');
   channels.forEach(([gpio],i)=>{
     const n=i+1,y=95+52*i;
     g+=txt(4,y-4,`HE${i}-`,'name')+txt(4,y+14,gpio,'sub');
     g+=rail(mini?84:126,input,y,'relay')+txt(input+8,y+5,`IN${n}`)+txt(out-8,y+5,`NO${n}`,'','end');
     const mid=(input+out)/2;
     g+=`<path d="M${mid-12} ${y+3}l23-11" stroke="#9c216e" stroke-width="2.5"/>${dot(mid-12,y+3,3)}${dot(mid+12,y+3,3)}`;
-    g+=rail(out,w-(mini?62:145),y,'power')+txt(w-(mini?48:128),y+5,`0.0${5+i}`,'name');
-    if(!mini) g+=txt(w-78,y+5,['Ready','Vacuum','Is Cap','Not Cap'][i],'sub');
+    g+=rail(out,w-(mini?62:145),y,'power')+txt(w-(mini?48:128),y+5,['X0','X4','X2','X3'][i],'name');
+    if(!mini) g+=txt(w-78,y+5,['Is Cap','Vacuum','Not Cap','Ready'][i],'sub');
   });
-  g+=center(w/2,310,'DC− = SKR 0 V   /   PLC COM = field 0 V','sub');
+  g+=center(w/2,310,'DC− = SKR 0 V   /   PLC COM = field +24 V','sub');
   g+=box(0,329,w,155,'#f3f7f7')+center(w/2,352,'J64 · drivers at top · + left open','label');
   channels.forEach(([,q,d,led],i)=>{
     const x=w*(i+.5)/4;
@@ -502,13 +502,14 @@ add('encoder','Both encoders','AS5600 IC pin 3','OUT','NC','Analog / PWM unused 
 add('encoder','Both encoders','AS5600 IC pin 5','PGO / GPO','NC','OTP option with internal pull-up. Do not ground.');
 add('relay','PLC relay','Relay DC+','+24 V DC','24 V PSU +','Supply directly from the PSU.');
 add('relay','PLC relay','Relay DC−','GND · 0 V','SKR MAIN POWER (-)','Required common reference for the low-side triggers.');
-add('relay','PLC relay','COM1 → COM2 → COM3 → COM4','Field +24 V','PLC field supply +','One feed, daisy-chained. Use DC+ only with a shared supply.');
-add('relay','PLC relay','PLC input COM','Field 0 V','PLC field supply −','OMRON input bank. Separate from relay COM1–4.');
+add('relay','PLC relay','COM1 → COM2 → COM3 → COM4','Field 0 V','PLC field supply −','One 0 V feed, daisy-chained so NO sinks each FP0H input.');
+add('relay','PLC relay','PLC input COM','Field +24 V','PLC field supply +','Panasonic FP0H-C32T sinking input bank. Separate from relay COM1–4 (0 V).');
+const fp0hPins=['X0','X4','X2','X3'];
 channels.forEach(([gpio,q,d,led,role,status],i)=>{
   const n=i+1, group=`Relay CH${n}`;
   add('relay',group,`J64 · HE${i}-`,`${gpio} · HED${i}-`,`→ IN${n} · ${role}`,`U3 CD4504B → ${q} HY1904C, ${d} SS54, LED ${led}. HIGH pulls IN${n} LOW. Set H/L to L.`);
   add('relay',group,`J64 · HE${i}+`,'V_FUSED · 24 V','NC','Fixed to MAIN POWER. Leave unconnected.');
-  add('relay',group,`COM${n} → NO${n}`,`+24 V · ${role}`,`→ OMRON 0.0${5+i}`,`${status} Leave NC${n} open.`);
+  add('relay',group,`COM${n} → NO${n}`,`0 V sink · ${role}`,`→ FP0H ${fp0hPins[i]}`,`${status} Leave NC${n} open.`);
 });
 add('relay','Spares','J50–J54 · FAN0–FAN4','PA8, PE5, PD12, PD13, PD14','Unused','J50 FAN0, J51 FAN1, J52 FAN2, J53 FAN3 and J54 FAN4 are free.');
 add('relay','Heartbeat','J55 · FAN5','PD15 · LD2','Internal · D27','Reserve for heartbeat, not a relay.');

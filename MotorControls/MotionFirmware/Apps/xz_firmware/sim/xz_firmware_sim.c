@@ -3,7 +3,7 @@
  *
  * Links the exact production C11 xz_core library (xz_protocol, xz_sequencer,
  * xz_kinematics, xz_safety_io, xz_watchdog, xz_config) against a time-based
- * 3-axis plant, virtual OMRON PLC PG11 trigger, and J64 relay monitor, and
+ * 3-axis plant, virtual Panasonic FP0H PLC PG11 trigger, and J64 relay monitor, and
  * serves the exact 18-byte 0xAA 0x55 binary UART protocol over TCP
  * (compatible with pyserial `socket://127.0.0.1:<port>`).
  *
@@ -556,7 +556,7 @@ int main(int argc, char **argv)
 
         xz_proto_parser_tick(&parser, now_ms);
 
-        /* Virtual OMRON PLC PG11 edge generator */
+        /* Virtual Panasonic FP0H PLC PG11 edge generator */
         const xz_state_t st_now = xz_seq_state(&seq);
         if (plant.plc_auto_enabled && (st_now == XZ_STATE_WAIT_PLC) && !plant.plc_armed) {
             plant.plc_armed = true;
