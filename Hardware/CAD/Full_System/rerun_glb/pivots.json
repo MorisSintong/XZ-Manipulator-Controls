@@ -35,5 +35,33 @@
     ]
   },
   "x_ref_mm": 64.0,
-  "z_ref_mm": 12.400001
+  "z_ref_mm": 12.400001,
+  "pneumatic_cylinders": {
+    "belt_speed_mps": 0.16,
+    "sensor2_x_m": -0.45,
+    "cyl_a": {
+      "label": "Cylinder A (Y001 Non-Cap)",
+      "x_m": -0.85,
+      "push_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "stroke_m": 0.18,
+      "paddle_face_y_retracted_m": 0.045,
+      "paddle_z_center_m": 0.071
+    },
+    "cyl_b": {
+      "label": "Cylinder B (Y002 Cap)",
+      "x_m": -1.01,
+      "push_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "stroke_m": 0.18,
+      "paddle_face_y_retracted_m": 0.045,
+      "paddle_z_center_m": 0.071
+    }
+  }
 }

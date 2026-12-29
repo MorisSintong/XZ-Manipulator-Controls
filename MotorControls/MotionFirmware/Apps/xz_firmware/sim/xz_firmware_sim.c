@@ -9,9 +9,9 @@
  *
  * Usage:
  *   xz_firmware_sim [--port 7777] [--speed-scale 1.0] [--auto-plc-ms 50]
- *                   [--plc-timeout] [--plc-trigger-timeout-ms 10000]
+ *                   [--plc-timeout] [--external-plc] [--plc-trigger-timeout-ms 10000]
  *                   [--auto-home] [--inject-r-fault] [--drop-rx-byte N]
- *                   [--dry-run] [--quiet]
+ *                   [--dry-run] [--quiet] [--telemetry-ms N]
  *
  * Prints `SIL_READY port=<port>` on stdout once listening.
  */
@@ -103,10 +103,14 @@ typedef struct {
     /* PLC trigger automation */
     bool plc_level;
     bool plc_auto_enabled;
+    bool plc_external;
     uint32_t plc_auto_delay_ms;
     bool plc_armed;
     uint32_t plc_fire_at_ms;
     uint32_t plc_release_at_ms;
+    char stdin_buf[128];
+    size_t stdin_len;
+    bool stdin_discard;
 
     /* Fault injection */
     bool inject_r_fault;
@@ -307,6 +311,75 @@ static void op_fill_status_hw(void *ctx, xz_diag_status_t *st)
     st->z_unwrap_counts = p->ax[XZ_AXIS_Z].pos_steps;
 }
 
+/* ---- Non-blocking external PLC stdin parser ------------------------------ */
+
+static void consume_stdin_bytes(sim_plant_t *p, const char *data, size_t n)
+{
+    for (size_t i = 0U; i < n; ++i) {
+        const char ch = data[i];
+        if (ch == '\r') {
+            continue;
+        }
+        if (ch == '\n') {
+            if (!p->stdin_discard) {
+                p->stdin_buf[p->stdin_len] = '\0';
+                if (strcmp(p->stdin_buf, "PLC 1") == 0) {
+                    p->plc_level = true;
+                } else if (strcmp(p->stdin_buf, "PLC 0") == 0) {
+                    p->plc_level = false;
+                }
+            }
+            p->stdin_len = 0U;
+            p->stdin_discard = false;
+        } else if (p->stdin_discard) {
+            /* Discard remaining bytes of an invalid or overlong line until '\n'. */
+            continue;
+        } else if (ch == '\0') {
+            /* Reject lines containing embedded NUL bytes through the next '\n'. */
+            p->stdin_discard = true;
+            p->stdin_len = 0U;
+        } else if ((p->stdin_len + 1U) < sizeof(p->stdin_buf)) {
+            p->stdin_buf[p->stdin_len++] = ch;
+        } else {
+            /* Reject overlong lines through the next '\n' instead of parsing tail. */
+            p->stdin_discard = true;
+            p->stdin_len = 0U;
+        }
+    }
+}
+
+static void poll_external_plc_stdin(sim_plant_t *p)
+{
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
+    if ((h != NULL) && (h != INVALID_HANDLE_VALUE)) {
+        DWORD avail = 0U;
+        if (PeekNamedPipe(h, NULL, 0U, NULL, &avail, NULL) && (avail > 0U)) {
+            char tmp[128];
+            const DWORD to_read = (avail < (DWORD)sizeof(tmp)) ? avail : (DWORD)sizeof(tmp);
+            DWORD got = 0U;
+            if (ReadFile(h, tmp, to_read, &got, NULL) && (got > 0U)) {
+                consume_stdin_bytes(p, tmp, (size_t)got);
+            }
+        }
+    }
+#else
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(STDIN_FILENO, &rfds);
+    struct timeval tv;
+    tv.tv_sec = 0;
+    tv.tv_usec = 0;
+    if (select(STDIN_FILENO + 1, &rfds, NULL, NULL, &tv) > 0) {
+        char tmp[128];
+        const ssize_t got = read(STDIN_FILENO, tmp, sizeof(tmp));
+        if (got > 0) {
+            consume_stdin_bytes(p, tmp, (size_t)got);
+        }
+    }
+#endif
+}
+
 /* ---- Socket helpers ------------------------------------------------------ */
 
 static void set_nonblocking(sil_sock_t s)
@@ -330,6 +403,7 @@ int main(int argc, char **argv)
     double speed_scale = 1.0;
     uint32_t auto_plc_ms = 50U;
     bool plc_timeout_mode = false;
+    bool external_plc = false;
     uint32_t plc_trigger_timeout_ms = XZ_DEFAULT_PLC_TRIGGER_TIMEOUT_MS;
     bool auto_home = false;
     bool inject_r_fault = false;
@@ -350,6 +424,8 @@ int main(int argc, char **argv)
             auto_plc_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--plc-timeout") == 0) {
             plc_timeout_mode = true;
+        } else if (strcmp(argv[i], "--external-plc") == 0) {
+            external_plc = true;
         } else if ((strcmp(argv[i], "--plc-trigger-timeout-ms") == 0) && ((i + 1) < argc)) {
             plc_trigger_timeout_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--auto-home") == 0) {
@@ -366,7 +442,7 @@ int main(int argc, char **argv)
             telemetry_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if ((strcmp(argv[i], "-h") == 0) || (strcmp(argv[i], "--help") == 0)) {
             printf("Usage: xz_firmware_sim [--port N] [--speed-scale F] [--auto-plc-ms N]\n"
-                   "  [--plc-timeout] [--plc-trigger-timeout-ms N] [--auto-home]\n"
+                   "  [--plc-timeout] [--external-plc] [--plc-trigger-timeout-ms N] [--auto-home]\n"
                    "  [--inject-r-fault] [--drop-rx-byte N] [--dry-run] [--quiet]\n"
                    "  [--telemetry-ms N]\n");
             return 0;
@@ -437,7 +513,8 @@ int main(int argc, char **argv)
     memset(&plant, 0, sizeof(plant));
     plant.client = SIL_INVALID_SOCK;
     plant.quiet = quiet;
-    plant.plc_auto_enabled = !plc_timeout_mode;
+    plant.plc_external = external_plc;
+    plant.plc_auto_enabled = (!plc_timeout_mode) && (!external_plc);
     plant.plc_auto_delay_ms = auto_plc_ms;
     plant.inject_r_fault = inject_r_fault;
 
@@ -556,20 +633,24 @@ int main(int argc, char **argv)
 
         xz_proto_parser_tick(&parser, now_ms);
 
-        /* Virtual Panasonic FP0H PLC PG11 edge generator */
-        const xz_state_t st_now = xz_seq_state(&seq);
-        if (plant.plc_auto_enabled && (st_now == XZ_STATE_WAIT_PLC) && !plant.plc_armed) {
-            plant.plc_armed = true;
-            plant.plc_fire_at_ms = now_ms + plant.plc_auto_delay_ms;
-            plant.plc_release_at_ms = plant.plc_fire_at_ms + 30U;
-        } else if (st_now != XZ_STATE_WAIT_PLC) {
-            plant.plc_armed = false;
-        }
-        if (plant.plc_armed && ((int32_t)(now_ms - plant.plc_fire_at_ms) >= 0)
-            && ((int32_t)(now_ms - plant.plc_release_at_ms) < 0)) {
-            plant.plc_level = true;
+        /* Virtual Panasonic FP0H PLC PG11 edge generator (or external stdin) */
+        if (plant.plc_external) {
+            poll_external_plc_stdin(&plant);
         } else {
-            plant.plc_level = false;
+            const xz_state_t st_now = xz_seq_state(&seq);
+            if (plant.plc_auto_enabled && (st_now == XZ_STATE_WAIT_PLC) && !plant.plc_armed) {
+                plant.plc_armed = true;
+                plant.plc_fire_at_ms = now_ms + plant.plc_auto_delay_ms;
+                plant.plc_release_at_ms = plant.plc_fire_at_ms + 30U;
+            } else if (st_now != XZ_STATE_WAIT_PLC) {
+                plant.plc_armed = false;
+            }
+            if (plant.plc_armed && ((int32_t)(now_ms - plant.plc_fire_at_ms) >= 0)
+                && ((int32_t)(now_ms - plant.plc_release_at_ms) < 0)) {
+                plant.plc_level = true;
+            } else {
+                plant.plc_level = false;
+            }
         }
         (void)xz_plc_in_sample(&plc, plant.plc_level, now_ms);
 

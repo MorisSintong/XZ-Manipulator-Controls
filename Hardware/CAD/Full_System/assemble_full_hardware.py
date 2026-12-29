@@ -1,10 +1,10 @@
-"""Register the two unmodified machines for alignment review, in FrameASm mm.
+"""Register the conveyor, manipulator and pneumatic sorters in FrameASm mm.
 
 Run with the build123d interpreter; pass --render for the four f3d views.
 FrameASm is the SolidWorks parent of both ConvAsm and CamAsm. Keep all of
 Hardware/conv-step together. The empty Assem1^ConvAsm placeholder can trigger
 an OCCT syntax diagnostic; the occurrence and solid counts below are mandatory.
-This is not a mounting design or a machine calibration.
+Nominal SIL fit only, not a fabrication design or a machine calibration.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import shutil
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh
@@ -37,6 +38,11 @@ from build123d import (
 from build123d.topology.shape_core import Shape
 from trimesh.visual.material import MultiMaterial
 from trimesh.visual.texture import TextureVisuals
+
+if TYPE_CHECKING or __package__:
+    from . import pneumatic_cylinders as pneumatics
+else:
+    import pneumatic_cylinders as pneumatics
 
 OUT = Path(__file__).resolve().parent
 FRAME = OUT.parents[1] / 'conv-step' / 'FrameASm.STEP'
@@ -366,6 +372,42 @@ def check_stops(arm: Shape, contact_stroke: float, far_edge: float) -> None:
     stop(block, idler, high + block.moved(Pos(0, high, 0)).distance_to(idler), (0, 1, 0))
 
 
+def check_sorters(sorters: list[Compound], pan: Shape, belt: Shape,
+                  obstacles: list[Solid]) -> float:
+    """Check retracted hardware, both clamp seats and the entire moving envelope."""
+    volume = 0.0
+    for station, (letter, _, x, _) in zip(sorters, pneumatics.STATIONS, strict=True):
+        volume += validate(station, 24)
+        prefix = f'Cyl{letter} '
+        parts = occurrences(station)
+        for i, part in enumerate(parts):
+            for other in parts[:i]:
+                check_pair(part, other)
+        for name in ('Bracket nose support', 'Bracket lower jaw'):
+            if child(station, prefix + name).distance_to(pan) > EPS:
+                raise ValueError(f'Unseated {prefix}{name}')
+        paddle = child(station, prefix + 'Piston paddle').bounding_box()
+        if paddle.max.Y >= belt.bounding_box().min.Y or paddle.min.Z <= belt.bounding_box().max.Z:
+            raise ValueError(f'{prefix}paddle does not clear the belt')
+        moving = Compound([p for p in parts if p.label.startswith(prefix + 'Piston ')])
+        b = moving.bounding_box()
+        sweep = Solid.make_box(b.size.X, b.size.Y + pneumatics.STROKE, b.size.Z, Plane(origin=b.min))
+        bounds, swept_bounds = station.bounding_box(), sweep.bounding_box()
+        for obstacle in obstacles:
+            check_pair(station, obstacle, bounds)
+            check_pair(sweep, obstacle, swept_bounds)
+        # Forward-moving clevis and paddle are already clear of the bracket;
+        # check the piston head's far stop inside the bore as well.
+        fixed = [p for p in parts if not p.label.startswith(prefix + 'Piston ')]
+        for part in moving.solids():
+            extended = part.moved(Pos(0, pneumatics.STROKE, 0))
+            for other in fixed:
+                check_pair(extended, other)
+        print(f'{prefix}X={x}: clamp seated; frame, belt and arm overlap 0 mm^3; '
+              f'paddle clearance {paddle.min.Z - belt.bounding_box().max.Z:.3f} mm')
+    return volume
+
+
 def compact_preview() -> None:
     """Group OCCT face primitives into one draw per component without decimation."""
     scene = trimesh.load_scene(GLB, merge_primitives=True, process=False)
@@ -387,7 +429,7 @@ def render() -> None:
         'iso': ('0.65,-0.48,1', '0,1,0', '1400,1300', 0.97),
         'front': ('0,0,1', '0,1,0', '1400,1300', 0.94),
         'side': ('1,0,0', '0,1,0', '700,1400', 0.94),
-        'top': ('0,-1,0', '0,0,1', '1600,600', 2.45),
+        'top': ('0,-1,0', '0,0,1', '1600,720', 2.05),
     }
     renderer = shutil.which('f3d')
     if not renderer:
@@ -440,7 +482,8 @@ def main() -> None:
     describe(rail)
     describe(post)
     conveyor = child(frame, 'ConvAsm')
-    plate = child(conveyor, 'ConvBeltPlate').moved(conveyor.location).bounding_box()
+    pan = child(conveyor, 'ConvBeltPlate').moved(conveyor.location)
+    plate = pan.bounding_box()
     backing = min(x0 - max(top.min.X, plate.min.X), min(top.max.X, plate.max.X) - x0) - lip.size.X / 2
     if backing <= 0:
         raise ValueError('Lip outside the backed flat run')
@@ -455,12 +498,15 @@ def main() -> None:
           xyz((top.min.Y - lo, hi - top.max.Y)), 'belt interval', xyz((0, top.size.Y)))
     check_clearance(frame, arm, shift, belt, pick_dz)
     check_stops(arm, -pick_dz, top.max.Y - ty)
-    system = Compound(children=[frame, placed, mount], label=STEP.stem)
+    sorters = pneumatics.stations()
+    sorter_volume = check_sorters(sorters, pan, belt, [*frame.solids(), *placed.solids(), *mount.solids()])
+    sorter_count = sum(len(station.children) for station in sorters)
+    system = Compound(children=[frame, placed, mount, *sorters], label=STEP.stem)
     if not export_step(system, STEP):
         raise RuntimeError('STEP write failed')
     loaded = import_step(STEP)
-    volume = validate(loaded, 401)
-    if not math.isclose(volume, frame_volume + arm_volume + mount_volume, rel_tol=1e-7):
+    volume = validate(loaded, 401 + sorter_count)
+    if not math.isclose(volume, frame_volume + arm_volume + mount_volume + sorter_volume, rel_tol=1e-7):
         raise ValueError('STEP volume changed')
     expected = system.bounding_box()
     actual = loaded.bounding_box()
@@ -470,7 +516,7 @@ def main() -> None:
         raise RuntimeError('GLB write failed')
     compact_preview()
     scene = trimesh.load_scene(GLB, process=False)
-    if sum(isinstance(mesh, trimesh.Trimesh) for mesh in scene.geometry.values()) != 253:
+    if sum(isinstance(mesh, trimesh.Trimesh) for mesh in scene.geometry.values()) != 253 + sorter_count:
         raise ValueError('Incomplete GLB occurrence inventory')
     print('GLB mesh count', len(scene.geometry), 'bounds (m)', scene.bounds)
     lo, hi = expected.min, expected.max

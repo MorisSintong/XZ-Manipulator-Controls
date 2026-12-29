@@ -6,22 +6,21 @@ Run with the build123d interpreter:
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh
 
+if TYPE_CHECKING or __package__:
+    from . import pneumatic_cylinders as pneumatics
+    from .assemble_full_hardware import PICK, X_REF
+else:
+    import pneumatic_cylinders as pneumatics
+    from assemble_full_hardware import PICK, X_REF
+
 HERE = Path(__file__).resolve().parent
-_ASM_SPEC = importlib.util.spec_from_file_location(
-    "assemble_full_hardware", HERE / "assemble_full_hardware.py"
-)
-assert _ASM_SPEC is not None and _ASM_SPEC.loader is not None
-_ASM_MOD = importlib.util.module_from_spec(_ASM_SPEC)
-_ASM_SPEC.loader.exec_module(_ASM_MOD)
-PICK = float(_ASM_MOD.PICK)
-X_REF = float(_ASM_MOD.X_REF)
 
 SRC_GLB = HERE / "full_hardware_assembly.glb"
 OUT_DIR = HERE / "rerun_glb"
@@ -70,6 +69,10 @@ PINION_ROT_NAMES = frozenset({"Optimal Pinion"})
 
 
 def classify(geom_name: str) -> str:
+    if geom_name.startswith("CylA Piston "):
+        return "cyl_a_piston"
+    if geom_name.startswith("CylB Piston "):
+        return "cyl_b_piston"
     if geom_name in NOZZLE_ROT_NAMES:
         return "r_nozzle"
     if geom_name in PINION_ROT_NAMES:
@@ -96,9 +99,12 @@ def main() -> None:
         "x_saddle": [],
         "r_pinion": [],
         "r_nozzle": [],
+        "cyl_a_piston": [],
+        "cyl_b_piston": [],
     }
     bellows_bounds: np.ndarray | None = None
     belt_bounds: np.ndarray | None = None
+    paddles: dict[str, np.ndarray] = {}
 
     for node_name in scene.graph.nodes_geometry:
         xform, geom_name = scene.graph[node_name]
@@ -113,9 +119,38 @@ def main() -> None:
             bellows_bounds = mesh.bounds.copy()
         elif geom_name == "ConvBelt":
             belt_bounds = mesh.bounds.copy()
+        elif geom_name.endswith(" Piston paddle"):
+            paddles[geom_name] = mesh.bounds
         buckets[classify(geom_name)].append((node_name, mesh))
 
     assert bellows_bounds is not None and belt_bounds is not None
+    # The piston assets retain their absolute retracted positions. Round only
+    # sub-micron GLB tessellation noise; reject drift from the mechanical datums.
+    cylinders: dict[str, object] = {
+        "belt_speed_mps": 0.16,
+        "sensor2_x_m": round(float(bellows_bounds[:, 0].mean()), 6),
+    }
+    for letter, label, x_mm, _ in pneumatics.STATIONS:
+        key = f"cyl_{letter.lower()}"
+        if len(buckets[key + "_piston"]) != 7:
+            raise ValueError(f"Incomplete {label} piston group")
+        bounds = paddles[f"Cyl{letter} Piston paddle"]
+        x, face_y, z = (round(float(v), 6) for v in (
+            bounds[:, 0].mean(), bounds[1, 1], bounds[:, 2].mean()
+        ))
+        np.testing.assert_allclose(
+            [x, face_y, z],
+            np.array([x_mm, pneumatics.PADDLE_FACE, pneumatics.AXIS_Z]) / 1000,
+            atol=1e-7, rtol=0,
+        )
+        cylinders[key] = {
+            "label": label,
+            "x_m": x,
+            "push_axis": [0.0, 1.0, 0.0],
+            "stroke_m": pneumatics.STROKE / 1000,
+            "paddle_face_y_retracted_m": face_y,
+            "paddle_z_center_m": z,
+        }
     # Measure exact rotation pivots in FrameASm Z-up coordinates (meters).
     # For r_nozzle, lock X/Y to the exact Optimal Bellows suction-cup axis.
     pivots: dict[str, np.ndarray] = {}
@@ -159,6 +194,7 @@ def main() -> None:
         },
         "x_ref_mm": float(X_REF),
         "z_ref_mm": z_ref_mm,
+        "pneumatic_cylinders": cylinders,
     }
     (OUT_DIR / "pivots.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print("Wrote pivots.json:", json.dumps(meta, indent=2))
