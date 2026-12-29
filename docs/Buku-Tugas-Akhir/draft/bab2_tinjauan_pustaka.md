@@ -209,7 +209,7 @@ Untuk mencegah kegagalan senyap (*hang*), firmware menerapkan pengawasan keaktif
 
 *Programmable Logic Controller* (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara *real-time* [10], [62]. Sistem ini menggunakan PLC Panasonic seri **FP0H-C32T** (Gambar 2.8) sebagai pengendali subsistem konveyor; program *ladder* IEC 61131-3 disusun untuk lingkungan **Control FPWIN Pro7** [10]. FP0H-C32T merupakan *compact* PLC 24 V DC dengan 16 masukan digital (`X0`–`XF`) dan 16 keluaran transistor tipe *sinking* (`Y000`–`Y00F`) yang menjalankan logika berulang melalui siklus *scan* (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan *Ladder Diagram* (LD) [10].
 
-![Gambar 2.8 PLC Panasonic FP0H-C32T (foto unit fisik menyusul menggantikan ilustrasi arsip).](figures/orig/g2_4_plc_omron_cp2e.png){width=9cm}
+`[Placeholder Gambar 2.8: Foto unit fisik PLC Panasonic FP0H-C32T — disisipkan setelah dokumentasi panel selesai.]`
 
 ### 2.7.2 *Interlock* Diskret antara STM32 dan PLC
 
@@ -536,6 +536,6 @@ Tabel 2.11 Status bukti kelompok klaim pada Bab II.
 | Program *ladder* PLC tersimpan | Tersimpan sebagai proyek lama dengan pemetaan I/O dan *timer* yang berbeda dari spesifikasi desain final | Subbab 3.6.4 |
 | Kesesuaian terhadap ISO 9283, ISO 10218-1 | Tidak diklaim | Subbab 2.12 |
 | Siklus fisik terpadu ambil–putar–tempatkan dengan konveyor dan PLC yang diselaraskan | Belum terbukti pada sel terpasang; kualifikasi lapangan diperlukan | Subbab 3.8.2 dan Subbab 4.5 |
-| Perilaku PLC terhadap benda kelas Elco benar yang dilewatkan tanpa `PICK` | Belum terselesaikan pada tingkat integrasi: benda tersebut tidak memicu siklus mikrokontroler, sedangkan rancangan *ladder* menahan benda pada sensor kedua sampai `PA0` turun dan naik kembali; risiko *deadlock* ini [INFERENSI] perlu diselaraskan dan diuji pada sel terpasang | Subbab 3.6.4 (firmware dan spesifikasi *interlock* PLC) |
+| Perilaku PLC terhadap benda kelas Elco benar yang dilewatkan tanpa `PICK` | Pada *ladder* Panasonic FP0H-C32T (`r3`: `M_CapLatched & I_Sens2`), penghentian di bawah *boom* hanya terjadi bila sinyal klasifikasi kapasitor (`X0`) aktif; namun verifikasi fisik *pass-through* pada sel terpasang tetap belum diuji (`INT-02`, `[TBD]`) | Subbab 3.6.4 (firmware dan *ladder* `FP0H_Conveyor_Fixed.ldt`) |
 
-Program *ladder* yang tersimpan dan spesifikasi *interlock* desain final merupakan dua keadaan yang berbeda. Proyek yang tersimpan memakai pemetaan seperti `0.02` sebagai sensor A, `0.03` sebagai sensor B, `0.04` sebagai manipulator selesai, keluaran `100.00`–`100.04` sebagai keadaan siklus, dan *timer* `TIM 000 #100` serta `TIM 001 #100`, sedangkan spesifikasi desain final memakai `0.05` untuk *Ready*, `100.01` untuk *trigger*, dan *timer* `TIMH`. Selama keduanya belum diselaraskan, `0.05`, `100.01`, `TIMH`, dan siklus otomatis tidak boleh disebut sebagai implementasi program *ladder* yang tersimpan (Subbab 3.6.4).
+Arsip proyek *ladder* OMRON terdahulu (`TUGAS_AKHIR_CX.cxp`) telah digantikan oleh program *ladder* IEC 61131-3 Panasonic FP0H-C32T (`Program_Ladder/FP0H_Conveyor_Fixed.ldt`, 17 *rung*, masukan `X0`–`X4`, keluaran `Y000`–`Y004`, dan *timer* `TON`) yang diverifikasi pada 5 skenario simulasi `rungkit`. Meskipun demikian, kualifikasi fisik antarmuka *handshake* langsung pada sel terpasang (`INT-01` dan `INT-02`) belum selesai dan tetap ditandai `[TBD]` (Subbab 3.6.4).

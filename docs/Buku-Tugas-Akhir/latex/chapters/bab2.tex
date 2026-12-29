@@ -283,12 +283,7 @@ Untuk mencegah kegagalan senyap (\textit{hang}), firmware menerapkan pengawasan 
 
 \textit{Programmable Logic Controller} (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara \textit{real-time} [10], [62]. Sistem ini menggunakan PLC Panasonic seri \textbf{FP0H-C32T} (Gambar 2.8) sebagai pengendali subsistem konveyor; program \textit{ladder} IEC 61131-3 disusun untuk lingkungan \textbf{Control FPWIN Pro7} [10]. FP0H-C32T merupakan \textit{compact} PLC 24 V DC dengan 16 masukan digital (\texttt{X0}–\texttt{XF}) dan 16 keluaran transistor tipe \textit{sinking} (\texttt{Y000}–\texttt{Y00F}) yang menjalankan logika berulang melalui siklus \textit{scan} (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan \textit{Ladder Diagram} (LD) [10].
 
-\begin{figure}[H]
-  \centering
-  \includegraphics[max width=\linewidth, max height=0.56\textheight, keepaspectratio]{../draft/figures/orig/g2_4_plc_omron_cp2e.png}
-  \caption{PLC Panasonic FP0H-C32T (foto unit fisik menyusul menggantikan ilustrasi arsip)}
-\end{figure}
-
+\texttt{[Placeholder Gambar 2.8: Foto unit fisik PLC Panasonic FP0H-C32T — disisipkan setelah dokumentasi panel selesai.]}
 
 \subsection{\textit{Interlock} Diskret antara STM32 dan PLC}
 
@@ -742,7 +737,7 @@ Beberapa uraian pada bab ini bersumber dari dokumentasi rancangan, sedangkan lai
 \begingroup
 \fontsize{7.5}{9.2}\selectfont\setlength{\tabcolsep}{3.5pt}
 \setlength{\LTleft}{0pt}\setlength{\LTright}{0pt}
-\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3029\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3560\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3411\linewidth - 2\tabcolsep\relax}}
+\begin{longtable}{>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3120\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3379\linewidth - 2\tabcolsep\relax}>{\raggedright\arraybackslash\hspace{0pt}}p{\dimexpr 0.3502\linewidth - 2\tabcolsep\relax}}
 \caption{Status bukti kelompok klaim pada Bab II}\\
 \toprule
 \rowcolor{TableHeaderBg} \textbf{Kelompok klaim} & \textbf{Status bukti} & \textbf{Sumber} \\
@@ -767,8 +762,8 @@ Jalur sinyal I/O diskret dan spesifikasi \textit{interlock} desain final & Terdo
 Program \textit{ladder} PLC tersimpan & Tersimpan sebagai proyek lama dengan pemetaan I/O dan \textit{timer} yang berbeda dari spesifikasi desain final & Subbab 3.6.4 \\
 Kesesuaian terhadap ISO 9283, ISO 10218-1 & Tidak diklaim & Subbab 2.12 \\
 Siklus fisik terpadu ambil–putar–tempatkan dengan konveyor dan PLC yang diselaraskan & Belum terbukti pada sel terpasang; kualifikasi lapangan diperlukan & Subbab 3.8.2 dan Subbab 4.5 \\
-Perilaku PLC terhadap benda kelas Elco benar yang dilewatkan tanpa \texttt{PICK} & Belum terselesaikan pada tingkat integrasi: benda tersebut tidak memicu siklus mikrokontroler, sedangkan rancangan \textit{ladder} menahan benda pada sensor kedua sampai \texttt{PA0} turun dan naik kembali; risiko \textit{deadlock} ini [INFERENSI] perlu diselaraskan dan diuji pada sel terpasang & Subbab 3.6.4 (firmware dan spesifikasi \textit{interlock} PLC) \\
+Perilaku PLC terhadap benda kelas Elco benar yang dilewatkan tanpa \texttt{PICK} & Pada \textit{ladder} Panasonic FP0H-C32T (\texttt{r3}: \texttt{M\_\allowbreak{}CapLatched \& I\_\allowbreak{}Sens2}), penghentian di bawah \textit{boom} hanya terjadi bila sinyal klasifikasi kapasitor (\texttt{X0}) aktif; namun verifikasi fisik \textit{pass-through} pada sel terpasang tetap belum diuji (\texttt{INT-02}, \texttt{[TBD]}) & Subbab 3.6.4 (firmware dan \textit{ladder} \texttt{FP0H\_\allowbreak{}Conveyor\_\allowbreak{}Fixed.ldt}) \\
 \end{longtable}
 \endgroup
 
-Program \textit{ladder} yang tersimpan dan spesifikasi \textit{interlock} desain final merupakan dua keadaan yang berbeda. Proyek yang tersimpan memakai pemetaan seperti \texttt{0.02} sebagai sensor A, \texttt{0.03} sebagai sensor B, \texttt{0.04} sebagai manipulator selesai, keluaran \texttt{100.00}–\texttt{100.04} sebagai keadaan siklus, dan \textit{timer} \texttt{TIM 000 \#100} serta \texttt{TIM 001 \#100}, sedangkan spesifikasi desain final memakai \texttt{0.05} untuk \textit{Ready}, \texttt{100.01} untuk \textit{trigger}, dan \textit{timer} \texttt{TIMH}. Selama keduanya belum diselaraskan, \texttt{0.05}, \texttt{100.01}, \texttt{TIMH}, dan siklus otomatis tidak boleh disebut sebagai implementasi program \textit{ladder} yang tersimpan (Subbab 3.6.4).
+Arsip proyek \textit{ladder} OMRON terdahulu (\texttt{TUGAS\_\allowbreak{}AKHIR\_\allowbreak{}CX.cxp}) telah digantikan oleh program \textit{ladder} IEC 61131-3 Panasonic FP0H-C32T (\texttt{Program\_\allowbreak{}Ladder/\allowbreak{}FP0H\_\allowbreak{}Conveyor\_\allowbreak{}Fixed.ldt}, 17 \textit{rung}, masukan \texttt{X0}–\texttt{X4}, keluaran \texttt{Y000}–\texttt{Y004}, dan \textit{timer} \texttt{TON}) yang diverifikasi pada 5 skenario simulasi \texttt{rungkit}. Meskipun demikian, kualifikasi fisik antarmuka \textit{handshake} langsung pada sel terpasang (\texttt{INT-01} dan \texttt{INT-02}) belum selesai dan tetap ditandai \texttt{[TBD]} (Subbab 3.6.4).

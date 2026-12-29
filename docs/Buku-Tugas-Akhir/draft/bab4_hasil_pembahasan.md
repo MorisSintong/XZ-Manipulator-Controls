@@ -617,7 +617,7 @@ Tabel 4.31 `[TBD]` `INT-01`: uji komunikasi PC–STM32 (UART 18 *byte* CRC16) da
 | PC → STM32, paket `PICK` (COM11, 115200 8N1) | 10 | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
 | PC → STM32, paket `STATUS` | 10 | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
 | STM32 → PLC, `Ready` (`X3`, `HE3−`/`PB11`) dan klasifikasi (`X0`/`X2`) melalui `J64 HE0–HE3` | 10 | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
-| PLC → STM32, `Y004` (`O_PG11`) melalui `PG11` / `X3` (`PB11`) | 10 | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
+| PLC → STM32, `Y004` (`O_PG11`) melalui relai panel ke `J33/STOP3/PG11` | 10 | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
 | *E-Stop* `J34/STOP7/PG15` memotong gerak | 10 | `[TBD]` | `[TBD]` | `[TBD]` | `[TBD]` |
 
 ### 4.5.4 `[TBD]` Alur Sortasi Terintegrasi (`INT-02`)

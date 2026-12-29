@@ -82,7 +82,7 @@ def vmodel(d: Diagram) -> None:
         (84, 50, ("Kebutuhan sistem", "Studi literatur", "Bab I–II"),
          ("Sel terintegrasi", "INT-01..03", "Subbab 3.8")),
         (105, 107, ("Arsitektur sistem", "Vision, elektrikal,", "mekanikal, firmware, PLC"),
-         ("Uji antarmuka", "UART/CDC · PA0/PG11", "PICK/STATUS/ABORT")),
+         ("Uji antarmuka", "UART/CDC · PB11/PG11", "PICK/STATUS/ABORT")),
         (126, 164, ("Rancangan subsistem", "Dataset, vision, mekanik,", "elektrikal dan gerak", "Subbab 3.2–3.6"),
          ("Kualifikasi subsistem", "Vision 7 fase · RTT A1–A6", "AS5600/LUT · AQ-01..03", "Subbab 3.7")),
     ]
@@ -244,7 +244,7 @@ def fsm(d: Diagram) -> None:
         ("MOVE_Z_PLACE_UP", "Z naik"),
         ("RETURN_STANDBY", "Z aman, R balik, X siaga"),
     ]
-    for y, height, status, ink, tint in [(4, 62, "PA0 = HIGH", TEAL, MINT), (68, 188, "PA0 = LOW", BLUE, ICE)]:
+    for y, height, status, ink, tint in [(4, 62, "PB11 = HIGH", TEAL, MINT), (68, 188, "PB11 = LOW", BLUE, ICE)]:
         d.box(4, y, 19, height, tint)
         length = FACES[1].text_length(status, fontsize=1) * 8.5
         d.page.insert_text((16.5, y + (height + length) / 2), status, fontsize=8.5,
@@ -271,7 +271,7 @@ def fsm(d: Diagram) -> None:
     d.text(MID, 290, "FAULT / ABORT", 9.2, RED, True)
     d.text(MID, 302, "Following Error, TMC fault atau CMD_ABORT → FAULT", 8.3)
     d.text(MID, 313, "E-Stop (PG15) → ESTOP → FAULT saat dilepas", 8.3)
-    d.text(MID, 326, "ENN HIGH · PA3 LOW · PA0 LOW  |  Pemulihan: HOME", 8.3, NAVY, True)
+    d.text(MID, 326, "ENN HIGH · PA3 LOW · PB11 LOW  |  Pemulihan: HOME", 8.3, NAVY, True)
 
 
 def render(stem: str, height: float, draw: Callable[[Diagram], None]) -> None:

@@ -1695,7 +1695,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
 
     # 3.6 Perancangan Sistem Pergerakan Manipulator XZ
     fill_b3("3.6 ", ["3.6.1"], comment="Gambar 3.17 diganti diagram FSM xz_firmware; Gambar 3.18–3.20 lama dihapus karena telah disatukan dalam FSM sekuens PICK.")
-    fill_b3("3.6.1", ["3.6.2"], swap_fig=("figures/g3_4_fsm.png", "Gambar 3.17 Diagram keadaan (FSM) sekuens PICK pada xz_firmware dan status saluran Ready (PA0).", 10.0))
+    fill_b3("3.6.1", ["3.6.2"], swap_fig=("figures/g3_4_fsm.png", "Gambar 3.17 Diagram keadaan (FSM) sekuens PICK pada xz_firmware dan status saluran Ready (PB11 / HE3− → X3).", 10.0))
     fill_b3("3.6.2", ["3.6.3"])
     fill_b3("3.6.3", ["3.6.4"])
     fill_b3("3.6.4", [], add_lines=["Reorientasi dilakukan sumbu R (motor *stepper* NEMA 11, rasio roda gigi lurus 36T:36T = 1:1, *open-loop* 71,11 µlangkah/°) secara kontinu pada rentang ±180°, menggantikan rancangan awal *servo* mikro PWM. Setelah penempatan pada bin PASS/REJECT, sumbu R di-*unwind* ke posisi nol pada `RETURN_STANDBY` agar selang vakum tidak terpuntir."])
