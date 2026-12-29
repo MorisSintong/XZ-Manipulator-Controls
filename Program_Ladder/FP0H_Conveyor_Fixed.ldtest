@@ -45,6 +45,12 @@ test "capacitor cycle: boom hold -> 80ms settle -> PG11 trigger -> STM32 ACK/Don
   expect O_PG11 off
   expect O_Conv off
 
+  // STM32 grips part with vacuum (X4) during pick cycle
+  set I_Vac on
+  run 200ms
+  expect M_VacSeen on
+  set I_Vac off
+
   // Even after 12s (longer than old blind 10s timer!), belt MUST stay stopped while STM32 is busy
   run 12s
   expect O_Conv off
@@ -157,6 +163,12 @@ test "capacitor edge case: X3 OFF at X1 arrival -> belt holds, NO false ACK, tri
   expect O_PG11 off
   expect O_Conv off
 
+  // STM32 activates vacuum during pick cycle
+  set I_Vac on
+  run 100ms
+  expect M_VacSeen on
+  set I_Vac off
+
   // STM32 finishes pick and returns Ready -> belt resumes
   set I_MCU_Rdy on
   set I_Sens2 off
@@ -175,4 +187,30 @@ test "vacuum mirror: follows X4 directly with no competing PLC timer" {
   set I_Vac off
   run 1
   expect O_Vac off
+}
+
+test "fault/abort + HOME without vacuum grip: MUST NOT latch PickDone, MUST hold belt and block Cylinder B" {
+  set I_MCU_Rdy on
+  run 2
+  set I_Cap on
+  run 1
+  set I_Cap off
+  set I_Sens2 on
+  run 1
+  wait O_PG11 on within 200ms
+
+  // STM32 faults or aborts -> I_MCU_Rdy drops WITHOUT vacuum activation
+  set I_MCU_Rdy off
+  run 5
+  expect M_Ack on
+  expect M_VacSeen off
+  expect O_Conv off
+
+  // Operator runs HOME -> I_MCU_Rdy returns ON, but M_VacSeen is OFF
+  set I_MCU_Rdy on
+  run 10
+  expect M_PickDone off
+  expect M_HoldBoom on
+  expect O_Conv off
+  expect O_SilB off
 }

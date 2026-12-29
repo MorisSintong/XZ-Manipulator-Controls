@@ -830,6 +830,8 @@ def detect_realtime(args):
                 pass
         fps_history = deque(maxlen=30)
         pending_picks: deque[dict] = deque(maxlen=PENDING_PICK_MAXLEN)
+        non_elco_inflight = False
+        non_elco_cooldown_until = 0.0
 
         def _clear_pending_picks(reason: str) -> int:
             dropped_count = len(pending_picks)
@@ -1248,12 +1250,19 @@ def detect_realtime(args):
                         }
                     )
 
-                # ─── Kirim 1 PICK dari FIFO hanya saat STM32 READY & tidak ada PICK in-flight ───
+                # Anchor 1.05 s HE2 cooldown to firmware completion (not queue admission)
+                if non_elco_inflight and uart is not None and not uart.has_inflight_pick:
+                    non_elco_inflight = False
+                    non_elco_cooldown_until = time.monotonic() + 1.05
+
+                # ─── Kirim 1 PICK dari FIFO hanya saat STM32 READY, tidak in-flight, & HE2 selesai ───
                 if (
                     uart is not None
                     and pending_picks
                     and uart.is_ready
                     and not uart.has_inflight_pick
+                    and not non_elco_inflight
+                    and time.monotonic() >= non_elco_cooldown_until
                 ):
                     item = pending_picks.popleft()
                     berhasil = uart.kirim_deteksi(
@@ -1267,6 +1276,9 @@ def detect_realtime(args):
                         force=True,
                     )
                     if berhasil:
+                        if item["class_id"] == 0:
+                            # Wait for firmware COMMAND_RESULT, then hold 1.05 s for HE2 pulse
+                            non_elco_inflight = True
                         debug_str = format_ascii_debug(
                             item["wire_id"],
                             item["class_id"],

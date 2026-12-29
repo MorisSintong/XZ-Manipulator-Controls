@@ -8,7 +8,7 @@ This directory contains the ladder logic for the continuous-feed capacitor sorti
 
 The Panasonic `FP0H-C32T` operates as the industrial material handling layer, responsible for:
 - **Continuous-feed conveyor (`Y003`)**: Runs automatically when the PLC is in `RUN` (no Start/Stop/E-Stop pushbuttons; system shutoff is via the physical mains power switch).
-- **Boom stop-and-handshake (`X1`, `X3`, `Y004`)**: Stops the belt under the X-axis boom on Photoelectric Sensor 2 (`X1`), waits `80 ms` (`T_Settle`) for mechanical settle, asserts `Y004` → panel relay → STM32 `PG11` (`J33 STOP3`, active-LOW) **only while `X3` (`I_MCU_Rdy`) is ON**, latches ACK on `O_PG11 & !I_MCU_Rdy`, and resumes only after STM32 returns `X3` ON.
+- **Boom stop-and-handshake (`X1`, `X3`, `X4`, `Y004`)**: Stops the belt under the X-axis boom on Photoelectric Sensor 2 (`X1`), waits `80 ms` (`T_Settle`) for mechanical settle, asserts `Y004` → panel relay → STM32 `PG11` (`J33 STOP3`, active-LOW) **only while `X3` (`I_MCU_Rdy`) is ON**, latches ACK on `O_PG11 & !I_MCU_Rdy`, latches `M_VacSeen` when `X4` (`I_Vac`) activates during the busy pick (`M_Ack & !I_MCU_Rdy & I_Vac`), and latches `M_PickDone` only when vacuum releases (`!I_Vac`) and STM32 returns `X3` ON (blocks pre-grip fault + `HOME` false completion).
 - **Pneumatic sorting pushers (`Y001`, `Y002`)**:
   - **Non-Capacitor (`X2` → `Y001` `O_SilA`):** `2.5 s` transit → stop belt → `5.0 s` push + `0.5 s` retract settle → resume.
   - **Capacitor (`X0` → boom pick/rotate/place back on belt → `Y002` `O_SilB`):** `3.5 s` transit → stop belt → `4.0 s` push + `0.5 s` retract settle → resume.
@@ -20,10 +20,10 @@ The Panasonic `FP0H-C32T` operates as the industrial material handling layer, re
 
 | File | Type | Description |
 | :--- | :--- | :--- |
-| `FP0H_Conveyor_Fixed.ldt` | IEC 61131-3 Ladder (`rungkit`) | Verified 17-rung continuous-feed ladder (`r1`–`r17`, single `O_Conv` coil, false-ACK-proof `PG11`/`X3` handshake, full cylinder retract settle) |
-| `FP0H_Conveyor_Fixed.ldtest` | Simulation Test Suite (`rungkit`) | 5 automated scenarios (`3,889` scans): continuous feed, capacitor cycle, non-capacitor cycle, `X3 OFF at X1 arrival` false-ACK guard, vacuum mirror |
+| `FP0H_Conveyor_Fixed.ldt` | IEC 61131-3 Ladder (`rungkit`) | Verified 18-rung continuous-feed ladder (`r1`–`r18`, single `O_Conv` coil, false-ACK-proof `PG11`/`X3` handshake, `M_VacSeen`/`!I_Vac` completion interlock, full cylinder retract settle) |
+| `FP0H_Conveyor_Fixed.ldtest` | Simulation Test Suite (`rungkit`) | 6 automated scenarios (`3,946` scans): continuous feed, capacitor cycle, non-capacitor cycle, `X3 OFF at X1 arrival` false-ACK guard, vacuum mirror, fault/abort + `HOME` without vacuum grip |
 | `FP0H_Conveyor_Fixed.xml` | PLCopen XML | Standard IEC 61131-3 XML export (`<block typeName="TON">` with `IN`/`PT`/`Q`/`ET`) for import/reference in FPWIN Pro7 |
-| `FP0H_Conveyor_Fixed_IEC.pdf` | Reference Schematic PDF | 5-page printable ladder diagram with standard IEC 61131-3 `TON` Function Blocks and I/O allocation |
+| `FP0H_Conveyor_Fixed_IEC.pdf` | Reference Schematic PDF | 4-page printable ladder diagram with standard IEC 61131-3 `TON` Function Blocks and I/O allocation |
 | `TUGAS_AKHIR_CX.cxp` | Legacy OMRON CX-Programmer | Archived legacy OMRON CP1E/CP2E project *(superseded by Panasonic `FP0H-C32T`)* |
 
 ---

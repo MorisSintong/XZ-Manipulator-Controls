@@ -2320,9 +2320,53 @@ static void test_detect_pulse_break_before_make(void)
     expect_clean_sim(s);
 }
 
+static void test_cancelled_wait_plc_discards_late_pg11_before_next_pick(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.plc_trigger_timeout_ms = 200U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Object 10 times out in WAIT_PLC and returns CANCELLED. */
+    const xz_cmd_t first = cmd_pick(10U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &first);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+    const reply_rec_t *r1 = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK(r1 != NULL);
+    XZ_CHECK_BITS(reply_status(r1), XZ_DIAG_CANCELLED);
+
+    /* Late PG11 from cancelled object 10 arrives while READY. */
+    s->plc_raw = true;
+    sim_run(s, 30U);
+    s->plc_raw = false;
+    sim_run(s, 20U);
+
+    /* Submitting object 11 MUST discard object 10's late PG11 and NOT descend Z. */
+    const xz_cmd_t second = cmd_pick(11U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &second);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+    sim_run(s, 20U);
+    XZ_CHECK_EQ(xz_seq_state(&s->seq), XZ_STATE_WAIT_PLC);
+    XZ_CHECK_EQ(s->vac_rise, 0U);
+
+    /* Fresh PG11 after object 11 submission completes object 11 normally. */
+    s->plc_raw = true;
+    sim_run(s, 30U);
+    s->plc_raw = false;
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    const reply_rec_t *r2 = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK(r2 != NULL);
+    XZ_CHECK_BITS(reply_status(r2), XZ_DIAG_SUCCESS);
+    expect_clean_sim(s);
+}
+
 int main(void)
 {
     XZ_RUN(test_init_requires_every_mandatory_op);
+    XZ_RUN(test_cancelled_wait_plc_discards_late_pg11_before_next_pick);
     XZ_RUN(test_detect_pulse_break_before_make);
     XZ_RUN(test_detect_pulse_he0_he2_and_abort);
     XZ_RUN(test_stale_plc_edge_older_than_timeout_is_discarded);

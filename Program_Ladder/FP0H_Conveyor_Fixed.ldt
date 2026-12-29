@@ -27,7 +27,8 @@ sym M_NonCap   : BOOL "Latched Non-Capacitor Classification (mutually exclusive 
 sym M_Active   : BOOL "Part Arrived at Sensor 2 (X1) and Active in Sorting Cycle"
 sym M_HoldBoom : BOOL "Hold Conveyor Under X-Boom During STM32 Pick/Rotate/Place"
 sym M_Ack      : BOOL "STM32 Acknowledged PG11 Trigger (I_MCU_Rdy dropped OFF)"
-sym M_PickDone : BOOL "STM32 Completed Pick Cycle (I_MCU_Rdy returned ON)"
+sym M_VacSeen  : BOOL "STM32 Activated Vacuum (X4) After ACK (distinguishes real pick from fault+HOME)"
+sym M_PickDone : BOOL "STM32 Completed Pick Cycle (M_Ack & M_VacSeen & I_MCU_Rdy returned ON)"
 sym M_SilB_End : BOOL "Cylinder B (Y002) 4s Push Finished, Waiting 0.5s Retract"
 sym M_CapDone  : BOOL "1-Scan Clear Pulse for Capacitor Cycle"
 sym M_SilA_End : BOOL "Cylinder A (Y001) 5s Push Finished, Waiting 0.5s Retract"
@@ -78,8 +79,16 @@ rung "Capacitor: Latch STM32 Pick ACK When I_MCU_Rdy Drops After PG11 Asserted" 
   ((O_PG11 & !I_MCU_Rdy) | M_Ack) & !M_CapDone -> OUT(M_Ack)
 }
 
-rung "Capacitor: Latch Pick Complete When STM32 Returns I_MCU_Rdy ON" {
-  ((M_Ack & I_MCU_Rdy) | M_PickDone) & !M_CapDone -> OUT(M_PickDone)
+// NOTE: M_VacSeen closes pre-grip fault+HOME and post-HOME X4 ambiguity with zero extra PLC wires.
+// Two known single-wire limits remain: (1) dry_run does not energize X4 (use dry_run
+// without PLC belt-hold), and (2) after a post-grip fault, HOME restores I_MCU_Rdy and
+// satisfies M_PickDone — reset the PLC cycle BEFORE sending HOME unless a 2nd MCU OK/Fault wire is added.
+rung "Capacitor: Latch Vacuum Seen During Active Busy Pick (Rejects Fault+HOME False PickDone)" {
+  ((M_Ack & !I_MCU_Rdy & I_Vac) | M_VacSeen) & !M_CapDone -> OUT(M_VacSeen)
+}
+
+rung "Capacitor: Latch Pick Done When Vacuum Released and I_MCU_Rdy Returns ON" {
+  ((M_Ack & M_VacSeen & !I_Vac & I_MCU_Rdy) | M_PickDone) & !M_CapDone -> OUT(M_PickDone)
 }
 
 rung "Capacitor: Transit 3.5s From Boom to Cylinder B (Y002)" {

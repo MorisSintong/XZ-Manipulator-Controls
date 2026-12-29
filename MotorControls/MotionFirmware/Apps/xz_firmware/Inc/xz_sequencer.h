@@ -130,6 +130,7 @@ typedef struct {
     uint32_t faults;                    /**< Latched XZ_DIAG_* fault bits. */
 
     bool pick_active;
+    bool plc_cancel_rearm_required;     /**< True after WAIT_PLC timeout until next PICK clears stale PG11. */
     xz_cmd_t pick_cmd;
     uint32_t pick_seq;
     xz_pick_plan_t plan;
