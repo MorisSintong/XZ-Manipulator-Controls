@@ -35,7 +35,23 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
+
+
+class VisionScenario(TypedDict):
+    start_frame: int
+    scenario_id: str
+    label: str
+    cls_id: int
+    x_mm: float
+    cx_px: int
+    angle_deg: float
+    corr_deg: float
+    yolo_conf: float
+    yolo_ms: float
+    angle_ms: float
+    total_ms: float
+    snap_path: Path | None
 
 import cv2
 import numpy as np
@@ -62,6 +78,13 @@ DEFAULT_OUT_RRD = (
     / "build"
     / "host-xz-tests"
     / "xz_sil_demo.rrd"
+)
+DEFAULT_VISION_QUAL_DIR = (
+    REPO_ROOT
+    / "docs"
+    / "testing"
+    / "records"
+    / "vision_system_full_qualification_20261219"
 )
 
 for _p in (str(VISION_SRC), str(DIAG_PKG_SRC), str(TOOLS_DIR)):
@@ -157,7 +180,12 @@ def get_pneumatic_cfg(cad_meta: dict[str, Any]) -> dict[str, Any]:
     return cfg
 
 
-def build_blueprint() -> rrb.Blueprint:
+def build_blueprint(vision_source: str = "replay-20261219") -> rrb.Blueprint:
+    cam_title = (
+        "Conveyor Camera (Real 20261219 Live Qualification Replay)"
+        if vision_source == "replay-20261219"
+        else "Conveyor Camera & Tracker (Synthetic Frames)"
+    )
     return rrb.Blueprint(
         rrb.Horizontal(
             rrb.Vertical(
@@ -181,7 +209,7 @@ def build_blueprint() -> rrb.Blueprint:
             rrb.Vertical(
                 rrb.Spatial2DView(
                     origin="/camera",
-                    name="Conveyor Camera & Tracker (Synthetic Frames)",
+                    name=cam_title,
                 ),
                 rrb.Tabs(
                     rrb.TimeSeriesView(
@@ -194,9 +222,24 @@ def build_blueprint() -> rrb.Blueprint:
                     ),
                     active_tab=0,
                 ),
-                rrb.TimeSeriesView(
-                    origin="/plots/kinematics",
-                    name="C11 Plant Positions — X / Z (mm) & R (deg)",
+                rrb.Tabs(
+                    rrb.TimeSeriesView(
+                        origin="/plots/kinematics",
+                        name="C11 Plant Positions — X / Z (mm) & R (deg)",
+                    ),
+                    rrb.TimeSeriesView(
+                        origin="/plots/rtt_vel",
+                        name="RTT-20261210 Bench Velocity (mm/s)",
+                    ),
+                    rrb.TimeSeriesView(
+                        origin="/plots/rtt_err",
+                        name="RTT-20261210 AS5600 Tracking Error (µm)",
+                    ),
+                    rrb.TimeSeriesView(
+                        origin="/plots/rtt_sg4",
+                        name="RTT-20261210 StallGuard4 Load",
+                    ),
+                    active_tab=0,
                 ),
                 rrb.TimeSeriesView(
                     origin="/plots/fsm",
@@ -212,6 +255,55 @@ def build_blueprint() -> rrb.Blueprint:
         ),
         collapse_panels=True,
     )
+
+
+def load_vision_replay_scenarios(vision_dir: Path) -> list[VisionScenario]:
+    """Load real recorded VisionSystem scenarios from poses_live_rc/*.csv + snapshots_live_rc/*.png."""
+    poses_dir = vision_dir / "poses_live_rc"
+    snaps_dir = vision_dir / "snapshots_live_rc"
+    if not poses_dir.is_dir():
+        raise FileNotFoundError(f"Vision qualification directory missing: {poses_dir}")
+
+    scenarios: list[VisionScenario] = []
+    for idx, csv_file in enumerate(sorted(poses_dir.glob("S*.csv"))):
+        with csv_file.open("r", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        det_rows = [r for r in rows if r.get("detected") == "1"]
+        if not det_rows:
+            continue
+        # Use a steady mid-capture sample where the 5-frame circular median filter has settled
+        row = det_rows[len(det_rows) // 2]
+        scenario_id = row["scenario_id"]
+        cls_id = int(row["yolo_class_id"])
+        x_mm = float(row["x_mm"])
+        ang = float(row["angle_cmed5_deg"]) % 360.0
+        if cls_id in (0, 1):
+            corr = 0.0
+        else:
+            # Qualification reference orientation is 180 deg (S02_Benar_180deg);
+            # shortest-arc CCW correction so (ang - corr) % 360 == 180 deg.
+            corr = ((ang - 180.0 + 180.0) % 360.0) - 180.0
+        snap_path = snaps_dir / f"{scenario_id}_annotated.png"
+        if not snap_path.is_file():
+            snap_path = snaps_dir / f"{scenario_id}_raw.png"
+        scenarios.append({
+            "start_frame": idx * 30,
+            "scenario_id": scenario_id,
+            "label": scenario_id,
+            "cls_id": cls_id,
+            "x_mm": x_mm,
+            "cx_px": round(max(30.0, min(610.0, (x_mm / 195.0) * 600.0 + 20.0))),
+            "angle_deg": ang,
+            "corr_deg": round(corr, 2),
+            "yolo_conf": float(row["yolo_conf"]),
+            "yolo_ms": float(row["yolo_ms"]),
+            "angle_ms": float(row["angle_ms"]),
+            "total_ms": float(row["total_ms"]),
+            "snap_path": snap_path if snap_path.is_file() else None,
+        })
+    if not scenarios:
+        raise RuntimeError(f"No detected scenarios found in {poses_dir}")
+    return scenarios
 
 
 def get_bin_target(cad_meta: dict[str, Any], key: str, cylinder_x: float) -> tuple[float, float, float, float]:
@@ -321,8 +413,23 @@ def _log_series_styles() -> None:
     rr.log("/plots/cylinders/cyl_a_mm", rr.SeriesLines(colors=[COL_RED], names=["Cyl A Stroke (mm)"]), static=True)
     rr.log("/plots/cylinders/cyl_b_mm", rr.SeriesLines(colors=[COL_X], names=["Cyl B Stroke (mm)"]), static=True)
 
+    rr.log("/plots/rtt_vel/X_vel_mm_s", rr.SeriesLines(colors=[COL_X], names=["X vel (mm/s)"]), static=True)
+    rr.log("/plots/rtt_vel/Z_vel_mm_s", rr.SeriesLines(colors=[COL_Z], names=["Z vel (mm/s)"]), static=True)
+    rr.log("/plots/rtt_err/X_err_um", rr.SeriesLines(colors=[COL_X], names=["X AS5600 err (µm)"]), static=True)
+    rr.log("/plots/rtt_err/Z_err_um", rr.SeriesLines(colors=[COL_Z], names=["Z AS5600 err (µm)"]), static=True)
+    rr.log("/plots/rtt_sg4/X_sg4", rr.SeriesLines(colors=[COL_X], names=["X SG4"]), static=True)
+    rr.log("/plots/rtt_sg4/Z_sg4", rr.SeriesLines(colors=[COL_Z], names=["Z SG4"]), static=True)
 
-def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) -> None:
+
+def run_sil_demo(
+    sim_bin: Path,
+    out_rrd: Path,
+    speed_scale: float,
+    spawn: bool,
+    plant_profile: str = "rtt-20261210",
+    vision_source: str = "replay-20261219",
+    vision_dir: Path = DEFAULT_VISION_QUAL_DIR,
+) -> None:
     if not sim_bin.is_file():
         raise FileNotFoundError(
             f"SIL binary not found at {sim_bin}. Build it first with:\n"
@@ -334,7 +441,7 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
     out_rrd.parent.mkdir(parents=True, exist_ok=True)
     rr.init("xz_manipulator_c11_plc_sil", spawn=False)
     rr.save(str(out_rrd))
-    rr.send_blueprint(build_blueprint())
+    rr.send_blueprint(build_blueprint(vision_source=vision_source))
 
     cad_meta, has_cyl_a_glb, has_cyl_b_glb = log_static_cad(FULL_SYSTEM_GLB_DIR)
     if cad_meta is None:
@@ -369,6 +476,8 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
         "0",
         "--speed-scale",
         f"{speed_scale:.2f}",
+        "--plant-profile",
+        plant_profile,
         "--external-plc",
         "--plc-trigger-timeout-ms",
         "30000",
@@ -644,6 +753,12 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                     cap = int(parts[8])
                     noncap = int(parts[9])
                     plc_in = int(parts[10])
+                    xv_mms = float(parts[13]) if len(parts) >= 19 else 0.0
+                    zv_mms = float(parts[14]) if len(parts) >= 19 else 0.0
+                    x_err_um = float(parts[15]) if len(parts) >= 19 else 0.0
+                    z_err_um = float(parts[16]) if len(parts) >= 19 else 0.0
+                    x_sg4 = float(parts[17]) if len(parts) >= 19 else 0.0
+                    z_sg4 = float(parts[18]) if len(parts) >= 19 else 0.0
                     tel_samples += 1
 
                     x_ref = float(cad_meta["x_ref_mm"])
@@ -702,6 +817,14 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
 
                         rr.log("/plots/cylinders/cyl_a_mm", rr.Scalars(cyl_a_stroke_m * 1e3))
                         rr.log("/plots/cylinders/cyl_b_mm", rr.Scalars(cyl_b_stroke_m * 1e3))
+
+                        if len(parts) >= 19:
+                            rr.log("/plots/rtt_vel/X_vel_mm_s", rr.Scalars(xv_mms))
+                            rr.log("/plots/rtt_vel/Z_vel_mm_s", rr.Scalars(zv_mms))
+                            rr.log("/plots/rtt_err/X_err_um", rr.Scalars(x_err_um))
+                            rr.log("/plots/rtt_err/Z_err_um", rr.Scalars(z_err_um))
+                            rr.log("/plots/rtt_sg4/X_sg4", rr.Scalars(x_sg4))
+                            rr.log("/plots/rtt_sg4/Z_sg4", rr.Scalars(z_sg4))
 
                         # Log 3D CAD manipulator transforms
                         rr.log(
@@ -819,7 +942,7 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
         raise RuntimeError("Timed out waiting for FP0H ladder cycle to clear (M_Active/M_Cap/M_NonCap)")
 
     reader_t: threading.Thread | None = None
-    results_summary: list[tuple[int, str, float, float, float, float, float, int, bool, str]] = []
+    results_summary: list[tuple[int, str, int, float, float, float, float, float, float, float, int, bool, str]] = []
     with tempfile.TemporaryDirectory() as td:
         csv_path = Path(td) / "stm32_diag.csv"
         guard = XSafetyGuard(belt_x_min_mm=2.4, belt_x_max_mm=191.9, belt_margin_mm=5.0, x_offset_mm=10.0)
@@ -831,7 +954,10 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                 raise RuntimeError(f"xz_firmware_sim failed to start: {ready_line!r}")
             port = int(ready_line.split("=", 1)[1])
             url = f"socket://127.0.0.1:{port}"
-            print(f"[SIL-UI] Connected to {sim_bin.name} (--external-plc) on {url} (speed_scale={speed_scale}x)")
+            print(
+                f"[SIL-UI] Connected to {sim_bin.name} (--external-plc, plant={plant_profile}, "
+                f"vision={vision_source}) on {url} (speed_scale={speed_scale}x)"
+            )
 
             reader_t = threading.Thread(target=stderr_reader, daemon=True)
             reader_t.start()
@@ -847,7 +973,8 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                 rr.log("/events", rr.TextLog("[HOST] Boot UNHOMED -> sending binary HOME (0x04)"))
             if not uart.kirim_home():
                 raise RuntimeError("HOME command admission rejected by UART link")
-            deadline = time.monotonic() + 12.0
+            home_timeout_s = max(15.0, 26.0 / max(0.2, speed_scale) + 5.0)
+            deadline = time.monotonic() + home_timeout_s
             while not uart.is_ready:
                 if proc.poll() is not None or time.monotonic() >= deadline:
                     raise RuntimeError("Timed out or simulator exited waiting for READY after HOME")
@@ -856,49 +983,100 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                 rr.set_time("sil_time", duration=plc_time_s)
                 rr.log("/events", rr.TextLog("[HOST] STM32 READY (HOMED X+Z); FP0H PLC continuous feed running"))
 
-            # Diverse lateral placements (near -Y rail edge to near +Y far edge) and
-            # continuous multi-quadrant orientation deviations (positive CCW & negative CW).
-            objs = [
-                (0,   317,  95.0, 1,   2.0,    0.0, "GOOD"),
-                (30,  120,  22.0, 2,  37.0,  +37.0, "SKEW_+37"),
-                (60,  526, 172.0, 2, 128.5, +128.5, "DIAG_+128"),
-                (90,  453, 145.0, 0,  54.0,    0.0, "NON_ELCO"),
-                (120, 371, 115.0, 2, 180.0, +180.0, "REVERSED"),
-                (150, 174,  42.0, 2, 222.0, -138.0, "OBLIQ_-138"),
-                (180, 499, 162.0, 2, 294.5,  -65.5, "TILT_-65"),
-            ]
-            sent_meta: list[tuple[int, str, float, float, float]] = []
+            scenarios: list[VisionScenario]
+            if vision_source == "replay-20261219":
+                scenarios = load_vision_replay_scenarios(vision_dir)
+            else:
+                # Synthetic multi-quadrant benchmark sequence
+                synth_objs = [
+                    (0,   317,  95.0, 1,   2.0,    0.0, "GOOD"),
+                    (30,  120,  22.0, 2,  37.0,  +37.0, "SKEW_+37"),
+                    (60,  526, 172.0, 2, 128.5, +128.5, "DIAG_+128"),
+                    (90,  453, 145.0, 0,  54.0,    0.0, "NON_ELCO"),
+                    (120, 371, 115.0, 2, 180.0, +180.0, "REVERSED"),
+                    (150, 174,  42.0, 2, 222.0, -138.0, "OBLIQ_-138"),
+                    (180, 499, 162.0, 2, 294.5,  -65.5, "TILT_-65"),
+                ]
+                scenarios = [
+                    {
+                        "start_frame": sf,
+                        "scenario_id": lbl,
+                        "label": lbl,
+                        "cls_id": cls_id,
+                        "x_mm": gx,
+                        "cx_px": cx,
+                        "angle_deg": ang,
+                        "corr_deg": corr,
+                        "yolo_conf": 1.0,
+                        "yolo_ms": 0.0,
+                        "angle_ms": 0.0,
+                        "total_ms": 0.0,
+                        "snap_path": None,
+                    }
+                    for sf, cx, gx, cls_id, ang, corr, lbl in synth_objs
+                ]
 
-            for f in range(len(objs) * 30):
-                frame = np.full((480, 640, 3), 22, dtype=np.uint8)
+            snap_cache: dict[str, np.ndarray] = {}
+            for sc in scenarios:
+                sp = sc["snap_path"]
+                if sp is not None:
+                    img = cv2.imread(str(sp))
+                    if img is not None:
+                        snap_cache[sc["label"]] = cv2.resize(img, (640, 480), interpolation=cv2.INTER_AREA)
+
+            sc_by_label = {sc["label"]: sc for sc in scenarios}
+            sent_meta: list[tuple[int, str, int, float, float, float, float, float]] = []
+            guard_rejected: list[tuple[str, float, str]] = []
+
+            for f in range(len(scenarios) * 30):
+                active_sc = next(
+                    (sc for sc in scenarios if sc["start_frame"] <= f < sc["start_frame"] + 25),
+                    None,
+                )
+                if active_sc is not None and active_sc["label"] in snap_cache:
+                    frame = snap_cache[active_sc["label"]].copy()
+                    cv2.rectangle(frame, (0, 0), (640, 34), (16, 20, 30), -1)
+                    hud = (
+                        f"REAL 20261219 | {active_sc['label']} | conf={active_sc['yolo_conf']:.2f} "
+                        f"| cmed5={active_sc['angle_deg']:.1f}d | lat={active_sc['total_ms']:.1f}ms"
+                    )
+                    cv2.putText(frame, hud, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (56, 189, 248), 1)
+                else:
+                    frame = np.full((480, 640, 3), 22, dtype=np.uint8)
                 cv2.line(frame, (0, 240), (640, 240), (255, 200, 0), 2)
                 cv2.putText(frame, "INSPECTION LINE (y=0.5)", (12, 232), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 200, 0), 1)
                 dets = []
-                for sf, cx, gx, cls_id, ang, corr, label in objs:
+                for sc in scenarios:
+                    sf = sc["start_frame"]
                     if sf <= f < sf + 25:
+                        cx = sc["cx_px"]
+                        cls_id = sc["cls_id"]
+                        ang = sc["angle_deg"]
+                        corr = sc["corr_deg"]
+                        label = sc["label"]
                         cy = 140 + (f - sf) * 10
-                        bgr = (60, 210, 90) if cls_id == 1 else ((30, 175, 255) if cls_id == 2 else (60, 70, 245))
-                        if cls_id == 0:
-                            box = cv2.boxPoints(((float(cx), float(cy)), (36.0, 36.0), float(ang)))
-                            cv2.fillConvexPoly(frame, np.asarray(box, dtype=np.int32), bgr)
-                        else:
-                            box = cv2.boxPoints(((float(cx), float(cy)), (52.0, 26.0), float(ang)))
-                            cv2.fillConvexPoly(frame, np.asarray(box, dtype=np.int32), bgr)
-                            # White cathode polarity stripe at local +X end of rotated capacitor
-                            rad = math.radians(ang)
-                            scx = cx + 19.0 * math.cos(rad)
-                            scy = cy + 19.0 * math.sin(rad)
-                            sbox = cv2.boxPoints(((scx, scy), (12.0, 26.0), float(ang)))
-                            cv2.fillConvexPoly(frame, np.asarray(sbox, dtype=np.int32), (248, 250, 252))
-                        cv2.putText(
-                            frame,
-                            f"{label} {ang:.1f}d (R{corr:+.1f}d)",
-                            (max(4, cx - 65), cy - 34),
-                            cv2.FONT_HERSHEY_SIMPLEX,
-                            0.44,
-                            (240, 240, 240),
-                            1,
-                        )
+                        if label not in snap_cache:
+                            bgr = (60, 210, 90) if cls_id == 1 else ((30, 175, 255) if cls_id == 2 else (60, 70, 245))
+                            if cls_id == 0:
+                                box = cv2.boxPoints(((float(cx), float(cy)), (36.0, 36.0), float(ang)))
+                                cv2.fillConvexPoly(frame, np.asarray(box, dtype=np.int32), bgr)
+                            else:
+                                box = cv2.boxPoints(((float(cx), float(cy)), (52.0, 26.0), float(ang)))
+                                cv2.fillConvexPoly(frame, np.asarray(box, dtype=np.int32), bgr)
+                                rad = math.radians(ang)
+                                scx = cx + 19.0 * math.cos(rad)
+                                scy = cy + 19.0 * math.sin(rad)
+                                sbox = cv2.boxPoints(((scx, scy), (12.0, 26.0), float(ang)))
+                                cv2.fillConvexPoly(frame, np.asarray(sbox, dtype=np.int32), (248, 250, 252))
+                            cv2.putText(
+                                frame,
+                                f"{label} {ang:.1f}d (R{corr:+.1f}d)",
+                                (max(4, cx - 65), cy - 34),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.44,
+                                (240, 240, 240),
+                                1,
+                            )
                         dets.append({
                             "bbox": (cx - 26, cy - 26, cx + 26, cy + 26),
                             "class_id": cls_id,
@@ -913,9 +1091,25 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                     rr.log("/camera/frame", rr.Image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
 
                 for item in tracker.update(dets, frame_height=480):
-                    gx = next(o[2] for o in objs if o[6] == item["class_name"])
+                    sc = sc_by_label[item["class_name"]]
+                    gx = float(sc["x_mm"])
                     dec = guard.evaluate(gx)
-                    assert dec.allowed and dec.x_machine_mm is not None
+                    if not dec.allowed or dec.x_machine_mm is None:
+                        guard_rejected.append((item["class_name"], gx, dec.reason))
+                        with rr_lock:
+                            rr.set_time("sil_time", duration=plc_time_s)
+                            rr.log(
+                                "/events",
+                                rr.TextLog(
+                                    f"[HOST] XSafetyGuard REJECTED {item['class_name']} "
+                                    f"(belt X={gx:.2f} mm: {dec.reason})"
+                                ),
+                            )
+                        continue
+
+                    # Model real measured Vision inference latency (scaled by speed_scale)
+                    if sc["total_ms"] > 0.0:
+                        time.sleep((sc["total_ms"] * 1e-3) / max(0.2, speed_scale))
 
                     # Pace parts so each completes its full closed-loop PLC + Cylinder cycle cleanly
                     wait_dl = time.monotonic() + 25.0
@@ -953,12 +1147,21 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                         with wp_lock:
                             workpieces.remove(wp_rec)
                         raise RuntimeError(f"UART admission rejected for obj={oid} ({item['class_name']})")
-                    sent_meta.append((oid, item["class_name"], dec.x_machine_mm, float(item["angle"]), float(item["servo_correction"])))
+                    sent_meta.append((
+                        oid,
+                        item["class_name"],
+                        int(item["class_id"]),
+                        dec.x_machine_mm,
+                        float(item["angle"]),
+                        float(item["servo_correction"]),
+                        float(sc["yolo_conf"]),
+                        float(sc["total_ms"]),
+                    ))
                     with rr_lock:
                         rr.set_time("sil_time", duration=plc_time_s)
                         if is_non_elco:
                             rr.log("/events", rr.TextLog(
-                                f"[HOST] NON_ELCO obj={oid} X={dec.x_machine_mm:.1f}mm -> HE2 (X2) -> Cyl A (Y001) Bin A"
+                                f"[HOST] NON_ELCO obj={oid} {item['class_name']} X={dec.x_machine_mm:.1f}mm -> HE2 (X2) -> Cyl A (Y001) Bin A"
                             ))
                         else:
                             rr.log("/events", rr.TextLog(
@@ -1003,7 +1206,7 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
         with wp_lock:
             wp_by_id = {w["id"]: w for w in workpieces}
         bin_failures: list[str] = []
-        for oid, label, xm, init_ang, corr in sent_meta:
+        for oid, label, cls_id, xm, init_ang, corr, conf, lat_ms in sent_meta:
             if oid not in seen:
                 raise RuntimeError(f"Missing COMMAND_RESULT diagnostic record for obj_id={oid} ({label})")
             bits = seen[oid]
@@ -1015,9 +1218,10 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
             expected_ang = (init_ang - corr) % 360.0
             ang_err = ((final_ang - expected_ang + 180.0) % 360.0) - 180.0
             final_disp = 0.0 if abs(final_ang - 360.0) < 0.05 else final_ang
-            expected_bin = "IN_BIN_A" if label == "NON_ELCO" else "IN_BIN_B"
-            expected_cyl = "Cyl A (Y001)" if label == "NON_ELCO" else "Cyl B (Y002)"
-            x, y, floor_z, _ = bin_a if label == "NON_ELCO" else bin_b
+            is_non_cap = cls_id == 0
+            expected_bin = "IN_BIN_A" if is_non_cap else "IN_BIN_B"
+            expected_cyl = "Cyl A (Y001)" if is_non_cap else "Cyl B (Y002)"
+            x, y, floor_z, _ = bin_a if is_non_cap else bin_b
             landed = (wp["x_m"], wp["y_m"], wp["z_m"])
             target = (x, y, floor_z + part_half_h)
             bin_ok = (wp["state"] == expected_bin and wp["sorted_by"] == expected_cyl
@@ -1034,30 +1238,38 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                     f"(final={final_disp:.1f}, expected={expected_ang:.1f})"
                 )
             results_summary.append(
-                (oid, label, xm, init_ang, corr, final_disp, ang_err, bits, cmd_ok and bin_ok and ang_ok, f"{wp['sorted_by']} -> {wp['state']}")
+                (oid, label, cls_id, xm, init_ang, corr, final_disp, ang_err, conf, lat_ms, bits, cmd_ok and bin_ok and ang_ok, f"{wp['sorted_by']} -> {wp['state']}")
             )
 
     md_lines = [
         "# C11 `xz_firmware` + FP0H-C32T Ladder Closed-Loop SIL Scorecard\n",
+        f"- **Vision Source:** `{vision_source}` (`{vision_dir.name if vision_source == 'replay-20261219' else 'synthetic'}`)",
+        f"- **Manipulator Plant Profile:** `{plant_profile}` (`rtt_assembled_full_diagnostics_20261210` trapezoidal X/Z/R + AS5600 err + SG4)" if plant_profile == "rtt-20261210" else f"- **Manipulator Plant Profile:** `{plant_profile}`",
         f"- **Telemetry Samples Logged:** `{tel_samples}` @ `40 Hz` (`speed_scale={speed_scale:.1f}x`, `plc_time={plc_time_s:.1f} s`, fixed `10 ms` PLC scan)",
         f"- **Pneumatic GLBs Loaded:** `cyl_a_piston.glb={has_cyl_a_glb}`, `cyl_b_piston.glb={has_cyl_b_glb}`",
         f"- **Belt / Stations:** `v={belt_speed_mps:.2f} m/s` | `S2={sensor2_x_m:.3f} m` | `CylA={cyl_a_x_m:.3f} m` | `CylB={cyl_b_x_m:.3f} m`",
         "- **PLC Control:** Exact 17-rung `FP0H_Conveyor_Fixed.ldt` (`--external-plc`)",
         "- **Physical Ejection Caveat:** At `180 mm` stroke the extended paddle face reaches `Y = 225.0 mm` (`14.815 mm` short of far belt edge `Y = 239.815 mm`); SIL bin transition past `Y = 229.8 mm` models inertial/chute-assisted ejection for visualization, not proof of static tip-over.\n",
-        "| `obj_id` | Class | `X_machine` | Init `angle` | `R corr` | Placed `angle` | Residual | `status_bits` | Cylinder / Bin | Result |",
-        "|---:|---|---:|---:|---:|---:|---:|---|---|---|",
+        "| `obj_id` | Scenario / Class | `X_machine` | Init `angle` | `R corr` | Placed `angle` | Residual | Vision `conf / ms` | `status_bits` | Cylinder / Bin | Result |",
+        "|---:|---|---:|---:|---:|---:|---:|---:|---|---|---|",
     ]
-    for oid, label, xm, init_ang, corr, final_disp, ang_err, bits, ok, bin_info in results_summary:
-        tag = ("NON-CAP SORTED" if label == "NON_ELCO" else "CAP SORTED") if ok else "FAIL"
+    for rej_lbl, rej_x, rej_reason in guard_rejected:
         md_lines.append(
-            f"| `{oid}` | `{label}` | `{xm:.1f} mm` | `{init_ang:.1f}°` | `{corr:+.1f}°` | `{final_disp:.1f}°` | `{ang_err:+.2f}°` | `0x{bits:08X}` | `{bin_info}` | **{tag}** |"
+            f"| `—` | `{rej_lbl}` | `belt {rej_x:.1f} mm` | `—` | `—` | `—` | `—` | `—` | `—` | `{rej_reason}` | **GUARD REJECTED** |"
+        )
+    for oid, label, cls_id, xm, init_ang, corr, final_disp, ang_err, conf, lat_ms, bits, ok, bin_info in results_summary:
+        tag = ("NON-CAP SORTED" if cls_id == 0 else "CAP SORTED") if ok else "FAIL"
+        md_lines.append(
+            f"| `{oid}` | `{label}` | `{xm:.1f} mm` | `{init_ang:.1f}°` | `{corr:+.1f}°` | `{final_disp:.1f}°` | `{ang_err:+.2f}°` | `{conf:.2f} / {lat_ms:.1f}ms` | `0x{bits:08X}` | `{bin_info}` | **{tag}** |"
         )
     rr.log("/summary", rr.TextDocument("\n".join(md_lines), media_type=rr.MediaType.MARKDOWN), static=True)
     rr.disconnect()
-    for oid, label, xm, init_ang, corr, final_disp, ang_err, bits, ok, bin_info in results_summary:
+    for rej_lbl, rej_x, rej_reason in guard_rejected:
+        print(f"[SIL-UI]   [GUARD] {rej_lbl:22s} belt_X={rej_x:5.1f}mm -> REJECTED ({rej_reason})")
+    for oid, label, cls_id, xm, init_ang, corr, final_disp, ang_err, conf, lat_ms, bits, ok, bin_info in results_summary:
         mark = "PASS" if ok else "FAIL"
         print(
-            f"[SIL-UI]   [{mark}] obj={oid} {label:10s} X={xm:5.1f}mm "
+            f"[SIL-UI]   [{mark}] obj={oid} {label:22s} X={xm:5.1f}mm "
             f"ang={init_ang:5.1f}deg -> corr={corr:+6.1f}deg -> final={final_disp:5.1f}deg (err={ang_err:+.2f}deg) "
             f"status=0x{bits:08X} | {bin_info}"
         )
@@ -1083,9 +1295,35 @@ def main() -> None:
     ap.add_argument("--sim-bin", type=Path, default=DEFAULT_SIM_BIN, help="Path to xz_firmware_sim executable")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT_RRD, help="Output .rrd path")
     ap.add_argument("--speed-scale", type=float, default=2.5, help="Simulated axis & PLC speed multiplier (default: 2.5)")
+    ap.add_argument(
+        "--plant-profile",
+        choices=("rtt-20261210", "ideal"),
+        default="rtt-20261210",
+        help="Manipulator plant model (default: rtt-20261210 bench-calibrated trapezoidal dynamics)",
+    )
+    ap.add_argument(
+        "--vision-source",
+        choices=("replay-20261219", "synthetic"),
+        default="replay-20261219" if DEFAULT_VISION_QUAL_DIR.is_dir() else "synthetic",
+        help="Camera detection source (default: replay-20261219 real qualification data)",
+    )
+    ap.add_argument(
+        "--vision-dir",
+        type=Path,
+        default=DEFAULT_VISION_QUAL_DIR,
+        help="Path to vision_system_full_qualification_20261219 directory",
+    )
     ap.add_argument("--no-spawn", action="store_true", help="Do not launch the Rerun GUI automatically")
     args = ap.parse_args()
-    run_sil_demo(args.sim_bin, args.out, args.speed_scale, spawn=not args.no_spawn)
+    run_sil_demo(
+        args.sim_bin,
+        args.out,
+        args.speed_scale,
+        spawn=not args.no_spawn,
+        plant_profile=args.plant_profile,
+        vision_source=args.vision_source,
+        vision_dir=args.vision_dir,
+    )
 
 
 if __name__ == "__main__":
