@@ -15,9 +15,11 @@ import trimesh
 
 if TYPE_CHECKING or __package__:
     from . import pneumatic_cylinders as pneumatics
+    from . import sorting_bins
     from .assemble_full_hardware import PICK, X_REF
 else:
     import pneumatic_cylinders as pneumatics
+    import sorting_bins
     from assemble_full_hardware import PICK, X_REF
 
 HERE = Path(__file__).resolve().parent
@@ -86,6 +88,30 @@ def classify(geom_name: str) -> str:
     return "static_system"
 
 
+def bin_targets(static: list[tuple[str, trimesh.Trimesh]]) -> dict[str, dict[str, object]]:
+    """Measure the lowest upward plane, excluding the projecting flange tabs."""
+    targets = {}
+    for letter, label, x_mm, _ in sorting_bins.STATIONS:
+        (mesh,) = (m for name, m in static if name == f"Bin{letter}")
+        upward = mesh.triangles[mesh.face_normals[:, 2] > 0.999999]
+        z = upward[:, :, 2].min()
+        floor = upward[np.abs(upward[:, :, 2] - z).max(axis=1) < 1e-7]
+        lo, hi = floor.min(axis=(0, 1)), floor.max(axis=(0, 1))
+        x, y, _ = (lo + hi) / 2
+        np.testing.assert_allclose(
+            [x, y, z], np.array([x_mm, sorting_bins.CENTER_Y, sorting_bins.FLOOR_Z]) / 1000,
+            atol=1e-7, rtol=0,
+        )
+        targets[f"bin_{letter.lower()}"] = {
+            "label": label,
+            "x_m": round(float(x), 6),
+            "y_center_m": round(float(y), 6),
+            "floor_z_m": round(float(z), 6),
+            "entry_y_m": round(float(lo[1]), 6),
+        }
+    return targets
+
+
 def main() -> None:
     if not SRC_GLB.is_file():
         raise FileNotFoundError(f"Missing {SRC_GLB}; run assemble_full_hardware.py first.")
@@ -121,9 +147,11 @@ def main() -> None:
             belt_bounds = mesh.bounds.copy()
         elif geom_name.endswith(" Piston paddle"):
             paddles[geom_name] = mesh.bounds
-        buckets[classify(geom_name)].append((node_name, mesh))
+        name = geom_name if geom_name.startswith("Bin") else node_name
+        buckets[classify(geom_name)].append((name, mesh))
 
     assert bellows_bounds is not None and belt_bounds is not None
+    bins = bin_targets(buckets["static_system"])
     # The piston assets retain their absolute retracted positions. Round only
     # sub-micron GLB tessellation noise; reject drift from the mechanical datums.
     cylinders: dict[str, object] = {
@@ -195,6 +223,7 @@ def main() -> None:
         "x_ref_mm": float(X_REF),
         "z_ref_mm": z_ref_mm,
         "pneumatic_cylinders": cylinders,
+        "sorting_bins": bins,
     }
     (OUT_DIR / "pivots.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print("Wrote pivots.json:", json.dumps(meta, indent=2))

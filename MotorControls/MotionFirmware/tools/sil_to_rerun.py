@@ -214,38 +214,19 @@ def build_blueprint() -> rrb.Blueprint:
     )
 
 
-def _log_sorting_bin(path: str, x_m: float, y_center_m: float, color: list[int], label: str) -> None:
-    """Render an open-top sorting bin beside the +Y conveyor edge."""
-    w_x = 0.12   # along X
-    d_y = 0.16   # along Y
-    h_z = 0.085  # wall height
-    wall_t = 0.006
-    z_floor = -0.032
-    centers = [
-        [x_m, y_center_m, z_floor],                                  # floor
-        [x_m - w_x / 2.0, y_center_m, z_floor + h_z / 2.0],         # -X wall
-        [x_m + w_x / 2.0, y_center_m, z_floor + h_z / 2.0],         # +X wall
-        [x_m, y_center_m + d_y / 2.0, z_floor + h_z / 2.0],         # +Y back wall
-        [x_m, y_center_m - d_y / 2.0, z_floor + h_z * 0.25],        # -Y low lip (chute entry)
-    ]
-    sizes = [
-        [w_x, d_y, wall_t],
-        [wall_t, d_y, h_z],
-        [wall_t, d_y, h_z],
-        [w_x, wall_t, h_z],
-        [w_x, wall_t, h_z * 0.5],
-    ]
-    rr.log(
-        path,
-        rr.Boxes3D(
-            centers=centers,
-            sizes=sizes,
-            colors=[color] * len(centers),
-            labels=[label, "", "", "", ""],
-            fill_mode="solid",
-        ),
-        static=True,
-    )
+def get_bin_target(cad_meta: dict[str, Any], key: str, cylinder_x: float) -> tuple[float, float, float, float]:
+    """Landing X/Y, floor Z and inner lip Y in meters; support pre-bin CAD exports."""
+    bins = cad_meta.get("sorting_bins")
+    target = bins.get(key) if isinstance(bins, dict) else None
+    if not isinstance(target, dict):
+        target = {}
+
+    def datum(name: str, default: float) -> float:
+        value = target.get(name)
+        return float(value) if isinstance(value, (int, float)) and math.isfinite(value) else default
+
+    return (datum("x_m", cylinder_x), datum("y_center_m", 0.345),
+            datum("floor_z_m", -0.0285), datum("entry_y_m", 0.274))
 
 
 def log_static_cad(cad_dir: Path) -> tuple[dict[str, Any] | None, bool, bool]:
@@ -254,7 +235,6 @@ def log_static_cad(cad_dir: Path) -> tuple[dict[str, Any] | None, bool, bool]:
     if not all((cad_dir / name).exists() for name in FULL_GLB_FILES):
         return None, False, False
     meta = json.loads((cad_dir / "pivots.json").read_text(encoding="utf-8"))
-    pneu = get_pneumatic_cfg(meta)
 
     rr.log("/gantry3d/static_system", rr.Asset3D(path=cad_dir / "static_system.glb"), static=True)
     rr.log("/gantry3d/z_leadscrew/mesh", rr.Asset3D(path=cad_dir / "z_leadscrew.glb"), static=True)
@@ -291,22 +271,6 @@ def log_static_cad(cad_dir: Path) -> tuple[dict[str, Any] | None, bool, bool]:
             radii=[0.002],
         ),
         static=True,
-    )
-
-    # Sorting Bins on the +Y side of the conveyor (Y > 0.240 m)
-    _log_sorting_bin(
-        "/gantry3d/static/bin_a",
-        float(pneu["cyl_a"]["x_m"]),
-        0.345,
-        [153, 27, 45],
-        "BIN A: Non-Capacitor Reject (Y001)",
-    )
-    _log_sorting_bin(
-        "/gantry3d/static/bin_b",
-        float(pneu["cyl_b"]["x_m"]),
-        0.345,
-        [20, 110, 82],
-        "BIN B: Capacitor Sorted (Y002)",
     )
 
     # SKR Octopus Pro V1.1 relay-status board on the deck beside the manipulator
@@ -384,6 +348,9 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
     cyl_b_cfg = pneu["cyl_b"]
     cyl_a_x_m = float(cyl_a_cfg["x_m"])
     cyl_b_x_m = float(cyl_b_cfg["x_m"])
+    bin_a = get_bin_target(cad_meta, "bin_a", cyl_a_x_m)
+    bin_b = get_bin_target(cad_meta, "bin_b", cyl_b_x_m)
+    part_half_h = 0.006
     cyl_a_stroke_max = float(cyl_a_cfg["stroke_m"])
     cyl_b_stroke_max = float(cyl_b_cfg["stroke_m"])
     cyl_a_face0_y = float(cyl_a_cfg["paddle_face_y_retracted_m"])
@@ -462,11 +429,9 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
         Returns True if any ON_BELT workpiece is currently tripping Sensor 2 (X1).
         """
         nonlocal prev_vac, gripped_wp, cyl_a_stroke_m, cyl_b_stroke_m
-        part_half_h = 0.006
         part_half_y = 0.009
         paddle_half_x = 0.020  # 40 mm wide paddle face along X
         part_z_belt = belt_z_top + part_half_h
-        bin_floor_z = -0.022
 
         with plc_lock:
             conv_on = plc.O_Conv
@@ -509,18 +474,19 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                         sens2_hit = True
                 elif st in ("PUSHED_BY_A", "PUSHED_BY_B"):
                     py = paddle_a_y if st == "PUSHED_BY_A" else paddle_b_y
-                    # Push along +Y with paddle face; once near the +Y belt edge
-                    # (0.2398 m), momentum tips the part over the chute into the bin.
                     if wp["y_m"] < belt_y_max - 0.010:
                         wp["y_m"] = max(wp["y_m"], py + part_half_y)
-                    else:
-                        wp["y_m"] = min(0.345, wp["y_m"] + 0.38 * dt_s)
-                        wp["z_m"] = max(bin_floor_z, wp["z_m"] - 0.55 * dt_s)
-                    if wp["y_m"] >= 0.340 and wp["z_m"] <= bin_floor_z + 0.002:
+                        continue
+                    # Model inertial travel across the pan before the part clears
+                    # the inner lip. Only then can it descend into the CAD bin.
+                    x, y, floor_z, entry_y = bin_a if st == "PUSHED_BY_A" else bin_b
+                    step = 0.38 * dt_s
+                    wp["x_m"] += max(-step, min(step, x - wp["x_m"]))
+                    wp["y_m"] = min(y, wp["y_m"] + step)
+                    if wp["y_m"] >= entry_y + part_half_y:
+                        wp["z_m"] = max(floor_z + part_half_h, wp["z_m"] - 0.55 * dt_s)
+                    if wp["y_m"] == y and wp["z_m"] == floor_z + part_half_h:
                         wp["state"] = "IN_BIN_A" if st == "PUSHED_BY_A" else "IN_BIN_B"
-                        wp["z_m"] = bin_floor_z
-                elif st in ("IN_BIN_A", "IN_BIN_B"):
-                    wp["z_m"] = bin_floor_z
 
             # 2. Vacuum grip/release by boom nozzle
             if vac == 1 and prev_vac == 0 and gripped_wp is None:
@@ -566,7 +532,7 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                 ang = wp["angle_deg"]
                 cls_id = wp["cls"]
                 centers.append([cx, cy, cz])
-                half_sizes.append([0.009, 0.009, 0.006] if cls_id == 0 else [0.012, 0.006, 0.006])
+                half_sizes.append([0.009, 0.009, part_half_h] if cls_id == 0 else [0.012, 0.006, part_half_h])
                 rotations.append(rr.RotationAxisAngle(axis=[0.0, 0.0, 1.0], degrees=ang))
                 colors.append(
                     COL_Z if cls_id == 1 else (COL_AMBER if cls_id == 2 else COL_RED)
@@ -970,7 +936,7 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
                         "cls": item["class_id"],
                         "x_m": cam_x_m,
                         "y_m": part_y_m,
-                        "z_m": belt_z_top + 0.006,
+                        "z_m": belt_z_top + part_half_h,
                         "base_angle_deg": float(item["angle"]),
                         "angle_deg": float(item["angle"]),
                         "r_grab_deg": 0.0,
@@ -1051,12 +1017,16 @@ def run_sil_demo(sim_bin: Path, out_rrd: Path, speed_scale: float, spawn: bool) 
             final_disp = 0.0 if abs(final_ang - 360.0) < 0.05 else final_ang
             expected_bin = "IN_BIN_A" if label == "NON_ELCO" else "IN_BIN_B"
             expected_cyl = "Cyl A (Y001)" if label == "NON_ELCO" else "Cyl B (Y002)"
-            bin_ok = (wp["state"] == expected_bin) and (wp["sorted_by"] == expected_cyl)
+            x, y, floor_z, _ = bin_a if label == "NON_ELCO" else bin_b
+            landed = (wp["x_m"], wp["y_m"], wp["z_m"])
+            target = (x, y, floor_z + part_half_h)
+            bin_ok = (wp["state"] == expected_bin and wp["sorted_by"] == expected_cyl
+                      and math.dist(landed, target) < 1e-6)
             ang_ok = abs(ang_err) <= 0.5
             if not bin_ok:
                 bin_failures.append(
                     f"obj={oid} ({label}): got {wp['sorted_by']} -> {wp['state']}, "
-                    f"expected {expected_cyl} -> {expected_bin}"
+                    f"at {landed}, expected {expected_cyl} -> {expected_bin} at {target}"
                 )
             if not ang_ok:
                 bin_failures.append(

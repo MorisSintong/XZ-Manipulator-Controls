@@ -63,5 +63,21 @@
       "paddle_face_y_retracted_m": 0.045,
       "paddle_z_center_m": 0.071
     }
+  },
+  "sorting_bins": {
+    "bin_a": {
+      "label": "Bin A: Non-Capacitor Reject (Y001)",
+      "x_m": -0.85,
+      "y_center_m": 0.345,
+      "floor_z_m": -0.0285,
+      "entry_y_m": 0.274
+    },
+    "bin_b": {
+      "label": "Bin B: Capacitor Sorted (Y002)",
+      "x_m": -1.01,
+      "y_center_m": 0.345,
+      "floor_z_m": -0.0285,
+      "entry_y_m": 0.274
+    }
   }
 }

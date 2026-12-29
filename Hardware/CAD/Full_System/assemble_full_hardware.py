@@ -41,8 +41,10 @@ from trimesh.visual.texture import TextureVisuals
 
 if TYPE_CHECKING or __package__:
     from . import pneumatic_cylinders as pneumatics
+    from . import sorting_bins
 else:
     import pneumatic_cylinders as pneumatics
+    import sorting_bins
 
 OUT = Path(__file__).resolve().parent
 FRAME = OUT.parents[1] / 'conv-step' / 'FrameASm.STEP'
@@ -98,7 +100,7 @@ def describe(part: Shape) -> None:
           'solids', len(part.solids()))
 
 
-def validate(part: Compound, count: int) -> float:
+def validate(part: Compound | Solid, count: int) -> float:
     describe(part)
     volume = part.volume
     if len(part.solids()) != count or not part.is_valid or volume <= 0:
@@ -372,6 +374,26 @@ def check_stops(arm: Shape, contact_stroke: float, far_edge: float) -> None:
     stop(block, idler, high + block.moved(Pos(0, high, 0)).distance_to(idler), (0, 1, 0))
 
 
+def check_bins(bins: list[Solid], pan: Shape, obstacles: list[Solid]) -> float:
+    """Require both pairs of tabs to bear on the folded +Y return."""
+    volume = 0.0
+    for i, (part, station) in enumerate(zip(bins, sorting_bins.STATIONS, strict=True)):
+        volume += validate(part, 1)
+        bounds = part.bounding_box()
+        if abs(bounds.center().X - station[2]) > EPS:
+            raise ValueError(f'{part.label} not aligned with cylinder')
+        for z in (sorting_bins.FLANGE_TOP, sorting_bins.FLANGE_BOTTOM):
+            seats = [f for f in part.faces().filter_by(Axis.Z) if abs(f.center().Z - z) < EPS]
+            if len(seats) != 2 or any(f.distance_to(pan) > EPS for f in seats):
+                raise ValueError(f'Unseated {part.label} tabs at Z={z}')
+        for obstacle in obstacles:
+            check_pair(part, obstacle, bounds)
+        for other in bins[:i]:
+            check_pair(part, other, bounds)
+        print(f'{part.label}: four flange seats; frame, arm, mount and bin overlap 0 mm^3')
+    return volume
+
+
 def check_sorters(sorters: list[Compound], pan: Shape, belt: Shape,
                   obstacles: list[Solid]) -> float:
     """Check retracted hardware, both clamp seats and the entire moving envelope."""
@@ -403,7 +425,7 @@ def check_sorters(sorters: list[Compound], pan: Shape, belt: Shape,
             extended = part.moved(Pos(0, pneumatics.STROKE, 0))
             for other in fixed:
                 check_pair(extended, other)
-        print(f'{prefix}X={x}: clamp seated; frame, belt and arm overlap 0 mm^3; '
+        print(f'{prefix}X={x}: clamp seated; full sweep vs frame, arm, mount and bins 0 mm^3; '
               f'paddle clearance {paddle.min.Z - belt.bounding_box().max.Z:.3f} mm')
     return volume
 
@@ -498,15 +520,20 @@ def main() -> None:
           xyz((top.min.Y - lo, hi - top.max.Y)), 'belt interval', xyz((0, top.size.Y)))
     check_clearance(frame, arm, shift, belt, pick_dz)
     check_stops(arm, -pick_dz, top.max.Y - ty)
+    obstacles = [*frame.solids(), *placed.solids(), *mount.solids()]
+    bins = sorting_bins.stations()
+    bin_volume = check_bins(bins, pan, obstacles)
+    obstacles.extend(bins)
     sorters = pneumatics.stations()
-    sorter_volume = check_sorters(sorters, pan, belt, [*frame.solids(), *placed.solids(), *mount.solids()])
-    sorter_count = sum(len(station.children) for station in sorters)
-    system = Compound(children=[frame, placed, mount, *sorters], label=STEP.stem)
+    sorter_volume = check_sorters(sorters, pan, belt, obstacles)
+    sorting_count = len(bins) + sum(len(station.children) for station in sorters)
+    system = Compound(children=[frame, placed, mount, *sorters, *bins], label=STEP.stem)
     if not export_step(system, STEP):
         raise RuntimeError('STEP write failed')
     loaded = import_step(STEP)
-    volume = validate(loaded, 401 + sorter_count)
-    if not math.isclose(volume, frame_volume + arm_volume + mount_volume + sorter_volume, rel_tol=1e-7):
+    volume = validate(loaded, 401 + sorting_count)
+    expected_volume = frame_volume + arm_volume + mount_volume + sorter_volume + bin_volume
+    if not math.isclose(volume, expected_volume, rel_tol=1e-7):
         raise ValueError('STEP volume changed')
     expected = system.bounding_box()
     actual = loaded.bounding_box()
@@ -516,9 +543,10 @@ def main() -> None:
         raise RuntimeError('GLB write failed')
     compact_preview()
     scene = trimesh.load_scene(GLB, process=False)
-    if sum(isinstance(mesh, trimesh.Trimesh) for mesh in scene.geometry.values()) != 253 + sorter_count:
+    mesh_count = sum(isinstance(mesh, trimesh.Trimesh) for mesh in scene.geometry.values())
+    if mesh_count != 253 + sorting_count:
         raise ValueError('Incomplete GLB occurrence inventory')
-    print('GLB mesh count', len(scene.geometry), 'bounds (m)', scene.bounds)
+    print('GLB mesh count', mesh_count, 'total geometries', len(scene.geometry), 'bounds (m)', scene.bounds)
     lo, hi = expected.min, expected.max
     np.testing.assert_allclose(scene.bounds * 1000, [[lo.X, lo.Z, -hi.Y], [hi.X, hi.Z, -lo.Y]],
                                atol=0.1, rtol=0)
