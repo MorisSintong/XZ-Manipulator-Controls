@@ -3,15 +3,15 @@
  *
  * Links the exact production C11 xz_core library (xz_protocol, xz_sequencer,
  * xz_kinematics, xz_safety_io, xz_watchdog, xz_config) against a time-based
- * 3-axis plant, virtual OMRON PLC PG11 trigger, and J64 relay monitor, and
+ * 3-axis plant, virtual Panasonic FP0H PLC PG11 trigger, and J64 relay monitor, and
  * serves the exact 18-byte 0xAA 0x55 binary UART protocol over TCP
  * (compatible with pyserial `socket://127.0.0.1:<port>`).
  *
  * Usage:
  *   xz_firmware_sim [--port 7777] [--speed-scale 1.0] [--auto-plc-ms 50]
- *                   [--plc-timeout] [--plc-trigger-timeout-ms 10000]
+ *                   [--plc-timeout] [--external-plc] [--plc-trigger-timeout-ms 10000]
  *                   [--auto-home] [--inject-r-fault] [--drop-rx-byte N]
- *                   [--dry-run] [--quiet]
+ *                   [--dry-run] [--quiet] [--telemetry-ms N]
  *
  * Prints `SIL_READY port=<port>` on stdout once listening.
  */
@@ -39,6 +39,7 @@ typedef int sil_sock_t;
 #define SIL_CLOSE_SOCK(s) close(s)
 #endif
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -81,10 +82,20 @@ static void sleep_ms(uint32_t ms)
 
 /* ---- Simulated 3-axis plant ---------------------------------------------- */
 
+typedef enum {
+    SIM_PLANT_IDEAL = 0,
+    SIM_PLANT_RTT_20261210 = 1,
+} sim_plant_profile_t;
+
 typedef struct {
     int32_t pos_steps;
     int32_t target_steps;
     int32_t steps_per_ms;
+    double pos_f;
+    double vel_steps_per_ms;
+    double max_vel_steps_per_ms;
+    double accel_steps_per_ms2;
+    int8_t last_dir;
     bool busy;
     bool fault;
     bool homing;
@@ -93,6 +104,11 @@ typedef struct {
 
 typedef struct {
     sim_axis_t ax[3]; /* 0=X, 1=Z, 2=R */
+    sim_plant_profile_t profile;
+    double speed_scale;
+    uint32_t home_z_ms;
+    uint32_t home_x_ms;
+    uint32_t rng_state;
     bool vacuum;
     bool plc_ready;
     bool cap_detected;
@@ -103,10 +119,14 @@ typedef struct {
     /* PLC trigger automation */
     bool plc_level;
     bool plc_auto_enabled;
+    bool plc_external;
     uint32_t plc_auto_delay_ms;
     bool plc_armed;
     uint32_t plc_fire_at_ms;
     uint32_t plc_release_at_ms;
+    char stdin_buf[128];
+    size_t stdin_len;
+    bool stdin_discard;
 
     /* Fault injection */
     bool inject_r_fault;
@@ -122,6 +142,26 @@ typedef struct {
     uint32_t tx_frames;
 } sim_plant_t;
 
+static double plant_rand_unit(sim_plant_t *p)
+{
+    /* Deterministic xorshift32 -> approximate zero-mean unit-variance sample */
+    uint32_t s = 0U;
+    double acc = 0.0;
+    for (int k = 0; k < 4; ++k) {
+        uint32_t x = p->rng_state;
+        if (x == 0U) {
+            x = 0x20261210U;
+        }
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        p->rng_state = x;
+        s = x;
+        acc += ((double)(s & 0xFFFFU) / 65535.0) - 0.5;
+    }
+    return acc * 1.7320508; /* std ~ 1.0 */
+}
+
 static void plant_update_axes(sim_plant_t *p, uint32_t now_ms, uint32_t dt_ms)
 {
     p->sim_now_ms = now_ms;
@@ -132,12 +172,15 @@ static void plant_update_axes(sim_plant_t *p, uint32_t now_ms, uint32_t dt_ms)
     for (uint8_t i = 0U; i < 3U; ++i) {
         sim_axis_t *a = &p->ax[i];
         if (!a->busy) {
+            a->vel_steps_per_ms = 0.0;
             continue;
         }
         if (a->homing) {
             if ((int32_t)(now_ms - a->home_done_ms) >= 0) {
                 a->pos_steps = 0;
+                a->pos_f = 0.0;
                 a->target_steps = 0;
+                a->vel_steps_per_ms = 0.0;
                 a->busy = false;
                 a->homing = false;
             }
@@ -147,6 +190,7 @@ static void plant_update_axes(sim_plant_t *p, uint32_t now_ms, uint32_t dt_ms)
             && ((int32_t)(now_ms - p->r_fault_at_ms) >= 0)) {
             a->fault = true;
             a->busy = false;
+            a->vel_steps_per_ms = 0.0;
             p->r_fault_injected = true;
             p->r_fault_clear_at_ms = now_ms + 50U;
             if (!p->quiet) {
@@ -154,13 +198,64 @@ static void plant_update_axes(sim_plant_t *p, uint32_t now_ms, uint32_t dt_ms)
             }
             continue;
         }
-        const int32_t delta = a->target_steps - a->pos_steps;
-        const int32_t step = (int32_t)((int64_t)a->steps_per_ms * (int64_t)dt_ms);
-        if ((delta == 0) || (step <= 0) || ((delta > 0) ? (delta <= step) : (-delta <= step))) {
-            a->pos_steps = a->target_steps;
-            a->busy = false;
+        if (p->profile == SIM_PLANT_RTT_20261210) {
+            /* Trapezoidal velocity/acceleration profile calibrated from 20261210 RTT logs */
+            const double dt = (double)dt_ms;
+            const double rem = (double)a->target_steps - a->pos_f;
+            const double dist = fabs(rem);
+            if (dist <= 0.5) {
+                a->pos_f = (double)a->target_steps;
+                a->pos_steps = a->target_steps;
+                a->vel_steps_per_ms = 0.0;
+                a->busy = false;
+                continue;
+            }
+            const double dir = (rem > 0.0) ? 1.0 : -1.0;
+            a->last_dir = (rem > 0.0) ? 1 : -1;
+            const double vmax = a->max_vel_steps_per_ms;
+            const double acc = a->accel_steps_per_ms2;
+            const double v_brake = sqrt(2.0 * acc * dist);
+            const double v_des = (v_brake < vmax) ? v_brake : vmax;
+            double v_mag = fabs(a->vel_steps_per_ms);
+            if (v_mag < v_des) {
+                v_mag += acc * dt;
+                if (v_mag > v_des) {
+                    v_mag = v_des;
+                }
+            } else {
+                v_mag -= acc * dt;
+                if (v_mag < v_des) {
+                    v_mag = v_des;
+                }
+            }
+            if (v_mag < 0.05) {
+                v_mag = 0.05;
+            }
+            const double step_f = v_mag * dt;
+            if (step_f >= dist) {
+                a->pos_f = (double)a->target_steps;
+                a->pos_steps = a->target_steps;
+                a->vel_steps_per_ms = 0.0;
+                a->busy = false;
+            } else {
+                a->pos_f += dir * step_f;
+                a->pos_steps = (int32_t)llround(a->pos_f);
+                a->vel_steps_per_ms = dir * v_mag;
+            }
         } else {
-            a->pos_steps += (delta > 0) ? step : -step;
+            const int32_t delta = a->target_steps - a->pos_steps;
+            const int32_t step = (int32_t)((int64_t)a->steps_per_ms * (int64_t)dt_ms);
+            if ((delta == 0) || (step <= 0) || ((delta > 0) ? (delta <= step) : (-delta <= step))) {
+                a->pos_steps = a->target_steps;
+                a->pos_f = (double)a->target_steps;
+                a->vel_steps_per_ms = 0.0;
+                a->busy = false;
+            } else {
+                a->pos_steps += (delta > 0) ? step : -step;
+                a->pos_f = (double)a->pos_steps;
+                a->vel_steps_per_ms = (delta > 0) ? (double)a->steps_per_ms : -(double)a->steps_per_ms;
+                a->last_dir = (delta > 0) ? 1 : -1;
+            }
         }
     }
 }
@@ -174,7 +269,8 @@ static xz_err_t op_start_home_z(void *ctx)
     p->ax[XZ_AXIS_R].fault = false;
     p->ax[XZ_AXIS_Z].homing = true;
     p->ax[XZ_AXIS_Z].busy = true;
-    p->ax[XZ_AXIS_Z].home_done_ms = p->sim_now_ms + 300U;
+    p->ax[XZ_AXIS_Z].vel_steps_per_ms = 0.0;
+    p->ax[XZ_AXIS_Z].home_done_ms = p->sim_now_ms + p->home_z_ms;
     return XZ_OK;
 }
 
@@ -184,7 +280,8 @@ static xz_err_t op_start_home_x(void *ctx)
     p->ax[XZ_AXIS_X].fault = false;
     p->ax[XZ_AXIS_X].homing = true;
     p->ax[XZ_AXIS_X].busy = true;
-    p->ax[XZ_AXIS_X].home_done_ms = p->sim_now_ms + 300U;
+    p->ax[XZ_AXIS_X].vel_steps_per_ms = 0.0;
+    p->ax[XZ_AXIS_X].home_done_ms = p->sim_now_ms + p->home_x_ms;
     return XZ_OK;
 }
 
@@ -240,6 +337,8 @@ static void op_abort_all(void *ctx)
     for (uint8_t i = 0U; i < 3U; ++i) {
         p->ax[i].busy = false;
         p->ax[i].homing = false;
+        p->ax[i].vel_steps_per_ms = 0.0;
+        p->ax[i].pos_f = (double)p->ax[i].pos_steps;
         p->ax[i].target_steps = p->ax[i].pos_steps;
     }
 }
@@ -307,6 +406,75 @@ static void op_fill_status_hw(void *ctx, xz_diag_status_t *st)
     st->z_unwrap_counts = p->ax[XZ_AXIS_Z].pos_steps;
 }
 
+/* ---- Non-blocking external PLC stdin parser ------------------------------ */
+
+static void consume_stdin_bytes(sim_plant_t *p, const char *data, size_t n)
+{
+    for (size_t i = 0U; i < n; ++i) {
+        const char ch = data[i];
+        if (ch == '\r') {
+            continue;
+        }
+        if (ch == '\n') {
+            if (!p->stdin_discard) {
+                p->stdin_buf[p->stdin_len] = '\0';
+                if (strcmp(p->stdin_buf, "PLC 1") == 0) {
+                    p->plc_level = true;
+                } else if (strcmp(p->stdin_buf, "PLC 0") == 0) {
+                    p->plc_level = false;
+                }
+            }
+            p->stdin_len = 0U;
+            p->stdin_discard = false;
+        } else if (p->stdin_discard) {
+            /* Discard remaining bytes of an invalid or overlong line until '\n'. */
+            continue;
+        } else if (ch == '\0') {
+            /* Reject lines containing embedded NUL bytes through the next '\n'. */
+            p->stdin_discard = true;
+            p->stdin_len = 0U;
+        } else if ((p->stdin_len + 1U) < sizeof(p->stdin_buf)) {
+            p->stdin_buf[p->stdin_len++] = ch;
+        } else {
+            /* Reject overlong lines through the next '\n' instead of parsing tail. */
+            p->stdin_discard = true;
+            p->stdin_len = 0U;
+        }
+    }
+}
+
+static void poll_external_plc_stdin(sim_plant_t *p)
+{
+#ifdef _WIN32
+    HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
+    if ((h != NULL) && (h != INVALID_HANDLE_VALUE)) {
+        DWORD avail = 0U;
+        if (PeekNamedPipe(h, NULL, 0U, NULL, &avail, NULL) && (avail > 0U)) {
+            char tmp[128];
+            const DWORD to_read = (avail < (DWORD)sizeof(tmp)) ? avail : (DWORD)sizeof(tmp);
+            DWORD got = 0U;
+            if (ReadFile(h, tmp, to_read, &got, NULL) && (got > 0U)) {
+                consume_stdin_bytes(p, tmp, (size_t)got);
+            }
+        }
+    }
+#else
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(STDIN_FILENO, &rfds);
+    struct timeval tv;
+    tv.tv_sec = 0;
+    tv.tv_usec = 0;
+    if (select(STDIN_FILENO + 1, &rfds, NULL, NULL, &tv) > 0) {
+        char tmp[128];
+        const ssize_t got = read(STDIN_FILENO, tmp, sizeof(tmp));
+        if (got > 0) {
+            consume_stdin_bytes(p, tmp, (size_t)got);
+        }
+    }
+#endif
+}
+
 /* ---- Socket helpers ------------------------------------------------------ */
 
 static void set_nonblocking(sil_sock_t s)
@@ -330,6 +498,7 @@ int main(int argc, char **argv)
     double speed_scale = 1.0;
     uint32_t auto_plc_ms = 50U;
     bool plc_timeout_mode = false;
+    bool external_plc = false;
     uint32_t plc_trigger_timeout_ms = XZ_DEFAULT_PLC_TRIGGER_TIMEOUT_MS;
     bool auto_home = false;
     bool inject_r_fault = false;
@@ -337,6 +506,7 @@ int main(int argc, char **argv)
     bool dry_run = false;
     bool quiet = false;
     uint32_t telemetry_ms = 0U;
+    sim_plant_profile_t plant_profile = SIM_PLANT_IDEAL;
 
     for (int i = 1; i < argc; ++i) {
         if ((strcmp(argv[i], "--port") == 0) && ((i + 1) < argc)) {
@@ -350,6 +520,8 @@ int main(int argc, char **argv)
             auto_plc_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--plc-timeout") == 0) {
             plc_timeout_mode = true;
+        } else if (strcmp(argv[i], "--external-plc") == 0) {
+            external_plc = true;
         } else if ((strcmp(argv[i], "--plc-trigger-timeout-ms") == 0) && ((i + 1) < argc)) {
             plc_trigger_timeout_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--auto-home") == 0) {
@@ -364,11 +536,22 @@ int main(int argc, char **argv)
             quiet = true;
         } else if ((strcmp(argv[i], "--telemetry-ms") == 0) && ((i + 1) < argc)) {
             telemetry_ms = (uint32_t)strtoul(argv[++i], NULL, 10);
+        } else if ((strcmp(argv[i], "--plant-profile") == 0) && ((i + 1) < argc)) {
+            const char *prof = argv[++i];
+            if (strcmp(prof, "rtt-20261210") == 0) {
+                plant_profile = SIM_PLANT_RTT_20261210;
+            } else if (strcmp(prof, "ideal") == 0) {
+                plant_profile = SIM_PLANT_IDEAL;
+            } else {
+                fprintf(stderr, "[SIL] Unknown --plant-profile '%s' (expected ideal|rtt-20261210)\n",
+                        prof);
+                return 2;
+            }
         } else if ((strcmp(argv[i], "-h") == 0) || (strcmp(argv[i], "--help") == 0)) {
             printf("Usage: xz_firmware_sim [--port N] [--speed-scale F] [--auto-plc-ms N]\n"
-                   "  [--plc-timeout] [--plc-trigger-timeout-ms N] [--auto-home]\n"
+                   "  [--plc-timeout] [--external-plc] [--plc-trigger-timeout-ms N] [--auto-home]\n"
                    "  [--inject-r-fault] [--drop-rx-byte N] [--dry-run] [--quiet]\n"
-                   "  [--telemetry-ms N]\n");
+                   "  [--telemetry-ms N] [--plant-profile ideal|rtt-20261210]\n");
             return 0;
         }
     }
@@ -437,14 +620,45 @@ int main(int argc, char **argv)
     memset(&plant, 0, sizeof(plant));
     plant.client = SIL_INVALID_SOCK;
     plant.quiet = quiet;
-    plant.plc_auto_enabled = !plc_timeout_mode;
+    plant.profile = plant_profile;
+    plant.speed_scale = speed_scale;
+    plant.rng_state = 0x20261210U;
+    plant.plc_external = external_plc;
+    plant.plc_auto_enabled = (!plc_timeout_mode) && (!external_plc);
     plant.plc_auto_delay_ms = auto_plc_ms;
     plant.inject_r_fault = inject_r_fault;
 
-    /* Base velocities: X=100mm/s (64 steps/ms), Z=15mm/s (48 steps/ms), R=360deg/s (26 steps/ms) */
-    plant.ax[XZ_AXIS_X].steps_per_ms = (int32_t)(64.0 * speed_scale);
-    plant.ax[XZ_AXIS_Z].steps_per_ms = (int32_t)(48.0 * speed_scale);
-    plant.ax[XZ_AXIS_R].steps_per_ms = (int32_t)(26.0 * speed_scale);
+    if (plant_profile == SIM_PLANT_RTT_20261210) {
+        /*
+         * Bench-calibrated dynamics from docs/testing/records/rtt_assembled_full_diagnostics_20261210:
+         *   X (GT2 20T, 640 ustep/mm):   150 mm/s (96 steps/ms), 1500 mm/s^2 (0.96 steps/ms^2)
+         *   Z (T8x8,   3200 ustep/mm):    20 mm/s (64 steps/ms),  240 mm/s^2 (0.768 steps/ms^2)
+         *   R (25600/360 = 71.111/deg):  70.3 deg/s (5.0 steps/ms), 735 deg/s^2 (0.0523 steps/ms^2)
+         *   Homing (Phase A1): ~11.0 s Z + ~12.0 s X (scaled by 1/speed_scale).
+         */
+        const double s = speed_scale;
+        const double s2 = s * s;
+        plant.ax[XZ_AXIS_X].max_vel_steps_per_ms = 96.0 * s;
+        plant.ax[XZ_AXIS_X].accel_steps_per_ms2 = 0.96 * s2;
+        plant.ax[XZ_AXIS_Z].max_vel_steps_per_ms = 64.0 * s;
+        plant.ax[XZ_AXIS_Z].accel_steps_per_ms2 = 0.768 * s2;
+        plant.ax[XZ_AXIS_R].max_vel_steps_per_ms = 5.0 * s;
+        plant.ax[XZ_AXIS_R].accel_steps_per_ms2 = 0.0523 * s2;
+        plant.ax[XZ_AXIS_X].steps_per_ms = (int32_t)(96.0 * s);
+        plant.ax[XZ_AXIS_Z].steps_per_ms = (int32_t)(64.0 * s);
+        plant.ax[XZ_AXIS_R].steps_per_ms = (int32_t)(5.0 * s);
+        uint32_t hz = (uint32_t)(11000.0 / s);
+        uint32_t hx = (uint32_t)(12000.0 / s);
+        plant.home_z_ms = (hz < 300U) ? 300U : ((hz > 12000U) ? 12000U : hz);
+        plant.home_x_ms = (hx < 300U) ? 300U : ((hx > 12000U) ? 12000U : hx);
+    } else {
+        /* Base velocities: X=100mm/s (64 steps/ms), Z=15mm/s (48 steps/ms), R=360deg/s (26 steps/ms) */
+        plant.ax[XZ_AXIS_X].steps_per_ms = (int32_t)(64.0 * speed_scale);
+        plant.ax[XZ_AXIS_Z].steps_per_ms = (int32_t)(48.0 * speed_scale);
+        plant.ax[XZ_AXIS_R].steps_per_ms = (int32_t)(26.0 * speed_scale);
+        plant.home_z_ms = 300U;
+        plant.home_x_ms = 300U;
+    }
     for (uint8_t i = 0U; i < 3U; ++i) {
         if (plant.ax[i].steps_per_ms < 1) {
             plant.ax[i].steps_per_ms = 1;
@@ -556,20 +770,24 @@ int main(int argc, char **argv)
 
         xz_proto_parser_tick(&parser, now_ms);
 
-        /* Virtual OMRON PLC PG11 edge generator */
-        const xz_state_t st_now = xz_seq_state(&seq);
-        if (plant.plc_auto_enabled && (st_now == XZ_STATE_WAIT_PLC) && !plant.plc_armed) {
-            plant.plc_armed = true;
-            plant.plc_fire_at_ms = now_ms + plant.plc_auto_delay_ms;
-            plant.plc_release_at_ms = plant.plc_fire_at_ms + 30U;
-        } else if (st_now != XZ_STATE_WAIT_PLC) {
-            plant.plc_armed = false;
-        }
-        if (plant.plc_armed && ((int32_t)(now_ms - plant.plc_fire_at_ms) >= 0)
-            && ((int32_t)(now_ms - plant.plc_release_at_ms) < 0)) {
-            plant.plc_level = true;
+        /* Virtual Panasonic FP0H PLC PG11 edge generator (or external stdin) */
+        if (plant.plc_external) {
+            poll_external_plc_stdin(&plant);
         } else {
-            plant.plc_level = false;
+            const xz_state_t st_now = xz_seq_state(&seq);
+            if (plant.plc_auto_enabled && (st_now == XZ_STATE_WAIT_PLC) && !plant.plc_armed) {
+                plant.plc_armed = true;
+                plant.plc_fire_at_ms = now_ms + plant.plc_auto_delay_ms;
+                plant.plc_release_at_ms = plant.plc_fire_at_ms + 30U;
+            } else if (st_now != XZ_STATE_WAIT_PLC) {
+                plant.plc_armed = false;
+            }
+            if (plant.plc_armed && ((int32_t)(now_ms - plant.plc_fire_at_ms) >= 0)
+                && ((int32_t)(now_ms - plant.plc_release_at_ms) < 0)) {
+                plant.plc_level = true;
+            } else {
+                plant.plc_level = false;
+            }
         }
         (void)xz_plc_in_sample(&plc, plant.plc_level, now_ms);
 
@@ -589,12 +807,44 @@ int main(int argc, char **argv)
 
         if ((telemetry_ms > 0U) && ((now_ms - last_tel_ms) >= telemetry_ms)) {
             last_tel_ms = now_ms;
-            fprintf(stderr, "SIL_TEL,%u,%u,%d,%d,%d,%u,%u,%u,%u,%u,%u,%u\n", now_ms,
-                    (unsigned)st_after, plant.ax[XZ_AXIS_X].pos_steps,
+            /* Physical (unscaled) velocity in mm/s, plus RTT-20261210 AS5600 tracking err & SG4 */
+            const double inv_s = (plant.speed_scale > 0.0) ? (1.0 / plant.speed_scale) : 1.0;
+            const double xv_mms = (plant.ax[XZ_AXIS_X].vel_steps_per_ms * inv_s) * (1000.0 / 640.0);
+            const double zv_mms = (plant.ax[XZ_AXIS_Z].vel_steps_per_ms * inv_s) * (1000.0 / 3200.0);
+            double x_err_um = 0.0;
+            double z_err_um = 0.0;
+            double x_sg4 = 0.0;
+            double z_sg4 = 0.0;
+            if (plant.profile == SIM_PLANT_RTT_20261210) {
+                const double x_frac = fabs(xv_mms) / 150.0;
+                const double z_frac = fabs(zv_mms) / 20.0;
+                const double x_dir = (xv_mms >= 0.0) ? 1.0 : -1.0;
+                const double z_dir = (zv_mms >= 0.0) ? 1.0 : -1.0;
+                /* Phase A2/A3 measured lag, noise std, and bidirectional hysteresis */
+                x_err_um = -(xv_mms / 150.0) * 206.3
+                           + (plant.ax[XZ_AXIS_X].busy ? (10.56 * plant_rand_unit(&plant)) : 0.0)
+                           + ((double)plant.ax[XZ_AXIS_X].last_dir * 4.885);
+                z_err_um = -(zv_mms / 20.0) * 37.0
+                           + (plant.ax[XZ_AXIS_Z].busy
+                                  ? (((z_dir < 0.0) ? 1.86 : 1.37) * plant_rand_unit(&plant))
+                                  : 0.0)
+                           + ((double)plant.ax[XZ_AXIS_Z].last_dir * 0.975);
+                /* Phase A2/A4 measured SG4: X 188 idle -> 405 @ 150 mm/s; Z 244 idle -> 375 UP / 384 DN */
+                x_sg4 = 188.0 + (404.8 - 188.0) * ((x_frac > 1.0) ? 1.0 : x_frac)
+                        + (plant.ax[XZ_AXIS_X].busy ? (4.0 * plant_rand_unit(&plant)) : 0.0);
+                const double z_sg4_run = (z_dir < 0.0) ? 374.7 : 384.0;
+                z_sg4 = 244.0 + (z_sg4_run - 244.0) * ((z_frac > 1.0) ? 1.0 : z_frac)
+                        + (plant.ax[XZ_AXIS_Z].busy ? (2.5 * plant_rand_unit(&plant)) : 0.0);
+                (void)x_dir;
+            }
+            fprintf(stderr,
+                    "SIL_TEL,%u,%u,%d,%d,%d,%u,%u,%u,%u,%u,%u,%u,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f\n",
+                    now_ms, (unsigned)st_after, plant.ax[XZ_AXIS_X].pos_steps,
                     plant.ax[XZ_AXIS_Z].pos_steps, plant.ax[XZ_AXIS_R].pos_steps,
                     (unsigned)plant.vacuum, (unsigned)plant.plc_ready,
                     (unsigned)plant.cap_detected, (unsigned)plant.non_cap_detected,
-                    (unsigned)plant.plc_level, plant.rx_frames, plant.tx_frames);
+                    (unsigned)plant.plc_level, plant.rx_frames, plant.tx_frames, xv_mms, zv_mms,
+                    x_err_um, z_err_um, x_sg4, z_sg4);
             fflush(stderr);
         }
 

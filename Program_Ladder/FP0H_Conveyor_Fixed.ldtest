@@ -1,0 +1,178 @@
+scan 10ms
+
+test "continuous feed: conveyor runs immediately on PLC RUN with no Start/Stop/E-Stop buttons" {
+  set I_MCU_Rdy on
+  run 5
+  expect O_Conv on
+  expect O_SilA off
+  expect O_SilB off
+  expect O_PG11 off
+  expect O_Vac off
+}
+
+test "capacitor cycle: boom hold -> 80ms settle -> PG11 trigger -> STM32 ACK/Done -> 3.5s transit -> SilB 4s push + 0.5s retract -> resume" {
+  set I_MCU_Rdy on
+  run 2
+  expect O_Conv on
+
+  // STM32 pulses HE0 (X0) for 1s
+  set I_Cap on
+  run 1
+  expect M_Cap on
+  // Even if X2 glitches while Cap is latched, NonCap must stay OFF
+  set I_NonCap on
+  run 1
+  expect M_NonCap off
+  set I_NonCap off
+  set I_Cap off
+
+  // Part arrives at Sensor 2 (X1)
+  set I_Sens2 on
+  run 1
+  expect M_Active on
+  expect M_HoldBoom on
+  expect O_Conv off
+  expect O_PG11 off
+
+  // After 80ms settle, PG11 trigger asserts
+  wait O_PG11 on within 200ms
+  expect O_Conv off
+
+  // STM32 drops Ready (acknowledges PG11 and descends Z)
+  set I_MCU_Rdy off
+  run 2
+  expect M_Ack on
+  expect O_PG11 off
+  expect O_Conv off
+
+  // Even after 12s (longer than old blind 10s timer!), belt MUST stay stopped while STM32 is busy
+  run 12s
+  expect O_Conv off
+  expect M_PickDone off
+
+  // STM32 finishes pick and returns Ready ON -> belt resumes toward Cylinder B
+  set I_MCU_Rdy on
+  set I_Sens2 off
+  run 2
+  expect M_PickDone on
+  expect M_HoldBoom off
+  expect O_Conv on
+
+  // After 3.5s transit, Cylinder B (Y002) extends and belt MUST stop
+  run 3s
+  expect O_SilB off
+  expect O_Conv on
+  wait O_SilB on within 1s
+  expect O_Conv off
+
+  // Belt MUST stay stopped for full 4s push AND 0.5s retract
+  run 3800ms
+  expect O_SilB on
+  expect O_Conv off
+  wait O_SilB off within 500ms
+  expect M_SilB_End on
+  expect O_Conv off
+
+  // After 0.5s retract settle, cycle clears and belt resumes
+  wait O_Conv on within 800ms
+  expect M_Active off
+  expect M_Cap off
+  expect O_SilB off
+}
+
+test "non-capacitor cycle: 2.5s transit -> belt stops cleanly for full 5s Cylinder A push + 0.5s retract -> resume" {
+  set I_MCU_Rdy on
+  run 2
+
+  // STM32 pulses HE2 (X2)
+  set I_NonCap on
+  run 1
+  expect M_NonCap on
+  set I_NonCap off
+
+  // Part arrives at Sensor 2 (X1) -> belt keeps running 2.5s to Cylinder A
+  set I_Sens2 on
+  run 1
+  expect M_Active on
+  expect O_Conv on
+  expect O_PG11 off
+  set I_Sens2 off
+
+  // After 2.5s transit, Cylinder A (Y001) extends and belt MUST stop and STAY stopped
+  run 2s
+  expect O_SilA off
+  expect O_Conv on
+  wait O_SilA on within 1s
+  expect O_Conv off
+
+  // Verify belt stays stopped throughout the 5s push (was broken in PR #11/#12!)
+  run 2500ms
+  expect O_SilA on
+  expect O_Conv off
+  run 2200ms
+  expect O_SilA on
+  expect O_Conv off
+
+  // Cylinder A retracts; belt waits 0.5s retract settle before resuming
+  wait O_SilA off within 600ms
+  expect M_SilA_End on
+  expect O_Conv off
+  wait O_Conv on within 800ms
+  expect M_Active off
+  expect M_NonCap off
+}
+
+test "capacitor edge case: X3 OFF at X1 arrival -> belt holds, NO false ACK, triggers PG11 only after X3 returns ON" {
+  set I_MCU_Rdy off
+  run 2
+
+  // Capacitor classified and arrives while STM32 is NOT ready (e.g. homing or faulted)
+  set I_Cap on
+  run 1
+  set I_Cap off
+  set I_Sens2 on
+  run 1
+  expect M_HoldBoom on
+  expect O_Conv off
+
+  // Wait well past 80ms settle: must NOT assert PG11 and must NOT fake-ACK
+  run 500ms
+  expect O_PG11 off
+  expect M_Ack off
+  expect M_PickDone off
+  expect O_Conv off
+
+  // STM32 becomes Ready -> PG11 asserts now (still no PickDone!)
+  set I_MCU_Rdy on
+  run 1
+  expect O_PG11 on
+  expect M_Ack off
+  expect M_PickDone off
+  expect O_Conv off
+
+  // STM32 accepts PG11 and drops Ready -> real ACK latches and PG11 releases
+  set I_MCU_Rdy off
+  run 2
+  expect M_Ack on
+  expect O_PG11 off
+  expect O_Conv off
+
+  // STM32 finishes pick and returns Ready -> belt resumes
+  set I_MCU_Rdy on
+  set I_Sens2 off
+  run 2
+  expect M_PickDone on
+  expect O_Conv on
+}
+
+test "vacuum mirror: follows X4 directly with no competing PLC timer" {
+  run 1
+  set I_Vac on
+  run 1
+  expect O_Vac on
+  run 10s
+  expect O_Vac on
+  set I_Vac off
+  run 1
+  expect O_Vac off
+}

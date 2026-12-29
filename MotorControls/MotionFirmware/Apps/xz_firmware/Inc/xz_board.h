@@ -34,7 +34,7 @@
 
 /* ---- Discrete safety I/O (Octopus Pro V1.1 wiring) ------------------------ */
 
-/** OMRON PLC "part ready" input: J33 STOP3 (PG11), isolated panel relay dry contact,
+/** Panasonic FP0H-C32T PLC "part ready" input (Y004 via panel relay): J33 STOP3 (PG11),
  *  on-board 10 kΩ pull-up (R27) + RC filter (R31/C15), active-LOW (closed to GND = ready). */
 #ifndef XZ_PLC_IN_GPIO_Port
 #define XZ_PLC_IN_GPIO_Port         GPIOG
@@ -85,8 +85,9 @@
 #define XZ_NON_CAP_DETECTED_GPIO_CLK_ENABLE() __HAL_RCC_GPIOB_CLK_ENABLE()
 #endif
 
-/** Unused / spare channel: J64 HE3- (PB11), forced LOW at boot/fault.
- *  Set XZ_BOARD_PLC_READY_ON_HE3=1 only if a Ready/~Busy wire is fitted on HE3. */
+/** PLC Ready / Safe-Z output: J64 HE3- (PB11) -> Panasonic FP0H X3 (I_MCU_Rdy),
+ *  forced LOW at boot/fault; HIGH only when homed, unfaulted, and at safe_z.
+ *  Override with -DXZ_BOARD_PLC_READY_ON_HE3=0 if HE3 is unwired. */
 #ifndef XZ_HE3_GPIO_Port
 #define XZ_HE3_GPIO_Port            GPIOB
 #endif
@@ -97,7 +98,7 @@
 #define XZ_HE3_GPIO_CLK_ENABLE()    __HAL_RCC_GPIOB_CLK_ENABLE()
 #endif
 #ifndef XZ_BOARD_PLC_READY_ON_HE3
-#define XZ_BOARD_PLC_READY_ON_HE3   0
+#define XZ_BOARD_PLC_READY_ON_HE3   1
 #endif
 
 /** Z lower-travel inductive safety probe: J40 PROBE (PC5), LJ12A3-4-Z/BX (NPN NO)

@@ -2,49 +2,7 @@
 setlocal EnableDelayedExpansion
 chcp 65001 >nul 2>&1
 set "PYTHONIOENCODING=utf-8"
-title Kalibrasi Homography Interaktif
-
-echo ============================================================
-echo   KALIBRASI HOMOGRAPHY INTERAKTIF
-echo ============================================================
-echo.
-echo   Pilih sumber gambar:
-echo   [1] Kamera Live
-echo   [2] File Gambar
-set "MODE=1"
-set /p MODE="  Pilihan [default 1]: "
-if "!MODE!"=="" set "MODE=1"
-
-set "SRC_VALUE=0"
-set "CAM_BACKEND=auto"
-if "!MODE!"=="2" (
-    set "SRC_VALUE="
-    set /p SRC_VALUE="  Masukkan path file gambar: "
-    if defined SRC_VALUE set "SRC_VALUE=!SRC_VALUE:"=!"
-    if "!SRC_VALUE!"=="" (
-        echo [ERROR] Path gambar tidak boleh kosong!
-        pause
-        exit /b 1
-    )
-) else (
-    echo.
-    echo   Pilih backend kamera:
-    echo   [1] Auto ^(Hikrobot MVS SDK jika terpasang, fallback OpenCV^)
-    echo   [2] Kamera OpenCV ^(Webcam / USB UVC / RTSP^)
-    echo   [3] Kamera SDK Hikrobot ^(MV-CE050-30UC / MVS^)
-    set "CAM_CHOICE=1"
-    set /p CAM_CHOICE="  Pilihan [default 1]: "
-    if "!CAM_CHOICE!"=="" set "CAM_CHOICE=1"
-    if "!CAM_CHOICE!"=="2" set "CAM_BACKEND=opencv"
-    if "!CAM_CHOICE!"=="3" set "CAM_BACKEND=sdk"
-    set /p SRC_VALUE="  Indeks kamera [default 0]: "
-    if "!SRC_VALUE!"=="" set "SRC_VALUE=0"
-)
-
-set "OUT_PATH=homography.json"
-set /p OUT_PATH="  Path output JSON [default homography.json]: "
-if "!OUT_PATH!"=="" set "OUT_PATH=homography.json"
-set "OUT_PATH=!OUT_PATH:"=!"
+title Kalibrasi Homography 1-Langkah (Grid 160x100 mm)
 
 cd /d "%~dp0\.."
 
@@ -61,27 +19,61 @@ if not defined PYTHON_CMD (
     exit /b 1
 )
 
+set "GRID_160X100_MM=0,0;80,0;160,0;0,50;80,50;160,50;0,100;80,100;160,100"
+set "OUT_PATH=homography.json"
 set "CAM_CFG_ARG="
-if exist "camera_config.json" if /i not "!CAM_BACKEND!"=="opencv" set "CAM_CFG_ARG=--camera-config camera_config.json"
+if exist "camera_config.json" set "CAM_CFG_ARG=--camera-config camera_config.json"
 
+echo ============================================================
+echo   KALIBRASI HOMOGRAPHY 1-LANGKAH (GRID 160 x 100 mm)
+echo ============================================================
 echo.
-echo   [INFO] Kontrol: klik=tambah titik, Z=undo, ENTER/C=hitung, S=simpan, Q/ESC=keluar
+echo   [1] Kalibrasi Cepat 1-Langkah ^(Kamera Live + P1..P9 + Tepi Sabuk^) [DEFAULT]
+echo   [2] Mode Lanjutan ^(File Gambar / Ukuran Grid Custom^)
+set "MODE=1"
+set /p MODE="  Pilihan [langsung ENTER untuk 1]: "
+if "!MODE!"=="" set "MODE=1"
+
 set "RC=0"
-if "!MODE!"=="2" (
-    "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --output "!OUT_PATH!" %*
+if "!MODE!"=="1" (
+    echo.
+    echo   PANDUAN SINGKAT OPERATOR:
+    echo     1. Letakkan kertas calibration_grid_a4.pdf ^(160x100 mm^) rata di sabuk ^& fokuskan lensa.
+    echo     2. Tekan SPASI untuk membekukan gambar.
+    echo     3. Klik P1 s/d P9 sesuai petunjuk di atas layar ^(Z / klik kanan = undo^).
+    echo     4. Klik TEPI KIRI lalu TEPI KANAN sabuk hitam.
+    echo     5. Periksa garis grid ^& RMS ^(^< 0.5 mm^), lalu tekan S untuk SIMPAN.
+    echo.
+    "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --camera-backend auto --source 0 !CAM_CFG_ARG! --mm "!GRID_160X100_MM!" --pick-belt-edges --output "!OUT_PATH!" %*
     set "RC=!ERRORLEVEL!"
 ) else (
-    "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --camera-backend !CAM_BACKEND! --source "!SRC_VALUE!" !CAM_CFG_ARG! --output "!OUT_PATH!" %*
-    set "RC=!ERRORLEVEL!"
+    echo.
+    set "SRC_VALUE="
+    set /p SRC_VALUE="  Path file gambar (kosongkan untuk kamera live indeks 0): "
+    if defined SRC_VALUE set "SRC_VALUE=!SRC_VALUE:"=!"
+    set "GRID_MM=!GRID_160X100_MM!"
+    set /p GRID_MM="  Titik grid --mm [ENTER = 160x100 mm]: "
+    if "!GRID_MM!"=="" set "GRID_MM=!GRID_160X100_MM!"
+    set "GRID_MM=!GRID_MM:"=!"
+    set /p OUT_PATH="  Path output JSON [default homography.json]: "
+    if "!OUT_PATH!"=="" set "OUT_PATH=homography.json"
+    set "OUT_PATH=!OUT_PATH:"=!"
+    if "!SRC_VALUE!"=="" (
+        "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --camera-backend auto --source 0 !CAM_CFG_ARG! --mm "!GRID_MM!" --pick-belt-edges --output "!OUT_PATH!" %*
+        set "RC=!ERRORLEVEL!"
+    ) else (
+        "!PYTHON_CMD!" "04_Source_Code\tools\interactive_homography.py" --image "!SRC_VALUE!" --mm "!GRID_MM!" --pick-belt-edges --output "!OUT_PATH!" %*
+        set "RC=!ERRORLEVEL!"
+    )
 )
 
 echo.
 if !RC! equ 0 (
     echo ============================================================
-    echo   SELESAI. Hasil: !OUT_PATH!
+    echo   SELESAI.
     echo ============================================================
 ) else (
-    echo [ERROR] Kalibrasi homography berakhir dengan kode galat !RC!.
+    echo [ERROR] Kalibrasi homography dibatalkan atau gagal ^(kode !RC!^).
 )
 pause
 endlocal & exit /b %RC%

@@ -8,7 +8,7 @@
  * the host. All xz_seq_* functions must be called from the main superloop only.
  *
  * Safety invariants enforced here:
- *   - PLC Ready (optional HE3/PB11 conveyor feed permit) is true ONLY while
+ *   - PLC Ready (HE3/PB11 -> Panasonic FP0H X3 conveyor feed permit) is true ONLY while
  *     homed, unfaulted, outside E-Stop, with Z parked at safe_z, and either
  *     idle in XZ_STATE_READY or pre-positioning/waiting for the PLC part-arrived
  *     edge (XZ_STATE_MOVE_X_PICK / XZ_STATE_WAIT_PLC when require_plc_trigger
@@ -67,8 +67,8 @@ typedef enum {
 
 /**
  * Hardware vtable. All callbacks except set_cap_detected, set_non_cap_detected
- * and fill_status_hw are mandatory. set_plc_ready is required even when the
- * optional HE3/PB11 output is unwired.
+ * and fill_status_hw are mandatory. set_plc_ready drives HE3/PB11 -> FP0H X3
+ * when XZ_BOARD_PLC_READY_ON_HE3=1 (default).
  * Contract: after start_home_* / move_* return XZ_OK, axis_busy() reports
  * true for that axis until the motion has fully completed (a zero-length move
  * may complete immediately). axis_fault() reports driver faults and failed

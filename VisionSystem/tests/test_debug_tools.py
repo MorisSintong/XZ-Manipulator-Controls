@@ -270,3 +270,63 @@ def test_tools_support_camera_sdk_cli_flags(tmp_path: Path) -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert len(list(out_dir.glob("cap_*.png"))) == 2
+
+
+def test_interactive_homography_belt_edges_and_validation(tmp_path: Path) -> None:
+    """--belt-edges-px updates conveyor_belt_mm and rejects invalid/guard-incompatible edges."""
+    import json
+
+    from tools import interactive_homography as mod
+    px = "100,600;500,600;900,600;100,350;500,350;900,350;100,100;500,100;900,100"
+    mm = "0,0;80,0;160,0;0,50;80,50;160,50;0,100;80,100;160,100"
+    out_json = tmp_path / "homography.json"
+
+    rc = mod.main(
+        [
+            "--no-gui",
+            "--px",
+            px,
+            "--mm",
+            mm,
+            "--belt-edges-px",
+            "25,350;975,350",
+            "--output",
+            str(out_json),
+        ]
+    )
+    assert rc == 0
+    saved = json.loads(out_json.read_text(encoding="utf-8"))
+    belt = saved["conveyor_belt_mm"]
+    assert belt["x_min_mm"] == -15.0
+    assert belt["x_max_mm"] == 175.0
+    assert belt["measured_width_mm"] == 190.0
+
+    # Non-finite, out-of-range, and narrow/guard-incompatible edges must be rejected (rc == 2).
+    for bad_edges in ("inf,350;975,350", "1e12,350;100,350", "100,350;160,350"):
+        assert (
+            mod.main(
+                [
+                    "--no-gui",
+                    "--px",
+                    px,
+                    "--mm",
+                    mm,
+                    "--belt-edges-px",
+                    bad_edges,
+                    "--output",
+                    str(out_json),
+                ]
+            )
+            == 2
+        )
+
+    # Guard-incompatible interval [20, 35] with preserved margin_mm=10 must raise ValueError.
+    mapper = mod.PixelToConveyorMapper.from_point_correspondences(
+        mod.parse_point_list(px, "px"), mod.parse_point_list(mm, "mm")
+    )
+    try:
+        mod._compute_belt_meta(mapper, [(200.0, 350.0), (275.0, 350.0)], {"margin_mm": 10.0})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Expected ValueError for XSafetyGuard-incompatible belt metadata")

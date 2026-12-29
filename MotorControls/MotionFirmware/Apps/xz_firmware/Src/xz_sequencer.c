@@ -60,7 +60,7 @@ static uint8_t xz_state_to_wire(xz_state_t state)
  * States where Z is safely parked at safe_z and the conveyor is permitted to
  * feed a capacitor to Sensor 2. When require_plc_trigger is true, X
  * pre-positioning (MOVE_X_PICK) and waiting for the PLC trigger (WAIT_PLC)
- * keep optional Ready (HE3/PB11) HIGH so a Ready-gated conveyor can deliver the capacitor to
+ * keep PLC Ready (HE3/PB11 -> FP0H X3) HIGH so the conveyor can deliver the capacitor to
  * the pickup station without deadlocking. Any fault, E-Stop, homing, or
  * descent below safe_z immediately drives it LOW.
  */
@@ -631,7 +631,7 @@ static void submit_pick(xz_seq_t *s, const xz_cmd_t *cmd, uint32_t seq)
     const bool is_capacitor = (xz_proto_class_base(cmd->class_id) != XZ_CLASS_NON_ELCO);
     xz_detect_pulse_trigger(&s->detect_pulse, is_capacitor, s->now_ms);
     if (!is_capacitor) {
-        /* NON_ELCO pass-through: pulse HE2 for OMRON PLC cycle selection only;
+        /* NON_ELCO pass-through: pulse HE2 for Panasonic FP0H PLC cycle selection only;
          * do not actuate X/Z/R axes or vacuum. Consume any pre-latched PLC edge
          * so a subsequent capacitor PICK cannot descend on a stale trigger. */
         if (s->plc != NULL) {

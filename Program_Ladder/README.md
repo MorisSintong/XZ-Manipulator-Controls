@@ -1,16 +1,18 @@
 # PLC Conveyor Ladder Program (`Program_Ladder`)
 
-This directory contains the ladder logic program for the conveyor feeding and sorting workstation, developed in **OMRON CX-Programmer**.
+This directory contains the ladder logic for the continuous-feed capacitor sorting conveyor workstation on a **Panasonic `FP0H-C32T`** PLC (Control FPWIN Pro7 / IEC 61131-3).
 
 ---
 
 ## 1. Subsystem Overview
 
-The PLC operates as the industrial material handling layer, responsible for:
-- Conveyor belt start/stop and variable speed control.
-- Optical proximity sensing for part presence and arrival gating.
-- Interlocking with the STM32H723ZET6 (`BIGTREETECH SKR Octopus Pro V1.1`) motion controller (pickup synchronization, busy signals, and cycle completion — Stage 4 `XZ-Firmware` interlock).
-- Emergency stop (E-STOP) hardware safety trip and fault monitoring *(industrial PLC E-Stop chain, separate from the MCU's `B1`/`PG15` firmware stop button in `docs/hardware/wiring.md`)*.
+The Panasonic `FP0H-C32T` operates as the industrial material handling layer, responsible for:
+- **Continuous-feed conveyor (`Y003`)**: Runs automatically when the PLC is in `RUN` (no Start/Stop/E-Stop pushbuttons; system shutoff is via the physical mains power switch).
+- **Boom stop-and-handshake (`X1`, `X3`, `Y004`)**: Stops the belt under the X-axis boom on Photoelectric Sensor 2 (`X1`), waits `80 ms` (`T_Settle`) for mechanical settle, asserts `Y004` → panel relay → STM32 `PG11` (`J33 STOP3`, active-LOW) **only while `X3` (`I_MCU_Rdy`) is ON**, latches ACK on `O_PG11 & !I_MCU_Rdy`, and resumes only after STM32 returns `X3` ON.
+- **Pneumatic sorting pushers (`Y001`, `Y002`)**:
+  - **Non-Capacitor (`X2` → `Y001` `O_SilA`):** `2.5 s` transit → stop belt → `5.0 s` push + `0.5 s` retract settle → resume.
+  - **Capacitor (`X0` → boom pick/rotate/place back on belt → `Y002` `O_SilB`):** `3.5 s` transit → stop belt → `4.0 s` push + `0.5 s` retract settle → resume.
+- **Vacuum pass-through (`X4` → `Y000`)**: Direct mirror of STM32 `HE1-`/`PA3` (`xz_firmware` enforces the `15 s` hard ON cutoff).
 
 ---
 
@@ -18,127 +20,48 @@ The PLC operates as the industrial material handling layer, responsible for:
 
 | File | Type | Description |
 | :--- | :--- | :--- |
-| `TUGAS_AKHIR_CX.cxp` | CX-Programmer Project | Primary ladder logic project file |
+| `FP0H_Conveyor_Fixed.ldt` | IEC 61131-3 Ladder (`rungkit`) | Verified 17-rung continuous-feed ladder (`r1`–`r17`, single `O_Conv` coil, false-ACK-proof `PG11`/`X3` handshake, full cylinder retract settle) |
+| `FP0H_Conveyor_Fixed.ldtest` | Simulation Test Suite (`rungkit`) | 5 automated scenarios (`3,889` scans): continuous feed, capacitor cycle, non-capacitor cycle, `X3 OFF at X1 arrival` false-ACK guard, vacuum mirror |
+| `FP0H_Conveyor_Fixed.xml` | PLCopen XML | Standard IEC 61131-3 XML export (`<block typeName="TON">` with `IN`/`PT`/`Q`/`ET`) for import/reference in FPWIN Pro7 |
+| `FP0H_Conveyor_Fixed_IEC.pdf` | Reference Schematic PDF | 5-page printable ladder diagram with standard IEC 61131-3 `TON` Function Blocks and I/O allocation |
+| `TUGAS_AKHIR_CX.cxp` | Legacy OMRON CX-Programmer | Archived legacy OMRON CP1E/CP2E project *(superseded by Panasonic `FP0H-C32T`)* |
 
 ---
 
-## 3. Supported Hardware & Software
+## 3. Physical I/O Allocation (`FP0H-C32T`)
 
-- **Programming Environment:** OMRON CX-One / CX-Programmer ([`CSM_CX-Programmer_DS_E_12_1`](https://www.ia.omron.com/data_pdf/cat/cx-programmer_ds_e_12_1.pdf))
-- **Target PLC Families:** OMRON `CP1E` / `CP1L` / `CP2E` series ([`CP1L Operation Manual W462`](https://assets.omron.eu/downloads/latest/manual/en/w462_cp1l_cpu_unit_operation_manual_en.pdf), [`CP2E Datasheet P145`](https://files.omron.eu/downloads/latest/datasheet/en/p145_cp2e_datasheet_en.pdf))
-- **Communication Interface:** Built-in USB peripheral port / RS-232C (Host Link) / Ethernet (model-dependent)
+| Pin | IEC Addr | Symbol | Dir | Device / STM32 Wiring |
+| :--- | :--- | :--- | :---: | :--- |
+| **`X0`** | `%IX0.0` | `I_Cap` | IN | SKR `J64 HE0-` (`PA0`) via CH1 relay — Capacitor Detected (`1 s` pulse) |
+| **`X1`** | `%IX0.1` | `I_Sens2` | IN | Photoelectric Sensor 2 (Boom arrival) |
+| **`X2`** | `%IX0.2` | `I_NonCap` | IN | SKR `J64 HE2-` (`PB0`) via CH3 relay — Non-Capacitor Detected (`1 s` pulse) |
+| **`X3`** | `%IX0.3` | `I_MCU_Rdy` | IN | SKR `J64 HE3-` (`PB11`) via CH4 relay — STM32 Ready / Safe-Z (`XZ_BOARD_PLC_READY_ON_HE3=1`) |
+| **`X4`** | `%IX0.4` | `I_Vac` | IN | SKR `J64 HE1-` (`PA3`) via CH2 relay — Vacuum Solenoid Request |
+| **`Y000`** | `%QX0.0` | `O_Vac` | OUT | Vacuum Solenoid Valve (direct mirror of `X4`) |
+| **`Y001`** | `%QX0.1` | `O_SilA` | OUT | Sorting Cylinder A — Non-Capacitor Pusher (`5.0 s` push + `0.5 s` retract) |
+| **`Y002`** | `%QX0.2` | `O_SilB` | OUT | Sorting Cylinder B — Capacitor Pusher (`4.0 s` push + `0.5 s` retract) |
+| **`Y003`** | `%QX0.3` | `O_Conv` | OUT | Conveyor Motor Contactor (single output coil, continuous feed) |
+| **`Y004`** | `%QX0.4` | `O_PG11` | OUT | Part-In-Position Trigger → Panel Relay dry contact → SKR `J33 STOP3` (`PG11`, active-LOW) |
 
 ---
 
-## 4. Conveyor Operational Logic
+## 4. Standard IEC 61131-3 `TON` Timers
 
-```text
-       +------------------+
-       |   System Start   |  ➔ Conveyor motor runs forward
-       +------------------+
-                 |
-                 v
-   [ Optical Sensor 1 Triggered ]  ➔ Part arrives in Camera Inspection Zone
-                 |
-                 v
-   [ Inspection Dwell / Tracking ] ➔ PC Vision captures & computes coordinates
-                 |
-                 v
-   [ Optical Sensor 2 Triggered ]  ➔ Part reaches Manipulator Pickup Station
-                 |
-                 v
-     [ Interlock Signal to STM32 ] ➔ Conveyor halts/indexes; STM32 begins pick cycle
-                 |
-                 v
-     [ STM32 "Cycle Complete" ]   ➔ Conveyor resumes motion for next part
+| Instance | Preset (`PT`) | Purpose |
+| :--- | :---: | :--- |
+| `T_Settle` | `T#80ms` | Belt stop / mechanical settle before asserting `Y004` (`PG11`) |
+| `T_GoSilB` | `T#3500ms` | Conveyor transit from X-boom to Cylinder B (`Y002`) |
+| `T_SilB` | `T#4s` | Cylinder B (`Y002`) push duration (conveyor held OFF) |
+| `T_RetSilB` | `T#500ms` | Cylinder B retract clearance before conveyor resumes |
+| `T_GoSilA` | `T#2500ms` | Conveyor transit from X-boom to Cylinder A (`Y001`) |
+| `T_SilA` | `T#5s` | Cylinder A (`Y001`) push duration (conveyor held OFF) |
+| `T_RetSilA` | `T#500ms` | Cylinder A retract clearance before conveyor resumes |
+
+---
+
+## 5. Offline Verification
+
+```powershell
+rungkit check Program_Ladder/FP0H_Conveyor_Fixed.ldt
+rungkit test Program_Ladder/FP0H_Conveyor_Fixed.ldt Program_Ladder/FP0H_Conveyor_Fixed.ldtest
 ```
-
----
-
-## 5. Typical I/O Memory Allocation *(Design Reference)*
-
-| Address | Type | Function | Device / Destination |
-| :--- | :--- | :--- | :--- |
-| **0.00** | Input | Start Push Button | Control Panel (NO) |
-| **0.01** | Input | Stop Push Button | Control Panel (NC) |
-| **0.02** | Input | E-Stop Button | Safety Interlock (NC) |
-| **0.03** | Input | Photoelectric Sensor 1 | Inspection Trigger |
-| **0.04** | Input | Photoelectric Sensor 2 | Manipulator Station Trigger |
-| **0.05** | Input | Manipulator Ready | SKR `J64` `HE0-`/`PA0` via 4-Ch `24 V` Relay (`ON` = Conveyor OK, `OFF` = Hold/Stop) |
-| **100.00**| Output | Conveyor Motor Contactor | Main Conveyor VFD / Relay (`ON` = Run, `OFF` = Stop) |
-| **100.01**| Output | Part-In-Position Trigger Out | Spare panel relay dry contact → SKR `J33` `STOP3`/`PG11` active-LOW (`ON` = Part stopped under boom) |
-| **100.02**| Output | Sorting Gating Solenoid | Auxiliary Reject Pusher *(optional)* |
-| **100.03**| Output | Ready / Status Indicator | Tower Lamp (Green) |
-
-## 6. Stage 4 Stop-Under-Boom Interlock & `TIMH` Rung Specification
-
-Because the manipulator is a 2-axis **XZ + R** gantry (no along-conveyor $Y$ tracking axis), the PLC must **stop (index) the conveyor directly under the X-axis boom** before the Z-axis descends. Meanwhile, `XZ-Firmware` pre-positions X to `pick_x` at `safe_z` as soon as VisionSystem sends the `PICK` packet while keeping `HE0-`/`PA0` (`0.05`) **HIGH** so the belt keeps feeding the capacitor to Sensor 2 without deadlocking.
-
-### Timing & Handshake Rules
-1. **Manipulator Ready (`0.05` ← SKR `J64` `HE0-`/`PA0`):**
-   - `ON` (`HIGH`): STM32 is homed, unfaulted, at `safe_z`, and permits conveyor feeding (`READY`, pre-trigger `MOVE_X_PICK`, and `WAIT_PLC`).
-   - `OFF` (`LOW`): STM32 is picking (`MOVE_Z_PICK_DOWN` through `RETURN_STANDBY`), homing, unhomed, faulted, or in E-Stop → **Hold/Stop conveyor**.
-2. **PLC Trigger (`100.01` → Spare Panel Relay → SKR `J33`/`PG11` active-LOW):**
-   - Asserted only **after** the belt stops under the boom and settles (`T_settle`), and released as soon as the STM32 acknowledges by dropping `0.05` (`PA0`) `OFF` (so `PG11` never trips the `5 s` stuck-high diagnostic; frees `J40`/`PC5` for the `5–36 V` PNP inductive Z probe).
-3. **Sensor 2 Placement vs. `TIMH` Delay:**
-   - **Best accuracy (recommended):** Mount Photoelectric Sensor 2 (`0.04`) right at the X-axis boom centerline, shifted upstream only by the belt's measured braking/coasting distance $d_{\text{coast}}$ (typically `5–15 mm`). Set `T_align = #0000` (immediate stop on rising edge).
-   - **If Sensor 2 stays ~0.5 s upstream:** Use OMRON's `10 ms` high-speed timer **`TIMH 0000`** (not `100 ms` `TIM`), tuned to $T_{\text{align}} = t_{\text{sensor}\to\text{boom}} - t_{\text{coast}}$ (e.g., `#0045` = `450 ms`). Add dynamic braking or a tighter VFD decel ramp if coasting distance varies.
-
-### Internal Work Bits & Timers (`CP1E` / `CP1L` / `CP2E`)
-
-| Address | Symbol | Function |
-| :--- | :--- | :--- |
-| **`W0.00`** | `SYS_RUN` | System run latch (Start `0.00`, Stop `0.01` NC, E-Stop `0.02` NC) |
-| **`W0.01`** | `PART_APPROACH` | Latched on rising edge of Sensor 2 (`↑0.04`) until `T0000` expires |
-| **`T0000`** | `TIMH 0000` | Alignment delay `#0045` (`450 ms`, `10 ms` units; `#0000` if sensor is at boom) |
-| **`W0.02`** | `CONV_HOLD_PICK` | Latched when part reaches boom (`T0000` done); immediately cuts `100.00` |
-| **`T0001`** | `TIMH 0001` | Belt stop / mechanical settle delay `#0008` (`80 ms`) before asserting `100.01` |
-| **`W0.03`** | `MCU_PICK_ACK` | Latched when `W0.02` is ON and `0.05` (`PA0`) drops `OFF` (STM32 started Z descent) |
-| **`W0.04`** | `CYCLE_DONE` | 1-scan pulse when `W0.03` is ON and `0.05` returns `ON`; clears `W0.02`/`W0.03` to resume belt |
-
-### CX-Programmer Ladder Rungs
-
-```text
-Rung 1 — System Run Latch (fail-safe Stop/E-Stop)
-|----[ 0.00 ]----+----[ 0.01 ]----[ 0.02 ]-------------------------( W0.00 )----|
-|                |      (NC)        (NC)                            SYS_RUN
-|----[ W0.00 ]---+
-
-Rung 2 — Detect Part at Sensor 2 (rising edge) & Run Alignment Delay (TIMH 0000)
-|----[ W0.00 ]----[ ↑0.04 ]----+----[/ W0.02 ]----[/ T0000 ]-------( W0.01 )----|
-|                              |                                    PART_APPROACH
-|----[ W0.00 ]----[ W0.01 ]----+
-|
-|----[ W0.01 ]-------------------------------------------------[ TIMH 0000 #0045 ]|
-                                                                (450 ms; #0000 at boom)
-
-Rung 3 — Latch Conveyor Hold Under Boom (clears only after MCU ACK + Ready returns ON)
-|----[ W0.00 ]----[ T0000 ]----+----[/ W0.04 ]---------------------( W0.02 )----|
-|                              |   CYCLE_DONE                       CONV_HOLD_PICK
-|----[ W0.00 ]----[ W0.02 ]----+
-
-Rung 4 — Belt Settle Delay (TIMH 0001) & Trigger STM32 PG11 (100.01) Until ACK
-|----[ W0.02 ]-------------------------------------------------[ TIMH 0001 #0008 ]|
-|                                                               (80 ms settle)
-|----[ W0.02 ]----[ T0001 ]----[/ W0.03 ]--------------------------( 100.01 )---|
-                                                                    PLC_TRIG -> PG11
-
-Rung 5 — Latch STM32 Pick Acknowledge (PA0 dropped LOW) & Cycle Complete Pulse
-|----[ W0.02 ]----[/ 0.05 ]----+----[/ W0.04 ]---------------------( W0.03 )----|
-|                              |                                    MCU_PICK_ACK
-|----[ W0.02 ]----[ W0.03 ]----+
-|
-|----[ W0.03 ]----[ 0.05 ]-----------------------------------------( W0.04 )----|
-                                                                    CYCLE_DONE (1-scan clear)
-
-Rung 6 — Fail-Safe Conveyor Motor Output (100.00) & Status Lamp (100.03)
-|----[ W0.00 ]----[ 0.02 ]----[ 0.05 ]----[/ W0.02 ]---------------( 100.00 )---|
-|                  (NC)       MCU_READY   CONV_HOLD_PICK            CONVEYOR_MOTOR
-|----[ W0.00 ]----[ 0.05 ]-----------------------------------------( 100.03 )---|
-                                                                    LAMP_GREEN
-```
-
-> [!IMPORTANT]
-> - Keep `0.02` (E-Stop NC) in series with both `W0.00` and `100.00` (and wire the physical E-Stop into the contactor coil power path so safety never relies on PLC software alone).
-> - Never let a latched `0.05` (`PA0`) signal restart the conveyor after a fault or E-Stop without an explicit Start (`0.00`) command.
-> - In CX-Programmer, if `TIMH 0000` is set to `#0000` (sensor mounted right at the boom), replace `T0000` in Rung 3 directly with `[ ↑0.04 ]` and omit Rung 2 so `W0.02` latches in 1 PLC scan (`~1–5 ms`).

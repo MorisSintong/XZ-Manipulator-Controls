@@ -13,9 +13,9 @@
 | Capacitor detected out | `PA0` / `J64` `HE0-` | `1000 ms` pulse on accepted capacitor `PICK` (`class 1/2`) to latch PLC self-lock (`HY1904C` via `CD4504B`, `V_FUSED`) |
 | Vacuum output | `PA3` / `J64` `HE1-` | 15 s hard ON cutoff; pin/port macro-overridable in `xz_board.h` |
 | Non-capacitor out | `PB0` / `J64` `HE2-` | `1000 ms` pulse on accepted non-capacitor `PICK` (`class 0`) to latch PLC self-lock |
-| Spare output (`HE3`) | `PB11` / `J64` `HE3-` | Unwired (forced `LOW`; optional Ready via `-DXZ_BOARD_PLC_READY_ON_HE3=1`) |
+| PLC Ready output (`HE3`) | `PB11` / `J64` `HE3-` | Fail-safe Ready (`XZ_BOARD_PLC_READY_ON_HE3=1` default) → FP0H `X3` (`I_MCU_Rdy`); `HIGH` at `READY`/`MOVE_X_PICK`/`WAIT_PLC`, `LOW` during pick/home/fault |
 | Z-MIN inductive probe | `PC5` / `J40` `PROBE` | `LJ12A3-4-Z/BX` NPN NO, `J38=12V`, `J84` installed, active-LOW (`2 ms` debounce), halts downward Z motion |
-| E-Stop | *(Not wired on MCU)* | `PG15`/`J34` `STOP7` EXTI disabled in firmware; hardware E-Stop is handled externally by the OMRON PLC chain; MCU uses software `CMD_ABORT` & fault latches |
+| E-Stop | *(Not wired on MCU)* | `PG15`/`J34` `STOP7` EXTI disabled in firmware; physical mains shutoff on conveyor panel; MCU uses software `CMD_ABORT` & fault latches |
 | Heartbeat / status LED | `PD15` / `FAN5` | Ready/active/fault indication |
 | X axis | `TIM5` (prio `2`), `SPI1`, `I2C1` | `I2C1` encoder on `PB8`/`PB9` (`J73`) |
 | Z axis | `TIM2` (prio `3`), `SPI1`, `I2C4` | `I2C4` encoder on `PB6`/`PB7` (`J43`, `3.3V` from `J35` Pin 3) |

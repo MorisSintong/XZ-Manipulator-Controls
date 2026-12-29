@@ -1448,7 +1448,7 @@ static void op_set_plc_ready(void *ctx, bool ready)
     pin_write(XZ_HE3_GPIO_Port, XZ_HE3_Pin, ready);
     irq_restore(primask);
 #else
-    (void)ready; /* HE3 is unwired; PLC uses HE0 (Cap) and HE2 (Not-Cap) pulses. */
+    (void)ready; /* Build override (-DXZ_BOARD_PLC_READY_ON_HE3=0): HE3 output disabled. */
 #endif
 }
 

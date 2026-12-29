@@ -5,7 +5,7 @@
 
 **Implementation status:** All core subsystems are implemented and individually bench-qualified for the **BIGTREETECH SKR Octopus Pro V1.1 (STM32H723ZET6)** board (`MotionFirmware.ioc`, `Core/`, `Drivers/STM32H7xx_HAL_Driver/`):
 - **VisionSystem:** 7-phase live hardware qualification completed (`2026-12-19`, Hikrobot `MV-CE050-30UC` Binning 2×2 `1296×972`, `yolo26n` FP32 CUDA Graph @ `28.86 FPS`, `99.80%` 4-class accuracy across 500 live frames, `0/400` polarity flips, `1σ = 0.11°–0.43°`), plus physical conveyor 3×3 homography calibration (`2026-12-23`, `VisionSystem/homography.json`, **`0.116 mm RMS`**), capacitor diameter/size-bucket packing, L-to-R FIFO queue, and pass-through QC.
-- **MotionFirmware (`XZ-Firmware` Stage 4 + 6 bench/diag profiles):** Dual **AS5600** encoders are wired (`I2C1` on `J73`, `I2C4` on `J43` + `J35` 3.3 V) and Flash Sector 3 LUT-calibrated (`±0.0117 mm` X / `±0.0019 mm` Z). `Apps/xz_firmware/` implements the 18-state X/Z/R pick-rotate-place sequencer with camera-guided X pre-positioning, PLC stop-under-boom interlock (`PG11` trigger / `PA0` cap 1 s pulse / `PB0` non-cap 1 s pulse; `PB11` spare), vacuum actuation (`PA3`, 15 s cutoff), NEMA 11 `36T:36T` R-axis (`TIM23`/`MOTOR2_1`), size-bucketed pick depths, external PLC/contactor E-Stop + software `CMD_ABORT` (`PG15` EXTI disabled), R-neutral recovery, and native USB-C CDC + `USART2` transport (`6/6` host CTest passing).
+- **MotionFirmware (`XZ-Firmware` Stage 4 + 6 bench/diag profiles):** Dual **AS5600** encoders are wired (`I2C1` on `J73`, `I2C4` on `J43` + `J35` 3.3 V) and Flash Sector 3 LUT-calibrated (`±0.0117 mm` X / `±0.0019 mm` Z). `Apps/xz_firmware/` implements the 18-state X/Z/R pick-rotate-place sequencer with camera-guided X pre-positioning, Panasonic `FP0H-C32T` stop-under-boom interlock (`PG11` ← `Y004` trigger, `PA0` → `X0` cap 1 s pulse, `PB0` → `X2` non-cap 1 s pulse, `PB11`/`HE3-` → `X3` fail-safe PLC Ready with `XZ_BOARD_PLC_READY_ON_HE3=1`), vacuum actuation (`PA3` → `X4`/`Y000`, 15 s cutoff), NEMA 11 `36T:36T` R-axis (`TIM23`/`MOTOR2_1`), size-bucketed pick depths, software `CMD_ABORT` (`PG15` EXTI disabled), R-neutral recovery, and native USB-C CDC + `USART2` transport (`6/6` host CTest passing).
 - **Architecture & RTOS decision:** The firmware intentionally runs a deterministic bare-metal superloop with priority-tiered hardware ISRs (`TIM23`/`TIM5`/`TIM2` prio 1–3; `PG15` EXTI disabled) rather than FreeRTOS—the 400 MHz Cortex-M7 has ample CPU margin with no slow blocking workloads, and an RTOS remains deferred unless heavy async stacks (Ethernet/CANopen/SD/HMI) are added later.
 - **Remaining Stage 4 work (Physical Cell Qualification & Data Gathering):** `XZ-Firmware` ships with safe `bounds_confirmed=false`, `dry_run=true` defaults. Physical Z/R direction checks, 128 µstep SG4/ISR load verification, `X0` nozzle-to-`P1` homography offset, conveyor travel/coasting measurements ($d_{\text{coast}}$), calibrated `SAFE_Z`/`PICK_DEPTH` per size bucket, vacuum dwell tuning, and live 100-part end-to-end sorting trials remain to be gathered on the assembled cell.
 
@@ -25,11 +25,11 @@ The automated quality control and sorting cell integrates three synchronized lay
 2. **Motion & Actuation Layer (BTT SKR Octopus Pro V1.1 / STM32H723ZET6):**
    - Physical socket mapping (see [`docs/hardware/wiring.md`](../hardware/wiring.md)): X-axis (`motor=1`, `TIM5`) on `MOTOR0`, Z-axis (`motor=0`, `TIM2`) on `MOTOR1`, and Rotation ($R/\theta$-axis, `motor=2`, `TIM23`, NEMA 11 `36T:36T` 1:1 spur gear) on `MOTOR2_1`.
    - Dual AS5600 magnetic encoders (`0x36`, Flash Sector 3 LUT-calibrated) on independent `I2C1` (`PB8`/`PB9` on `J73`) and `I2C4` (`PB6`/`PB7` on `J43`, powered from **`J35` `PWR-DET` Pin 3 `3.3V`**), shared TMC2240 `SPI1` (`PA5`/`PA6`/`PA7`, Mode 3, 3.125 MHz), native USB-C CDC (`PA11`/`PA12`, `USB1_OTG_HS`), and `USART2` (`PD5`/`PD6` on `J26`).
-   - Discrete safety & PLC I/O (`xz_firmware`): PLC part-arrived dry-contact trigger on **`PG11` (`J33 STOP3`, active-LOW)**, PLC classification pulses on **`PA0` (`J64 HE0-` → CH1, cap 1 s)** and **`PB0` (`J64 HE2-` → CH3, non-cap 1 s; `PB11`/`HE3-` spare)**, Vacuum solenoid output on **`PA3` (`J64 HE1-` → CH2, 15 s cutoff)**, external PLC/contactor E-Stop chain (`PG15` EXTI disabled; software `CMD_ABORT` active), and **`LJ12A3-4-Z/BX` NPN NO** inductive Z lower-travel probe on **`PC5` (`J40 PROBE`, `J38=12V`, `J84` installed, clear HIGH / metal LOW)**.
-3. **Material Handling & Interlocking Layer (OMRON PLC):**
-   - Conveyor belt drive control and stop-under-boom indexing (`Program_Ladder/TUGAS_AKHIR_CX.cxp`).
-   - Photoelectric Sensor 1 (camera zone) and Sensor 2 (pickup boom arrival), `TIMH` alignment/settle timers, and `PG11`/`PA0` interlock handshake with STM32.
-   - Hardware E-Stop fail-safe trip circuit.
+   - Discrete safety & PLC I/O (`xz_firmware`): Panasonic `FP0H-C32T` part-arrived dry-contact trigger on **`PG11` (`J33 STOP3`, active-LOW, from `Y004` via panel relay)**, PLC classification pulses on **`PA0` (`J64 HE0-` → CH1 → `X0`, cap 1 s)** and **`PB0` (`J64 HE2-` → CH3 → `X2`, non-cap 1 s)**, fail-safe PLC Ready output on **`PB11` (`J64 HE3-` → CH4 → `X3`, `XZ_BOARD_PLC_READY_ON_HE3=1`)**, Vacuum solenoid request on **`PA3` (`J64 HE1-` → CH2 → `X4`/`Y000`, 15 s cutoff)**, physical mains shutoff (`PG15` EXTI disabled; software `CMD_ABORT` active), and **`LJ12A3-4-Z/BX` NPN NO** inductive Z lower-travel probe on **`PC5` (`J40 PROBE`, `J38=12V`, `J84` installed, clear HIGH / metal LOW)**.
+3. **Material Handling & Interlocking Layer (Panasonic `FP0H-C32T` PLC):**
+   - Continuous-feed conveyor belt drive (`Y003`) and stop-under-boom indexing (`Program_Ladder/FP0H_Conveyor_Fixed.ldt` / `.xml` / `_IEC.pdf`).
+   - Photoelectric Sensor 2 (`X1`, pickup boom arrival), `80 ms` belt-settle timer (`T_Settle`), `Y004`/`PG11` trigger + `PB11`/`X3` Ready handshake, and pneumatic sorting Cylinders A (`Y001`, Non-Cap) & B (`Y002`, Cap).
+   - System power shutoff via physical mains power switch.
 
 ```mermaid
 flowchart TD
@@ -52,10 +52,10 @@ flowchart TD
         EncTask -->|I2C1 J73 / I2C4 J43+J35| AS5600[Dual AS5600 Encoders + Sector 3 LUT]
     end
 
-    subgraph PLC ["Material Handling Layer (OMRON PLC)"]
-        Sensor[Photoelectric Sensors 1 & 2] --> Ladder[Conveyor Stop-Under-Boom Ladder]
-        Ladder --> Motor[Conveyor Belt Motor Drive]
-        Ladder <-->|PG11 Trigger / PA0 Ready| MotionTask
+    subgraph PLC ["Material Handling Layer (Panasonic FP0H-C32T)"]
+        Sensor[Photoelectric Sensor 2 X1] --> Ladder[Continuous-Feed Stop-Under-Boom Ladder]
+        Ladder --> Motor[Conveyor Y003 & Cylinders A/B Y001/Y002]
+        Ladder <-->|Y004->PG11 / HE0-3 -> X0,X4,X2,X3| MotionTask
     end
 
     UART_TX -->|USB-C CDC / 115200 UART| UART_RX
@@ -78,7 +78,7 @@ flowchart TD
 ### B. Motion Controller Firmware (`MotorControls/MotionFirmware/`)
 - **Target hardware:** STM32H723ZET6 on the **BIGTREETECH SKR Octopus Pro V1.1** (400 MHz CPU / 200 MHz HCLK / 100 MHz APB1 & APB2 from 25 MHz HSE), defined by `MotionFirmware.ioc`, with 3× TMC2240 drivers on `MOTOR0` (X), `MOTOR1` (Z), and `MOTOR2_1` ($R/\theta$, NEMA 11 `36T:36T` 1:1 spur gear).
 - **Selectable firmware profiles** (7 profiles built side-by-side from a shared CubeMX STM32H7 HAL base):
-  - **`xz_firmware` (Stage 4 production profile — `XZ-Firmware.*`):** Full 18-state X/Z/R pick-rotate-place sequencer with **camera-guided X pre-positioning** (`MOVE_X_PICK` → `WAIT_PLC` while keeping `PA0` Ready HIGH), OMRON PLC dry-contact trigger handshake (`PG11`/`J33` active-LOW, `8 ms` debounce, fresh-edge latch), conveyor hold (`PA0`/`J64 HE0-`), vacuum dwell/cutoff safety (`PA3`/`J64 HE1-`, `15 s` ceiling), size-bucketed `pick_depth_by_size_01mm`, E-Stop prio-0 inhibit & R-neutral recovery (`RN`/`OK` ack for `XZ_DIAG_R_NEUTRAL_REQUIRED`), dual-transport binary USB-C CDC + `USART2` parser, IWDG1 4-bit liveness supervisor, and probe-agnostic RTT Ch 0 NDJSON telemetry (see [`Apps/xz_firmware/README.md`](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md)).
+  - **`xz_firmware` (Stage 4 production profile — `XZ-Firmware.*`):** Full 18-state X/Z/R pick-rotate-place sequencer with **camera-guided X pre-positioning** (`MOVE_X_PICK` → `WAIT_PLC` while keeping `PB11`/`HE3-` Ready HIGH), Panasonic `FP0H-C32T` dry-contact trigger handshake (`PG11`/`J33` active-LOW from `Y004`, `8 ms` debounce, fresh-edge latch), classification pulses (`PA0`/`HE0-` → `X0`, `PB0`/`HE2-` → `X2`), conveyor Ready (`PB11`/`HE3-` → `X3`), vacuum dwell/cutoff safety (`PA3`/`HE1-` → `X4`/`Y000`, `15 s` ceiling), size-bucketed `pick_depth_by_size_01mm`, R-neutral recovery (`RN`/`OK` ack for `XZ_DIAG_R_NEUTRAL_REQUIRED`), dual-transport binary USB-C CDC + `USART2` parser, IWDG1 4-bit liveness supervisor, and probe-agnostic RTT Ch 0 NDJSON telemetry (see [`Apps/xz_firmware/README.md`](../../MotorControls/MotionFirmware/Apps/xz_firmware/README.md)).
   - **`motion_diagnostics` (default CMake profile):** Cooperative foreground metrology executor with circular `USART2` DMA, 1 MHz timer-compare stepping (`TIM2`/`TIM5`), and `356/124/116`-byte binary evidence records.
   - **`stallguard_cli`:** Interactive ASCII console (`USB-CDC` / `USART2` + SEGGER RTT Ch 0/1) for two-end StallGuard4 homing, Flash Sector 3 LUT calibration (`cal_lut`), and `500–992 Hz` binary RTT streaming.
   - **`motion_characterization` & `as5600_tuner`:** Passive-by-default bench metrology (`motion-characterize`) and AS5600 alignment/filter tuning with Scrutiny RTT debugger support.
@@ -86,10 +86,10 @@ flowchart TD
 - **`xz_firmware` safety defaults:** Ships with `bounds_confirmed=false` and `dry_run=true` until physical bench limits, Z/R direction, `X0` offset, and `SAFE_Z`/`PICK_DEPTH` are qualified on the assembled cell.
 
 ### C. Industrial Conveyor Controller (`Program_Ladder/`)
-- **Target:** OMRON PLC (`CP1E` / `CP1L` / `CP2E` series, see [`Program_Ladder/README.md`](../../Program_Ladder/README.md)) programmed via CX-Programmer (`TUGAS_AKHIR_CX.cxp`).
+- **Target:** Panasonic `FP0H-C32T` PLC (Control FPWIN Pro7, see [`Program_Ladder/README.md`](../../Program_Ladder/README.md), verified IEC 61131-3 ladder `FP0H_Conveyor_Fixed.ldt` / `.xml` / `_IEC.pdf`).
 - **Functions:**
-  - Conveyor continuous feed while STM32 `PA0` (`0.05`) is `ON`, immediate stop-under-boom (`TIMH 0000`/`0001`) on Photoelectric Sensor 2 (`0.04`), and isolated dry-contact part-ready trigger (`100.01` → `PG11`).
-  - Hardware E-Stop fail-safe trip circuit (`0.02` NC wired into contactor power path).
+  - Continuous-feed conveyor (`Y003`, single coil) with immediate stop-under-boom on Photoelectric Sensor 2 (`X1`), `80 ms` settle (`T_Settle`), isolated dry-contact trigger (`Y004` → panel relay → `PG11`) gated on STM32 Ready (`X3` ← `HE3-`/`PB11`), and pneumatic sorting Cylinders A (`Y001`, Non-Cap) & B (`Y002`, Cap) with full retract settle (`0.5 s`).
+  - Direct vacuum mirror (`X4` → `Y000`; STM32 owns the `15 s` hard cutoff) and physical mains power switch shutoff.
 
 ---
 
@@ -101,11 +101,11 @@ Because an XZ+R gantry has no along-belt $Y$ tracking axis, the Stage 4 cell com
 1. Capacitor enters conveyor ➔ Travels through Camera Inspection Zone (Sensor 1 / overhead FOV).
 2. Vision (yolo26n + BG_DIFF/PCA + homography) computes (X, Y), diameter/size bucket, angle, and QC class.
 3. Pass-through QC: Elco_Benar passes untouched (default); Elco_Salah / Non-Elco enters host FIFO -> 18B PICK sent to STM32.
-4. STM32 immediately pre-positions X to pick_x at safe_z (keeping PA0 Ready HIGH so belt keeps feeding), then waits in WAIT_PLC.
-5. Capacitor triggers PLC Sensor 2 ➔ PLC stops conveyor under boom, settles (TIMH 0001 = 80 ms), asserts PG11.
-6. STM32 drops PA0 LOW (holding belt), plunges Z to size-bucketed pick_depth, energizes vacuum (PA3, 150 ms dwell), retracts Z to safe_z.
-7. NEMA 11 R-axis rotates gripper by shortest angular correction [-180°, +180°]; X traverses to destination bin (pass or reject).
-8. Z descends to place_z, vacuum releases (100 ms dwell), Z retracts to safe_z, R unwinds hose offset, X returns to standby_x, PA0 returns HIGH ➔ PLC resumes belt.
+4. STM32 pulses PA0 (HE0- -> X0, cap) or PB0 (HE2- -> X2, non-cap) for 1 s, pre-positions X to pick_x at safe_z (keeping PB11/HE3- -> X3 Ready HIGH so belt keeps feeding), and waits in WAIT_PLC.
+5. Capacitor triggers PLC Sensor 2 (X1) ➔ PLC stops conveyor (Y003) under boom, settles (T_Settle = 80 ms), asserts Y004 -> panel relay -> PG11 (only while X3 is ON).
+6. STM32 drops PB11/X3 LOW (PLC latches ACK & releases Y004), plunges Z to size-bucketed pick_depth, energizes vacuum (PA3 -> X4/Y000, 150 ms dwell), retracts Z to safe_z.
+7. NEMA 11 R-axis rotates capacitor by shortest angular correction [-180°, +180°] and places it back on the conveyor belt.
+8. Z retracts to safe_z, R unwinds, X returns to standby_x, PB11/X3 returns HIGH ➔ PLC resumes belt for 3.5 s to Cylinder B (Y002: 4 s push + 0.5 s retract); Non-Cap passes straight to Cylinder A (Y001: 2.5 s transit, 5 s push + 0.5 s retract).
 ```
 
 ---
@@ -119,7 +119,7 @@ Because an XZ+R gantry has no along-belt $Y$ tracking axis, the Stage 4 cell com
 | **Stage 1 — Core Bring-Up** *(Done)* | Steppers + TMC2240 drivers; J-Link OB SWD (`J72`) + USB-C CDC (`PA11`/`PA12`) | Validated TMC2240 `SPI1` comms, motor current/polarity, StallGuard4 sensorless homing (`stallguard_cli`), and USB-C Virtual COM (`Apps/usb_cdc/`). |
 | **Stage 2 — AS5600 Closed-Loop & Assembled Mechanics** *(Done)* | Dual AS5600 (`I2C1` `J73`, `I2C4` `J43`+`J35`), Production 16-part CAD (`X_Carriage_Optimal` 1:1) | Verified magnet health (`AGC=36–38` X / `71` Z), Flash Sector 3 LUT (`±0.0117 mm` X / `±0.0019 mm` Z), `500–992 Hz` RTT Ch 1 diagnostics (`2026-12-10`), and 36-run FEA comparison (`2026-12-21`). |
 | **Stage 3 — Vision Qualification, Homography & Wiring** *(Done)* | Hikrobot `MV-CE050-30UC`, `yolo26n` CUDA Graph, `homography.json`, `J64`/`PG11`/`PC5` wiring | Qualified 7-phase Vision (`28.86 FPS`, `99.80%` 4-class, `0/400` flips, `2026-12-19`), belt homography (**`0.116 mm RMS`**, `2026-12-23`), and hardened `XZ-Firmware` (`6/6` host CTest) + 3D/2D wiring atlas. |
-| **Stage 4 — Full Cell Bench Testing & Integration** *(Active — Next To-Do)* | Assembled XZ+R cell + `XZ-Firmware` + `VisionSystem` + OMRON PLC + Vacuum | Execute physical bench test campaign below, replace safe inert defaults with measured values, and validate `N = 100` live capacitor sorting trials. |
+| **Stage 4 — Full Cell Bench Testing & Integration** *(Active — Next To-Do)* | Assembled XZ+R cell + `XZ-Firmware` + `VisionSystem` + Panasonic `FP0H-C32T` PLC + Vacuum | Execute physical bench test campaign below, replace safe inert defaults with measured values, and validate `N = 100` live capacitor sorting trials. |
 
 ### B. Immediate Stage 4 Physical Bench Testing & Data-Gathering Checklist
 
@@ -127,7 +127,7 @@ Because an XZ+R gantry has no along-belt $Y$ tracking axis, the Stage 4 cell com
 2. **Conveyor Transit & Stopping Characterization:** Measure `Camera/Sensor 1 → Sensor 2` transit time and belt coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000`/`0001` and confirm X pre-positioning headroom (consider setting `standby_x_01mm` near belt center `~1120` to cut worst-case X travel from `2.14 s` to `1.12 s`).
 3. **Machine Datum (`X0`), Z Inductive Probe (`PC5`) & Size-Bucket Depths:** Measure physical `X0` offset at homography origin `P1` (`X_machine = X0 + X_grid`), qualify the `J40/PC5` NPN NO inductive Z lower-travel stop (`J38=12V`, `J84` installed), measure `SAFE_Z` and `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`) + `place_pass_x`/`place_reject_x`, and evaluate capacitor-height parallax ($h_{\text{cap}}$) if needed.
 4. **Vacuum Dwell & Enclosed Thermal Soak:** Measure real suction grip/release times (`150 ms` / `100 ms` defaults) on sample capacitors and verify TMC2240 temperatures under the closed `SKR_Enclosure` hood.
-5. **End-to-End Sorting Trials (`N = 100`):** Run integrated Vision (`4_detect_realtime.py --session-dir VisionSystem/results/stage4_run1`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + OMRON PLC (`TUGAS_AKHIR_CX.cxp`) and record accuracy, cycle time, and fault-recovery evidence in `docs/testing/records/`.
+5. **End-to-End Sorting Trials (`N = 100`):** Run integrated Vision (`4_detect_realtime.py --session-dir VisionSystem/results/stage4_run1`) + `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`) + Panasonic `FP0H-C32T` PLC (`Program_Ladder/FP0H_Conveyor_Fixed.ldt`) and record accuracy, cycle time, and fault-recovery evidence in `docs/testing/records/`.
 
 ### C. Diagnostic Data Available from Dual AS5600 Encoders & TMC2240 Drivers
 

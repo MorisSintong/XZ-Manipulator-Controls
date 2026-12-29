@@ -54,13 +54,13 @@ To ensure system reliability before full-speed conveyor integration, the verific
 ### Level 3: Hardware-in-the-Loop (HIL) *(Next Active Phase)*
 - **Conveyor Transit, Coasting & PLC Stop-Under-Boom Handshake:**
   - Measure `Sensor 1 → Sensor 2` travel time (verifying camera-guided X pre-positioning budget before Sensor 2 stops the belt) and belt coasting distance $d_{\text{coast}}$ to tune PLC `TIMH 0000` / `TIMH 0001`.
-  - Verify `PG11` (`J33 STOP3`) trigger + `PA0`/`PB0` (`J64 HE0-`/`HE2-`) 1 s classification pulses (`PB11`/`HE3-` spare) and `PC5` (`J40 PROBE`) NPN NO inductive Z lower-travel stop (`LJ12A3-4-Z/BX`, `J38=12V`, `J84` installed) under live conveyor operation.
+  - Verify `PG11` (`J33 STOP3` ← `Y004`) trigger + `PA0`/`PB0` (`J64 HE0-`/`HE2-` → `X0`/`X2`) 1 s classification pulses + `PB11` (`J64 HE3-` → `X3`) PLC Ready handshake and `PC5` (`J40 PROBE`) NPN NO inductive Z lower-travel stop (`LJ12A3-4-Z/BX`, `J38=12V`, `J84` installed) under live conveyor operation.
 - **Machine Datum & Repeatability:**
   - Measure machine origin offset `X0` at homography anchor `P1`, calibrate `SAFE_Z` and `pick_depth_by_size_01mm` (`SMALL`/`MEDIUM`/`LARGE`), and verify closed-loop X/Z positioning repeatability ($\le \pm 0.2\ \text{mm}$) plus NEMA 11 R-axis angular accuracy & backlash.
 
 ### Level 4: Real-Case End-to-End Sorting *(Pending Level 3 Sign-Off)*
 - **Sorting Success Rate:**
-  - Testing batches of $N = 100$ capacitors with varied orientations and random mixed polarities using `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`), `4_detect_realtime.py --session-dir VisionSystem/results/stage4_run1`, and OMRON PLC `TUGAS_AKHIR_CX.cxp`.
+  - Testing batches of $N = 100$ capacitors with varied orientations and random mixed polarities using `XZ-Firmware` (`bounds_confirmed=true`, `dry_run=false`), `4_detect_realtime.py --session-dir VisionSystem/results/stage4_run1`, and Panasonic `FP0H-C32T` PLC (`Program_Ladder/FP0H_Conveyor_Fixed.ldt`).
   - Target criteria: $\ge 95\%$ correct classification and placement accuracy, plus logged cycle-time breakdown (`X pre-position`, `Z plunge/lift`, `vacuum dwell`, `R rotate`, `place`).
 
 ---
