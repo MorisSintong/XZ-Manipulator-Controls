@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import scienceplots  # noqa: F401
@@ -22,7 +23,7 @@ from matplotlib.ticker import FuncFormatter
 
 # Restrained Nature / Paul Tol scientific palette
 CHARCOAL = "#1F2933"
-NAVY     = "#1D3557"
+NAVY     = "#1E3A5F"
 STEEL    = "#2B5B84"
 TEAL     = "#1B7F79"
 OCHRE    = "#C87D20"
@@ -39,7 +40,7 @@ DPI_PNG = 600
 def id_num(val: float, digits: int = 2) -> str:
     """Format number using Indonesian conventions: dot thousands, comma decimal."""
     if digits == 0:
-        return f"{int(round(val)):,}".replace(",", ".")
+        return f"{round(val):,}".replace(",", ".")
     return f"{val:,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
 
 
@@ -123,13 +124,17 @@ def save_journal_figure(
     stem: str,
     generator_file: Path,
     sources: list[Path],
-    metrics: dict,
+    metrics: dict[str, float | str],
+    *,
+    crop: bool = True,
 ) -> None:
     png_p = out_dir / f"{stem}.png"
     pdf_p = out_dir / f"{stem}.pdf"
     prov_p = out_dir / f"{stem}.provenance.json"
-    fig.savefig(png_p, dpi=DPI_PNG, bbox_inches="tight", pad_inches=0.04)
-    fig.savefig(pdf_p, bbox_inches="tight", pad_inches=0.04)
+    # Preserve the authored page size when the layout already includes print margins.
+    bounds = "tight" if crop else fig.bbox_inches
+    fig.savefig(png_p, dpi=DPI_PNG, bbox_inches=bounds, pad_inches=0.04)
+    fig.savefig(pdf_p, bbox_inches=bounds, pad_inches=0.04)
     plt.close(fig)
     prov = {
         "figure": stem,

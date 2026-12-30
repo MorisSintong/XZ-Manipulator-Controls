@@ -287,7 +287,7 @@ def render(stem: str, height: float, draw: Callable[[Diagram], None]) -> None:
 
 
 if __name__ == "__main__":
-    render("g3_1_vmodel", 247, vmodel)
-    render("g3_2_vision_pipeline", 332, pipeline)
-    render("g3_3_electrical", 338, electrical)
-    render("g3_4_fsm", 339, fsm)
+    # Superseded by 600 DPI LaTeX TikZ renders (IEEE monochrome + muted slate-blue):
+    # g3_1_vmodel.png, g3_2_vision_pipeline.png, g3_3_electrical.png, g3_4_fsm.png.
+    # Guarded so accidental re-runs do not overwrite the TikZ publication figures.
+    raise SystemExit("Superseded by LaTeX TikZ renders; refusing to overwrite g3_1..g3_4 PNGs.")

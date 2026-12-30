@@ -1,0 +1,124 @@
+% Reproducible TikZ source for Gambar 3.1 (g3_1_vmodel).
+% Build: tectonic g3_1_vmodel.tex && python -c "import pymupdf; pymupdf.open('g3_1_vmodel.pdf')[0].get_pixmap(dpi=600, alpha=False).save('g3_1_vmodel.png')"
+\documentclass[border=6pt]{standalone}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\setmainfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf,
+]
+\setsansfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf,
+]
+\setmonofont{Consolas}
+
+\definecolor{navy}{HTML}{1E3A5F}
+\definecolor{slate}{HTML}{334155}
+\definecolor{tint}{HTML}{F0F5FA}
+\definecolor{ink}{HTML}{111827}
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  >=Stealth,
+  font=\sffamily\fontsize{9.2}{11.2}\selectfont,
+  vbox/.style={
+    draw=navy, line width=0.85pt, fill=white,
+    minimum width=4.30cm, minimum height=1.42cm,
+    align=center, inner sep=4pt, text=ink
+  },
+  basebox/.style={
+    draw=navy, line width=0.95pt, fill=tint,
+    minimum width=9.05cm, minimum height=1.02cm,
+    align=center, inner sep=5pt, text=ink
+  },
+  flow/.style={-{Stealth[length=5.5pt, width=4pt]}, line width=0.9pt, color=navy},
+  verif/.style={-{Stealth[length=5.5pt, width=4pt]}, dashed, line width=0.8pt, color=navy,
+                dash pattern=on 3.5pt off 2.5pt},
+]
+
+% Column headers
+\node[text=ink, font=\sffamily\bfseries\fontsize{10.5}{12}\selectfont] at (2.15, 9.15) {Perancangan / Dekomposisi};
+\node[text=ink, font=\sffamily\bfseries\fontsize{10.5}{12}\selectfont] at (9.80, 9.15) {Verifikasi \& Validasi};
+
+% Left branch (descending V)
+\node[vbox] (L1) at (2.15, 7.80) {
+  \textbf{Kebutuhan \&}\\
+  \textbf{Spesifikasi Sistem}\\[2pt]
+  \textcolor{slate}{$\le 2{,}5^\circ$, $\ge 25$ FPS,}\\
+  \textcolor{slate}{\textit{fail-safe} Z}
+};
+\node[vbox] (L2) at (2.58, 5.65) {
+  \textbf{Arsitektur Sistem}\\
+  \textbf{\& Protokol}\\[2pt]
+  \textcolor{slate}{UART 18 B, PLC 24 V,}\\
+  \textcolor{slate}{V-Model}
+};
+\node[vbox] (L3) at (3.00, 3.50) {
+  \textbf{Desain Subsistem}\\
+  \textbf{Mekanikal \& Elektrikal}\\[2pt]
+  \textcolor{slate}{CAD 3-sumbu,}\\
+  \textcolor{slate}{SKR H723, TMC2240}
+};
+\node[vbox] (L4) at (3.42, 1.35) {
+  \textbf{Algoritma Visi,}\\
+  \textbf{\textit{Firmware} \& \textit{Ladder}}\\[2pt]
+  \textcolor{slate}{YOLO26 + PCA, FSM \texttt{PICK},}\\
+  \textcolor{slate}{17-\textit{rung} FP0H}
+};
+
+% Right branch (ascending V)
+\node[vbox] (R1) at (9.80, 7.80) {
+  \textbf{Integrasi Sistem}\\
+  \textbf{Menyeluruh}\\[2pt]
+  \textcolor{slate}{Konveyor + Visi}\\
+  \textcolor{slate}{+ XZ + PLC [TBD]}
+};
+\node[vbox] (R2) at (9.38, 5.65) {
+  \textbf{Validasi Visi \& Protokol}\\[3pt]
+  \textcolor{slate}{8/8 pose kamera,}\\
+  \textcolor{slate}{\textit{soak} 300 \textit{frame}, CRC-16}
+};
+\node[vbox] (R3) at (8.95, 3.50) {
+  \textbf{Pengujian \textit{Bench} \& RTT}\\[3pt]
+  \textcolor{slate}{AS5600 LUT, FEA C3D10,}\\
+  \textcolor{slate}{\textit{homing} 500 Hz}
+};
+\node[vbox] (R4) at (8.52, 1.35) {
+  \textbf{Verifikasi Unit \& SIL}\\[3pt]
+  \textcolor{slate}{6/6 CTest, 6/6 \textit{ladder},}\\
+  \textcolor{slate}{59/59 \textit{pytest}}
+};
+
+% Bottom implementation bar
+\node[basebox] (B) at (5.98, -0.45) {
+  \textcolor{navy}{\textbf{Implementasi \& Kalibrasi Subsistem}}\\[2pt]
+  \textcolor{slate}{\textit{Host} Python, \textit{Firmware} STM32, \textit{Ladder} PLC, Rakitan CAD}
+};
+
+% Vertical V-flow arrows
+\draw[flow] (L1.south -| L2.north) -- (L2.north);
+\draw[flow] (L2.south -| L3.north) -- (L3.north);
+\draw[flow] (L3.south -| L4.north) -- (L4.north);
+\draw[flow] (L4.south) -- (B.north -| L4.south);
+
+\draw[flow] (B.north -| R4.south) -- (R4.south);
+\draw[flow] (R4.north) -- (R3.south -| R4.north);
+\draw[flow] (R3.north) -- (R2.south -| R3.north);
+\draw[flow] (R2.north) -- (R1.south -| R2.north);
+
+% Horizontal dashed verification arrows
+\draw[verif] (L1.east) -- node[above=2pt, text=slate, font=\sffamily\fontsize{8.8}{10}\selectfont] {Verifikasi} (R1.west);
+\draw[verif] (L2.east) -- (R2.west);
+\draw[verif] (L3.east) -- (R3.west);
+\draw[verif] (L4.east) -- (R4.west);
+
+\end{tikzpicture}
+\end{document}

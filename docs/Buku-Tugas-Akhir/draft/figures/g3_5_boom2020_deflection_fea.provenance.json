@@ -4,7 +4,7 @@
   "dpi_png": 600,
   "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
   "sources_sha256": {
-    "docs/Buku-Tugas-Akhir/draft/figures/boom_2020_fea_results.json": "95fe3a660e70a808de3df93adbff402c64a2159810c976dbc0afd12c46f67b86",
+    "docs/Buku-Tugas-Akhir/draft/figures/boom_2020_fea_results.json": "09bd52350af3b0d78dad3a491b5598f007d65e2e21063123458c794fe79920e3",
     "Hardware/CAD/COTS/20x20_aluminium_vslot_extrusion.stp": "d959fa67030d2678bd4935a15c07d71885e07cedef8eead8e346ac3196c5e8a6"
   },
   "metrics": {

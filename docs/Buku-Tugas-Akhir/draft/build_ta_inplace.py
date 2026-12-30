@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import copy
 import difflib
+import os
 import re
 import shutil
 import subprocess
@@ -47,9 +48,10 @@ THESIS_DIR = REPO_ROOT / "docs" / "Buku-Tugas-Akhir"
 DRAFT_DIR = THESIS_DIR / "draft"
 ORIG_DOCX = THESIS_DIR / "TA-2026.docx"
 RAW_TEMPLATE_DOCX = THESIS_DIR / "Raw-Template" / "F-VI - TEMPLAT DAN PANDUAN  TUGAS AKHIR - MK.docx"
-OUT_CLEAN_DOCX = THESIS_DIR / "TA-2026-revised-clean.docx"
+_OUT_DIR = Path(os.environ["TA_OUT_DIR"]) if os.environ.get("TA_OUT_DIR") else THESIS_DIR
+OUT_CLEAN_DOCX = _OUT_DIR / "TA-2026-revised-clean.docx"
 OUT_V2_DOCX = DRAFT_DIR / "TA-2026-v2.docx"
-OUT_HL_DOCX = THESIS_DIR / "TA-2026-revised-highlighted.docx"
+OUT_HL_DOCX = _OUT_DIR / "TA-2026-revised-highlighted.docx"
 
 # Polibatam A5 printable width: 14.8 - (2.5 + 1.8) = 10.5 cm
 TEXT_WIDTH_CM = 10.4
@@ -63,15 +65,15 @@ CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
 COMMENTS_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments"
 COMMENTS_CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"
 
-# Subtle, readable semantic colors for TA-2026-revised-highlighted.docx
-HL_MOD_BG = "FFF9C4"       # Soft yellow fill for heavily rewritten paragraphs
+# Refined clean-diff highlight palette (Option B) for TA-2026-revised-highlighted.docx
+HL_MOD_BG = "FFFDF0"       # Ultra-soft cream fill for rewritten paragraphs (high contrast on A5)
 HL_MOD_BORDER = "F9A825"   # Amber left border
-HL_MOD_HDR = "FFF3CD"      # Warm yellow table header tint
-HL_MOD_CELL = "FFFDE7"     # Subtle yellow table data tint
-HL_NEW_BG = "EDF7ED"       # Very light green fill for newly added chapters/content
+HL_MOD_HDR = "FFF3CD"      # Warm yellow table/heading tint
+HL_MOD_CELL = "FFFDF5"     # Subtle cream table data tint
+HL_NEW_BG = "F6FBF6"       # Ultra-soft mint fill for newly added chapters/content
 HL_NEW_BORDER = "2E7D32"   # Clean green left border
-HL_NEW_HDR = "DCEDC8"      # Light green table header tint
-HL_NEW_CELL = "F4FBF4"     # Very light green table data tint
+HL_NEW_HDR = "E8F5E9"      # Soft mint table/heading tint
+HL_NEW_CELL = "F9FDF9"     # Very light mint table data tint
 
 CHAPTER_FILES = {
     "bab1": DRAFT_DIR / "bab1_pendahuluan.md",
@@ -728,8 +730,11 @@ class DocBuilder:
         p.paragraph_format.space_after = Pt(2)
         p.paragraph_format.line_spacing = 1.0
         p.paragraph_format.keep_with_next = True
-        hl = "cyan" if (self.highlight_mode and tier == 2) else ("yellow" if (self.highlight_mode and tier == 1) else None)
-        add_inline_runs(p, title, base_pt=9.5, force_bold=True, hl_all=hl)
+        if self.highlight_mode and tier == 2:
+            style_paragraph_box(p._p, HL_NEW_HDR, HL_NEW_BORDER)
+        elif self.highlight_mode and tier == 1:
+            style_paragraph_box(p._p, HL_MOD_HDR, HL_MOD_BORDER)
+        add_inline_runs(p, title, base_pt=9.5, force_bold=True)
         return p
 
     def make_table(self, rows: list[list[str]], tier: int = 1) -> list:
@@ -1102,11 +1107,10 @@ def replace_heading_text(h_el, new_text: str, highlight_mode: bool, hl_color: st
                 h_el.remove(child)
     r = OxmlElement("w:r")
     if highlight_mode and hl_color:
-        rPr = OxmlElement("w:rPr")
-        hl = OxmlElement("w:highlight")
-        hl.set(qn("w:val"), hl_color)
-        rPr.append(hl)
-        r.append(rPr)
+        if hl_color == "cyan":
+            style_paragraph_box(h_el, HL_NEW_HDR, HL_NEW_BORDER)
+        else:
+            style_paragraph_box(h_el, HL_MOD_HDR, HL_MOD_BORDER)
     t = OxmlElement("w:t")
     t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
     t.text = new_text
@@ -1315,8 +1319,8 @@ def insert_change_summary_before(doc: Document, builder: DocBuilder, target_el) 
     add_p("Seluruh struktur Heading1/Heading2/Heading3 asli dari TA-2026.docx & template F-VI dipertahankan (0 subbab baru ditambahkan di Bab 1–5). File asli TA-2026.docx tidak diubah. Hapus halaman ini sebelum cetak final, atau gunakan TA-2026-revised-clean.docx.", sz=7.2, after=3.5, align=WD_ALIGN_PARAGRAPH.CENTER)
     add_p("Legenda Sorotan Warna:", bold=True, sz=8.0, after=1.5)
     add_p("• Tanpa sorotan (putih): Teks / gambar tidak berubah dari TA-2026.docx awal.", sz=7.4, after=1.2)
-    add_p("• Sorotan kuning (teks) / latar kuning muda + garis kiri kuning: Diubah/diperbarui in-place di dalam subbab asli (hardware, pin, spesifikasi, metode, angka, atau sitasi).", sz=7.4, after=1.2, fill=HL_MOD_BG, lb=HL_MOD_BORDER)
-    add_p("• Judul sorotan biru muda (cyan) + latar hijau muda + garis kiri hijau: Isi baru yang mengisi slot Bab 4 (Hasil & Pembahasan), Bab 5 (Kesimpulan & Saran), Biodata, dan referensi [24]–[62].", sz=7.4, after=1.2, fill=HL_NEW_BG, lb=HL_NEW_BORDER)
+    add_p("• Latar krem lembut + garis kiri kuning/amber (judul bertinta kuning hangat): Diubah/diperbarui in-place di dalam subbab asli (hardware, pin, spesifikasi, metode, angka, atau sitasi).", sz=7.4, after=1.2, fill=HL_MOD_BG, lb=HL_MOD_BORDER)
+    add_p("• Latar hijau sangat lembut + garis kiri hijau (judul bertinta hijau lembut): Isi baru pada Bab 4 (Hasil & Pembahasan, termasuk Simulasi SIL), Bab 5 (Kesimpulan & Saran), Biodata, dan referensi [24]–[62].", sz=7.4, after=1.2, fill=HL_NEW_BG, lb=HL_NEW_BORDER)
     add_p("• Komentar margin Word (panel Review): Penjelasan spesifik perubahan per subbab dan gambar yang diganti/dihapus.", sz=7.4, after=3.5)
 
     rows = [
@@ -1547,7 +1551,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         add_lines=["Catatan implementasi: pada tahap perencanaan awal diusulkan FreeRTOS, namun implementasi final menggunakan arsitektur *bare-metal* C11 *superloop* deterministik dengan interupsi *hardware timer* dan *watchdog* `IWDG1` empat subsistem untuk kesederhanaan verifikasi waktu-nyata."],
         comment="Teori RTOS dipertahankan sebagai pembanding; implementasi aktual beralih ke bare-metal superloop + hardware timer + IWDG1.",
     )
-    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller Panasonic FP0H-C32T", comment="Foto PLC arsip (Gambar 2.8) ditandai untuk diganti foto fisik FP0H-C32T; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PB0/PB11/PG11/PG15/PC5).")
+    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller Panasonic FP0H-C32T", comment="Foto PLC arsip (Gambar 2.8) ditandai untuk diganti foto fisik FP0H-C32T; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PB0/PB11/PG11/PC5), M_VacSeen, dan pengungkapan PG15 belum terpasang.")
     sl_29 = fill_b2("2.9 ", ["2.8", "2.8.1", "2.8.2"], keep_figs=True, comment="Foto AS5600 asli (Gambar 2.9) dipertahankan (typo caption A5600 → AS5600 diperbaiki); bus Z diperbarui I2C3 → I2C4, ditambah LUT Flash 256-bin & follow-check.")
     for e in sl_29["el"].getparent():
         if p_style(e) == "Caption" and "A5600" in p_text(e):
@@ -1611,7 +1615,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     fill_b3("3.2.7", [], add_lines=["Setiap citra layak diberi nama terstruktur berdasarkan kelas, ID objek, sudut, posisi, pencahayaan, sesi, dan nomor *frame* (contoh: `Polar-P01-A090-Tengah-Normal-S01-F001.jpg`), disertai *file* CSV metadata untuk penelusuran kondisi akuisisi."])
     fill_b3("3.2.8", ["3.2.7"])
     fill_b3("3.2.9", ["3.2.8"])
-    fill_b3("3.2.10", [], add_lines=["Direktori `02_Dataset/` dikecualikan dari repositori Git; versi *dataset* dicatat dengan penomoran (`Dataset-v1.0`, `v1.1`, `v2.0`) dan dipisahkan per folder (video mentah, *frame*, anotasi, *split*, metadata, data ditolak) beserta salinan cadangan."])
+    fill_b3("3.2.10", [], add_lines=["Penyimpanan *dataset* dikelola terpisah dengan penomoran versi (`Dataset-v1.0`, `v1.1`, `v2.0`) dan dipisahkan per kategori (video mentah, *frame*, anotasi, *split*, metadata, data ditolak) beserta salinan cadangan."])
     fill_b3("3.2.11", [], add_lines=["Rekapitulasi mencakup jumlah video, *frame* terpilih, rasio *train/val/test*, serta distribusi sudut/kelas per sesi. Pemeriksaan ketertelusuran dilakukan melalui audit `AQ-01` sampai `AQ-03` (`[TBD]` pada Bab 4)."])
     fill_b3("3.2.12", ["3.2.9"], add_lines=["Skenario uji mencakup `Elco_Benar`, `Elco_Salah` (pose ortogonal dan diagonal kelipatan 45°), `Bukan_Kapasitor`, dan sabuk kosong (`Null`)."])
     fill_b3("3.2.13", [], add_lines=["Dataset uji generalisasi memakai kapasitor fisik yang belum pernah muncul pada *training* untuk menilai kemampuan generalisasi model terhadap variasi ukuran, warna selubung, dan orientasi."])
@@ -1637,7 +1641,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     ])
     fill_b3(
         "3.4.3", [],
-        comment="Tabel 3.3–3.6 yang sebelumnya kosong diisi hasil aktual kualifikasi kamera nyata 2026-12-19 (499/500 = 99,80%); mAP offline tetap ditandai [TBD].",
+        comment="Tabel 3.3–3.6 diisi hasil aktual evaluasi offline 2026-12-15 (mAP@0.5 test 94,89%, val 96,00%) dan kualifikasi kamera nyata 2026-12-19 (499/500 = 99,80%).",
         add_lines=[
             "Berikut rekapitulasi ringkas pengujian langsung `yolo26n` (10 skenario, 500 *frame*, `--conf 0.55`). Rincian lengkap tiap skenario dan gambar tersaji pada Bab 4.",
             "Table: Tabel 3.3 Hasil pengujian akurasi deteksi per kelas (uji langsung 500 frame).",
@@ -1651,8 +1655,8 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
             "Table: Tabel 3.4 Hasil pengujian mAP *offline* dan metrik keseluruhan.",
             "| Parameter | Nilai |",
             "|:--|:--|",
-            "| `mAP@0.5` (*offline test split*) | `[TBD]` |",
-            "| `mAP@0.5:0.95` (*offline test split*) | `[TBD]` |",
+            "| `mAP@0.5` (*offline* `conf = 0,50`, `IoU = 0,50`) | 94,89 % (*test*) · 96,00 % (*val*) |",
+            "| `mAP@0.5:0.95` (*offline* `conf = 0,50`, `IoU = 0,50`) | 88,78 % (*test*) · 88,50 % (*val*) |",
             "| Akurasi langsung (500 *frame*, 10 skenario) | 99,80% (499/500) |",
             "| Re-kualifikasi 8 pose (ortogonal + diagonal) | 8/8 (100%) |",
             "| Latensi `CUDA Graph` FP32 | 10,30 ms (5,49× vs *eager*) |",
@@ -1697,7 +1701,16 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     fill_b3("3.6 ", ["3.6.1"], comment="Gambar 3.17 diganti diagram FSM xz_firmware; Gambar 3.18–3.20 lama dihapus karena telah disatukan dalam FSM sekuens PICK.")
     fill_b3("3.6.1", ["3.6.2"], swap_fig=("figures/g3_4_fsm.png", "Gambar 3.17 Diagram keadaan (FSM) sekuens PICK pada xz_firmware dan status saluran Ready (PB11 / HE3− → X3).", 10.0))
     fill_b3("3.6.2", ["3.6.3"])
-    fill_b3("3.6.3", ["3.6.4"])
+    fill_b3(
+        "3.6.3",
+        ["3.6.4"],
+        swap_fig=(
+            "figures/g3_16_plc_ladder_sequence.png",
+            "Gambar 3.16 Diagram blok logika sekuens ladder 17-rung PLC Panasonic FP0H-C32T: mode continuous feed, direct mirror vakum X4→Y000, tiga cabang pemilahan pada Sensor 2 (X1), false-ACK guard, interlock M_VacSeen, dan pewaktuan IEC TON Silinder A/B.",
+            10.0,
+        ),
+        comment="Ditambahkan diagram blok logika sekuens ladder 17-rung PLC Panasonic FP0H-C32T (Gambar 3.16) menggantikan uraian tekstual panjang.",
+    )
     fill_b3("3.6.4", [], add_lines=["Reorientasi dilakukan sumbu R (motor *stepper* NEMA 11, rasio roda gigi lurus 36T:36T = 1:1, *open-loop* 71,11 µlangkah/°) secara kontinu pada rentang ±180°, menggantikan rancangan awal *servo* mikro PWM. Setelah penempatan pada bin PASS/REJECT, sumbu R di-*unwind* ke posisi nol pada `RETURN_STANDBY` agar selang vakum tidak terpuntir."])
     b.stats["figures_removed"] += 3  # Gambar 3.18-3.20 unified into 3.17
 
@@ -1711,7 +1724,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     # 3.8 Pengujian Akuisisi Dataset dan Sistem Terintegrasi
     fill_b3("3.8 ", [], rename_to="3.8 Pengujian Akuisisi Dataset dan Sistem Terintegrasi")
     fill_b3("3.8.1", ["3.8.1"])
-    fill_b3("3.8.2", ["3.7.6"], add_lines=["Status pelaksanaan: audit per-sesi `AQ-01` (`[TBD]` — dievaluasi terpisah dari *dataset* `02_Dataset/`)."])
+    fill_b3("3.8.2", ["3.7.6"], add_lines=["Status pelaksanaan: audit per-sesi `AQ-01` (`[TBD]` — dievaluasi terpisah dari *dataset* asli)."])
     fill_b3("3.8.3", [], add_lines=["Pemeriksaan kelengkapan metadata CSV dan format penamaan *file* (`AQ-02`) berstatus `[TBD]` dan harus diisi langsung dari *dataset* asli, bukan diperkirakan."])
     fill_b3("3.8.4", [], add_lines=["Verifikasi proporsi 80/10/10 dan pemisahan sesi (*data leakage* = 0%, `AQ-03`) berstatus `[TBD]`."])
     fill_b3("3.8.5", [], add_lines=[
@@ -1719,7 +1732,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         "| Jalur Komunikasi | Data / Perintah | Hasil Codec / Uji Meja | Status Tautan Langsung |",
         "|:--|:--|:--|:--|",
         "| PC → STM32 (`USART2`, 115200 8N1) | Paket 18 *byte* CRC16 (`PICK`/`STATUS`/`ABORT`/`HOME`) | 1.000/1.000 valid; 500/500 korup ditolak; 11,3 µs | `[TBD]` (`INT-01`) |",
-        "| STM32 ↔ PLC Panasonic FP0H-C32T | Diskret 24 V (`PA0`/`PA3`/`PB0`/`PB11`→`X0`/`X4`/`X2`/`X3`, `Y004`→`PG11`) | Logika ladder 17 rung & isolasi terverifikasi (5/5 rungkit) | `[TBD]` (`INT-01`) |",
+        "| STM32 ↔ PLC Panasonic FP0H-C32T | Diskret 24 V (`PA0`/`PA3`/`PB0`/`PB11`→`X0`/`X4`/`X2`/`X3`, `Y004`→`PG11`) | Logika ladder 17 rung + `M_VacSeen` & simulasi SIL terverifikasi (6/6 skenario) | `[TBD]` (`INT-01`) |",
     ])
     fill_b3("3.8.6", [], add_lines=["Pengujian alur terintegrasi (`INT-02`: deteksi → konveyor berhenti → *pick-and-place* → konveyor jalan kembali) berstatus `[TBD]` sampai kualifikasi fisik Tahap 4 selesai. Hasil pengujian subsistem penglihatan langsung (499/500) disajikan pada Bab 4."])
     fill_b3("3.8.7", [], add_lines=["Pengujian waktu siklus terintegrasi (`INT-03`, target ≤ 2,5 detik) berstatus `[TBD]`. Sebagai pembanding, siklus gerak tiga sumbu tersimulasi tanpa penglihatan/PLC/vakum membutuhkan rata-rata 14,98 detik (Bab 4)."])
@@ -1740,8 +1753,9 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         ("Hasil Kalibrasi Encoder AS5600, LUT Flash, dan Konkurensi I²C (2026-12-08)", ["4.2", "4.2.1", "4.2.2", "4.2.3", "4.2.4"]),
         ("Hasil Diagnostik Gerak dan Termal Berbasis SEGGER RTT (2026-12-08 dan 2026-12-10)", ["4.3", "4.3.1", "4.3.2", "4.3.3", "4.3.4", "4.3.5", "4.3.6"]),
         ("Hasil Redesain CAD dan Studi FEA Prior vs. After (2026-12-21)", ["4.4", "4.4.1", "4.4.2", "4.4.3", "4.4.4"]),
-        ("[TBD] Pengujian Ulang Rakitan Redesain dan Integrasi Live End-to-End", ["4.5", "4.5.1", "4.5.2", "4.5.3", "4.5.4", "4.5.5", "4.5.6", "4.5.7"]),
-        ("Rekapitulasi Status terhadap Target Perancangan", ["4.6"]),
+        ("Simulasi Software-in-the-Loop (SIL)", ["4.5"]),
+        ("[TBD] Pengujian Ulang Rakitan Redesain dan Integrasi Live End-to-End", ["4.6", "4.6.1", "4.6.2", "4.6.3", "4.6.4", "4.6.5", "4.6.6", "4.6.7"]),
+        ("Rekapitulasi Status terhadap Target Perancangan", ["4.7"]),
     ]
     # Intro preamble of Bab 4
     b4_elems.extend(b.render_lines(b4_sec.get("BAB IV HASIL DAN PEMBAHASAN", []), tier=2, include_gambar4=True))
@@ -1763,7 +1777,9 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     h5.paragraph_format.keep_with_next = True
     pPr5 = h5._p.get_or_add_pPr()
     _ppr_insert_ordered(pPr5, parse_xml(f'<w:numPr {nsdecls("w")}><w:numId w:val="0"/></w:numPr>'))
-    _emit_run(h5, "Bab 5. Kesimpulan dan Saran", None, False, False, "cyan" if highlight_mode else None)
+    if highlight_mode:
+        style_paragraph_box(h5._p, HL_NEW_HDR, HL_NEW_BORDER)
+    _emit_run(h5, "Bab 5. Kesimpulan dan Saran", None, False, False, None)
     comments.attach(h5._p, "Bab baru sesuai templat F-VI (tanpa subbab Heading2/Heading3): Kesimpulan menjawab 5 rumusan masalah secara jujur + status [TBD], dan 9 Saran prioritas.")
 
     b5_elems = [h5._p]
@@ -1802,7 +1818,9 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
     hb.paragraph_format.page_break_before = True
     hb.paragraph_format.keep_with_next = True
     _ppr_insert_ordered(hb._p.get_or_add_pPr(), parse_xml(f'<w:numPr {nsdecls("w")}><w:numId w:val="0"/></w:numPr>'))
-    _emit_run(hb, "Biodata", None, False, False, "cyan" if highlight_mode else None)
+    if highlight_mode:
+        style_paragraph_box(hb._p, HL_NEW_HDR, HL_NEW_BORDER)
+    _emit_run(hb, "Biodata", None, False, False, None)
     comments.attach(hb._p, "Ditambahkan sesuai bagian Biodata pada templat resmi F-VI untuk ketiga anggota tim.")
     bio_elems = [hb._p] + build_biodata_section(doc, b)
     for el in bio_elems:

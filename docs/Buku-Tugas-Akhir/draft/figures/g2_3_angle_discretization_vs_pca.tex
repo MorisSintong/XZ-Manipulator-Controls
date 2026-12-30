@@ -1,0 +1,136 @@
+% Reproducible TikZ source for Gambar 2.4 (g2_3_angle_discretization_vs_pca).
+% Build: tectonic g2_3_angle_discretization_vs_pca.tex && python -c "import pymupdf; pymupdf.open('g2_3_angle_discretization_vs_pca.pdf')[0].get_pixmap(dpi=600, alpha=False).save('g2_3_angle_discretization_vs_pca.png')"
+\documentclass[border=6pt]{standalone}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\setmainfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf,
+]
+\setsansfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf,
+]
+\setmonofont{Consolas}
+
+\definecolor{navy}{HTML}{1E3A5F}
+\definecolor{slate}{HTML}{4A5568}
+\definecolor{muted}{HTML}{94A3B8}
+\definecolor{rulecol}{HTML}{CBD5E1}
+\definecolor{brick}{HTML}{A63A2B}
+\definecolor{bricktint}{HTML}{F7E5E2}
+\definecolor{teal}{HTML}{1B6E6A}
+\definecolor{tealtint}{HTML}{E1F1EE}
+\definecolor{ink}{HTML}{111827}
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  >=Stealth,
+  font=\sffamily\fontsize{9.2}{11}\selectfont,
+  hdr/.style={text=ink, font=\sffamily\bfseries\fontsize{10.5}{12}\selectfont},
+  sub/.style={text=slate, font=\sffamily\fontsize{8.8}{10.5}\selectfont},
+]
+
+% ============================================================
+% PANEL (a): Estimasi Diskret 4 Kelas
+% ============================================================
+\node[hdr, anchor=west] at (0.0, 5.75) {\textcolor{navy}{(a)} Estimasi Diskret 4 Kelas};
+\node[sub, anchor=west] at (0.0, 5.30) {Konvensional};
+
+\coordinate (O1) at (2.45, 3.00);
+\def\R{1.55}
+
+% Outer circle & dashed 45/135/225/315 quadrant boundaries
+\draw[line width=0.9pt, color=muted] (O1) circle (\R);
+\foreach \a in {45, 135, 225, 315} {
+  \draw[dashed, line width=0.6pt, color=rulecol, dash pattern=on 2.5pt off 2.5pt]
+    (O1) -- ++(\a:\R);
+}
+% Cardinal axes ticks (0=top/90deg math, 90=right/0deg, 180=bottom/270deg, 270=left/180deg)
+\foreach \a/\lbl/\pos in {90/0°/above, 0/90°/right, 270/180°/below, 180/270°/left} {
+  \draw[line width=0.8pt, color=slate] ($(O1)+(\a:\R-0.08)$) -- ($(O1)+(\a:\R+0.08)$);
+  \node[text=slate, font=\sffamily\fontsize{8.8}{10}\selectfont, \pos=2pt] at ($(O1)+(\a:\R+0.08)$) {\lbl};
+}
+
+% Error wedge between 0° (math 90°) and 45° (math 45°)
+\fill[bricktint] (O1) -- ++(90:\R) arc[start angle=90, end angle=45, radius=\R] -- cycle;
+\draw[line width=1.1pt, color=brick] ($(O1)+(90:\R)$) arc[start angle=90, end angle=45, radius=\R];
+
+% Snapped vector theta_hat (0° -> math 90°)
+\draw[-{Stealth[length=6pt, width=4pt]}, line width=1.35pt, color=navy]
+  (O1) -- ++(90:1.42) coordinate (That1);
+\node[text=navy, font=\sffamily\fontsize{9.5}{11}\selectfont, anchor=east]
+  at ($(O1)+(90:0.95)+(-0.08,0)$) {$\hat{\theta}$};
+
+% Actual vector theta_actual (45° -> math 45°)
+\draw[-{Stealth[length=6pt, width=4pt]}, line width=1.25pt, color=brick]
+  (O1) -- ++(45:1.48) coordinate (Tact1);
+\node[text=brick, font=\sffamily\fontsize{9.2}{11}\selectfont, anchor=west]
+  at ($(O1)+(45:1.58)$) {$\theta_{\text{aktual}}$};
+
+% Curved snap arrow from 45° back to 0°
+\draw[-{Stealth[length=4.5pt, width=3pt]}, line width=0.85pt, color=brick]
+  ($(O1)+(48:1.12)$) arc[start angle=48, end angle=86, radius=1.12];
+\node[text=brick, font=\sffamily\bfseries\fontsize{8.8}{10}\selectfont]
+  at ($(O1)+(67.5:0.78)$) {$45^\circ$};
+
+\fill[navy] (O1) circle (2.2pt);
+
+% Footer captions (a)
+\node[text=brick, font=\sffamily\bfseries\fontsize{9.5}{11}\selectfont]
+  at (2.45, 0.72) {Error kuantisasi hingga $45^\circ$};
+\node[sub] at (2.45, 0.25) {$\theta_{\text{aktual}} = 45^\circ \rightarrow \hat{\theta} = 0^\circ$};
+
+% ============================================================
+% VERTICAL DIVIDER
+% ============================================================
+\draw[line width=0.65pt, color=rulecol] (5.35, 0.05) -- (5.35, 5.95);
+
+% ============================================================
+% PANEL (b): Estimasi Kontinu PCA
+% ============================================================
+\node[hdr, anchor=west] at (5.80, 5.75) {\textcolor{navy}{(b)} Estimasi Kontinu PCA};
+\node[sub, anchor=west] at (5.80, 5.30) {Sistem usulan $\cdot\;[0^\circ,\,360^\circ)$};
+
+\coordinate (O2) at (8.30, 3.00);
+
+% Outer circle (continuous teal rim)
+\draw[line width=1.15pt, color=teal] (O2) circle (\R);
+
+% 8-pose small teal ticks around circle
+\foreach \a in {0, 45, 90, 135, 180, 225, 270, 315} {
+  \draw[line width=0.75pt, color=teal!70!white] ($(O2)+(\a:\R-0.07)$) -- ($(O2)+(\a:\R+0.07)$);
+}
+\foreach \a/\lbl/\pos in {90/0°/above, 0/90°/right, 270/180°/below, 180/270°/left} {
+  \node[text=slate, font=\sffamily\fontsize{8.8}{10}\selectfont, \pos=2pt] at ($(O2)+(\a:\R+0.08)$) {\lbl};
+}
+
+% Narrow ±2.5° tolerance band around 45° (drawn slightly wider ~±5° for print legibility, labeled ±2,5°)
+\fill[tealtint] (O2) -- ++(51:\R) arc[start angle=51, end angle=39, radius=\R] -- cycle;
+\draw[dashed, line width=0.6pt, color=teal] (O2) -- ++(51:\R);
+\draw[dashed, line width=0.6pt, color=teal] (O2) -- ++(39:\R);
+
+% Continuous PCA estimate vector at 45°
+\draw[-{Stealth[length=6pt, width=4pt]}, line width=1.45pt, color=teal]
+  (O2) -- ++(45:1.50);
+\node[text=teal, font=\sffamily\bfseries\fontsize{9.2}{11}\selectfont, anchor=west]
+  at ($(O2)+(45:1.60)+(0.02, 0.04)$) {$\hat{\theta}_{\text{PCA}}$};
+\node[text=teal, font=\sffamily\fontsize{8.6}{10}\selectfont, anchor=west]
+  at ($(O2)+(32:1.62)+(0.02, -0.04)$) {$\pm 2{,}5^\circ$};
+
+\fill[teal] (O2) circle (2.2pt);
+
+% Footer captions (b)
+\node[text=teal, font=\sffamily\bfseries\fontsize{9.5}{11}\selectfont]
+  at (8.30, 0.72) {Target error absolut $\le 2{,}5^\circ$};
+\node[sub] at (8.30, 0.25) {QC tepat pada 8/8 pose kamera};
+
+\end{tikzpicture}
+\end{document}

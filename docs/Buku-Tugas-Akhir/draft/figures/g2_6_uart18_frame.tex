@@ -1,0 +1,153 @@
+% Reproducible TikZ source for Gambar 2.7 (g2_6_uart18_frame).
+% Build: tectonic g2_6_uart18_frame.tex && python -c "import pymupdf; pymupdf.open('g2_6_uart18_frame.pdf')[0].get_pixmap(dpi=600, alpha=False).save('g2_6_uart18_frame.png')"
+\documentclass[border=6pt]{standalone}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\setmainfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf,
+]
+\setsansfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf,
+]
+\setmonofont{Consolas}
+
+\definecolor{navy}{HTML}{1E3A5F}
+\definecolor{slate}{HTML}{334155}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{rulecol}{HTML}{CBD5E1}
+\definecolor{tint}{HTML}{F4F7FA}
+\definecolor{brick}{HTML}{A63A2B}
+\definecolor{bricktint}{HTML}{FDF4F2}
+\definecolor{ink}{HTML}{111827}
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  >=Stealth,
+  font=\sffamily\fontsize{9}{11}\selectfont,
+]
+
+% Header bar
+\node[text=navy, font=\sffamily\bfseries\fontsize{11.5}{13}\selectfont, anchor=west]
+  at (0.0, 5.42) {Contoh paket PICK};
+\node[text=slate, font=\sffamily\fontsize{9.5}{11}\selectfont, anchor=east]
+  at (11.55, 5.42) {\textit{Host} $\rightarrow$ STM32 $\;\cdot\;$ 18 \textit{byte} $\;\cdot\;$ \textit{little-endian}};
+\draw[line width=0.9pt, color=navy] (0.0, 5.12) -- (11.55, 5.12);
+
+% Column geometry: 18 byte columns starting at x=1.35, width=0.566cm each (total 10.20cm -> 11.55)
+\def\xstart{1.35}
+\def\cw{0.5666}
+
+% Row y-positions
+\def\ybyte{4.78}
+\def\ytop{4.48}
+\def\yfield{4.12}
+\def\ytype{3.62}
+\def\ywidth{3.16}
+\def\yhextop{2.88}
+\def\yhex{2.56}
+\def\ybot{2.24}
+
+% Left row labels
+\node[text=slate, font=\sffamily\bfseries\fontsize{9.2}{11}\selectfont, anchor=west] at (0.0, \ybyte) {Byte};
+\node[text=slate, font=\sffamily\bfseries\fontsize{9.2}{11}\selectfont, anchor=west] at (0.0, \yfield) {Field};
+\node[text=slate, font=\sffamily\bfseries\fontsize{9.2}{11}\selectfont, anchor=west] at (0.0, \ytype) {Tipe};
+\node[text=slate, font=\sffamily\bfseries\fontsize{9.2}{11}\selectfont, anchor=west] at (0.0, \ywidth) {Lebar};
+\node[text=slate, font=\sffamily\bfseries\fontsize{9.2}{11}\selectfont, anchor=west] at (0.0, \yhex) {Hex};
+
+% Byte index numbers 0..17
+\foreach \i in {0,...,17} {
+  \pgfmathsetmacro{\xc}{\xstart + (\i + 0.5)*\cw}
+  \node[text=slate, font=\ttfamily\fontsize{8.8}{10}\selectfont] at (\xc, \ybyte) {\i};
+}
+
+% Highlighted field fills: X,Y,psi,kappa (bytes 6..13) in tint; CRC (bytes 14..15) in bricktint
+\fill[tint] ({\xstart + 6*\cw}, \yhextop) rectangle ({\xstart + 14*\cw}, \ytop);
+\fill[bricktint] ({\xstart + 14*\cw}, \ybot) rectangle ({\xstart + 16*\cw}, \ytop);
+
+% Outer table border and horizontal hex divider
+\draw[line width=0.65pt, color=slate] (\xstart, \ybot) rectangle ({\xstart + 18*\cw}, \ytop);
+\draw[line width=0.65pt, color=slate] (\xstart, \yhextop) -- ({\xstart + 18*\cw}, \yhextop);
+
+% Vertical field boundaries: 2, 3, 5, 6, 8, 10, 12, 14, 16
+\foreach \b in {2, 3, 5, 6, 8, 10, 12, 14, 16} {
+  \draw[line width=0.6pt, color=slate] ({\xstart + \b*\cw}, \ybot) -- ({\xstart + \b*\cw}, \ytop);
+}
+% Subtle vertical byte dividers inside hex row
+\foreach \b in {1, 4, 7, 9, 11, 13, 15, 17} {
+  \draw[line width=0.45pt, color=rulecol] ({\xstart + \b*\cw}, \ybot) -- ({\xstart + \b*\cw}, \yhextop);
+}
+
+% Bold brick frame around CRC (bytes 14..15)
+\draw[line width=1.15pt, color=brick] ({\xstart + 14*\cw}, \ybot) rectangle ({\xstart + 16*\cw}, \ytop);
+
+% Field names, types, widths
+\newcommand{\fld}[6]{% start, span, name, type, width, color
+  \pgfmathsetmacro{\xc}{\xstart + (#1 + #2/2.0)*\cw}
+  \node[text=#6, font=\sffamily\bfseries\fontsize{9.6}{11}\selectfont] at (\xc, \yfield) {#3};
+  \node[text=slate, font=\ttfamily\fontsize{8.5}{10}\selectfont] at (\xc, \ytype) {#4};
+  \node[text=slate, font=\sffamily\fontsize{8.6}{10}\selectfont] at (\xc, \ywidth) {#5};
+}
+\fld{0}{2}{SOF}{2$\times$u8}{2 B}{ink}
+\fld{2}{1}{C}{u8}{1 B}{ink}
+\fld{3}{2}{ID}{u16}{2 B}{ink}
+\fld{5}{1}{K}{u8}{1 B}{ink}
+\fld{6}{2}{$X$}{i16}{2 B}{navy}
+\fld{8}{2}{$Y$}{i16}{2 B}{navy}
+\fld{10}{2}{$\psi$}{u16}{2 B}{navy}
+\fld{12}{2}{$\kappa$}{i16}{2 B}{navy}
+\fld{14}{2}{CRC}{u16}{2 B}{brick}
+\fld{16}{2}{EOF}{2$\times$u8}{2 B}{ink}
+
+% Hex bytes
+\foreach \i/\hx/\col in {%
+  0/AA/ink, 1/55/ink, 2/01/ink, 3/01/ink, 4/00/ink, 5/01/ink,%
+  6/DC/ink, 7/05/ink, 8/E8/ink, 9/03/ink, 10/00/ink, 11/00/ink,%
+  12/00/ink, 13/00/ink, 14/9A/brick, 15/74/brick, 16/0D/ink, 17/0A/ink%
+} {
+  \pgfmathsetmacro{\xc}{\xstart + (\i + 0.5)*\cw}
+  \node[text=\col, font=\ttfamily\bfseries\fontsize{9.0}{10}\selectfont] at (\xc, \yhex) {\hx};
+}
+
+% CRC bracket & arrow from bytes 0..13 to CRC (14..15)
+\draw[line width=0.9pt, color=brick]
+  (\xstart, 2.12) -- (\xstart, 1.82) -- (2.35, 1.82);
+\node[text=brick, font=\sffamily\fontsize{9.0}{10.5}\selectfont]
+  at (5.30, 1.82) {\textbf{CRC-16/CCITT-FALSE} atas \textit{byte} 0--13};
+\draw[line width=0.9pt, color=brick]
+  (8.25, 1.82) -- ({\xstart + 14*\cw}, 1.82) -- ({\xstart + 14*\cw}, 2.12);
+\draw[-{Stealth[length=5pt, width=3.5pt]}, line width=0.9pt, color=brick]
+  ({\xstart + 14*\cw}, 1.82) -- ({\xstart + 15*\cw}, 1.82) -- ({\xstart + 15*\cw}, 2.14);
+\node[text=brick, font=\ttfamily\bfseries\fontsize{9.2}{10.5}\selectfont, anchor=east]
+  at (11.55, 1.82) {0x749A};
+
+% Divider rule before legend
+\draw[line width=0.6pt, color=rulecol] (0.0, 1.44) -- (11.55, 1.44);
+
+% Legend rows
+\node[text=navy, font=\sffamily\bfseries\fontsize{9}{11}\selectfont, anchor=west] at (0.0, 1.12) {C};
+\node[text=ink,  font=\sffamily\fontsize{8.9}{11}\selectfont, anchor=west] at (1.35, 1.12)
+  {Perintah: \texttt{01 PICK} $\cdot$ \texttt{02 STATUS} $\cdot$ \texttt{03 ABORT} $\cdot$ \texttt{04 HOME}};
+
+\node[text=navy, font=\sffamily\bfseries\fontsize{9}{11}\selectfont, anchor=west] at (0.0, 0.76) {K};
+\node[text=ink,  font=\sffamily\fontsize{8.9}{11}\selectfont, anchor=west] at (1.35, 0.76)
+  {Kelas (bit 0--3), ukuran (bit 4--5), dan bit cadangan (bit 6--7 = 0).};
+
+\node[text=navy, font=\sffamily\bfseries\fontsize{9}{11}\selectfont, anchor=west] at (0.0, 0.40) {Skala};
+\node[text=ink,  font=\sffamily\fontsize{8.9}{11}\selectfont, anchor=west] at (1.35, 0.40)
+  {$X, Y$: 0,1 mm $\;\cdot\;$ $\psi, \kappa$: $0{,}1^\circ$ $\;\cdot\;$ $0^\circ \le \psi < 360^\circ$ $\;\cdot\;$ $|\kappa| \le 180^\circ$};
+
+\node[text=navy, font=\sffamily\bfseries\fontsize{9}{11}\selectfont, anchor=west] at (0.0, 0.04) {CRC};
+\node[text=ink,  font=\sffamily\fontsize{8.9}{11}\selectfont, anchor=west] at (1.35, 0.04)
+  {Polinomial \texttt{0x1021}, nilai awal \texttt{0xFFFF}, cakupan 14 \textit{byte}.};
+
+\end{tikzpicture}
+\end{document}

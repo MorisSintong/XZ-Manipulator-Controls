@@ -11,7 +11,6 @@ from statistics import mean
 from typing import Literal, final
 
 import figkit
-from matplotlib import rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
@@ -415,10 +414,7 @@ def uart() -> None:
 
 
 if __name__ == '__main__':
-    with rc_context({'pdf.fonttype': 42, 'pdf.use14corefonts': False}):
-        homography()
-        orientation()
-        angle_comparison()
-        yolo()
-        controller()
-        uart()
+    # All six Bab 2 figures (g2_1..g2_6) are now maintained as 600 DPI LaTeX TikZ renders
+    # (IEEE monochrome + slate-navy #1E3A5F / terracotta #A63A2B editorial palette).
+    # Guarded so accidental re-runs do not overwrite the TikZ publication figures.
+    raise SystemExit("Superseded by LaTeX TikZ renders; refusing to overwrite g2_1..g2_6 PNGs.")

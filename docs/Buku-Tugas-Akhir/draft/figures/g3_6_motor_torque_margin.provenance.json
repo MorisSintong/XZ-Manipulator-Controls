@@ -4,7 +4,7 @@
   "dpi_png": 600,
   "style": "IEEE/Nature journal editorial (scienceplots + STIX math)",
   "sources_sha256": {
-    "docs/testing/records/cad_redesign_comparison_20261221/results.json": "6e0976e5aa7f76ad9ce33cdebb8c4be0e5a522686178541b6702daa9b86d5955"
+    "docs/testing/records/cad_redesign_comparison_20261221/results.json": "d722db8917fd6621da3981abb2b1d017e2bdc56d5446a9661b10f5dc57dac10e"
   },
   "metrics": {
     "T_x_req_Ncm": 1.28,

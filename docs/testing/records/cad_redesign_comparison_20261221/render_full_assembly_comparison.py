@@ -1,4 +1,4 @@
-"""Assign build123d v0.14 colors & bd_materials, render studio PBR views via Blender 5.0,
+"""Assign build123d v0.14 colors & bd_materials, render studio PBR views via Blender 5.2,
 and compose the Prior vs. After full-assembly comparison figure.
 
 Run with the build123d v0.14 Python environment:
@@ -29,12 +29,14 @@ AFTER_STEP = CAD / "Wiring_Parts/xz_manipulator_full_optimal.step"
 AUDIT_PATH = FRAME / "baseline_audit.json"
 OUT_FIG = OUT_DIR / "renders/compare_full_assembly.png"
 LOGBOOK_FIG = ROOT / "docs/logbook/moris/figures/w10_cad_prior_after.png"
-BLENDER_DEFAULT = Path(r"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe")
+BLENDER_DEFAULT = Path(
+    shutil.which("blender") or r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+)
 
 # ---------------------------------------------------------------------------
 # build123d v0.14 + bd_materials engineering material & color palette
 # ---------------------------------------------------------------------------
-MATS: dict[str, tuple[Color, object]] = {
+MATS = {
     # Shared COTS hardware
     "alu_brushed": (
         Color("#CBD3DA"),
@@ -429,7 +431,7 @@ def update_baseline_step() -> None:
     )
 
 
-BLENDER_SCRIPT = r'''"""Headless Blender 5.0 Cycles (CUDA) studio renderer."""
+BLENDER_SCRIPT = r'''"""Headless Blender 5.2 Cycles CPU studio renderer."""
 import sys
 from pathlib import Path
 import bpy
@@ -447,222 +449,99 @@ def hex_to_linear(hex_str: str):
     return (lin[0], lin[1], lin[2], 1.0)
 
 
+# Roughness limits bound the procedural variation, not just the nominal finish.
+MATTE = dict(metallic=0.0, roughness=(0.58, 0.68), specular=0.30)
+ALUMINUM = dict(metallic=0.85, roughness=(0.36, 0.42))
+STEEL = dict(metallic=0.92, roughness=(0.24, 0.30), brushed=True)
 MATERIAL_SPECS = {
-    "alu_brushed": dict(color="#C4CFD9", metallic=0.91, roughness=0.25, kind="brushed_metal", aniso=0.40, bump=0.045, ao=0.34),
-    "alu_bead": dict(color="#B4BFC9", metallic=0.87, roughness=0.36, kind="bead_metal", bump=0.050, ao=0.35),
-    "alu_dark_anodized": dict(color="#2E3B48", metallic=0.88, roughness=0.28, kind="bead_metal", bump=0.030, ao=0.36),
-    "steel_machined": dict(color="#96A3B0", metallic=0.95, roughness=0.22, kind="brushed_metal", aniso=0.28, bump=0.035, ao=0.35),
-    "steel_chrome": dict(color="#CFD8E0", metallic=0.98, roughness=0.14, kind="polished_metal", bump=0.012, ao=0.30),
-    "steel_dark": dict(color="#2C3540", metallic=0.78, roughness=0.35, kind="bead_metal", bump=0.035, ao=0.38),
-    "cast_zinc": dict(color="#667380", metallic=0.76, roughness=0.44, kind="cast_metal", bump=0.075, ao=0.38),
-    "brass_machined": dict(color="#DCAA44", metallic=0.96, roughness=0.23, kind="brushed_metal", aniso=0.32, bump=0.038, ao=0.34),
-    "nickel_magnet": dict(color="#CBD4DC", metallic=0.97, roughness=0.16, kind="polished_metal", bump=0.012, ao=0.28),
-    "stepper_black": dict(color="#1A2027", metallic=0.16, roughness=0.44, kind="powder_coat", bump=0.065, ao=0.42),
-    "pcb_green": dict(color="#0F784D", metallic=0.04, roughness=0.24, coat=0.70, coat_rough=0.10, kind="pcb", bump=0.030, ao=0.34),
-    "ic_black": dict(color="#181D23", metallic=0.0, roughness=0.48, kind="polymer", bump=0.030, ao=0.38),
-    "hiwin_green": dict(color="#146F4B", metallic=0.0, roughness=0.35, coat=0.20, coat_rough=0.24, kind="polymer", bump=0.030, ao=0.36),
-    "rubber_black": dict(color="#1A1F26", metallic=0.0, roughness=0.80, kind="rubber", bump=0.065, ao=0.42),
-    "festo_blue": dict(color="#1272D8", metallic=0.0, roughness=0.38, coat=0.18, coat_rough=0.26, kind="polymer", bump=0.035, ao=0.34),
-    "pu_cyan": dict(color="#15A4B8", metallic=0.0, roughness=0.20, coat=0.50, coat_rough=0.12, kind="polymer", bump=0.015, ao=0.28),
-    "fdm_prior_slate": dict(color="#43586E", metallic=0.0, roughness=0.47, coat=0.10, coat_rough=0.38, kind="fdm", bump=0.048, ao=0.40),
-    "fdm_prior_accent": dict(color="#60778F", metallic=0.0, roughness=0.47, coat=0.10, coat_rough=0.38, kind="fdm", bump=0.048, ao=0.40),
-    "fdm_after_teal": dict(color="#0C5F70", metallic=0.0, roughness=0.45, coat=0.12, coat_rough=0.36, kind="fdm", bump=0.048, ao=0.40),
-    "fdm_after_bright_teal": dict(color="#1B8B97", metallic=0.0, roughness=0.44, coat=0.14, coat_rough=0.34, kind="fdm", bump=0.048, ao=0.38),
-    "fdm_after_amber": dict(color="#E69222", metallic=0.0, roughness=0.42, coat=0.15, coat_rough=0.32, kind="fdm", bump=0.042, ao=0.38),
-    "fdm_after_copper": dict(color="#D05323", metallic=0.0, roughness=0.42, coat=0.15, coat_rough=0.32, kind="fdm", bump=0.042, ao=0.38),
+    "alu_brushed": dict(color="#C8CDD1", **ALUMINUM),
+    "alu_bead": dict(color="#BBC1C6", **ALUMINUM),
+    "alu_dark_anodized": dict(color="#34404C", **ALUMINUM),
+    "steel_machined": dict(color="#9EABB6", **STEEL),
+    "steel_chrome": dict(color="#C2CBD2", **STEEL),
+    "steel_dark": dict(color="#38424C", **STEEL),
+    "cast_zinc": dict(color="#677380", metallic=0.76, roughness=(0.40, 0.48)),
+    "brass_machined": dict(color="#DCAA44", metallic=0.90, roughness=(0.28, 0.34), brushed=True),
+    "nickel_magnet": dict(color="#CBD4DC", metallic=0.92, roughness=(0.24, 0.30)),
+    "stepper_black": dict(color="#1A2027", metallic=0.0, roughness=(0.55, 0.55), specular=0.30),
+    "pcb_green": dict(color="#0F784D", metallic=0.0, roughness=(0.32, 0.40)),
+    "ic_black": dict(color="#181D23", metallic=0.0, roughness=(0.48, 0.56)),
+    "hiwin_green": dict(color="#146F4B", **MATTE),
+    "rubber_black": dict(color="#171B20", metallic=0.0, roughness=(0.72, 0.85), specular=0.28),
+    "festo_blue": dict(color="#1272D8", **MATTE),
+    "pu_cyan": dict(color="#15A4B8", **MATTE),
+    "fdm_prior_slate": dict(color="#43586E", **MATTE),
+    "fdm_prior_accent": dict(color="#60778F", **MATTE),
+    "fdm_after_teal": dict(color="#0C5F70", **MATTE),
+    "fdm_after_bright_teal": dict(color="#1B8B97", **MATTE),
+    "fdm_after_amber": dict(color="#E69222", **MATTE),
+    "fdm_after_copper": dict(color="#D05323", **MATTE),
 }
 
 
-def build_material(name: str, spec: dict, brush_axis: str = "Z"):
+def fresh_tree(owner):
+    if owner.node_tree is None:
+        owner.use_nodes = True
+    tree = owner.node_tree
+    tree.nodes.clear()
+    return tree
+
+
+def build_material(name, spec, brush_axis):
     mat = bpy.data.materials.new(name=f"Studio_{name}_{brush_axis}")
-    nt = mat.node_tree
-    nt.nodes.clear()
+    nt = fresh_tree(mat)
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Base Color"].default_value = hex_to_linear(spec["color"])
+    bsdf.inputs["Metallic"].default_value = spec["metallic"]
+    bsdf.inputs["Specular IOR Level"].default_value = spec.get("specular", 0.5)
+    bsdf.inputs["Coat Weight"].default_value = 0.0
+    lo, hi = spec["roughness"]
+    bsdf.inputs["Roughness"].default_value = (lo + hi) / 2
+    if lo == hi:
+        return mat
 
-    base_col = hex_to_linear(spec["color"])
-    bsdf.inputs["Metallic"].default_value = spec.get("metallic", 0.0)
-    bsdf.inputs["Roughness"].default_value = spec.get("roughness", 0.4)
-    if "coat" in spec:
-        bsdf.inputs["Coat Weight"].default_value = spec["coat"]
-        bsdf.inputs["Coat Roughness"].default_value = spec.get("coat_rough", 0.25)
-    if "aniso" in spec:
-        bsdf.inputs["Anisotropic"].default_value = spec["aniso"]
+    # Position is in metres: keep the grain fine and independent of each part's bounds.
+    position = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    if spec.get("brushed"):
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value[brush_axis] = 0.08
+        nt.links.new(position, mapping.inputs["Vector"])
+        position = mapping.outputs["Vector"]
+        bsdf.inputs["Anisotropic"].default_value = 0.22
 
-    geom = nt.nodes.new("ShaderNodeNewGeometry")
-    mapping = nt.nodes.new("ShaderNodeMapping")
-    nt.links.new(geom.outputs["Position"], mapping.inputs["Vector"])
+    grain = nt.nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value = 1400.0
+    grain.inputs["Detail"].default_value = 2.0
+    nt.links.new(position, grain.inputs["Vector"])
+    rough = nt.nodes.new("ShaderNodeMapRange")
+    rough.clamp = True
+    rough.inputs["From Min"].default_value = 0.25
+    rough.inputs["From Max"].default_value = 0.75
+    rough.inputs["To Min"].default_value = lo
+    rough.inputs["To Max"].default_value = hi
+    nt.links.new(grain.outputs["Fac"], rough.inputs["Value"])
+    nt.links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
 
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao.samples = 16
-    ao.inputs["Distance"].default_value = 0.022
-    ao_ramp = nt.nodes.new("ShaderNodeMapRange")
-    ao_ramp.inputs["From Min"].default_value = 0.12
-    ao_ramp.inputs["From Max"].default_value = 1.0
-    ao_ramp.inputs["To Min"].default_value = 1.0 - spec.get("ao", 0.34)
-    ao_ramp.inputs["To Max"].default_value = 1.0
-    nt.links.new(ao.outputs["AO"], ao_ramp.inputs["Value"])
-
-    dark_col = (base_col[0] * 0.40, base_col[1] * 0.40, base_col[2] * 0.40, 1.0)
-    kind = spec.get("kind", "polymer")
-    bump_strength = spec.get("bump", 0.03)
-    base_rough = spec.get("roughness", 0.4)
-
-    if kind == "fdm":
-        wave = nt.nodes.new("ShaderNodeTexWave")
-        wave.wave_type = "BANDS"
-        wave.bands_direction = "Z"
-        wave.wave_profile = "SIN"
-        wave.inputs["Scale"].default_value = 390.0
-        wave.inputs["Distortion"].default_value = 1.0
-        wave.inputs["Detail"].default_value = 2.0
-        wave.inputs["Detail Scale"].default_value = 2.5
-        nt.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
-
-        grain = nt.nodes.new("ShaderNodeTexNoise")
-        grain.inputs["Scale"].default_value = 1100.0
-        grain.inputs["Detail"].default_value = 6.0
-        grain.inputs["Roughness"].default_value = 0.65
-        nt.links.new(mapping.outputs["Vector"], grain.inputs["Vector"])
-
-        m1 = nt.nodes.new("ShaderNodeMath")
-        m1.operation = "MULTIPLY"
-        m1.inputs[1].default_value = 0.58
-        nt.links.new(wave.outputs["Fac"], m1.inputs[0])
-        m2 = nt.nodes.new("ShaderNodeMath")
-        m2.operation = "MULTIPLY"
-        m2.inputs[1].default_value = 0.42
-        nt.links.new(grain.outputs["Fac"], m2.inputs[0])
-        comb = nt.nodes.new("ShaderNodeMath")
-        comb.operation = "ADD"
-        nt.links.new(m1.outputs["Value"], comb.inputs[0])
-        nt.links.new(m2.outputs["Value"], comb.inputs[1])
-
-        col_hi = tuple(min(1.0, c * 1.035) for c in base_col[:3]) + (1.0,)
-        col_lo = tuple(c * 0.94 for c in base_col[:3]) + (1.0,)
-        mix_fdm = nt.nodes.new("ShaderNodeMix")
-        mix_fdm.data_type = "RGBA"
-        mix_fdm.inputs["A"].default_value = col_lo
-        mix_fdm.inputs["B"].default_value = col_hi
-        nt.links.new(comb.outputs["Value"], mix_fdm.inputs["Factor"])
-
-        mix_ao = nt.nodes.new("ShaderNodeMix")
-        mix_ao.data_type = "RGBA"
-        mix_ao.inputs["A"].default_value = dark_col
-        nt.links.new(ao_ramp.outputs["Result"], mix_ao.inputs["Factor"])
-        nt.links.new(mix_fdm.outputs["Result"], mix_ao.inputs["B"])
-        nt.links.new(mix_ao.outputs["Result"], bsdf.inputs["Base Color"])
-
-        rough_map = nt.nodes.new("ShaderNodeMapRange")
-        rough_map.inputs["From Min"].default_value = 0.0
-        rough_map.inputs["From Max"].default_value = 1.0
-        rough_map.inputs["To Min"].default_value = max(0.24, base_rough - 0.06)
-        rough_map.inputs["To Max"].default_value = min(0.85, base_rough + 0.08)
-        nt.links.new(comb.outputs["Value"], rough_map.inputs["Value"])
-        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
-
+    if name.startswith("fdm_"):
+        # Printed layers are subpixel at plate scale; avoid periodic banding.
         bump = nt.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = bump_strength
-        bump.inputs["Distance"].default_value = 0.00035
-        nt.links.new(comb.outputs["Value"], bump.inputs["Height"])
+        bump.inputs["Strength"].default_value = 0.12
+        bump.inputs["Distance"].default_value = 0.00012
+        nt.links.new(grain.outputs["Fac"], bump.inputs["Height"])
         nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
-    elif kind == "brushed_metal":
-        scales = {"X": (1.6, 22.0, 22.0), "Y": (22.0, 1.6, 22.0), "Z": (22.0, 22.0, 1.6)}
-        mapping.inputs["Scale"].default_value = scales[brush_axis]
-        noise = nt.nodes.new("ShaderNodeTexNoise")
-        noise.inputs["Scale"].default_value = 240.0
-        noise.inputs["Detail"].default_value = 8.0
-        noise.inputs["Roughness"].default_value = 0.68
-        nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
-
-        col_hi = tuple(min(1.0, c * 1.05) for c in base_col[:3]) + (1.0,)
-        col_lo = tuple(c * 0.90 for c in base_col[:3]) + (1.0,)
-        mix_s = nt.nodes.new("ShaderNodeMix")
-        mix_s.data_type = "RGBA"
-        mix_s.inputs["A"].default_value = col_lo
-        mix_s.inputs["B"].default_value = col_hi
-        nt.links.new(noise.outputs["Fac"], mix_s.inputs["Factor"])
-
-        mix_ao = nt.nodes.new("ShaderNodeMix")
-        mix_ao.data_type = "RGBA"
-        mix_ao.inputs["A"].default_value = dark_col
-        nt.links.new(ao_ramp.outputs["Result"], mix_ao.inputs["Factor"])
-        nt.links.new(mix_s.outputs["Result"], mix_ao.inputs["B"])
-        nt.links.new(mix_ao.outputs["Result"], bsdf.inputs["Base Color"])
-
-        rough_map = nt.nodes.new("ShaderNodeMapRange")
-        rough_map.inputs["From Min"].default_value = 0.20
-        rough_map.inputs["From Max"].default_value = 0.80
-        rough_map.inputs["To Min"].default_value = max(0.10, base_rough - 0.07)
-        rough_map.inputs["To Max"].default_value = min(0.65, base_rough + 0.09)
-        nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
-        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
-
-        bump = nt.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = bump_strength
-        bump.inputs["Distance"].default_value = 0.0003
-        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
-    else:
-        mix_ao = nt.nodes.new("ShaderNodeMix")
-        mix_ao.data_type = "RGBA"
-        mix_ao.inputs["A"].default_value = dark_col
-        mix_ao.inputs["B"].default_value = base_col
-        nt.links.new(ao_ramp.outputs["Result"], mix_ao.inputs["Factor"])
-        nt.links.new(mix_ao.outputs["Result"], bsdf.inputs["Base Color"])
-
-        scales = {"bead_metal": 850.0, "cast_metal": 420.0, "powder_coat": 1050.0, "rubber": 1150.0, "pcb": 1600.0, "polished_metal": 700.0, "polymer": 850.0}
-        noise = nt.nodes.new("ShaderNodeTexNoise")
-        noise.inputs["Scale"].default_value = scales.get(kind, 800.0)
-        noise.inputs["Detail"].default_value = 7.0
-        noise.inputs["Roughness"].default_value = 0.65
-        nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
-
-        rough_map = nt.nodes.new("ShaderNodeMapRange")
-        rough_map.inputs["From Min"].default_value = 0.25
-        rough_map.inputs["From Max"].default_value = 0.75
-        rough_map.inputs["To Min"].default_value = max(0.08, base_rough - 0.05)
-        rough_map.inputs["To Max"].default_value = min(0.92, base_rough + 0.06)
-        nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
-        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
-
-        bump = nt.nodes.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value = bump_strength
-        bump.inputs["Distance"].default_value = 0.00035
-        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-
     return mat
 
 
 def setup_world():
     world = bpy.data.worlds.new("CAD_Studio_World")
     bpy.context.scene.world = world
-    nt = world.node_tree
-    nt.nodes.clear()
+    nt = fresh_tree(world)
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 0.62
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (0.36, 0.41, 0.47, 1.0)
-    ramp.color_ramp.elements.new(0.42).color = (0.64, 0.69, 0.75, 1.0)
-    ramp.color_ramp.elements.new(0.62).color = (1.0, 1.0, 1.0, 1.0)
-    ramp.color_ramp.elements.new(0.76).color = (0.74, 0.79, 0.85, 1.0)
-    ramp.color_ramp.elements[1].position = 1.0
-    ramp.color_ramp.elements[1].color = (0.86, 0.90, 0.95, 1.0)
-    map_z = nt.nodes.new("ShaderNodeMapRange")
-    map_z.inputs["From Min"].default_value = -1.0
-    map_z.inputs["From Max"].default_value = 1.0
-    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
-    nt.links.new(sep.outputs["Z"], map_z.inputs["Value"])
-    nt.links.new(map_z.outputs["Result"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    bg.inputs["Strength"].default_value = 0.45
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
@@ -678,26 +557,13 @@ def add_light(name, loc, target, energy, size, color):
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
-prefs = bpy.context.preferences.addons["cycles"].preferences
-for backend in ("CUDA", "OPTIX"):
-    try:
-        prefs.compute_device_type = backend
-        prefs.refresh_devices()
-        if any(d.type == backend for d in prefs.devices):
-            for d in prefs.devices:
-                d.use = d.type == backend
-            scene.cycles.device = "GPU"
-            break
-    except Exception:
-        pass
-else:
-    scene.cycles.device = "CPU"
-
-scene.cycles.samples = 112
+scene.cycles.device = "CPU"
+scene.cycles.samples = 40
 scene.cycles.use_adaptive_sampling = True
 scene.cycles.adaptive_threshold = 0.012
 scene.cycles.use_denoising = True
 scene.cycles.denoiser = "OPENIMAGEDENOISE"
+scene.cycles.denoising_use_gpu = False
 scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
 scene.cycles.max_bounces = 8
 scene.render.resolution_x, scene.render.resolution_y = RES_X, RES_Y
@@ -705,40 +571,47 @@ scene.render.film_transparent = True
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_mode = "RGBA"
 scene.view_settings.view_transform = "AgX"
-try:
-    scene.view_settings.look = "AgX - Punchy"
-except Exception:
-    scene.view_settings.look = "AgX - Medium High Contrast"
-scene.view_settings.exposure = -0.45
+for look in ("AgX - Medium Contrast", "AgX - Punchy", "None"):
+    try:
+        scene.view_settings.look = look
+        break
+    except TypeError:  # Looks depend on the installed OpenColorIO configuration.
+        continue
+scene.view_settings.exposure = -0.65
 
 bpy.ops.import_scene.gltf(filepath=str(GLB_PATH))
-mats = {}
-for k, spec in MATERIAL_SPECS.items():
-    if spec.get("kind") == "brushed_metal":
-        for ax in ("X", "Y", "Z"):
-            mats[(k, ax)] = build_material(k, spec, ax)
-    else:
-        m = build_material(k, spec, "Z")
-        for ax in ("X", "Y", "Z"):
-            mats[(k, ax)] = m
-
-mesh_objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+mesh_objs = [o for o in scene.objects if o.type == "MESH"]
 depsgraph = bpy.context.evaluated_depsgraph_get()
+mats = {}
+all_pts = []
 for obj in mesh_objs:
-    cands = [obj.name]
-    p = obj.parent
-    while p is not None:
-        cands.append(p.name)
-        p = p.parent
-    key = next((c.split("__", 1)[0] for c in cands if "__" in c and c.split("__", 1)[0] in MATERIAL_SPECS), None)
-    if key:
-        eo = obj.evaluated_get(depsgraph)
-        corners = [eo.matrix_world @ Vector(c) for c in eo.bound_box]
-        spans = [max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)]
-        obj.data.materials.clear()
-        obj.data.materials.append(mats[(key, "XYZ"[spans.index(max(spans))])])
+    node = obj
+    while node is not None:
+        key, sep, _ = node.name.partition("__")
+        if sep and key in MATERIAL_SPECS:
+            break
+        node = node.parent
+    else:
+        raise ValueError(f"Missing studio material prefix for {obj.name}")
 
-all_pts = [o.evaluated_get(depsgraph).matrix_world @ Vector(c) for o in mesh_objs for c in o.evaluated_get(depsgraph).bound_box]
+    eo = obj.evaluated_get(depsgraph)
+    corners = [eo.matrix_world @ Vector(c) for c in eo.bound_box]
+    all_pts.extend(corners)
+    spec = MATERIAL_SPECS[key]
+    axis = 2
+    if spec.get("brushed"):
+        spans = [max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3)]
+        axis = spans.index(max(spans))
+    if (key, axis) not in mats:
+        mats[key, axis] = build_material(key, spec, axis)
+    # Replace every imported glTF slot without recoloring shared mesh instances.
+    if not obj.material_slots:
+        obj.data.materials.append(mats[key, axis])
+    for slot in obj.material_slots:
+        slot.link = "OBJECT"
+        slot.material = mats[key, axis]
+
+print(f"Studio shaders assigned to {len(mesh_objs)} meshes: {sorted({k for k, _ in mats})}")
 min_v = Vector([min(p[i] for p in all_pts) for i in range(3)])
 max_v = Vector([max(p[i] for p in all_pts) for i in range(3)])
 center, diag = (min_v + max_v) * 0.5, (max_v - min_v).length
@@ -769,10 +642,14 @@ setup_world()
 cam_right = look_dir.cross(Vector((0, 0, 1))).normalized()
 cam_up = cam_right.cross(look_dir).normalized()
 cam_back = -look_dir
-add_light("Key", center + (cam_back * 1.25 + cam_right * 1.05 + cam_up * 0.62) * diag, center, 120.0 * diag**2, 0.95 * diag, (1.0, 0.985, 0.96))
-add_light("Fill", center + (cam_back * 0.95 - cam_right * 1.25 + cam_up * 0.15) * diag, center, 52.0 * diag**2, 1.35 * diag, (0.89, 0.95, 1.0))
-add_light("Rim", center + (-cam_back * 0.85 - cam_right * 0.55 + cam_up * 1.15) * diag, center, 90.0 * diag**2, 0.85 * diag, (0.95, 0.98, 1.0))
-add_light("Bounce", center + (cam_back * 0.70 + cam_right * 0.15 - cam_up * 1.05) * diag, center, 28.0 * diag**2, 1.4 * diag, (0.95, 0.97, 1.0))
+# Broad softboxes. Scale wattage with squared distance from the 80 mm studio rig.
+power = (diag / 0.08) ** 2
+add_light("Key", center + (cam_back * 1.8 + cam_right * 1.6 + cam_up * 1.4) * diag,
+          center, 2.8 * power, 2.2 * diag, (1.0, 0.985, 0.96))
+add_light("Fill", center + (cam_back * 1.7 - cam_right * 1.8 + cam_up * 0.3) * diag,
+          center, 1.1 * power, 2.5 * diag, (0.94, 0.97, 1.0))
+add_light("Rim", center + (-cam_back * 1.3 - cam_right * 1.9 + cam_up * 1.5) * diag,
+          center, 2.2 * power, 1.8 * diag, (0.98, 0.99, 1.0))
 
 scene.render.filepath = str(OUT_PNG)
 bpy.ops.render.render(write_still=True)
@@ -825,8 +702,8 @@ def compose_plate(prior_png: Path, after_png: Path, out_path: Path) -> None:
 
     # Material & finish legend strip
     swatches = [
-        ("#C4CFD9", "Anodized Al"),
-        ("#96A3B0", "Stainless / Chrome"),
+        ("#C8CDD1", "Anodized Al"),
+        ("#9EABB6", "Stainless / Chrome"),
         ("#DCAA44", "Machined Brass"),
         ("#222830", "Stepper / GT2"),
         ("#146F4B", "HIWIN / PCB"),
@@ -854,8 +731,8 @@ def compose_plate(prior_png: Path, after_png: Path, out_path: Path) -> None:
 
     draw.text(
         (60, 1424),
-        "Installed orientation   /   Orthographic views fitted independently, not to scale   ·   "
-        "PBR materials via build123d 0.14 (bd_materials) & Blender Cycles",
+        "Installed orientation  ·  Orthographic views fitted independently, not to scale  ·  "
+        "Physically based studio render",
         font=f_sub,
         fill="#536578",
     )
@@ -871,7 +748,7 @@ def main() -> None:
         "--blender",
         type=Path,
         default=BLENDER_DEFAULT,
-        help="Path to blender.exe (default: Blender 5.0)",
+        help="Path to Blender (default: blender on PATH, then Blender 5.2 on Windows)",
     )
     parser.add_argument(
         "--prior-png",
@@ -901,8 +778,8 @@ def main() -> None:
     if args.prior_png and args.after_png:
         compose_plate(args.prior_png, args.after_png, OUT_FIG)
     else:
-        blender_exe = args.blender if args.blender.is_file() else shutil.which("blender")
-        if not blender_exe:
+        blender_exe = args.blender
+        if not blender_exe.is_file():
             raise FileNotFoundError(f"Blender executable not found at {args.blender}")
         with tempfile.TemporaryDirectory(prefix="cad-pbr-render-") as tmp:
             work = Path(tmp)
