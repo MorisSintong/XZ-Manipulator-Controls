@@ -322,6 +322,21 @@ function(configure_firmware_target target_name app_profile)
         )
         add_usb_cdc_module(${target_name})
         target_compile_definitions(${target_name} PRIVATE USE_USB_CDC=1)
+        if(XZ_LIVE_CALIBRATED)
+            target_compile_definitions(${target_name} PRIVATE
+                XZ_DEFAULT_CONFIG_ID=2
+                XZ_DEFAULT_BOUNDS_CONFIRMED=1
+                XZ_DEFAULT_DRY_RUN=0
+                XZ_DEFAULT_REQUIRE_PLC_TRIGGER=1
+                XZ_DEFAULT_SAFE_Z_01MM=1046
+                XZ_DEFAULT_PICK_DEPTH_01MM=1396
+                XZ_DEFAULT_PLACE_Z_01MM=1386
+                XZ_DEFAULT_STANDBY_X_01MM=1100
+                XZ_DEFAULT_PLACE_PASS_X_01MM=1100
+                XZ_DEFAULT_PLACE_REJECT_X_01MM=1100
+                XZ_DEFAULT_DETECT_PULSE_MS=1000U
+            )
+        endif()
     else()
         message(FATAL_ERROR "Unknown FIRMWARE_APP profile: ${app_profile}")
     endif()

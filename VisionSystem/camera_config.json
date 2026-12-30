@@ -10,7 +10,7 @@
   "height": null,
   "offset_x": null,
   "offset_y": null,
-  "exposure_us": 8000.0,
+  "exposure_us": 14000.0,
   "gain_db": 0.0,
   "fps": 60.0,
   "balance_white_auto": "Once",

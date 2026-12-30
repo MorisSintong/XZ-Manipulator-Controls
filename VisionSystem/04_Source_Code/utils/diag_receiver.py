@@ -16,8 +16,17 @@ try:
     )
     from motion_diagnostics.correlation import Correlator
     from motion_diagnostics.csv_io import CsvWriter, record_rows
-    from motion_diagnostics.frames import HomeResult, Status, StreamDecoder
-    from motion_diagnostics.status_bits import command_succeeded, host_ready
+    from motion_diagnostics.frames import (
+        CommandResult,
+        HomeResult,
+        Status,
+        StreamDecoder,
+    )
+    from motion_diagnostics.status_bits import (
+        StatusBits,
+        command_succeeded,
+        host_ready,
+    )
 except ModuleNotFoundError:
     _pkg_src = (
         Path(__file__).resolve().parents[3] / "packages" / "motion_diagnostics" / "src"
@@ -31,8 +40,37 @@ except ModuleNotFoundError:
     )
     from motion_diagnostics.correlation import Correlator
     from motion_diagnostics.csv_io import CsvWriter, record_rows
-    from motion_diagnostics.frames import HomeResult, Status, StreamDecoder
-    from motion_diagnostics.status_bits import command_succeeded, host_ready
+    from motion_diagnostics.frames import (
+        CommandResult,
+        HomeResult,
+        Status,
+        StreamDecoder,
+    )
+    from motion_diagnostics.status_bits import (
+        StatusBits,
+        command_succeeded,
+        host_ready,
+    )
+
+# Firmware State enum value for READY (motion/motion_diagnostics convention)
+_FIRMWARE_STATE_READY = 2
+
+# Critical fault bits on COMMAND_RESULT that invalidate readiness (motion blocked / latched fault).
+# Ordinary per-object soft-limit rejections carry REJECTED | LIMIT_FAULT (0x8008) and keep READY.
+_COMMAND_LATCHING_FAULT_BITS = (
+    StatusBits.ABORTED
+    | StatusBits.NOT_HOMED
+    | StatusBits.DRIVER_FAULT
+    | StatusBits.ENCODER_INVALID
+    | StatusBits.SAMPLE_OVERRUN
+    | StatusBits.STEP_TIMING_FAULT
+    | StatusBits.MSCNT_MISMATCH
+    | StatusBits.TX_BACKPRESSURE
+    | StatusBits.HOME_FAILED
+    | StatusBits.CONFIG_INVALID
+    | StatusBits.POSITION_UNCERTAIN
+    | StatusBits.R_NEUTRAL_REQUIRED
+)
 
 
 class DiagnosticReceiver:
@@ -57,6 +95,7 @@ class DiagnosticReceiver:
         self.raw_chunks = queue.Queue(max(128, capacity))
         self.stop = threading.Event()
         self._state_lock = threading.Lock()
+        self._submit_lock = threading.Lock()
         self.fault = None
         self.ready = False
         self.last_firmware_state: int | None = None
@@ -157,29 +196,32 @@ class DiagnosticReceiver:
             command = decode_command(frame)
         except (ValueError, TypeError) as exc:
             return self.reject_admission(exc)
-        if (
-            self.stop.is_set()
-            or self.fault
-            or (command.command_type == 1 and not self.ready)
-        ):
-            return self.reject_admission(self.fault or "serial session is not ready")
         # Control traffic is allowed before READY; it does not clear a fault.
         if force_control and command.command_type == 1:
             return self.reject_admission("pick cannot bypass readiness")
-        try:
-            sent = self.correlator.register(command, **metadata)
-            self.tx.put_nowait((frame, sent.host_send_seq))
-            return True
-        except queue.Full:
-            self.correlator.mark_sent(sent.host_send_seq, False)
-            self._count("overflows")
-            self._count("admission_failures")
-            self._fail("TX queue overflow")
-        except ValueError as exc:
-            self.reject_admission(exc)
-            if "exhausted" in str(exc):
-                self._fail(exc)
-            return False
+        with self._submit_lock:
+            if (
+                self.stop.is_set()
+                or self.fault
+                or (command.command_type == 1 and not self.ready)
+            ):
+                return self.reject_admission(self.fault or "serial session is not ready")
+            sent = None
+            try:
+                sent = self.correlator.register(command, **metadata)
+                self.tx.put_nowait((frame, sent.host_send_seq))
+                return True
+            except queue.Full:
+                if sent is not None:
+                    self.correlator.mark_sent(sent.host_send_seq, False)
+                self._count("overflows")
+                self._count("admission_failures")
+                self._fail("TX queue overflow")
+            except ValueError as exc:
+                self.reject_admission(exc)
+                if "exhausted" in str(exc):
+                    self._fail(exc)
+                return False
         return False
 
     def _writer(self):
@@ -189,9 +231,13 @@ class DiagnosticReceiver:
             except queue.Empty:
                 continue
             try:
-                with self.correlator.lock:
-                    belongs_to_session = seq in self.correlator.sent
-                if not belongs_to_session or self.fault:
+                with self._submit_lock:
+                    with self.correlator.lock:
+                        belongs_to_session = seq in self.correlator.sent
+                    if self.stop.is_set() or not belongs_to_session or self.fault:
+                        self.correlator.mark_sent(seq, False)
+                        continue
+                if self.stop.is_set():
                     self.correlator.mark_sent(seq, False)
                     continue
                 if self.serial.write(frame) != len(frame):
@@ -218,7 +264,8 @@ class DiagnosticReceiver:
                 data = self.serial.read(512)
                 self.correlator.expire()
                 if (
-                    not self.ready
+                    not self.stop.is_set()
+                    and not self.ready
                     and not self.fault
                     and time.monotonic() - self._heartbeat_at > 1
                 ):
@@ -273,11 +320,22 @@ class DiagnosticReceiver:
             self._set_ready(False)
         with self._state_lock:
             self.last_status_bits = record.header.status_bits
-        if isinstance(record, Status):
+        if isinstance(record, CommandResult):
+            bits = record.header.status_bits
+            is_latching = bool(bits & _COMMAND_LATCHING_FAULT_BITS) or (
+                bool(bits & StatusBits.LIMIT_FAULT)
+                and not bool(bits & StatusBits.REJECTED)
+            )
+            if is_latching:
+                self._set_ready(False)
+        elif isinstance(record, Status):
             with self._state_lock:
                 self.last_firmware_state = record.status.state
                 self.last_homed_mask = record.status.homed_mask
-            healthy = host_ready(record.status.homed_mask, record.header.status_bits)
+            healthy = (
+                record.status.state == _FIRMWARE_STATE_READY
+                and host_ready(record.status.homed_mask, record.header.status_bits)
+            )
             if not healthy:
                 self._set_ready(False)
             elif context["match_status"] == "matched":
@@ -288,7 +346,7 @@ class DiagnosticReceiver:
             )
             with self._state_lock:
                 self.last_homed_mask = 3 if healthy else 0
-                self.last_firmware_state = 2 if healthy else 5
+                self.last_firmware_state = _FIRMWARE_STATE_READY if healthy else 5
             if not healthy:
                 self._set_ready(False)
             elif context["match_status"] in ("matched", "unsolicited"):
@@ -326,9 +384,7 @@ class DiagnosticReceiver:
         except Exception as exc:  # noqa: BLE001 - worker boundary must publish every failure
             self._fail(exc)
 
-    def close(self, timeout=1.0):
-        self.ready = False
-        self.stop.set()
+    def _cancel_serial_io(self):
         for name in ("cancel_read", "cancel_write"):
             cancel = getattr(self.serial, name, None)
             if cancel:
@@ -336,9 +392,20 @@ class DiagnosticReceiver:
                     cancel()
                 except (OSError, RuntimeError) as exc:
                     self._fail(f"serial cancellation failed: {exc}")
+
+    def close(self, timeout=1.0):
         deadline = time.monotonic() + timeout
+        with self._submit_lock:
+            self.ready = False
+            self.stop.set()
+        self._cancel_serial_io()
         for thread in self.threads:
-            thread.join(max(0, deadline - time.monotonic()))
+            remaining = max(0.0, deadline - time.monotonic())
+            thread.join(min(0.05, remaining))
+            if thread.is_alive() and time.monotonic() < deadline:
+                # Re-cancel once if worker entered serial I/O just before stop took effect
+                self._cancel_serial_io()
+                thread.join(max(0.0, deadline - time.monotonic()))
         if any(t.is_alive() for t in self.threads):
             self._fail("shutdown timeout: I/O worker did not terminate")
         self.correlator.expire(float("inf"))

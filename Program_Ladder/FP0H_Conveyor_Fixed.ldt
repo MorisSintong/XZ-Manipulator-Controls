@@ -1,0 +1,149 @@
+profile iec
+
+// ============================================================================
+// Panasonic FP0H-C32T Conveyor & Sorting Ladder (Fixed Copy of PR #12)
+// Continuous-feed operation (physical mains power switch controls power).
+// Preserves PR #12 I/O (X0, X1, X2, X4, Y000-Y003) and adds STM32 PG11/Ready
+// handshake (X3, Y004).
+// ============================================================================
+
+// --- Physical Inputs (%IX0.x / X0-X4) ---
+sym I_Cap     : BOOL @ %IX0.0 "X0 (I_Kapasitor): STM32 HE0-/PA0 Capacitor Detected (1s pulse)"
+sym I_Sens2   : BOOL @ %IX0.1 "X1 (I_SensorBenda): Photoelectric Sensor 2 (Boom Arrival)"
+sym I_NonCap  : BOOL @ %IX0.2 "X2 (I_NonKapasitor): STM32 HE2-/PB0 Non-Capacitor Detected (1s pulse)"
+sym I_MCU_Rdy : BOOL @ %IX0.3 "X3 (I_STM32_Ready): STM32 HE3-/PB11 Ready Feedback (ON=Ready, OFF=Picking/Fault)"
+sym I_Vac     : BOOL @ %IX0.4 "X4 (I_Vacoom): STM32 HE1-/PA3 Vacuum Solenoid Request"
+
+// --- Physical Outputs (%QX0.x / Y000-Y004) ---
+sym O_Vac     : BOOL @ %QX0.0 "Y000 (O_Vacoom): Vacuum Solenoid (direct mirror of X4)"
+sym O_SilA    : BOOL @ %QX0.1 "Y001 (SilinderA): Sorting Cylinder A (Non-Capacitor Pusher, 5s)"
+sym O_SilB    : BOOL @ %QX0.2 "Y002 (SilinderB): Sorting Cylinder B (Capacitor Pusher, 4s)"
+sym O_Conv    : BOOL @ %QX0.3 "Y003 (Conveyor): Conveyor Motor Contactor (single coil, continuous feed)"
+sym O_PG11    : BOOL @ %QX0.4 "Y004 (O_STM32_Trig): Part-In-Position Trigger -> STM32 J33/PG11 (active-LOW)"
+
+// --- Internal State Flags ---
+sym M_Cap      : BOOL "Latched Capacitor Classification (mutually exclusive with M_NonCap)"
+sym M_NonCap   : BOOL "Latched Non-Capacitor Classification (mutually exclusive with M_Cap)"
+sym M_Active   : BOOL "Part Arrived at Sensor 2 (X1) and Active in Sorting Cycle"
+sym M_HoldBoom : BOOL "Hold Conveyor Under X-Boom During STM32 Pick/Rotate/Place"
+sym M_Ack      : BOOL "STM32 Acknowledged PG11 Trigger (I_MCU_Rdy dropped OFF)"
+sym M_VacSeen  : BOOL "STM32 Activated Vacuum (X4) After ACK (distinguishes real pick from fault+HOME)"
+sym M_PickDone : BOOL "STM32 Completed Pick Cycle (M_Ack & M_VacSeen & I_MCU_Rdy returned ON)"
+sym M_SilB_End : BOOL "Cylinder B (Y002) 4s Push Finished, Waiting 0.5s Retract"
+sym M_CapDone  : BOOL "1-Scan Clear Pulse for Capacitor Cycle"
+sym M_SilA_End : BOOL "Cylinder A (Y001) 5s Push Finished, Waiting 0.5s Retract"
+sym M_NCapDone : BOOL "1-Scan Clear Pulse for Non-Capacitor Cycle"
+
+// --- Timers (IEC TON) ---
+sym T_Settle  : TON "80ms Belt Stop/Settle Before Asserting PG11 Trigger"
+sym T_GoSilB  : TON "3.5s Conveyor Transit From Boom to Cylinder B (Y002)"
+sym T_SilB    : TON "4.0s Cylinder B (Y002) Push Duration"
+sym T_RetSilB : TON "0.5s Cylinder B Retract Settle Before Resuming Belt"
+sym T_GoSilA  : TON "2.5s Conveyor Transit From Boom to Cylinder A (Y001)"
+sym T_SilA    : TON "5.0s Cylinder A (Y001) Push Duration"
+sym T_RetSilA : TON "0.5s Cylinder A Retract Settle Before Resuming Belt"
+
+// ============================================================================
+// RUNGS 1-2 — Mutually-Exclusive Classification Latches (Edge-Triggered)
+// ============================================================================
+rung "Capacitor Classification Latch (X0, mutually exclusive with Non-Cap)" {
+  ((rise(I_Cap) & !M_NonCap & !M_Active) | M_Cap) & !M_CapDone -> OUT(M_Cap)
+}
+
+rung "Non-Capacitor Classification Latch (X2, mutually exclusive with Cap)" {
+  ((rise(I_NonCap) & !M_Cap & !M_Active) | M_NonCap) & !M_NCapDone -> OUT(M_NonCap)
+}
+
+// ============================================================================
+// RUNG 3 — Sensor 2 Arrival Gate (Single Coil, Rising Edge)
+// ============================================================================
+rung "Part Arrival Gate at Sensor 2 (X1)" {
+  ((rise(I_Sens2) & (M_Cap | M_NonCap)) | M_Active) & !M_CapDone & !M_NCapDone -> OUT(M_Active)
+}
+
+// ============================================================================
+// RUNGS 4-11 — Capacitor Branch (Boom Hold -> PG11 Handshake -> Cylinder B)
+// ============================================================================
+rung "Capacitor: Hold Conveyor Under Boom Until STM32 Pick Completes" {
+  M_Active & M_Cap & !M_PickDone -> OUT(M_HoldBoom)
+}
+
+rung "Capacitor: 80ms Belt Settle & Assert PG11 (Y004) Only When STM32 Ready" {
+  M_HoldBoom -> {
+    TON(T_Settle, T#80ms)
+    T_Settle & (I_MCU_Rdy | O_PG11) & !M_Ack -> OUT(O_PG11)
+  }
+}
+
+rung "Capacitor: Latch STM32 Pick ACK When I_MCU_Rdy Drops After PG11 Asserted" {
+  ((O_PG11 & !I_MCU_Rdy) | M_Ack) & !M_CapDone -> OUT(M_Ack)
+}
+
+// NOTE: M_VacSeen closes pre-grip fault+HOME and post-HOME X4 ambiguity with zero extra PLC wires.
+// Two known single-wire limits remain: (1) dry_run does not energize X4 (use dry_run
+// without PLC belt-hold), and (2) after a post-grip fault, HOME restores I_MCU_Rdy and
+// satisfies M_PickDone — reset the PLC cycle BEFORE sending HOME unless a 2nd MCU OK/Fault wire is added.
+rung "Capacitor: Latch Vacuum Seen During Active Busy Pick (Rejects Fault+HOME False PickDone)" {
+  ((M_Ack & !I_MCU_Rdy & I_Vac) | M_VacSeen) & !M_CapDone -> OUT(M_VacSeen)
+}
+
+rung "Capacitor: Latch Pick Done When Vacuum Released and I_MCU_Rdy Returns ON" {
+  ((M_Ack & M_VacSeen & !I_Vac & I_MCU_Rdy) | M_PickDone) & !M_CapDone -> OUT(M_PickDone)
+}
+
+rung "Capacitor: Transit 3.5s From Boom to Cylinder B (Y002)" {
+  M_PickDone & !M_SilB_End -> TON(T_GoSilB, T#3500ms)
+}
+
+rung "Capacitor: Latch Cylinder B (Y002) Until 4s Push Completes" {
+  (T_GoSilB | O_SilB) & !M_SilB_End -> OUT(O_SilB)
+}
+
+rung "Capacitor: Cylinder B 4s Push Timer" {
+  O_SilB -> TON(T_SilB, T#4s)
+}
+
+rung "Capacitor: Hold Belt Stopped 0.5s While Cylinder B Retracts, Then Clear" {
+  ((T_SilB | M_SilB_End) & !M_CapDone) -> {
+    OUT(M_SilB_End)
+    TON(T_RetSilB, T#500ms)
+    T_RetSilB -> OUT(M_CapDone)
+  }
+}
+
+// ============================================================================
+// RUNGS 12-15 — Non-Capacitor Branch (Transit 2.5s -> Stop -> Cylinder A 5s)
+// ============================================================================
+rung "Non-Capacitor: Transit 2.5s From Boom to Cylinder A (Y001)" {
+  M_Active & M_NonCap & !M_SilA_End -> TON(T_GoSilA, T#2500ms)
+}
+
+rung "Non-Capacitor: Latch Cylinder A (Y001) Until 5s Push Completes" {
+  (T_GoSilA | O_SilA) & !M_SilA_End -> OUT(O_SilA)
+}
+
+rung "Non-Capacitor: Cylinder A 5s Push Timer" {
+  O_SilA -> TON(T_SilA, T#5s)
+}
+
+rung "Non-Capacitor: Hold Belt Stopped 0.5s While Cylinder A Retracts, Then Clear" {
+  ((T_SilA | M_SilA_End) & !M_NCapDone) -> {
+    OUT(M_SilA_End)
+    TON(T_RetSilA, T#500ms)
+    T_RetSilA -> OUT(M_NCapDone)
+  }
+}
+
+// ============================================================================
+// RUNG 16 — Single Conveyor Output Coil (Y003, Continuous Feed)
+// ============================================================================
+rung "Conveyor Motor (Y003) — Single Coil, Stopped During Boom Pick & Cylinder Push/Retract" {
+  !M_HoldBoom & !O_SilB & !M_SilB_End & !O_SilA & !M_SilA_End -> OUT(O_Conv)
+}
+
+// ============================================================================
+// RUNG 17 — Vacuum Solenoid Pass-Through (Y000)
+// ============================================================================
+rung "Vacuum Solenoid (Y000) — Direct Mirror of STM32 X4" {
+  I_Vac -> OUT(O_Vac)
+}

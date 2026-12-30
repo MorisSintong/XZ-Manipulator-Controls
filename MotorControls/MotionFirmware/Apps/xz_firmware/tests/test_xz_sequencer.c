@@ -7,7 +7,7 @@
  * Host simulation of the hardware behind xz_seq_ops_t. Besides modelling axis
  * motion it enforces the safety invariants on every operation and tick, so a
  * regression in ANY scenario shows up as sim->violations != 0:
- *   - PLC Ready (HE0-/PA0) is high only with Z parked at safe_z while in READY, or
+ *   - PLC Ready (optional HE3/PB11) is high only with Z parked at safe_z while in READY, or
  *     during pre-trigger MOVE_X_PICK / WAIT_PLC when require_plc_trigger is on,
  *   - vacuum is energized only between VACUUM_GRIP and VACUUM_RELEASE,
  *   - X/R move only with Z idle exactly at safe height; Z moves only with X/R idle,
@@ -27,7 +27,6 @@
 #define PLACE_Z_STEPS    64000   /* 200 * 320  */
 #define STANDBY_X_STEPS  6400    /* 100 * 64   */
 #define PASS_X_STEPS     96000   /* 1500 * 64  */
-#define REJECT_X_STEPS   128000  /* 2000 * 64  */
 
 /* STATUS.state wire encoding (motion_diagnostics_design.md): independent of xz_state_t. */
 #define WIRE_BOOT    0U
@@ -73,6 +72,16 @@ typedef struct {
     /* Output model and call counters. */
     bool vacuum;
     bool plc_ready;
+    bool cap_detected;
+    bool non_cap_detected;
+    uint32_t cap_rise;
+    uint32_t cap_fall;
+    uint32_t non_cap_rise;
+    uint32_t non_cap_fall;
+    uint32_t cap_rise_ms;
+    uint32_t cap_fall_ms;
+    uint32_t non_cap_rise_ms;
+    uint32_t non_cap_fall_ms;
     uint32_t abort_calls;
     uint32_t home_z_calls;
     uint32_t home_x_calls;
@@ -297,6 +306,42 @@ static void sim_set_plc_ready(void *ctx, bool ready)
     }
 }
 
+static void sim_set_cap_detected(void *ctx, bool on)
+{
+    sim_t *s = (sim_t *)ctx;
+    if (on && s->non_cap_detected) {
+        ++s->violations; /* HE0/PA0 and HE2/PB0 must never be active together */
+    }
+    if (on != s->cap_detected) {
+        if (on) {
+            ++s->cap_rise;
+            s->cap_rise_ms = s->now;
+        } else {
+            ++s->cap_fall;
+            s->cap_fall_ms = s->now;
+        }
+        s->cap_detected = on;
+    }
+}
+
+static void sim_set_non_cap_detected(void *ctx, bool on)
+{
+    sim_t *s = (sim_t *)ctx;
+    if (on && s->cap_detected) {
+        ++s->violations; /* HE0/PA0 and HE2/PB0 must never be active together */
+    }
+    if (on != s->non_cap_detected) {
+        if (on) {
+            ++s->non_cap_rise;
+            s->non_cap_rise_ms = s->now;
+        } else {
+            ++s->non_cap_fall;
+            s->non_cap_fall_ms = s->now;
+        }
+        s->non_cap_detected = on;
+    }
+}
+
 static bool sim_emit_reply(void *ctx, const uint8_t *f, size_t len)
 {
     sim_t *s = (sim_t *)ctx;
@@ -365,6 +410,8 @@ static void sim_start(sim_t *s)
         .abort_all_axes = sim_abort_all,
         .set_vacuum = sim_set_vacuum,
         .set_plc_ready = sim_set_plc_ready,
+        .set_cap_detected = sim_set_cap_detected,
+        .set_non_cap_detected = sim_set_non_cap_detected,
         .emit_reply = sim_emit_reply,
         .fill_status_hw = NULL,
     };
@@ -464,7 +511,7 @@ static void sim_boot(sim_t *s)
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_UNHOMED);
 }
 
-/* HOME from UNHOMED/FAULT/READY; verifies HE0-/PA0 stays low until READY is reached. */
+/* HOME from UNHOMED/FAULT/READY; verifies PLC Ready stays low until READY is reached. */
 static void sim_do_home(sim_t *s)
 {
     const xz_cmd_t home = cmd_simple(XZ_CMD_HOME);
@@ -641,7 +688,7 @@ static void test_plc_trigger_required_but_missing_is_config_fault(void)
 
 /* ---- homing ---------------------------------------------------------------------------- */
 
-static void test_home_flow_reaches_ready_with_fan0_high(void)
+static void test_home_flow_reaches_ready_with_plc_ready_high(void)
 {
     sim_t *s = &g_sim;
     sim_reset(s);
@@ -816,8 +863,8 @@ static void test_pick_rejected_outside_limits_or_invalid_fields(void)
 /* ---- live PICK cycles --------------------------------------------------------------------- */
 
 /*
- * Full live PICK gated on a PLC edge. Class 0/1 never rotate; class 2 rotates by
- * r_delta steps (nonzero) and must unwind it in RETURN_STANDBY.
+ * Full live capacitor PICK gated on a PLC edge. Class 1 never rotates; class 2
+ * rotates by r_delta steps (nonzero) and must unwind it in RETURN_STANDBY.
  */
 static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int32_t r_delta)
 {
@@ -838,7 +885,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
 
     const xz_cmd_t pick = cmd_pick(obj, cls, PICK_X_01MM, corr);
     sim_submit(s, &pick);
-    /* X pre-positions immediately at safe_z while HE0-/PA0 stays HIGH so the belt feeds. */
+    /* X pre-positions immediately at safe_z while PLC Ready stays HIGH so the belt feeds. */
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_MOVE_X_PICK);
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
@@ -848,7 +895,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     XZ_CHECK_EQ(s->pos[XZ_AXIS_Z], SAFE_Z_STEPS);
     XZ_CHECK(s->plc_ready);
 
-    /* Without a PLC edge Z never descends, vacuum stays off, and HE0-/PA0 stays HIGH. */
+    /* Without a PLC edge Z never descends, vacuum stays off, and PLC Ready stays HIGH. */
     sim_run(s, 50U);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_WAIT_PLC);
     XZ_CHECK_EQ(s->move_count, moves0 + 1U); /* X pre-position only */
@@ -856,7 +903,7 @@ static void run_live_pick(uint8_t cls, int16_t corr, int32_t place_x_steps, int3
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->ready_fall - fall0, 0U);
 
-    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops HE0-/PA0 LOW. */
+    /* 10 ms PLC pulse (> 8 ms debounce) starts Z descent and drops PLC Ready LOW. */
     s->plc_raw = true;
     bool done = false;
     bool z_started = false;
@@ -969,10 +1016,199 @@ static void test_live_pick_class2_negative_rotation(void)
     run_live_pick(XZ_CLASS_REVERSED, -1800, PASS_X_STEPS, -12800);
 }
 
-static void test_live_pick_class0_non_elco_rejects_without_rotation(void)
+static void test_live_pick_class0_non_elco_passthrough_and_plc_hygiene(void)
 {
-    /* corr is nonzero but class 0 (non-elco) must ignore it. */
-    run_live_pick(XZ_CLASS_NON_ELCO, 900, REJECT_X_STEPS, 0);
+    /* NON_ELCO (class 0) pulses HE2 (non_cap_detected) for the PLC, lets the
+     * part pass through without moving X/Z/R or energizing vacuum, consumes
+     * any pre-latched PLC edge, rejects overlapping commands while HE2 is high,
+     * suppresses duplicates without retriggering, expires cleanly, and drops
+     * HE2 immediately on E-Stop. */
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = true;
+    s->cfg.detect_pulse_ms = 200U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Pre-latch a debounced PLC edge while READY before NON_ELCO arrives. */
+    s->plc_raw = true;
+    sim_run(s, 12U);
+    s->plc_raw = false;
+    sim_run(s, 12U);
+    XZ_CHECK(s->plc.edge_latched);
+
+    const size_t moves_before = s->move_count;
+    const uint32_t vac_before = s->vac_rise;
+    const size_t replies0 = count_replies(s, XZ_REPLY_COMMAND_RESULT);
+    const xz_cmd_t cmd = cmd_pick(200U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 900);
+    sim_submit(s, &cmd);
+
+    /* Pre-latched edge must be consumed immediately by NON_ELCO itself (no intervening rejections). */
+    XZ_CHECK(!s->plc.edge_latched);
+    XZ_CHECK_EQ(xz_seq_state(&s->seq), XZ_STATE_READY);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK(s->non_cap_detected);
+    XZ_CHECK_EQ(s->non_cap_rise, 1U);
+    XZ_CHECK_EQ(s->move_count, moves_before);
+    XZ_CHECK_EQ(s->vac_rise, vac_before);
+    XZ_CHECK_EQ(count_replies(s, XZ_REPLY_COMMAND_RESULT) - replies0, 1U);
+    const reply_rec_t *r = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK_EQ(r->len, XZ_REPLY_COMMAND_RESULT_LEN);
+    XZ_CHECK_BITS(reply_status(r), XZ_DIAG_SUCCESS);
+    XZ_CHECK_NO_BITS(reply_status(r), XZ_DIAG_REJECTED | XZ_DIAG_NOT_HOMED | XZ_DIAG_CANCELLED);
+    XZ_CHECK_EQ(rd16(&r->raw[26]), 200U);
+    XZ_CHECK_EQ(r->raw[28], XZ_CLASS_NON_ELCO);
+    XZ_CHECK_EQ(r->raw[38], 0); /* zero motion phases */
+
+    /* A PG11 pulse arriving DURING the active HE2 window (the non-cap crossing Sensor 2)
+     * must also be discarded before HE2 expires, with zero intervening rejections. */
+    sim_run(s, 50U);
+    s->plc_raw = true;
+    sim_run(s, 12U);
+    s->plc_raw = false;
+    sim_run(s, 150U);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK_EQ(s->non_cap_fall, 1U);
+    XZ_CHECK(!s->plc.edge_latched);
+
+    /* Directly submit GOOD (no intervening rejections): must stay in WAIT_PLC until fresh edge. */
+    const xz_cmd_t good_cmd = cmd_pick(203U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &good_cmd);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+    sim_run(s, 50U);
+    XZ_CHECK_EQ(xz_seq_state(&s->seq), XZ_STATE_WAIT_PLC);
+
+    /* Deliver a fresh PLC edge for GOOD pick -> completes to READY. */
+    s->plc_raw = true;
+    sim_run(s, 12U);
+    s->plc_raw = false;
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+
+    /* Duplicate obj_id=200 inside dedupe window must be rejected without retriggering HE2. */
+    sim_submit(s, &cmd);
+    XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK_EQ(s->non_cap_rise, 1U);
+
+    /* Overlapping NON_ELCO and GOOD commands while a fresh HE2 is active must be rejected
+     * so HE2 is never merged or extinguished before the PLC reads it. */
+    const xz_cmd_t nc_active = cmd_pick(204U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    sim_submit(s, &nc_active);
+    XZ_CHECK(s->non_cap_detected && !s->cap_detected);
+    const xz_cmd_t overlap_nc = cmd_pick(201U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    sim_submit(s, &overlap_nc);
+    XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
+    XZ_CHECK(s->non_cap_detected && !s->cap_detected);
+    const xz_cmd_t overlap_good = cmd_pick(202U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &overlap_good);
+    XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
+    XZ_CHECK(s->non_cap_detected && !s->cap_detected);
+
+    /* E-Stop during that active HE2 pulse must drop HE2 immediately. */
+    s->estop = true;
+    sim_run(s, 2U);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK_EQ(xz_seq_state(&s->seq), XZ_STATE_ESTOP);
+    expect_clean_sim(s);
+}
+
+static void test_non_elco_he2_debounce_boundary_plc_hygiene(void)
+{
+    /* Verify PG11 transitions starting late inside HE2 (tick 197 -> qualifies at 205 ms)
+     * or on the exact HE2 expiry tick (tick 200 -> qualifies at 208 ms) are suppressed,
+     * while a genuinely new transition starting AFTER expiry (tick 201 -> 209 ms)
+     * still arms and authorizes a subsequent GOOD pick. */
+    const uint32_t late_offsets[2] = {196U, 199U};
+    for (size_t i = 0U; i < 2U; ++i) {
+        sim_t *s = &g_sim;
+        sim_reset(s);
+        s->cfg.require_plc_trigger = true;
+        s->cfg.plc_debounce_ms = 8U;
+        s->cfg.detect_pulse_ms = 200U;
+        sim_start(s);
+        sim_boot(s);
+        sim_do_home(s);
+
+        const xz_cmd_t nc = cmd_pick((uint16_t)(300U + i), XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+        sim_submit(s, &nc);
+        XZ_CHECK(s->non_cap_detected);
+
+        sim_run(s, late_offsets[i]);
+        s->plc_raw = true;
+        sim_run(s, 12U); /* debounce completes AFTER HE2 has expired */
+        s->plc_raw = false;
+        sim_run(s, 12U); /* line returns stable-inactive and re-arms */
+        XZ_CHECK(!s->non_cap_detected);
+        XZ_CHECK(!s->plc.edge_latched);
+
+        const xz_cmd_t good = cmd_pick((uint16_t)(310U + i), XZ_CLASS_GOOD, PICK_X_01MM, 0);
+        sim_submit(s, &good);
+        XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+        sim_run(s, 30U);
+        XZ_CHECK_EQ(xz_seq_state(&s->seq), XZ_STATE_WAIT_PLC);
+
+        /* Fresh post-expiry edge now completes the GOOD pick. */
+        s->plc_raw = true;
+        sim_run(s, 12U);
+        s->plc_raw = false;
+        XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+        expect_clean_sim(s);
+    }
+
+    /* Control case: PG11 remains inactive through HE2 expiry (tick 200), then activates on tick 201. */
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = true;
+    s->cfg.plc_debounce_ms = 8U;
+    s->cfg.detect_pulse_ms = 200U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    const xz_cmd_t nc = cmd_pick(320U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    sim_submit(s, &nc);
+    sim_run(s, 200U); /* executes through tick 200 where HE2 expires */
+    XZ_CHECK(!s->non_cap_detected);
+    s->plc_raw = true;
+    sim_run(s, 12U); /* first active sample is tick 201 -> qualifies at tick 209 */
+    s->plc_raw = false;
+    XZ_CHECK(s->plc.edge_latched);
+    expect_clean_sim(s);
+
+    /* Sub-debounce PG11 glitches during HE2 (2 ms at tick 60, and 3 ms straddling
+     * expiry at tick 199) must NOT permanently disarm the next valid GOOD trigger. */
+    const uint32_t glitch_starts[2] = {59U, 198U};
+    const uint32_t glitch_widths[2] = {2U, 3U};
+    for (size_t i = 0U; i < 2U; ++i) {
+        sim_reset(s);
+        s->cfg.require_plc_trigger = true;
+        s->cfg.plc_debounce_ms = 8U;
+        s->cfg.detect_pulse_ms = 200U;
+        sim_start(s);
+        sim_boot(s);
+        sim_do_home(s);
+
+        const xz_cmd_t nc_g = cmd_pick((uint16_t)(330U + i), XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+        sim_submit(s, &nc_g);
+        sim_run(s, glitch_starts[i]);
+        s->plc_raw = true;
+        sim_run(s, glitch_widths[i]);
+        s->plc_raw = false;
+        sim_run(s, 220U - glitch_starts[i] - glitch_widths[i]);
+        XZ_CHECK(!s->non_cap_detected);
+        XZ_CHECK(!s->plc.edge_latched);
+        XZ_CHECK(s->plc.armed);
+
+        const xz_cmd_t good_g = cmd_pick((uint16_t)(340U + i), XZ_CLASS_GOOD, PICK_X_01MM, 0);
+        sim_submit(s, &good_g);
+        XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+        s->plc_raw = true;
+        sim_run(s, 12U);
+        s->plc_raw = false;
+        XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+        expect_clean_sim(s);
+    }
 }
 
 static void test_live_pick_uses_size_bucket_depth(void)
@@ -1079,7 +1315,7 @@ static void test_plc_wait_timeout_cancels_without_fault(void)
     XZ_CHECK_EQ(xz_seq_faults(&s->seq), 0U);
     XZ_CHECK(xz_seq_is_homed(&s->seq));
 
-    /* Standby return completes cleanly with no duplicate reply and restores HE0-/PA0 HIGH. */
+    /* Standby return completes cleanly with no duplicate reply and restores PLC Ready HIGH. */
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 200U));
     XZ_CHECK(s->plc_ready);
     XZ_CHECK_EQ(s->pos[XZ_AXIS_X], STANDBY_X_STEPS);
@@ -1192,7 +1428,7 @@ static void test_estop_mid_vacuum_grip_forces_safe_state_and_needs_healthy_home(
     XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
     XZ_CHECK_EQ(s->home_z_calls, 1U);
 
-    /* Releasing the E-Stop is not recovery: fault stays latched, HE0-/PA0 low. */
+    /* Releasing the E-Stop is not recovery: fault stays latched, PLC Ready low. */
     s->estop = false;
     sim_tick(s);
     XZ_CHECK_EQ(s->seq.state, XZ_STATE_FAULT);
@@ -1542,7 +1778,7 @@ static void test_edge_arriving_during_x_preposition_triggers_pick_immediately(vo
     XZ_CHECK(s->plc.edge_latched);
     XZ_CHECK(s->plc_ready);
 
-    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops HE0-/PA0 LOW. */
+    /* As soon as X finishes, WAIT_PLC consumes the latched edge and drops PLC Ready LOW. */
     XZ_CHECK(sim_run_until_state(s, XZ_STATE_MOVE_Z_PICK_DOWN, 100U));
     XZ_CHECK(!s->plc.edge_latched);
     XZ_CHECK(!s->plc_ready);
@@ -2008,9 +2244,131 @@ static void test_abort_mid_return_standby_r_unwind_sets_uncertain(void)
     expect_clean_sim(s);
 }
 
+/* HE0/PA0 (cap) and HE2/PB0 (non-cap) fire mutually-exclusive 1000 ms pulses on PICK accept
+ * and clear immediately on ABORT. */
+static void test_detect_pulse_he0_he2_and_abort(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    s->cfg.detect_pulse_ms = 1000U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Capacitor (GOOD / class 1) -> HE0 pulses for exactly 1000 ms, HE2/PB0 stays off. */
+    const xz_cmd_t cap_cmd = cmd_pick(301U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &cap_cmd);
+    XZ_CHECK(s->cap_detected);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK_EQ(s->cap_rise, 1U);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+    /* Wait past the 1000 ms pulse expiration. */
+    sim_run(s, 1200U);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK_EQ(s->cap_fall, 1U);
+    XZ_CHECK_EQ((uint32_t)(s->cap_fall_ms - s->cap_rise_ms), 1000U);
+    XZ_CHECK_EQ(s->non_cap_rise, 0U);
+
+    /* Non-capacitor (NON_ELCO / class 0) -> HE2/PB0 pulse drops immediately on ABORT. */
+    const xz_cmd_t non_cap_cmd = cmd_pick(302U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    sim_submit(s, &non_cap_cmd);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK(s->non_cap_detected);
+    XZ_CHECK_EQ(s->non_cap_rise, 1U);
+    sim_run(s, 100U);
+    XZ_CHECK(s->non_cap_detected);
+    const xz_cmd_t abort_cmd = cmd_simple(XZ_CMD_ABORT);
+    sim_submit(s, &abort_cmd);
+    XZ_CHECK(!s->non_cap_detected);
+    XZ_CHECK(!s->cap_detected);
+    XZ_CHECK_EQ(s->non_cap_fall, 1U);
+    expect_clean_sim(s);
+}
+
+static void test_detect_pulse_break_before_make(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.require_plc_trigger = false;
+    s->cfg.detect_pulse_ms = 1000U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Submit each new class as soon as READY returns, before the old pulse expires. */
+    const xz_cmd_t first = cmd_pick(303U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    const xz_cmd_t second = cmd_pick(304U, XZ_CLASS_NON_ELCO, PICK_X_01MM, 0);
+    const xz_cmd_t third = cmd_pick(305U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &first);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, s->cfg.detect_pulse_ms));
+    XZ_CHECK(s->cap_detected && !s->non_cap_detected);
+    sim_submit(s, &second);
+    XZ_CHECK(!s->cap_detected && s->non_cap_detected);
+    expect_clean_sim(s); /* Both callbacks check for overlap at every write. */
+
+    /* While HE2 is active, third is rejected (busy) so HE2 is not extinguished early. */
+    sim_submit(s, &third);
+    XZ_CHECK_BITS(reply_status(last_reply(s, XZ_REPLY_COMMAND_RESULT)), XZ_DIAG_REJECTED);
+    XZ_CHECK(!s->cap_detected && s->non_cap_detected);
+
+    /* Once HE2 expires, third (GOOD) is accepted and asserts HE0 cleanly. */
+    sim_run(s, s->cfg.detect_pulse_ms + 10U);
+    XZ_CHECK(!s->non_cap_detected);
+    sim_submit(s, &third);
+    XZ_CHECK(s->cap_detected && !s->non_cap_detected);
+    expect_clean_sim(s);
+}
+
+static void test_cancelled_wait_plc_discards_late_pg11_before_next_pick(void)
+{
+    sim_t *s = &g_sim;
+    sim_reset(s);
+    s->cfg.plc_trigger_timeout_ms = 200U;
+    sim_start(s);
+    sim_boot(s);
+    sim_do_home(s);
+
+    /* Object 10 times out in WAIT_PLC and returns CANCELLED. */
+    const xz_cmd_t first = cmd_pick(10U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &first);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 2000U));
+    const reply_rec_t *r1 = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK(r1 != NULL);
+    XZ_CHECK_BITS(reply_status(r1), XZ_DIAG_CANCELLED);
+
+    /* Late PG11 from cancelled object 10 arrives while READY. */
+    s->plc_raw = true;
+    sim_run(s, 30U);
+    s->plc_raw = false;
+    sim_run(s, 20U);
+
+    /* Submitting object 11 MUST discard object 10's late PG11 and NOT descend Z. */
+    const xz_cmd_t second = cmd_pick(11U, XZ_CLASS_GOOD, PICK_X_01MM, 0);
+    sim_submit(s, &second);
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_WAIT_PLC, 500U));
+    sim_run(s, 20U);
+    XZ_CHECK_EQ(xz_seq_state(&s->seq), XZ_STATE_WAIT_PLC);
+    XZ_CHECK_EQ(s->vac_rise, 0U);
+
+    /* Fresh PG11 after object 11 submission completes object 11 normally. */
+    s->plc_raw = true;
+    sim_run(s, 30U);
+    s->plc_raw = false;
+    XZ_CHECK(sim_run_until_state(s, XZ_STATE_READY, 5000U));
+    const reply_rec_t *r2 = last_reply(s, XZ_REPLY_COMMAND_RESULT);
+    XZ_CHECK(r2 != NULL);
+    XZ_CHECK_BITS(reply_status(r2), XZ_DIAG_SUCCESS);
+    expect_clean_sim(s);
+}
+
 int main(void)
 {
     XZ_RUN(test_init_requires_every_mandatory_op);
+    XZ_RUN(test_cancelled_wait_plc_discards_late_pg11_before_next_pick);
+    XZ_RUN(test_detect_pulse_break_before_make);
+    XZ_RUN(test_detect_pulse_he0_he2_and_abort);
     XZ_RUN(test_stale_plc_edge_older_than_timeout_is_discarded);
     XZ_RUN(test_abort_after_rotate_r_unwinds_hose_on_recovery_home);
     XZ_RUN(test_abort_mid_rotate_r_sets_uncertain_and_skips_blind_unwind);
@@ -2018,7 +2376,7 @@ int main(void)
     XZ_RUN(test_boot_drives_safe_outputs);
     XZ_RUN(test_invalid_config_parks_in_fault_and_refuses_everything);
     XZ_RUN(test_plc_trigger_required_but_missing_is_config_fault);
-    XZ_RUN(test_home_flow_reaches_ready_with_fan0_high);
+    XZ_RUN(test_home_flow_reaches_ready_with_plc_ready_high);
     XZ_RUN(test_home_timeout_latches_fault);
     XZ_RUN(test_pick_rejected_when_unhomed);
     XZ_RUN(test_pick_rejected_when_bounds_not_confirmed);
@@ -2026,7 +2384,8 @@ int main(void)
     XZ_RUN(test_live_pick_class1_elco_benar_passes);
     XZ_RUN(test_live_pick_class2_elco_terbalik_rotates_then_passes);
     XZ_RUN(test_live_pick_class2_negative_rotation);
-    XZ_RUN(test_live_pick_class0_non_elco_rejects_without_rotation);
+    XZ_RUN(test_live_pick_class0_non_elco_passthrough_and_plc_hygiene);
+    XZ_RUN(test_non_elco_he2_debounce_boundary_plc_hygiene);
     XZ_RUN(test_live_pick_uses_size_bucket_depth);
     XZ_RUN(test_dry_run_never_energizes_vacuum_or_descends);
     XZ_RUN(test_plc_wait_timeout_cancels_without_fault);

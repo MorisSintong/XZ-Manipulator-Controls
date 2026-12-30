@@ -56,7 +56,22 @@ SOURCES = {
 def material(rgb: int) -> dict[str, object]:
     srgb = [(rgb >> n & 255)/255 for n in (16, 8, 0)]
     linear = [v/12.92 if v <= 0.04045 else ((v+0.055)/1.055)**2.4 for v in srgb]
-    metal = rgb in (GOLD, BRASS, SILVER, 0xC7D2DB, 0x708297)
+    metal = rgb in (
+        GOLD,
+        BRASS,
+        SILVER,
+        0xC7D2DB,
+        0x708297,
+        0xCBD3DA,
+        0xBCC5CE,
+        0x9AA5B1,
+        0xD4DCE3,
+        0xD6A64F,
+        0xCFD7DF,
+        0x677380,
+        0x3D4A58,
+        0x3E4954,
+    )
     pbr = {'baseColorFactor': [*linear, 0.32 if rgb == CLEAR else 1.0],
            'metallicFactor': 0.45 if metal else 0.03, 'roughnessFactor': 0.42 if metal else 0.68}
     return {'name': f'#{rgb:06x}', 'pbrMetallicRoughness': pbr,

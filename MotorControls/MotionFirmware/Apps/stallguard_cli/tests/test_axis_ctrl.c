@@ -41,7 +41,7 @@ static sim_axis_cfg_t sim_cfg(uint8_t ax, float travel_mm, float start_mm) {
   c.enc_ratio = (ax == Z) ? -1.28f : 1.28f; /* both encoder orientations */
   c.enc_offset = (ax == Z) ? 1234 : -777;
   c.enc_source = ax;
-  c.enc_lag_ms = 5U; /* matches Phase 2 measured ~5 ms AS5600 group delay */
+  c.enc_lag_ms = 1U; /* matches assembled RTT ~1.0-1.2 ms RAW_ANGLE delay */
   return c;
 }
 
@@ -474,7 +474,7 @@ static void test_delay_compensated_watchdog(void) {
   sim_axis_cfg_t sc = sim_cfg(X, X_TRAVEL_MM, 120.0f);
   const axis_status_t *st;
 
-  sc.enc_lag_ms = 5U;
+  sc.enc_lag_ms = 1U;
   sim_reset(20U);
   setup_axis(X, &sc, NULL);
   CHECK(home_axis(X, 60000U));
@@ -482,11 +482,11 @@ static void test_delay_compensated_watchdog(void) {
   sim_run_ms(12000U); /* multiple fast reversals at 150 mm/s, 1500 mm/s^2 */
   st = axis_ctrl_status(X);
   CHECK(st->fault == AX_FAULT_NONE);
-  /* With 5 ms time-shifted compensation, peak dynamic error stays tiny. */
+  /* With 1 ms time-shifted compensation, peak dynamic error stays tiny. */
   CHECK_MSG(abs(st->follow_err_peak) < 8, "peak follow err %d",
             (int)st->follow_err_peak);
 
-  /* Now inject a 3-fullstep slip (48 usteps > ~38 allowed at 150 mm/s). */
+  /* Now inject a 3-fullstep slip (48 usteps > 44 allowed at 150 mm/s). */
   sim_inject_slip(X, 48);
   sim_run_ms(50U);
   CHECK(axis_ctrl_status(X)->state == AX_ST_FAULT);
@@ -499,7 +499,7 @@ static void test_end_of_move_trim(void) {
   const float target_mm = 100.0f;
   const int32_t target_steps = (int32_t)(target_mm * spm(X));
 
-  sc.enc_lag_ms = 5U;
+  sc.enc_lag_ms = 1U;
   sim_reset(21U);
   setup_axis(X, &sc, NULL);
   CHECK(home_axis(X, 60000U));
@@ -516,6 +516,121 @@ static void test_end_of_move_trim(void) {
   CHECK_MSG(st->trim_count >= 1U, "expected trim_count >= 1, got %u",
             (unsigned)st->trim_count);
   CHECK_NEAR((double)sim_rotor(X), (double)target_steps, 2.5);
+}
+
+/* Z 2-end homing with inductive MIN probe (PC5): downward unhomed jogs stop
+ * safely on the probe, and homing starting on or above the probe lifts UP to
+ * StallGuard4 MAX, descends cleanly to the probe (STALL_PROBE) well above
+ * stop_lo, and calibrates travel + encoder ratio. */
+static void test_home_z_with_min_probe(void) {
+  sim_axis_cfg_t sc = sim_cfg(Z, Z_TRAVEL_MM, 50.0f);
+  const float probe_mm = 30.0f;
+  const float expected_travel_mm = Z_TRAVEL_MM - probe_mm;
+  const axis_status_t *st;
+  float lo = 0.0f;
+
+  sc.min_probe_enable = true;
+  sc.min_probe_pos = (int32_t)(probe_mm * spm(Z));
+  sim_reset(99U);
+  setup_axis(Z, &sc, NULL);
+
+  /* Unhomed downward jog past the probe must trip AX_FAULT_LIMIT above stop_lo. */
+  CHECK(axis_ctrl_jog_mm(Z, -30.0f));
+  g_pred_ax = Z;
+  CHECK(sim_run_until(pred_ready_or_fault, 10000U));
+  st = axis_ctrl_status(Z);
+  CHECK_MSG(st->state == AX_ST_FAULT && st->fault == AX_FAULT_LIMIT,
+            "expected FAULT/LIMIT, got %s/%s", axis_ctrl_state_name(st->state),
+            axis_ctrl_fault_name(st->fault));
+
+  /* Clear fault and home starting right on the triggered probe. */
+  CHECK(axis_ctrl_clear_fault(Z));
+  CHECK(home_axis(Z, 120000U));
+  st = axis_ctrl_status(Z);
+  CHECK(st->homed);
+  CHECK(st->enc_ok);
+  CHECK(st->last_stall == STALL_PROBE);
+  CHECK_NEAR(fabs((double)st->enc_ratio), 1.28, 0.02);
+  CHECK_NEAR(travel_mm(Z), expected_travel_mm, 0.25);
+  sim_track_range(Z, &lo, NULL, false);
+  /* Rotor must never approach mechanical stop_lo (0) below the probe! */
+  CHECK_MSG(lo >= (probe_mm - 1.0f) * spm(Z),
+            "Z overran probe: min rotor %.2f mm (probe %.2f mm)",
+            (double)(lo / spm(Z)), (double)probe_mm);
+  CHECK(sim_log_count("stall at MIN end") == 1U);
+  CHECK(sim_log_count("(probe,") >= 1U);
+}
+
+static bool pred_z_probe(void) { return axis_hw_min_probe_triggered(Z); }
+
+static void check_z_probe_halt(axis_state_t descending_state) {
+  CHECK(sim_run_until(pred_z_probe, 10000U));
+  CHECK(axis_ctrl_status(Z)->state == descending_state);
+  CHECK(axis_hw_velocity(Z) < 0.0f);
+  /* Re-entering the controller within this tick must not confirm the hit. */
+  axis_ctrl_step(Z);
+  CHECK(axis_ctrl_status(Z)->state == descending_state);
+  sim_run_ms(1U);
+  CHECK(axis_ctrl_status(Z)->state == AX_ST_FAULT);
+  CHECK(axis_ctrl_status(Z)->fault == AX_FAULT_LIMIT);
+  CHECK(!axis_hw_busy(Z));
+}
+
+static bool pred_z_brake(void) { return sim_rotor(Z) <= 30.25f * spm(Z); }
+
+static void test_z_probe_while_stopping(void) {
+  sim_axis_cfg_t sc = sim_cfg(Z, Z_TRAVEL_MM, 50.0f);
+
+  sc.min_probe_enable = true;
+  sc.min_probe_pos = (int32_t)(30.0f * spm(Z));
+  sim_reset(100U);
+  setup_axis(Z, &sc, NULL);
+  CHECK(axis_ctrl_jog_mm(Z, -30.0f));
+  CHECK(sim_run_until(pred_z_brake, 5000U));
+  CHECK(!pred_z_probe());
+  axis_ctrl_stop(Z);
+  check_z_probe_halt(AX_ST_STOPPING);
+}
+
+static void test_z_probe_during_retract(void) {
+  sim_axis_cfg_t sc = sim_cfg(Z, 40.0f, 25.0f);
+  axis_cfg_t cfg = g_app_axis_cfg[Z];
+
+  /* A 35 mm retract from MAX crosses the probe after 30 mm. */
+  sc.min_probe_enable = true;
+  sc.min_probe_pos = (int32_t)(10.0f * spm(Z));
+  cfg.home_retract_mm = 35.0f;
+  sim_reset(101U);
+  setup_axis(Z, &sc, &cfg);
+  CHECK(axis_ctrl_home(Z));
+  check_z_probe_halt(AX_ST_HOME_RETRACT1);
+
+  sim_reset(102U);
+  setup_axis(Z, &sc, NULL);
+  CHECK(home_axis(Z, 20000U));
+  axis_ctrl_cfg(Z)->home_retract_mm = cfg.home_retract_mm;
+  CHECK(axis_ctrl_cycle(Z, AX_CYCLE_BOUNCE));
+  check_z_probe_halt(AX_ST_BOUNCE_RETRACT);
+}
+
+/* StallGuard4 crash detection during unhomed jogs (no encoder calibration). */
+static void test_jog_sg_crash_guard(void) {
+  sim_axis_cfg_t sc = sim_cfg(Z, Z_TRAVEL_MM, 70.0f);
+  const axis_status_t *st;
+
+  sc.enc_present = false;
+  sim_reset(77U);
+  setup_axis(Z, &sc, NULL);
+  /* Jogging +100 mm from 70 mm hits stop_hi at 150 mm; SG4 guard must fault. */
+  CHECK(axis_ctrl_jog_mm(Z, 100.0f));
+  g_pred_ax = Z;
+  CHECK(sim_run_until(pred_ready_or_fault, 20000U));
+  st = axis_ctrl_status(Z);
+  CHECK_MSG(st->state == AX_ST_FAULT && st->fault == AX_FAULT_CRASH,
+            "expected FAULT/CRASH, got %s/%s", axis_ctrl_state_name(st->state),
+            axis_ctrl_fault_name(st->fault));
+  CHECK_NEAR(sim_rotor(Z), (float)sc.stop_hi, 1.0);
+  CHECK(sim_blocked_ms(Z) > 0U);
 }
 
 int main(void) {
@@ -539,5 +654,9 @@ int main(void) {
   RUN_TEST(test_jog_unhomed_and_homed);
   RUN_TEST(test_delay_compensated_watchdog);
   RUN_TEST(test_end_of_move_trim);
+  RUN_TEST(test_home_z_with_min_probe);
+  RUN_TEST(test_z_probe_while_stopping);
+  RUN_TEST(test_z_probe_during_retract);
+  RUN_TEST(test_jog_sg_crash_guard);
   return TEST_SUMMARY();
 }

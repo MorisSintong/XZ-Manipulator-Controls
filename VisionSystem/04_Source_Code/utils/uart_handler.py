@@ -53,15 +53,24 @@ class KoneksiUART:
             return
         self.port = target
         try:
-            self.ser = serial.Serial()
-            self.ser.port = target
-            self.ser.baudrate = self.baudrate
-            self.ser.timeout = 0.05
-            self.ser.inter_byte_timeout = 0.005
-            self.ser.write_timeout = 0.2
-            self.ser.dtr = False
-            self.ser.rts = False
-            self.ser.open()
+            if "://" in target:
+                # Virtual UART / SIL transport (e.g. socket://127.0.0.1:7777).
+                self.ser = serial.serial_for_url(
+                    target,
+                    baudrate=self.baudrate,
+                    timeout=0.05,
+                    write_timeout=0.2,
+                )
+            else:
+                self.ser = serial.Serial()
+                self.ser.port = target
+                self.ser.baudrate = self.baudrate
+                self.ser.timeout = 0.05
+                self.ser.inter_byte_timeout = 0.005
+                self.ser.write_timeout = 0.2
+                self.ser.dtr = False
+                self.ser.rts = False
+                self.ser.open()
             self.receiver = DiagnosticReceiver(
                 self.ser, self.csv_path, self.config, timeout=self.timeout
             ).start()
@@ -127,6 +136,14 @@ class KoneksiUART:
     def kirim_home(self) -> bool:
         """Issue a RE-HOME / fault-recovery command (0x04) to STM32."""
         return bool(self.is_connected and self.receiver and self.receiver.send_home())
+
+    def kirim_home_ack_r_neutral(self) -> bool:
+        """Issue operator-acknowledged HOME (0x04) after manually resetting R-axis to neutral."""
+        return bool(
+            self.is_connected
+            and self.receiver
+            and self.receiver.send_home_ack_r_neutral()
+        )
 
     def kirim_abort(self) -> bool:
         """Issue a software ABORT command (0x03) to STM32."""

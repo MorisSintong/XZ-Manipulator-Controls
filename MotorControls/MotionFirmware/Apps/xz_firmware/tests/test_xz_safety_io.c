@@ -267,9 +267,70 @@ static void test_plc_fresh_edge_rejects_stale_and_stuck_high(void)
     XZ_CHECK(!xz_plc_in_consume_edge(&plc));
 }
 
+static void test_detect_pulse_one_shot_mutual_exclusion_and_wrap(void)
+{
+    xz_detect_pulse_t p;
+    XZ_CHECK_EQ(xz_detect_pulse_init(NULL, 1000U), XZ_ERR_NULL);
+    XZ_CHECK_EQ(xz_detect_pulse_init(&p, XZ_DETECT_PULSE_MAX_MS + 1U), XZ_ERR_RANGE);
+    XZ_CHECK_EQ(xz_detect_pulse_init(&p, 0U), XZ_OK);
+    xz_detect_pulse_trigger(&p, true, 10U);
+    XZ_CHECK(!xz_detect_pulse_cap_output(&p));
+    XZ_CHECK(!xz_detect_pulse_non_cap_output(&p));
+
+    /* 1000 ms capacitor pulse (HE0) turns off cleanly at +1000 ms. */
+    XZ_CHECK_EQ(xz_detect_pulse_init(&p, 1000U), XZ_OK);
+    xz_detect_pulse_trigger(&p, true, UINT32_MAX - 100U);
+    XZ_CHECK(xz_detect_pulse_cap_output(&p));
+    XZ_CHECK(!xz_detect_pulse_non_cap_output(&p));
+    xz_detect_pulse_tick(&p, 898U); /* 999 ms elapsed across uint32 wrap */
+    XZ_CHECK(xz_detect_pulse_cap_output(&p));
+    xz_detect_pulse_tick(&p, 899U); /* 1000 ms elapsed */
+    XZ_CHECK(!xz_detect_pulse_cap_output(&p));
+    XZ_CHECK(!xz_detect_pulse_non_cap_output(&p));
+
+    /* Non-cap (HE2/PB0) immediately clears active cap (HE0/PA0), and force_off clears both. */
+    xz_detect_pulse_trigger(&p, true, 2000U);
+    XZ_CHECK(xz_detect_pulse_cap_output(&p));
+    xz_detect_pulse_trigger(&p, false, 2200U);
+    XZ_CHECK(!xz_detect_pulse_cap_output(&p));
+    XZ_CHECK(xz_detect_pulse_non_cap_output(&p));
+    xz_detect_pulse_force_off(&p);
+    XZ_CHECK(!xz_detect_pulse_cap_output(&p));
+    XZ_CHECK(!xz_detect_pulse_non_cap_output(&p));
+}
+
+static void test_plc_discard_requires_full_debounced_release_before_rearm(void)
+{
+    xz_plc_in_t plc;
+    XZ_CHECK_EQ(xz_plc_in_init(&plc, 8U, 500U, 0U), XZ_OK);
+    /* Arm normally with 8 ms stable inactive. */
+    for (uint32_t t = 0U; t <= 10U; ++t) {
+        xz_plc_in_sample(&plc, false, t);
+    }
+    /* Sub-debounce active pulse starts during HE2 at t=199, disarmed at t=200. */
+    xz_plc_in_sample(&plc, true, 199U);
+    xz_plc_in_discard_pending_and_edge(&plc);
+    /* 1 ms inactive bounce at t=201 followed by active at t=202..215 MUST NOT qualify. */
+    xz_plc_in_sample(&plc, false, 201U);
+    for (uint32_t t = 202U; t <= 215U; ++t) {
+        xz_plc_in_sample(&plc, true, t);
+    }
+    XZ_CHECK(!xz_plc_in_consume_edge(&plc));
+
+    /* Full 8 ms continuous inactive (t=220..228) re-arms cleanly, then rising edge qualifies. */
+    for (uint32_t t = 220U; t <= 228U; ++t) {
+        xz_plc_in_sample(&plc, false, t);
+    }
+    for (uint32_t t = 229U; t <= 238U; ++t) {
+        xz_plc_in_sample(&plc, true, t);
+    }
+    XZ_CHECK(xz_plc_in_consume_edge(&plc));
+}
+
 int main(void)
 {
     XZ_RUN(test_plc_init_validation);
+    XZ_RUN(test_plc_discard_requires_full_debounced_release_before_rearm);
     XZ_RUN(test_plc_fresh_edge_rejects_stale_and_stuck_high);
     XZ_RUN(test_plc_boot_high_never_fabricates_trigger);
     XZ_RUN(test_plc_high_within_first_debounce_window_is_not_a_trigger);
@@ -283,5 +344,6 @@ int main(void)
     XZ_RUN(test_vacuum_force_off_is_immediate_and_keeps_fault);
     XZ_RUN(test_vacuum_off_request_and_wrap_safety);
     XZ_RUN(test_plc_ready_requires_every_condition);
+    XZ_RUN(test_detect_pulse_one_shot_mutual_exclusion_and_wrap);
     return xz_test_finish("xz_safety_io");
 }

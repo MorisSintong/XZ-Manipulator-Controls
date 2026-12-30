@@ -12,7 +12,7 @@ Contoh:
 Tombol (mode GUI):
     SPACE / S : simpan frame (PNG) + catat ke metadata.csv
     A         : aktif/nonaktifkan auto-capture tiap --interval detik
-    R         : mulai/hentikan rekam video mentah (recording.mp4)
+    R         : mulai/hentikan rekam video mentah (recording_<YYYYMMDD_HHMMSS>.mp4)
     G         : tampilkan/sembunyikan grid + garis inspeksi
     Q / ESC   : keluar
 """
@@ -42,6 +42,7 @@ from utils.camera_source import (
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 RESULT_DIR = ROOT_DIR / "05_Hasil_Pengujian"
+DEFAULT_CAMERA_CONFIG = ROOT_DIR / "camera_config.json"
 
 CSV_HEADER = [
     "filename",
@@ -105,8 +106,18 @@ def _source_fps(cap: BaseCameraSource | cv2.VideoCapture, default: float = 30.0)
 
 def open_source(args: argparse.Namespace) -> tuple[BaseCameraSource, bool]:
     """Buka sumber kamera (OpenCV / Hikrobot MVS SDK) atau file video."""
-    cap = create_camera_from_args(args)
     src_str = str(args.source)
+    if (
+        getattr(args, "camera_config", None) is None
+        and getattr(args, "camera_backend", "auto") != "opencv"
+        and src_str.isdigit()
+        and DEFAULT_CAMERA_CONFIG.is_file()
+    ):
+        args.camera_config = str(DEFAULT_CAMERA_CONFIG)
+        print(f"[INFO] Memuat profil kamera otomatis: {DEFAULT_CAMERA_CONFIG.name}")
+    elif getattr(args, "camera_config", None) and str(args.camera_config).lower() == "none":
+        args.camera_config = None
+    cap = create_camera_from_args(args)
     is_file = (
         cap.backend_name == "opencv"
         and not src_str.isdigit()
@@ -211,11 +222,12 @@ def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, arg
     auto = args.auto
     show_grid = True
     frame_idx = 0
-    last_auto_t = time.monotonic() - max(args.interval, 0.0)
+    last_auto_t = (0.0 if is_file else time.monotonic()) - max(args.interval, 0.0)
     fails = 0
     last_msg = ""
     metrics = (0.0, 0.0)
     got_frame = False
+    window_ready = False
     try:
         while True:
             ok, frame = cap.read()
@@ -231,20 +243,43 @@ def run_gui(cap: BaseCameraSource | cv2.VideoCapture, writer: DatasetWriter, arg
             fails = 0
             got_frame = True
 
+            if not window_ready:
+                cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+                fh, fw = frame.shape[:2]
+                scale = min(960.0 / max(fw, 1), 720.0 / max(fh, 1), 1.0)
+                cv2.resizeWindow(WINDOW_NAME, max(320, int(fw * scale)), max(240, int(fh * scale)))
+                window_ready = True
+
             if recording:
                 if video_writer is None:
                     h, w = frame.shape[:2]
-                    video_writer = cv2.VideoWriter(
-                        str(writer.output_dir / "recording.mp4"),
+                    stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
+                    rec_path = writer.output_dir / f"recording_{stamp}.mp4"
+                    rec_idx = 1
+                    while rec_path.exists():
+                        rec_path = writer.output_dir / f"recording_{stamp}_{rec_idx}.mp4"
+                        rec_idx += 1
+                    candidate_writer = cv2.VideoWriter(
+                        str(rec_path),
                         cv2.VideoWriter_fourcc(*"mp4v"), src_fps, (w, h))
-                video_writer.write(frame)
+                    if not candidate_writer.isOpened():
+                        candidate_writer.release()
+                        recording = False
+                        last_msg = f"ERROR: gagal membuka rekaman {rec_path.name}"
+                        print(f"[ERROR] Gagal membuka VideoWriter: {rec_path}", file=sys.stderr)
+                    else:
+                        video_writer = candidate_writer
+                        last_msg = f"Merekam: {rec_path.name}"
+                if video_writer is not None:
+                    video_writer.write(frame)
 
             if frame_idx % HUD_EVERY_N_FRAMES == 0:
                 metrics = compute_frame_metrics(frame)
 
-            now = time.monotonic()
+            # File video: waktu deterministik dari frame_idx / src_fps; kamera/stream: jam dinding.
+            now = frame_idx / src_fps if is_file else time.monotonic()
             do_save = False
-            if auto and now - last_auto_t >= args.interval:
+            if auto and (args.interval <= 0 or now - last_auto_t >= args.interval):
                 do_save = True
                 last_auto_t = now
 

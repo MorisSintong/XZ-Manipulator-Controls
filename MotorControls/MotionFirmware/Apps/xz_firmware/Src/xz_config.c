@@ -56,6 +56,7 @@ xz_err_t xz_config_set_defaults(xz_config_t *cfg)
         .vacuum_grip_dwell_ms = (uint32_t)(XZ_DEFAULT_VACUUM_GRIP_DWELL_MS),
         .vacuum_release_dwell_ms = (uint32_t)(XZ_DEFAULT_VACUUM_RELEASE_DWELL_MS),
         .vacuum_max_on_ms = (uint32_t)(XZ_DEFAULT_VACUUM_MAX_ON_MS),
+        .detect_pulse_ms = (uint32_t)(XZ_DEFAULT_DETECT_PULSE_MS),
         .plc_debounce_ms = (uint32_t)(XZ_DEFAULT_PLC_DEBOUNCE_MS),
         .plc_trigger_timeout_ms = (uint32_t)(XZ_DEFAULT_PLC_TRIGGER_TIMEOUT_MS),
         .plc_stuck_high_ms = (uint32_t)(XZ_DEFAULT_PLC_STUCK_HIGH_MS),
@@ -106,6 +107,7 @@ xz_err_t xz_config_validate(const xz_config_t *cfg)
         in_range_u32(cfg->vacuum_max_on_ms, 1U, XZ_VACUUM_MAX_ON_MS)
         && in_range_u32(cfg->vacuum_grip_dwell_ms, 1U, cfg->vacuum_max_on_ms - 1U)
         && in_range_u32(cfg->vacuum_release_dwell_ms, 1U, XZ_TIMEOUT_MAX_MS)
+        && (cfg->detect_pulse_ms <= XZ_DETECT_PULSE_MAX_MS)
         && in_range_u32(cfg->plc_debounce_ms, XZ_PLC_DEBOUNCE_MIN_MS, XZ_PLC_DEBOUNCE_MAX_MS)
         && in_range_u32(cfg->plc_trigger_timeout_ms, 1U, XZ_TIMEOUT_MAX_MS)
         && in_range_u32(cfg->plc_stuck_high_ms, cfg->plc_debounce_ms + 1U, XZ_TIMEOUT_MAX_MS)

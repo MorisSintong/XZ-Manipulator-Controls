@@ -8,7 +8,7 @@
  * the host. All xz_seq_* functions must be called from the main superloop only.
  *
  * Safety invariants enforced here:
- *   - PLC Ready (HE0-/PA0, conveyor feed permit) is driven true ONLY while
+ *   - PLC Ready (HE3/PB11 -> Panasonic FP0H X3 conveyor feed permit) is true ONLY while
  *     homed, unfaulted, outside E-Stop, with Z parked at safe_z, and either
  *     idle in XZ_STATE_READY or pre-positioning/waiting for the PLC part-arrived
  *     edge (XZ_STATE_MOVE_X_PICK / XZ_STATE_WAIT_PLC when require_plc_trigger
@@ -66,7 +66,9 @@ typedef enum {
 #define XZ_STEP_ANGLE_UDEG 14063U
 
 /**
- * Hardware vtable. Every member except fill_status_hw is mandatory.
+ * Hardware vtable. All callbacks except set_cap_detected, set_non_cap_detected
+ * and fill_status_hw are mandatory. set_plc_ready drives HE3/PB11 -> FP0H X3
+ * when XZ_BOARD_PLC_READY_ON_HE3=1 (default).
  * Contract: after start_home_* / move_* return XZ_OK, axis_busy() reports
  * true for that axis until the motion has fully completed (a zero-length move
  * may complete immediately). axis_fault() reports driver faults and failed
@@ -84,6 +86,10 @@ typedef struct {
     void (*abort_all_axes)(void *ctx);
     void (*set_vacuum)(void *ctx, bool on);
     void (*set_plc_ready)(void *ctx, bool ready);
+    /** Optional: drive J64 HE0-/PA0 (capacitor detected) PLC pulse on PICK acceptance. */
+    void (*set_cap_detected)(void *ctx, bool on);
+    /** Optional: drive J64 HE2-/PB0 (non-capacitor detected) PLC pulse on PICK acceptance. */
+    void (*set_non_cap_detected)(void *ctx, bool on);
     /** Queue one complete reply record; false if it was dropped. */
     bool (*emit_reply)(void *ctx, const uint8_t *frame, size_t len);
     /** Optional: fill hardware telemetry (positions, driver status, ...). */
@@ -110,6 +116,7 @@ typedef struct {
     xz_plc_in_t *plc;                   /**< Sampled by the caller; may be NULL if !require_plc_trigger. */
     const xz_proto_parser_t *parser;    /**< Optional RX counters for STATUS. */
     xz_vacuum_t vacuum;
+    xz_detect_pulse_t detect_pulse;
     xz_dedupe_t dedupe;
 
     xz_state_t state;
@@ -123,6 +130,7 @@ typedef struct {
     uint32_t faults;                    /**< Latched XZ_DIAG_* fault bits. */
 
     bool pick_active;
+    bool plc_cancel_rearm_required;     /**< True after WAIT_PLC timeout until next PICK clears stale PG11. */
     xz_cmd_t pick_cmd;
     uint32_t pick_seq;
     xz_pick_plan_t plan;

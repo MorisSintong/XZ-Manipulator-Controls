@@ -3,9 +3,11 @@
 
 /*
  * Pure logic for the safety-relevant discrete I/O:
- *   - PG11 (J33 STOP3) OMRON PLC "part in position" input debouncer (active-LOW),
- *   - PA3 (J64 HE1-) vacuum solenoid controller with a hard ON ceiling,
- *   - PA0 (J64 HE0-) fail-safe PLC Ready output predicate.
+ *   - PG11 (J33 STOP3) Panasonic FP0H-C32T PLC "part in position" input debouncer (active-LOW, Y004),
+ *   - PA0 (J64 HE0-) capacitor-detected 1 s pulse (FP0H X0 classification latch),
+ *   - PA3 (J64 HE1-) vacuum solenoid controller with a hard ON ceiling (FP0H X4 -> Y000),
+ *   - PB0 (J64 HE2-) non-capacitor-detected 1 s pulse (FP0H X2 classification latch),
+ *   - Fail-safe PLC Ready output predicate (HE3/PB11 -> FP0H X3, enabled by XZ_BOARD_PLC_READY_ON_HE3=1).
  * The board layer samples/drives the pins; nothing here touches hardware.
  * All functions run in the main superloop context only (not ISR-safe).
  */
@@ -50,6 +52,12 @@ bool xz_plc_in_level(const xz_plc_in_t *plc);
 /** Return and clear the latched rising edge. */
 XZ_NODISCARD bool xz_plc_in_consume_edge(xz_plc_in_t *plc);
 /**
+ * Clear any latched rising edge and disarm any currently-active raw/stable
+ * pulse so a transition that began during a gated window (e.g. HE2) cannot
+ * qualify after the window ends; re-arms once the line returns stable-inactive.
+ */
+void xz_plc_in_discard_pending_and_edge(xz_plc_in_t *plc);
+/**
  * Return and clear the latched rising edge only if it is not stuck-high and
  * arrived within max_age_ms of now_ms (stale or stuck-high edges are discarded).
  */
@@ -88,7 +96,7 @@ bool xz_vacuum_timed_out(const xz_vacuum_t *vac);
 /** Clear the latched timeout; output remains OFF. */
 void xz_vacuum_clear_fault(xz_vacuum_t *vac);
 
-/* ---- PLC Ready output (PA0 / J64 HE0-) ----------------------------------- */
+/* ---- PLC Ready output (HE3/PB11 -> Panasonic FP0H X3, default ON) -------- */
 
 /** Facts the Ready output depends on; every field must be filled. */
 typedef struct {
@@ -105,5 +113,32 @@ typedef struct {
  * NULL input.
  */
 bool xz_plc_ready_compute(const xz_plc_ready_inputs_t *in);
+
+/* ---- Classification detection pulse outputs (HE0/PA0 Cap, HE2/PB0 Non-Cap) */
+
+/**
+ * Mutually-exclusive one-shot pulse generator for the PLC's self-locking
+ * capacitor-detected (HE0-/PA0) and non-capacitor-detected (HE2-/PB0) inputs.
+ * Triggering one channel immediately clears the other; fault/abort clears both.
+ */
+typedef struct {
+    uint32_t pulse_ms;
+    uint32_t started_ms;
+    bool cap_on;
+    bool non_cap_on;
+} xz_detect_pulse_t;
+
+/** Initialize OFF; pulse_ms must be 0..XZ_DETECT_PULSE_MAX_MS (0 disables). */
+XZ_NODISCARD xz_err_t xz_detect_pulse_init(xz_detect_pulse_t *p, uint32_t pulse_ms);
+/** Start a one-shot pulse on HE0/PA0 (is_capacitor=true) or HE2/PB0 (false). */
+void xz_detect_pulse_trigger(xz_detect_pulse_t *p, bool is_capacitor, uint32_t now_ms);
+/** Advance pulse timer and clear expired output (wrap-safe). */
+void xz_detect_pulse_tick(xz_detect_pulse_t *p, uint32_t now_ms);
+/** Immediately clear both outputs (boot, fault, abort, E-Stop). */
+void xz_detect_pulse_force_off(xz_detect_pulse_t *p);
+/** Commanded HE0 (capacitor detected) level. */
+bool xz_detect_pulse_cap_output(const xz_detect_pulse_t *p);
+/** Commanded HE2/PB0 (non-capacitor detected) level. */
+bool xz_detect_pulse_non_cap_output(const xz_detect_pulse_t *p);
 
 #endif /* XZ_SAFETY_IO_H */

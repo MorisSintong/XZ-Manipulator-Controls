@@ -31,7 +31,7 @@ extern "C" {
 /* Homing order. Z first lifts the X arm away from the conveyor. */
 #define APP_HOME_ORDER          { APP_AXIS_Z, APP_AXIS_X }
 
-/* Cycle mode used by "start" / the button: AX_CYCLE_SOFT counts steps between
+/* Cycle mode used by "start": AX_CYCLE_SOFT counts steps between
  * the StallGuard-measured ends, AX_CYCLE_BOUNCE hits the stops every stroke. */
 #define APP_DEFAULT_CYCLE_MODE  AX_CYCLE_SOFT
 
@@ -49,7 +49,6 @@ extern "C" {
 #define APP_HEALTH_PERIOD_MS    50U
 #define APP_ADC_PERIOD_MS       1000U
 #define APP_DRIVER_PROBE_MS     500U
-#define APP_BUTTON_LONG_MS      1500U
 
 /* Driver temperature warning / shutdown thresholds (TMC2240 ADC, 0.1 degC). */
 #define APP_TEMP_WARN_C10       1000

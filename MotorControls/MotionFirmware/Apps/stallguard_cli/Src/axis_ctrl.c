@@ -23,6 +23,7 @@
 #define STUCK_WINDOWS 2U
 #define POS_HIST_LEN 32U /* 1 ms stepgen position ring for AS5600 lag comp */
 #define FOLLOW_HITS 3U
+#define PROBE_CONFIRM_HITS 2U /* 2 ms debounce on Z-MIN inductive probe */
 #define BOUNCE_TOL_MM 5.0f
 
 typedef enum {
@@ -72,6 +73,8 @@ typedef struct {
   int32_t stuck_p;
   int32_t stuck_e;
   uint8_t stuck_hits;
+  uint8_t probe_hits;
+  uint32_t t_probe;
   /* homing measurements */
   int8_t end1_dir;
   int32_t p_end[2];
@@ -155,6 +158,11 @@ static float to_mm(const axis_t *a, int32_t steps) {
 static void enter(axis_t *a, axis_state_t s) {
   a->st.state = s;
   a->t_state = axis_hw_now_ms();
+  /* Braking continues the current motion, including any pending probe hit.
+   * Keep the last sample tick even across a same-tick clear and restart. */
+  if (s != AX_ST_STOPPING) {
+    a->probe_hits = 0U;
+  }
 }
 
 static void pos_hist_reset(axis_t *a) {
@@ -421,9 +429,27 @@ static bool stuck_check(uint8_t ax, uint32_t now) {
   return false;
 }
 
+static bool min_probe_debounced(axis_t *a, uint8_t ax, uint32_t now) {
+  if (a->t_probe == now) {
+    return a->probe_hits >= PROBE_CONFIRM_HITS;
+  }
+  a->t_probe = now;
+  if (axis_hw_min_probe_triggered(ax)) {
+    if (a->probe_hits < UINT8_MAX) {
+      a->probe_hits++;
+    }
+    return a->probe_hits >= PROBE_CONFIRM_HITS;
+  }
+  a->probe_hits = 0U;
+  return false;
+}
+
 static seek_result_t seek_poll(uint8_t ax, uint32_t now, stall_source_t *src) {
   axis_t *a = &g_axes[ax];
 
+  if (*src == STALL_PROBE) {
+    return SEEK_STALL;
+  }
   if (axis_hw_take_limit_hit(ax)) {
     return SEEK_LIMIT;
   }
@@ -798,7 +824,7 @@ static bool crash_guard(uint8_t ax, uint32_t now) {
       STALL_NONE) {
     a->st.last_stall = a->sd.candidate;
     axis_hw_log(
-        "[CYCLE] %c: StallGuard4 crash detection (SG4 %u, baseline %.0f)",
+        "[GUARD] %c: StallGuard4 crash detection (SG4 %u, baseline %.0f)",
         a->cfg.name, (unsigned)sg, (double)a->sd.baseline);
     go_fault(ax, AX_FAULT_CRASH);
     return false;
@@ -909,6 +935,7 @@ void axis_ctrl_init(uint8_t ax, const axis_cfg_t *cfg) {
   a->st.sg_thr = cfg->tmc.sg4_thrs_home;
   a->enc_ratio = cfg->enc_counts_per_step;
   a->t_state = axis_hw_now_ms();
+  a->t_probe = a->t_state - 1U;
   axis_hw_set_vmin(ax, cfg->vmin_steps_s);
 }
 
@@ -928,6 +955,18 @@ void axis_ctrl_step(uint8_t ax) {
     return;
   }
   now = axis_hw_now_ms();
+  /* Confirm a pending hit even if braking ended between service ticks. */
+  if (((axis_hw_velocity(ax) < 0.0f) || (a->probe_hits != 0U)) &&
+      min_probe_debounced(a, ax, now)) {
+    if ((a->seek_dir < 0) && ((a->st.state == AX_ST_HOME_SEEK1) ||
+                             (a->st.state == AX_ST_HOME_SEEK2) ||
+                             (a->st.state == AX_ST_BOUNCE_SEEK))) {
+      src = STALL_PROBE;
+    } else {
+      go_fault(ax, AX_FAULT_LIMIT);
+      axis_hw_log("[PROBE] %c: lower travel probe triggered", a->cfg.name);
+    }
+  }
   pos_hist_push(a, now, axis_hw_position(ax));
   refresh_encoder(ax);
   switch (a->st.state) {
@@ -939,7 +978,9 @@ void axis_ctrl_step(uint8_t ax) {
   case AX_ST_HOME_PREP:
     if ((now - a->t_state) >= a->cfg.home_prep_ms) {
       const int32_t max_span = mm_to_steps(a, a->cfg.max_travel_mm);
-      if (a->cfg.home_backoff_mm > 0.0f) {
+      /* Already on MIN: lift towards MAX without first backing down. */
+      if ((a->cfg.home_backoff_mm > 0.0f) &&
+          !((a->end1_dir > 0) && axis_hw_min_probe_triggered(ax))) {
         const int32_t target = sat_add(
             axis_hw_position(ax),
             -(int32_t)a->end1_dir * mm_to_steps(a, a->cfg.home_backoff_mm));
@@ -1066,7 +1107,12 @@ void axis_ctrl_step(uint8_t ax) {
   case AX_ST_MOVE:
     if (axis_hw_take_limit_hit(ax)) {
       go_fault(ax, AX_FAULT_LIMIT);
-    } else if (check_follow(ax, now) && !axis_hw_busy(ax)) {
+    } else if (!check_follow(ax, now)) {
+      break;
+    } else if (a->cfg.cycle_sg_guard && (a->trim_attempts == 0U) &&
+               !crash_guard(ax, now)) {
+      break;
+    } else if (!axis_hw_busy(ax)) {
       if (a->cfg.enc_trim_enable && a->enc_cal && a->enc_valid &&
           (a->cfg.enc_trim_max_attempts > 0U)) {
         enter(a, AX_ST_MOVE_SETTLE);
@@ -1115,6 +1161,8 @@ void axis_ctrl_step(uint8_t ax) {
             a->trim_attempts++;
             a->st.trim_count++;
             a->st.last_trim_steps = err_steps;
+            a->cruising = false;
+            a->t_sg_poll = now;
             axis_hw_move_to(ax, a->move_target, trim_speed,
                             mm_to_stepsf(a, a->cfg.home_accel_mm_s2));
             enter(a, AX_ST_MOVE);
@@ -1134,7 +1182,11 @@ void axis_ctrl_step(uint8_t ax) {
     if (a->st.homed && !check_follow(ax, now)) {
       break;
     }
-    if ((now - a->t_sg_poll) >= a->cfg.sg_poll_ms) {
+    if (a->cfg.cycle_sg_guard) {
+      if (!crash_guard(ax, now)) {
+        break;
+      }
+    } else if ((now - a->t_sg_poll) >= a->cfg.sg_poll_ms) {
       uint16_t sg = 0U;
       bool flag = false;
       axis_hw_status_t hs;
@@ -1351,6 +1403,8 @@ bool axis_ctrl_move_mm(uint8_t ax, float target_mm) {
   set_run_limits(ax);
   a->move_target = target;
   a->trim_attempts = 0U;
+  a->cruising = false;
+  a->t_sg_poll = axis_hw_now_ms();
   axis_hw_move_to(ax, target, mm_to_stepsf(a, a->cfg.cycle_speed_mm_s),
                   mm_to_stepsf(a, a->cfg.cycle_accel_mm_s2));
   enter(a, AX_ST_MOVE);
@@ -1391,6 +1445,7 @@ bool axis_ctrl_jog_mm(uint8_t ax, float delta_mm) {
     vmax = mm_to_stepsf(a, a->cfg.home_speed_mm_s);
     accel = mm_to_stepsf(a, a->cfg.home_accel_mm_s2);
   }
+  a->cruising = false;
   a->t_sg_poll = axis_hw_now_ms();
   axis_hw_move_to(ax, target, vmax, accel);
   enter(a, AX_ST_JOG);
@@ -1556,7 +1611,7 @@ const char *axis_ctrl_fault_name(axis_fault_t f) {
   case AX_FAULT_CRASH:
     return "crash (StallGuard4)";
   case AX_FAULT_LIMIT:
-    return "software limit";
+    return "travel limit";
   case AX_FAULT_INTERNAL:
   default:
     return "internal error";

@@ -23,6 +23,8 @@ typedef struct {
     uint8_t enc_source;  /* rotor seen by this encoder (swap test) */
     uint8_t enc_lag_ms;  /* AS5600 filter + I2C group delay in ms (0 -> 1 ms) */
     bool    spi_fail;
+    bool    min_probe_enable; /* simulate inductive Z-MIN probe at min_probe_pos */
+    int32_t min_probe_pos;    /* rotor <= min_probe_pos asserts active-LOW probe */
 } sim_axis_cfg_t;
 
 void     sim_reset(uint32_t seed);

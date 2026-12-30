@@ -390,6 +390,83 @@ class TestContinuousAngle(unittest.TestCase):
         self.assertEqual(d_up["mask_name"], "BG_DIFF")
         self.assertLessEqual(err_up, 2.5, f"Padded vertical ROI (UP) error too high: {d_up}")
 
+    def test_ultra_dark_belt_black_body_with_bright_specular_no_flip(self):
+        """
+        Real 8000 us bench lighting on matte black belt (gray ~6) with pitch-black
+        capacitor body (gray ~1), bright specular glare stripe (gray ~135) on body,
+        and dimmer metallic leads (gray ~55) must NOT flip 180° to SALAH.
+        """
+        from utils.angle_calculator import analisis_sudut_kontur
+
+        size = 240
+        cx, cy = size // 2, size // 2
+        for target_angle in [0.0, 5.0, 45.0, 90.0, 180.0, 270.0]:
+            img = np.full((size, size, 3), 6, dtype=np.uint8)
+            rad = float(np.radians(target_angle))
+            ux, uy = float(np.sin(rad)), -float(np.cos(rad))
+            vx, vy = -uy, ux
+
+            # Pitch-black body (gray=1, only 5 levels below belt=6 -> < thr=10)
+            b_start = (round(cx - ux * 4), round(cy - uy * 4))
+            b_end = (round(cx - ux * 68), round(cy - uy * 68))
+            cv2.line(img, b_start, b_end, (1, 1, 1), thickness=34, lineType=cv2.LINE_AA)
+            # Bright specular highlight stripe down the black body (brighter than leads!)
+            sp1 = (round(b_start[0] - vx * 4), round(b_start[1] - vy * 4))
+            sp2 = (round(b_end[0] - vx * 4), round(b_end[1] - vy * 4))
+            cv2.line(img, sp1, sp2, (135, 135, 135), thickness=4, lineType=cv2.LINE_AA)
+
+            # Dimmer symmetric metallic leads extending toward +u (both dimmer than body glare)
+            for off in (-8.0, 8.0):
+                l1 = (round(cx + ux * 2 + vx * off), round(cy + uy * 2 + vy * off))
+                l2 = (round(cx + ux * 74 + vx * off), round(cy + uy * 74 + vy * off))
+                cv2.line(img, l1, l2, (55, 55, 55), thickness=2, lineType=cv2.LINE_AA)
+
+            diag = analisis_sudut_kontur(img)
+            err = self._angle_error(diag["angle_deg"], target_angle)
+            self.assertLessEqual(
+                err,
+                2.5,
+                f"Ultra-dark belt flipped at {target_angle}°: got {diag}",
+            )
+            _ang, _, dev, kor, _, st_qc, aksi, _ = evaluasi_qc_dan_servo(
+                1, "Kapasitor_Elco_Orientas_Benar", img, analysis=diag
+            )
+            if abs(dev) < 15.0:
+                self.assertEqual(st_qc, "BENAR (SESUAI REFERENSI)")
+                self.assertEqual(aksi, "LANJUT KE JIG (PASS)")
+            else:
+                self.assertEqual(st_qc, "SALAH (PERLU REORIENTASI)")
+                self.assertEqual(aksi, f"PUTAR SERVO CW {kor:.1f}°")
+
+        # Asymmetric one-dim-lead bench case (one lead faint gray=18, other gray=58):
+        # must still preserve polarity (no 180° flip) and report BENAR@0° / SALAH@180°
+        for target_angle, expect_pass in [(0.0, True), (180.0, False)]:
+            img = np.full((size, size, 3), 6, dtype=np.uint8)
+            rad = float(np.radians(target_angle))
+            ux, uy = float(np.sin(rad)), -float(np.cos(rad))
+            vx, vy = -uy, ux
+            b_start = (round(cx - ux * 4), round(cy - uy * 4))
+            b_end = (round(cx - ux * 68), round(cy - uy * 68))
+            cv2.line(img, b_start, b_end, (1, 1, 1), thickness=34, lineType=cv2.LINE_AA)
+            sp1 = (round(b_start[0] - vx * 4), round(b_start[1] - vy * 4))
+            sp2 = (round(b_end[0] - vx * 4), round(b_end[1] - vy * 4))
+            cv2.line(img, sp1, sp2, (135, 135, 135), thickness=4, lineType=cv2.LINE_AA)
+            for off, lum in ((-9.0, 18), (9.0, 58)):
+                l1 = (round(cx + ux * 2 + vx * off), round(cy + uy * 2 + vy * off))
+                l2 = (round(cx + ux * 74 + vx * off), round(cy + uy * 74 + vy * off))
+                cv2.line(img, l1, l2, (lum, lum, lum), thickness=2, lineType=cv2.LINE_AA)
+            diag = analisis_sudut_kontur(img)
+            self.assertLessEqual(self._angle_error(diag["angle_deg"], target_angle), 5.0)
+            _, _, _, _, _, st_qc, aksi, _ = evaluasi_qc_dan_servo(
+                1, "Kapasitor_Elco_Orientas_Benar", img, analysis=diag
+            )
+            if expect_pass:
+                self.assertEqual(st_qc, "BENAR (SESUAI REFERENSI)")
+                self.assertEqual(aksi, "LANJUT KE JIG (PASS)")
+            else:
+                self.assertEqual(st_qc, "SALAH (PERLU REORIENTASI)")
+                self.assertTrue(aksi.startswith("PUTAR SERVO CW"))
+
 
 # =============================================================================
 # TEST 2: UART Protocol Serialization & CRC16
@@ -958,7 +1035,10 @@ class TestTrackerDebounce(unittest.TestCase):
         self.assertEqual(len(fired_left), 1)
         self.assertEqual(fired_left[0]["yolo_class_id"], 2)
         self.assertEqual(fired_left[0]["class_id"], 1)
+        self.assertEqual(fired_left[0]["correction"], 0.0)
+        self.assertEqual(fired_left[0]["arah"], "DIAM")
         self.assertEqual(fired_left[0]["status_qc"], "BENAR (SESUAI REFERENSI)")
+        self.assertEqual(fired_left[0]["aksi"], "LANJUT KE JIG (PASS)")
 
 
 # =============================================================================
@@ -1129,22 +1209,33 @@ class TestIntegration(unittest.TestCase):
             sudut_act, _s_ref, _dev, kor_servo, _arah, _st_qc, _aksi, _uart_msg = \
                 evaluasi_qc_dan_servo(1, "Elco_Benar", roi)
 
+            # Normalize CW [0, 360) correction to signed wire [-180.0, +180.0]
+            corr_units = round(float(kor_servo) * 10) % 3600
+            if corr_units > 1800:
+                corr_units -= 3600
+            wire_corr = corr_units / 10.0
+
             # Build binary UART packet
             mapper = PixelToConveyorMapper(pixels_per_mm_x=5.0, pixels_per_mm_y=5.0)
             x_mm, y_mm = mapper.pixel_to_mm(320.0, 240.0)
 
+            cls_id = 1 if abs(_dev) < 15.0 else 2
             pkt = encode_detection_packet(
-                obj_id=1, class_id=1,
+                obj_id=1, class_id=cls_id,
                 x_mm=x_mm, y_mm=y_mm,
                 angle_deg=sudut_act,
-                servo_correction_deg=kor_servo
+                servo_correction_deg=wire_corr
             )
 
             # Decode and verify
             decoded = decode_detection_packet(pkt)
             self.assertIsNotNone(decoded, f"Failed to decode packet for angle {target_angle}")
             assert decoded is not None
+            self.assertEqual(decoded['class_id'], cls_id)
             self.assertAlmostEqual(decoded['angle_deg'], sudut_act, places=0)
+            self.assertAlmostEqual(decoded['servo_correction_deg'], wire_corr, places=1)
+            self.assertGreaterEqual(decoded['servo_correction_deg'], -180.0)
+            self.assertLessEqual(decoded['servo_correction_deg'], 180.0)
 
 
 # =============================================================================

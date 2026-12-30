@@ -32,6 +32,7 @@ static void test_defaults_are_inert(void)
     XZ_CHECK(cfg.require_plc_trigger);
     XZ_CHECK(cfg.config_id != 0U);
     XZ_CHECK_EQ(cfg.vacuum_max_on_ms, XZ_VACUUM_MAX_ON_MS);
+    XZ_CHECK_EQ(cfg.detect_pulse_ms, XZ_DEFAULT_DETECT_PULSE_MS);
     XZ_CHECK_EQ(cfg.plc_debounce_ms, 8);
     /* Inert pose: every working Z collapses to safe_z so nothing can descend. */
     XZ_CHECK_EQ(cfg.pick_depth_01mm, cfg.safe_z_01mm);
@@ -97,6 +98,7 @@ static void test_rejects_zero_and_excessive_timeouts(void)
     EXPECT_INVALID(cfg_.vacuum_release_dwell_ms = 0U);
     EXPECT_INVALID(cfg_.vacuum_max_on_ms = 0U);
     EXPECT_INVALID(cfg_.vacuum_max_on_ms = XZ_VACUUM_MAX_ON_MS + 1U);
+    EXPECT_INVALID(cfg_.detect_pulse_ms = XZ_DETECT_PULSE_MAX_MS + 1U);
     EXPECT_INVALID(cfg_.vacuum_grip_dwell_ms = cfg_.vacuum_max_on_ms);
     EXPECT_INVALID(cfg_.move_timeout_ms = XZ_TIMEOUT_MAX_MS + 1U);
     EXPECT_INVALID(cfg_.frame_interbyte_timeout_ms = XZ_FRAME_TIMEOUT_MAX_MS + 1U);
@@ -106,6 +108,8 @@ static void test_rejects_zero_and_excessive_timeouts(void)
     EXPECT_INVALID(cfg_.plc_stuck_high_ms = cfg_.plc_debounce_ms);
     /* Boundary values that must remain legal. */
     EXPECT_VALID(cfg_.dedupe_window_ms = 0U);
+    EXPECT_VALID(cfg_.detect_pulse_ms = 0U);
+    EXPECT_VALID(cfg_.detect_pulse_ms = XZ_DETECT_PULSE_MAX_MS);
     EXPECT_VALID(cfg_.vacuum_max_on_ms = 2U; cfg_.vacuum_grip_dwell_ms = 1U);
     EXPECT_VALID(cfg_.plc_debounce_ms = XZ_PLC_DEBOUNCE_MIN_MS);
     EXPECT_VALID(cfg_.plc_debounce_ms = XZ_PLC_DEBOUNCE_MAX_MS);

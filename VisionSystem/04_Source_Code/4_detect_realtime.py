@@ -25,11 +25,13 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 if sys.stdout.encoding != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 import cv2
+import numpy as np
 import torch
 from ultralytics import YOLO
 
@@ -41,6 +43,7 @@ from utils.angle_calculator import (
     evaluasi_qc_dan_servo,
     extract_padded_roi_with_origin,
     gambar_anotasi,
+    suppress_overlapping_boxes,
 )
 from utils.camera_source import (
     create_camera_from_args,
@@ -49,11 +52,14 @@ from utils.camera_source import (
 from utils.conveyor_tracker import VALID_FLOW_DIRS, ConveyorTracker
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import (
+    DEFAULT_MACHINE_X_MAX_MM,
+    DEFAULT_MACHINE_X_MIN_MM,
     DEFAULT_SIZE_MEDIUM_MAX_MM,
     DEFAULT_SIZE_SMALL_MAX_MM,
     SIZE_BUCKET_DEFAULT,
     SIZE_BUCKET_NAMES,
     PixelToConveyorMapper,
+    XSafetyGuard,
     classify_diameter_bucket,
     format_ascii_debug,
 )
@@ -86,7 +92,8 @@ VISION_EVENT_COLUMNS = [
     "conf",
     "px_x",
     "px_y",
-    "x_mm",
+    "x_grid_mm",
+    "x_machine_mm",
     "y_mm",
     "diameter_mm",
     "size_bucket",
@@ -130,6 +137,7 @@ class _SessionLogger:
             "pick_pass": 0,
             "pick_reorient": 0,
             "pick_reject": 0,
+            "x_blocked": 0,
             "uart_sent": 0,
             "uart_dropped": 0,
         }
@@ -190,6 +198,113 @@ def _letterbox_fast(im, imgsz: int = 640, stride: int = 32):
     )
 
 
+def _box_iou(
+    box_a: tuple[int, int, int, int], box_b: tuple[int, int, int, int]
+) -> float:
+    """Hitung Intersection-over-Union dua bounding box (x1, y1, x2, y2)."""
+    ax1, ay1, ax2, ay2 = box_a
+    bx1, by1, bx2, by2 = box_b
+    iw = max(0, min(ax2, bx2) - max(ax1, bx1))
+    ih = max(0, min(ay2, by2) - max(ay1, by1))
+    inter = iw * ih
+    if inter <= 0:
+        return 0.0
+    area_a = max(0, ax2 - ax1) * max(0, ay2 - ay1)
+    area_b = max(0, bx2 - bx1) * max(0, by2 - by1)
+    union = area_a + area_b - inter
+    return (inter / union) if union > 0 else 0.0
+
+
+def _has_surrounding_clutter(
+    frame: np.ndarray,
+    bbox: tuple[int, int, int, int],
+    bg_gray: int,
+    *,
+    diff_thresh: int = 10,
+    min_clutter_frac: float = 0.08,
+) -> bool:
+    """Deteksi apakah ada tangan/objek asing di sekitar bbox yang dapat mengganggu receptive field YOLO."""
+    fh, fw = frame.shape[:2]
+    x1, y1, x2, y2 = bbox
+    bw, bh = x2 - x1, y2 - y1
+    if bw < 8 or bh < 8:
+        return False
+    margin = max(40, int(0.6 * max(bw, bh)))
+    rx1, ry1 = max(0, x1 - margin), max(0, y1 - margin)
+    rx2, ry2 = min(fw, x2 + margin), min(fh, y2 + margin)
+    ring_h, ring_w = ry2 - ry1, rx2 - rx1
+    if ring_h <= bh and ring_w <= bw:
+        return False
+    ring_mask = np.ones((ring_h, ring_w), dtype=bool)
+    ring_mask[y1 - ry1 : y2 - ry1, x1 - rx1 : x2 - rx1] = False
+    ring_patch = frame[ry1:ry2, rx1:rx2]
+    ring_gray = (
+        cv2.cvtColor(ring_patch, cv2.COLOR_BGR2GRAY)
+        if ring_patch.ndim == 3
+        else ring_patch
+    )
+    vals = ring_gray[ring_mask]
+    if vals.size == 0:
+        return False
+    clutter_frac = float((np.abs(vals.astype(np.int16) - bg_gray) > diff_thresh).mean())
+    return clutter_frac >= min_clutter_frac
+
+
+def _reverify_cluttered_non_elco(
+    frame: np.ndarray,
+    raw_boxes: list[tuple[tuple[int, int, int, int], int, float]],
+    detector: Any,
+    *,
+    conf: float,
+    iou: float,
+    max_rechecks: int = 2,
+) -> list[tuple[tuple[int, int, int, int], int, float]]:
+    """
+    Verifikasi ulang deteksi Bukan_Kapasitor (cls 0) bila terdapat tangan/clutter di sekitarnya.
+
+    Menempelkan isi bbox asli ke kanvas bersih sewarna sabuk (menghapus konteks tangan di
+    luar bbox) lalu menjalankan ulang detektor (memakai ulang CUDA Graph yang sama).
+    Objek non-elco asli tetap terbaca cls 0, sedangkan elco yang terganggu tangan kembali
+    terbaca sebagai kelas elco (1 atau 2).
+    """
+    if not raw_boxes or not any(cls_id == 0 for _, cls_id, _ in raw_boxes):
+        return raw_boxes
+
+    fh, fw = frame.shape[:2]
+    sample = frame[::8, ::8]
+    if frame.ndim == 3 and frame.shape[2] >= 3:
+        bg_bgr = tuple(int(np.percentile(sample[:, :, ch], 25)) for ch in range(3))
+        bg_gray = round(0.114 * bg_bgr[0] + 0.587 * bg_bgr[1] + 0.299 * bg_bgr[2])
+    else:
+        bg_gray = int(np.percentile(sample, 25))
+        bg_bgr = (bg_gray,)
+
+    verified = list(raw_boxes)
+    rechecks = 0
+    for idx, (bbox, cls_id, _conf_val) in enumerate(raw_boxes):
+        if cls_id != 0 or rechecks >= max_rechecks:
+            continue
+        x1, y1, x2, y2 = bbox
+        bw, bh = x2 - x1, y2 - y1
+        if bw > int(0.45 * fw) or bh > int(0.45 * fh):
+            continue
+        if not _has_surrounding_clutter(frame, bbox, bg_gray):
+            continue
+        rechecks += 1
+        iso = np.empty_like(frame)
+        iso[:] = bg_bgr if frame.ndim == 3 else bg_gray
+        iso[y1:y2, x1:x2] = frame[y1:y2, x1:x2]
+        re_boxes = detector.predict_boxes(iso, conf=conf, iou=iou)
+        best_elco: tuple[tuple[int, int, int, int], int, float] | None = None
+        for re_bbox, re_cls, re_conf in re_boxes:
+            if re_cls in (1, 2) and re_conf >= conf and _box_iou(bbox, re_bbox) >= 0.45:
+                if best_elco is None or re_conf > best_elco[2]:
+                    best_elco = (re_bbox, re_cls, re_conf)
+        if best_elco is not None:
+            verified[idx] = best_elco
+    return verified
+
+
 class _FastYOLODetector:
     """Wrapper inferensi YOLO dengan FP32 CUDA Graph (presisi bit-identik, bebas overhead WDDM)."""
 
@@ -220,6 +335,7 @@ class _FastYOLODetector:
                 imgsz=self.imgsz,
                 conf=conf,
                 iou=iou,
+                agnostic_nms=True,
                 verbose=False,
             )
             ab = getattr(getattr(self.model, "predictor", None), "model", None)
@@ -315,6 +431,7 @@ class _FastYOLODetector:
                             self._static_out,
                             conf,
                             iou,
+                            agnostic=True,
                             max_det=300,
                             end2end=self._is_end2end,
                         )[0]
@@ -332,7 +449,7 @@ class _FastYOLODetector:
                         x2 = min(max(int(row[2]), 0), frame_w)
                         y2 = min(max(int(row[3]), 0), frame_h)
                         detections.append(((x1, y1, x2, y2), int(row[5]), float(row[4])))
-                    return detections
+                    return suppress_overlapping_boxes(detections, iou)
                 except (RuntimeError, AttributeError, ValueError, TypeError) as exc:
                     print(f"[WARN] Replay CUDA Graph gagal ({exc}); fallback model.predict().")
                     self._disabled = True
@@ -340,7 +457,12 @@ class _FastYOLODetector:
                     self.using_cuda_graph = False
 
         results = self.model.predict(
-            frame, imgsz=self.imgsz, conf=conf, iou=iou, verbose=False
+            frame,
+            imgsz=self.imgsz,
+            conf=conf,
+            iou=iou,
+            agnostic_nms=True,
+            verbose=False,
         )
         detections = []
         for r in results:
@@ -356,7 +478,7 @@ class _FastYOLODetector:
                 x2 = min(max(int(xyxy[2]), 0), frame_w)
                 y2 = min(max(int(xyxy[3]), 0), frame_h)
                 detections.append(((x1, y1, x2, y2), cls_id, conf_val))
-        return detections
+        return suppress_overlapping_boxes(detections, iou)
 
 
 class _LatestFrameGrabber:
@@ -561,6 +683,73 @@ def detect_realtime(args):
                 "Kalibrasi VisionSystem/homography.json sebelum uji pick fisik!"
             )
 
+        x_offset_mm = 0.0
+        if args.x_offset_mm is not None:
+            x_offset_mm = float(args.x_offset_mm)
+        elif (
+            coord_mapper.belt_metadata is not None
+            and "x_offset_mm" in coord_mapper.belt_metadata
+        ):
+            x_offset_mm = float(coord_mapper.belt_metadata["x_offset_mm"])
+
+        x_guard: XSafetyGuard | None = None
+        if coord_mapper.homography is not None and not args.no_x_guard:
+            try:
+                x_guard = XSafetyGuard.from_homography_metadata(
+                    coord_mapper.belt_metadata,
+                    belt_x_min_mm=args.belt_x_min_mm,
+                    belt_x_max_mm=args.belt_x_max_mm,
+                    belt_margin_mm=args.belt_margin_mm,
+                    x_offset_mm=x_offset_mm,
+                    machine_x_min_mm=args.x_machine_min_mm,
+                    machine_x_max_mm=args.x_machine_max_mm,
+                )
+            except ValueError as exc:
+                print(f"[ERROR] Konfigurasi pengaman batas X tidak valid: {exc}")
+                sys.exit(2)
+            print(
+                f"[✓] Pengaman batas X aktif: "
+                f"X_grid=[{x_guard.effective_grid_x_min_mm:.1f}, {x_guard.effective_grid_x_max_mm:.1f}] mm "
+                f"(sabuk [{x_guard.belt_x_min_mm:.1f}, {x_guard.belt_x_max_mm:.1f}] mm, "
+                f"margin {x_guard.belt_margin_mm:.1f} mm, X0={x_guard.x_offset_mm:+.1f} mm, "
+                f"soft-limit mesin [{x_guard.machine_x_min_mm:.1f}, {x_guard.machine_x_max_mm:.1f}] mm)"
+            )
+        elif args.no_x_guard:
+            print(
+                f"[WARN] Pengaman batas X sisi host DINONAKTIFKAN (--no-x-guard); "
+                f"transformasi X0={x_offset_mm:+.1f} mm tetap aktif."
+            )
+
+        x_ruler_ticks: list[tuple[int, int]] = []
+        x_guard_lines: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
+        if coord_mapper.homography is not None:
+            _ruler_mm = (0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 190, 200)
+            _h_inv = np.linalg.inv(coord_mapper.homography)
+            _ruler_pts = np.array(
+                [[[float(xm), 0.0]] for xm in _ruler_mm], dtype=np.float64
+            )
+            _ruler_px = cv2.perspectiveTransform(_ruler_pts, _h_inv).reshape(-1, 2)
+            x_ruler_ticks = [
+                (xm, round(float(pt[0])))
+                for xm, pt in zip(_ruler_mm, _ruler_px, strict=True)
+            ]
+            if x_guard is not None:
+                for lbl, gx in (
+                    (f"X_MIN {x_guard.effective_grid_x_min_mm:.1f}", x_guard.effective_grid_x_min_mm),
+                    (f"X_MAX {x_guard.effective_grid_x_max_mm:.1f}", x_guard.effective_grid_x_max_mm),
+                ):
+                    seg = cv2.perspectiveTransform(
+                        np.array([[[gx, -25.0]], [[gx, 160.0]]], dtype=np.float64),
+                        _h_inv,
+                    ).reshape(2, 2)
+                    x_guard_lines.append(
+                        (
+                            lbl,
+                            (round(float(seg[0, 0])), round(float(seg[0, 1]))),
+                            (round(float(seg[1, 0])), round(float(seg[1, 1]))),
+                        )
+                    )
+
         if session_dir is not None:
             session_logger = _SessionLogger(
                 session_dir,
@@ -577,6 +766,7 @@ def detect_realtime(args):
                     "pick_pass": args.pick_pass,
                     "homography": args.homography,
                     "homography_rms_mm": coord_mapper.homography_rms_error_mm,
+                    "x_guard": x_guard.to_metadata() if x_guard is not None else None,
                     "uart_port": None if args.no_uart else args.uart_port,
                     "steps_per_rev": args.steps_per_rev,
                     "corr_timeout_s": args.corr_timeout,
@@ -613,15 +803,57 @@ def detect_realtime(args):
         )
 
         print(
-            "\n[✓] Kamera aktif! Kontrol: [H] Home STM32 | [A] Abort STM32 | [S] Screenshot | [Q] Keluar"
+            "\n[✓] Kamera aktif! Kontrol: [H] Home | [N] Home+Ack R-Neutral | [A] Abort | [S] Screenshot | [Q] Keluar"
         )
         window_name = "QC Kapasitor Real-Time v2.1 (Husein TA)"
         window_initialized = False
+        window_pos: tuple[int, int] | None = None
+        if args.window_pos:
+            parts = [p.strip() for p in args.window_pos.split(",")]
+            if len(parts) != 2:
+                print(f"[ERROR] Format --window-pos harus 'X,Y', diterima {args.window_pos!r}.")
+                sys.exit(2)
+            window_pos = (int(parts[0]), int(parts[1]))
+        window_size: tuple[int, int] | None = None
+        if args.window_size:
+            parts = [p.strip() for p in args.window_size.split(",")]
+            if len(parts) != 2:
+                print(f"[ERROR] Format --window-size harus 'W,H', diterima {args.window_size!r}.")
+                sys.exit(2)
+            window_size = (max(320, int(parts[0])), max(240, int(parts[1])))
+        if window_pos is not None and sys.platform == "win32":
+            try:
+                import ctypes
+
+                ctypes.windll.user32.SetProcessDPIAware()
+            except (AttributeError, OSError):
+                pass
         fps_history = deque(maxlen=30)
         pending_picks: deque[dict] = deque(maxlen=PENDING_PICK_MAXLEN)
+        non_elco_inflight = False
+        non_elco_cooldown_until = 0.0
+
+        def _clear_pending_picks(reason: str) -> int:
+            dropped_count = len(pending_picks)
+            while pending_picks:
+                dropped_item = pending_picks.popleft()
+                if session_logger is not None:
+                    session_logger.counts["uart_dropped"] += 1
+                    session_logger.log_event(
+                        {
+                            **dropped_item["event_base"],
+                            "action": dropped_item["action"],
+                            "uart_sent": False,
+                        }
+                    )
+            if dropped_count:
+                print(
+                    f"[UART] Antrean FIFO host ({dropped_count} item) dikosongkan ({reason})."
+                )
+            return dropped_count
         auto_home_sent = False
         frame_idx = 0
-        counts_ui = {"pass": 0, "reorient": 0, "reject": 0}
+        counts_ui = {"pass": 0, "reorient": 0, "reject": 0, "blocked": 0}
         cam_src = getattr(cap, "source", None)
         is_live_camera = (
             cap.backend_name == "sdk"
@@ -668,8 +900,34 @@ def detect_realtime(args):
                 consecutive_timeouts = 0
                 frame_idx += 1
                 frame_h, frame_w = frame.shape[:2]
+
                 t_yolo0 = time.perf_counter()
-                raw_boxes = detector.predict_boxes(frame, conf=args.conf, iou=args.iou)
+                raw_boxes = detector.predict_boxes(
+                    frame, conf=args.conf, iou=args.iou
+                )
+                # Filter deteksi hantu di luar sabuk fisik 190 mm (rel logam kiri/kanan)
+                # secara post-inference tanpa memodifikasi piksel input YOLO.
+                if x_guard is not None and coord_mapper.homography is not None:
+                    in_belt_boxes = []
+                    for box_item in raw_boxes:
+                        bx1, by1, bx2, by2 = box_item[0]
+                        try:
+                            b_mm = coord_mapper.pixel_to_mm(
+                                (bx1 + bx2) / 2.0, (by1 + by2) / 2.0
+                            )
+                        except ValueError:
+                            b_mm = None
+                        if b_mm is not None and (
+                            b_mm[0] < x_guard.belt_x_min_mm
+                            or b_mm[0] > x_guard.belt_x_max_mm
+                        ):
+                            continue
+                        in_belt_boxes.append(box_item)
+                    raw_boxes = in_belt_boxes
+                raw_boxes = _reverify_cluttered_non_elco(
+                    frame, raw_boxes, detector, conf=args.conf, iou=args.iou
+                )
+                raw_boxes = suppress_overlapping_boxes(raw_boxes, args.iou)
                 yolo_ms = (time.perf_counter() - t_yolo0) * 1000.0
                 if not cg_announced:
                     accel_mode = (
@@ -680,6 +938,25 @@ def detect_realtime(args):
                     print(f"  Inference Mode: {accel_mode}")
                     cg_announced = True
 
+                # ─── Clear stale FIFO picks on safety fault, homing, or R-neutral latch ───
+                uart_blocking_reason: str | None = None
+                if uart is not None and uart.is_connected:
+                    _u_health = uart.diagnostic_health
+                    _u_state = _u_health.get("firmware_state")
+                    _u_bits = int(_u_health.get("status_bits") or 0)
+                    if _u_health.get("fault"):
+                        uart_blocking_reason = "fault"
+                    elif _u_state == 5:
+                        uart_blocking_reason = "firmware_fault"
+                    elif _u_state == 4:
+                        uart_blocking_reason = "estop"
+                    elif _u_state == 1:
+                        uart_blocking_reason = "homing"
+                    elif _u_bits & (1 << 18):
+                        uart_blocking_reason = "r_neutral_required"
+                if uart_blocking_reason is not None and pending_picks:
+                    _clear_pending_picks(uart_blocking_reason)
+
                 # ─── Auto-HOME sekali bila --auto-home dan STM32 melaporkan UNHOMED ───
                 if (
                     args.auto_home
@@ -688,6 +965,7 @@ def detect_realtime(args):
                     and uart.is_connected
                     and uart.diagnostic_health.get("firmware_state") == 0
                 ):
+                    _clear_pending_picks("auto-home")
                     if uart.kirim_home():
                         auto_home_sent = True
                         print("[UART → STM32] Auto-HOME (0x04) dikirim ke STM32.")
@@ -695,6 +973,24 @@ def detect_realtime(args):
                 # ─── Collect all detections & evaluate ROIs BEFORE in-place annotation ───
                 frame_detections = []
                 for (x1, y1, x2, y2), cls_id, conf_val in raw_boxes:
+                    cx_det = (x1 + x2) / 2.0
+                    cy_det = (y1 + y2) / 2.0
+                    try:
+                        pos_mm = coord_mapper.pixel_to_mm(cx_det, cy_det)
+                    except ValueError:
+                        pos_mm = None
+
+                    # Abaikan deteksi hantu yang pusatnya di luar sabuk konveyor fisik 190 mm (rel logam)
+                    if (
+                        pos_mm is not None
+                        and x_guard is not None
+                        and (
+                            pos_mm[0] < x_guard.belt_x_min_mm
+                            or pos_mm[0] > x_guard.belt_x_max_mm
+                        )
+                    ):
+                        continue
+
                     cls_name = class_names.get(cls_id, str(cls_id))
                     roi, roi_origin = extract_padded_roi_with_origin(frame, (x1, y1, x2, y2))
                     nama_lower = cls_name.lower()
@@ -720,6 +1016,12 @@ def detect_realtime(args):
                         else None
                     )
 
+                    out_of_x = (
+                        pos_mm is not None
+                        and x_guard is not None
+                        and not x_guard.evaluate(pos_mm[0]).allowed
+                    )
+
                     frame_detections.append(
                         {
                             "bbox": (x1, y1, x2, y2),
@@ -734,6 +1036,8 @@ def detect_realtime(args):
                             "status_qc": st_qc,
                             "aksi": aksi,
                             "diameter_mm": diameter_mm,
+                            "pos_mm": pos_mm,
+                            "out_of_x": out_of_x,
                         }
                     )
 
@@ -751,6 +1055,8 @@ def detect_realtime(args):
                         det["aksi"],
                         sudut_ref=det["sudut_ref"],
                         inplace=True,
+                        pos_mm=det["pos_mm"],
+                        out_of_x_bounds=det["out_of_x"],
                     )
 
                 # ─── Update tracker (mendukung aliran kiri→kanan / kanan→kiri / atas→bawah / bawah→atas) ───
@@ -775,7 +1081,9 @@ def detect_realtime(args):
                     wire_id = obj["track_id"] % 65536
                     final_cls = int(obj["class_id"])
                     angle_deg = float(obj["angle"]) if obj["angle"] is not None else 0.0
-                    corr_cw_deg = float(obj.get("correction", 0.0))
+                    corr_cw_deg = (
+                        float(obj.get("correction", 0.0)) if final_cls == 2 else 0.0
+                    )
                     wire_corr_deg = _normalize_wire_corr_deg(corr_cw_deg)
                     diam_mm = obj.get("diameter_mm")
                     if (
@@ -800,7 +1108,8 @@ def detect_realtime(args):
                         "conf": round(float(obj.get("conf", 0.0)), 4),
                         "px_x": round(float(cx), 2),
                         "px_y": round(float(cy), 2),
-                        "x_mm": round(float(x_mm), 3),
+                        "x_grid_mm": round(float(x_mm), 3),
+                        "x_machine_mm": round(float(x_mm + x_offset_mm), 3),
                         "y_mm": round(float(y_mm), 3),
                         "diameter_mm": (
                             round(float(diam_mm), 2) if diam_mm is not None else ""
@@ -844,6 +1153,30 @@ def detect_realtime(args):
                         )
                         continue
 
+                    # Pengaman batas X sisi host: tolak target PICK di luar sabuk 190 mm / batas X mesin
+                    x_send_mm = x_mm + x_offset_mm
+                    if x_guard is not None:
+                        x_dec = x_guard.evaluate(x_mm)
+                        if not x_dec.allowed:
+                            counts_ui["blocked"] += 1
+                            print(
+                                f"[SAFETY BLOCK X] Track #{obj['track_id']} | "
+                                f"X_grid={x_mm:.1f} mm, X_machine={x_dec.x_machine_mm:.1f} mm "
+                                f"({x_dec.reason}) — TIDAK dikirim ke STM32"
+                            )
+                            if session_logger is not None:
+                                session_logger.counts["x_blocked"] += 1
+                                session_logger.log_event(
+                                    {
+                                        **event_base,
+                                        "action": "BLOCKED_X_LIMIT",
+                                        "uart_sent": False,
+                                    }
+                                )
+                            continue
+                        x_send_mm = x_dec.x_machine_mm
+                        event_base["x_machine_mm"] = round(float(x_send_mm), 3)
+
                     if final_cls == 1:
                         action = "PICK_PASS"
                         counts_ui["pass"] += 1
@@ -862,10 +1195,23 @@ def detect_realtime(args):
 
                     if uart is None:
                         debug_str = format_ascii_debug(
-                            wire_id, final_cls, x_mm, y_mm, angle_deg, wire_corr_deg
+                            wire_id, final_cls, x_send_mm, y_mm, angle_deg, wire_corr_deg
                         )
                         print(f"[SIM {action}] Track #{obj['track_id']}: {debug_str.strip()}")
                         if session_logger is not None:
+                            session_logger.log_event(
+                                {**event_base, "action": action, "uart_sent": False}
+                            )
+                        continue
+
+                    # Jangan masukkan deteksi baru ke FIFO saat STM32 fault / homing / R-neutral
+                    if uart_blocking_reason is not None:
+                        print(
+                            f"[UART BLOCKED:{uart_blocking_reason}] Track #{obj['track_id']} "
+                            "tidak dimasukkan ke antrean FIFO."
+                        )
+                        if session_logger is not None:
+                            session_logger.counts["uart_dropped"] += 1
                             session_logger.log_event(
                                 {**event_base, "action": action, "uart_sent": False}
                             )
@@ -893,7 +1239,7 @@ def detect_realtime(args):
                             "wire_id": wire_id,
                             "class_id": final_cls,
                             "size_bucket": size_bucket,
-                            "x_mm": x_mm,
+                            "x_mm": x_send_mm,
                             "y_mm": y_mm,
                             "angle_deg": angle_deg,
                             "corr_cw_deg": corr_cw_deg,
@@ -904,12 +1250,19 @@ def detect_realtime(args):
                         }
                     )
 
-                # ─── Kirim 1 PICK dari FIFO hanya saat STM32 READY & tidak ada PICK in-flight ───
+                # Anchor 1.05 s HE2 cooldown to firmware completion (not queue admission)
+                if non_elco_inflight and uart is not None and not uart.has_inflight_pick:
+                    non_elco_inflight = False
+                    non_elco_cooldown_until = time.monotonic() + 1.05
+
+                # ─── Kirim 1 PICK dari FIFO hanya saat STM32 READY, tidak in-flight, & HE2 selesai ───
                 if (
                     uart is not None
                     and pending_picks
                     and uart.is_ready
                     and not uart.has_inflight_pick
+                    and not non_elco_inflight
+                    and time.monotonic() >= non_elco_cooldown_until
                 ):
                     item = pending_picks.popleft()
                     berhasil = uart.kirim_deteksi(
@@ -923,6 +1276,9 @@ def detect_realtime(args):
                         force=True,
                     )
                     if berhasil:
+                        if item["class_id"] == 0:
+                            # Wait for firmware COMMAND_RESULT, then hold 1.05 s for HE2 pulse
+                            non_elco_inflight = True
                         debug_str = format_ascii_debug(
                             item["wire_id"],
                             item["class_id"],
@@ -1006,6 +1362,47 @@ def detect_realtime(args):
                         cv2.LINE_AA,
                     )
 
+                # Garis batas pengaman sumbu X (zona aman sabuk 190 mm & soft-limit manipulator)
+                for lbl, p0, p1 in x_guard_lines:
+                    cv2.line(annotated_frame, p0, p1, (0, 100, 255), 1, cv2.LINE_AA)
+                    lbl_x = max(4, min(frame_w - 110, p1[0] + 4))
+                    cv2.putText(
+                        annotated_frame,
+                        lbl,
+                        (lbl_x, int(68 * max(1.0, frame_w / 1000.0))),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.42,
+                        (0, 140, 255),
+                        1,
+                        cv2.LINE_AA,
+                    )
+
+                # Skala penggaris sumbu X (mm) di bagian bawah frame saat homography aktif
+                for x_tick, ux_i in x_ruler_ticks:
+                    if 0 <= ux_i < frame_w:
+                        is_major = x_tick in (0, 100, 190, 200)
+                        tick_col = (0, 255, 255) if is_major else (160, 160, 160)
+                        tick_h = 16 if is_major else 9
+                        cv2.line(
+                            annotated_frame,
+                            (ux_i, frame_h - tick_h),
+                            (ux_i, frame_h - 1),
+                            tick_col,
+                            2 if is_major else 1,
+                            cv2.LINE_AA,
+                        )
+                        if x_tick in (0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200):
+                            cv2.putText(
+                                annotated_frame,
+                                f"{x_tick}",
+                                (max(2, min(frame_w - 30, ux_i - 10)), frame_h - tick_h - 5),
+                                cv2.FONT_HERSHEY_SIMPLEX,
+                                0.42,
+                                tick_col,
+                                1,
+                                cv2.LINE_AA,
+                            )
+
                 # Status Header Bar (skala adaptif agar tetap terbaca pada sensor resolusi tinggi)
                 ui_scale = max(1.0, frame_w / 1000.0)
                 bar_h = int(38 * ui_scale)
@@ -1019,9 +1416,14 @@ def detect_realtime(args):
                     health = uart.diagnostic_health
                     fw_state = health.get("firmware_state")
                     fw_name = FIRMWARE_STATE_NAMES.get(fw_state, "WAIT")
+                    status_bits = int(health.get("status_bits") or 0)
+                    r_neutral_req = bool(status_bits & (1 << 18))
                     if health.get("fault"):
                         uart_status = f"STM32: ERR ({uart.port})"
                         c_uart = (38, 38, 239)
+                    elif r_neutral_req:
+                        uart_status = f"STM32: R_NEUTRAL! [N] ({uart.port})"
+                        c_uart = (0, 140, 255)
                     elif uart.is_ready and uart.has_inflight_pick:
                         uart_status = f"STM32: BUSY ({uart.port})"
                         c_uart = (0, 215, 255)
@@ -1037,8 +1439,9 @@ def detect_realtime(args):
 
                 header_text = (
                     f"{cap.backend_name.upper()} | FPS:{avg_fps:.1f} | {uart_status} | "
-                    f"Q:{len(pending_picks)} | P:{counts_ui['pass']} R:{counts_ui['reorient']} X:{counts_ui['reject']} | "
-                    "[H]Home [A]Abort [S]SS [Q]Quit"
+                    f"Q:{len(pending_picks)} | P:{counts_ui['pass']} R:{counts_ui['reorient']} "
+                    f"X:{counts_ui['reject']} B:{counts_ui['blocked']} | "
+                    "[H]Home [N]R-Ack [A]Abort [S]SS [Q]Quit"
                 )
                 cv2.putText(
                     annotated_frame,
@@ -1082,7 +1485,10 @@ def detect_realtime(args):
 
                 if not window_initialized:
                     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-                    cv2.resizeWindow(window_name, disp_w, disp_h)
+                    target_w, target_h = window_size if window_size is not None else (disp_w, disp_h)
+                    cv2.resizeWindow(window_name, target_w, target_h)
+                    if window_pos is not None:
+                        cv2.moveWindow(window_name, window_pos[0], window_pos[1])
                     window_initialized = True
 
                 cv2.imshow(window_name, display_frame)
@@ -1090,15 +1496,30 @@ def detect_realtime(args):
                 if key == ord("q"):
                     break
                 elif key == ord("h"):
+                    _clear_pending_picks("manual-home")
                     if uart and uart.is_connected:
                         if uart.kirim_home():
-                            print("[UART → STM32] Perintah HOME (0x04) dikirim.")
+                            print("[UART → STM32] Perintah HOME (0x04) dikirim; antrean host dikosongkan.")
                         else:
                             print(f"[UART] Gagal kirim HOME (0x04): {uart.diagnostic_health}")
                     else:
                         print("[INFO] UART tidak aktif — perintah HOME diabaikan.")
+                elif key == ord("n"):
+                    _clear_pending_picks("r-neutral-home")
+                    if uart and uart.is_connected:
+                        if uart.kirim_home_ack_r_neutral():
+                            print(
+                                "[UART → STM32] Perintah HOME+ACK R-NEUTRAL (0x04 'RN'/'OK') dikirim "
+                                "(pastikan nozzle R sudah diputar manual ke netral); antrean host dikosongkan."
+                            )
+                        else:
+                            print(
+                                f"[UART] Gagal kirim HOME+ACK R-NEUTRAL: {uart.diagnostic_health}"
+                            )
+                    else:
+                        print("[INFO] UART tidak aktif — perintah HOME+ACK R-NEUTRAL diabaikan.")
                 elif key == ord("a"):
-                    pending_picks.clear()
+                    _clear_pending_picks("abort")
                     if uart and uart.is_connected:
                         if uart.kirim_abort():
                             print("[UART → STM32] Perintah ABORT (0x03) dikirim; antrean host dikosongkan.")
@@ -1318,16 +1739,16 @@ if __name__ == "__main__":
     parser.add_argument(
         "--corr-timeout",
         type=float,
-        default=25.0,
-        help="Timeout korelasi balasan STM32 dalam detik (default: 25.0 s untuk WAIT_PLC + pick)",
+        default=45.0,
+        help="Timeout korelasi balasan STM32 dalam detik (default: 45.0 s untuk HOME penuh + standby + WAIT_PLC + pick)",
     )
     # Conveyor tracker parameters
     parser.add_argument(
         "--flow-dir",
         type=str,
-        default="right",
+        default="down",
         choices=list(VALID_FLOW_DIRS),
-        help="Arah gerak sabuk konveyor pada layar (default: right = kiri ke kanan)",
+        help="Arah gerak sabuk konveyor pada layar (default: down = atas ke bawah sesuai arah konveyor)",
     )
     parser.add_argument(
         "--inspection-line",
@@ -1366,6 +1787,48 @@ if __name__ == "__main__":
         default=None,
         help="Path file kalibrasi homography 3x3 (.json/.npy; otomatis memuat VisionSystem/homography.json bila ada, isi 'none' untuk menonaktifkan)",
     )
+    # X-axis safety guard parameters (190 mm belt + XZ manipulator soft limits)
+    parser.add_argument(
+        "--x-offset-mm",
+        type=float,
+        default=None,
+        help="Offset asal mesin X0 (mm) pada P1 sehingga X_machine = X0 + X_grid (default: dari homography.json atau 0.0)",
+    )
+    parser.add_argument(
+        "--belt-x-min-mm",
+        type=float,
+        default=None,
+        help="Tepi kiri sabuk konveyor dalam koordinat grid X (mm; default: dari homography.json atau 2.4)",
+    )
+    parser.add_argument(
+        "--belt-x-max-mm",
+        type=float,
+        default=None,
+        help="Tepi kanan sabuk konveyor dalam koordinat grid X (mm; default: dari homography.json atau 191.9)",
+    )
+    parser.add_argument(
+        "--belt-margin-mm",
+        type=float,
+        default=None,
+        help="Margin aman dari tepi kiri/kanan sabuk dalam mm (default: dari homography.json atau 5.0)",
+    )
+    parser.add_argument(
+        "--x-machine-min-mm",
+        type=float,
+        default=DEFAULT_MACHINE_X_MIN_MM,
+        help=f"Soft-limit minimum sumbu X manipulator dalam mm (default: {DEFAULT_MACHINE_X_MIN_MM}, selaras xz_config.h)",
+    )
+    parser.add_argument(
+        "--x-machine-max-mm",
+        type=float,
+        default=DEFAULT_MACHINE_X_MAX_MM,
+        help=f"Soft-limit maksimum sumbu X manipulator dalam mm (default: {DEFAULT_MACHINE_X_MAX_MM}, hard span 223.5 mm, selaras xz_config.h)",
+    )
+    parser.add_argument(
+        "--no-x-guard",
+        action="store_true",
+        help="Nonaktifkan pengaman batas X sisi host (tidak disarankan untuk operasi dengan STM32)",
+    )
     # Session logging / thesis data capture
     parser.add_argument(
         "--session-dir",
@@ -1382,6 +1845,18 @@ if __name__ == "__main__":
         "--record-video",
         action="store_true",
         help="Rekam video ber-anotasi (recording.mp4) ke direktori sesi",
+    )
+    parser.add_argument(
+        "--window-pos",
+        type=str,
+        default=None,
+        help="Posisi jendela preview 'X,Y' piksel (mis. '2200,10' untuk layar extend)",
+    )
+    parser.add_argument(
+        "--window-size",
+        type=str,
+        default=None,
+        help="Ukuran jendela preview 'W,H' piksel (mis. '1360,1020' rasio 4:3)",
     )
     args = parser.parse_args()
     detect_realtime(args)

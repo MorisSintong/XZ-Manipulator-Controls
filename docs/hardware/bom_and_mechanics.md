@@ -66,7 +66,7 @@ The physical sorting manipulator is a 2-Axis Cartesian Robot operating in the ve
 | **Power Supply** | Industrial SMPS | 24V DC, 10A (240W) | 1 | Powers stepper drivers, PLC, and solenoid valves |
 | **Logic Supply** | Step-down Regulators | 24V ➔ 5V (3A) and 5V/24V ➔ 3.3V | 1 set | Powers auxiliary 5V loads and 3.3V logic/sensors as required |
 | **Vision Camera** | Overhead Inspection Camera | **Hikrobot `MV-CE050-30UC`** (USB3 Vision / MVS SDK) | 1 | `BayerGR8`, 2×2 hardware binning (`1296×972`), `8 ms` exposure, `0 dB` gain, `28.86 FPS` live (`UserSet1`) |
-| **Conveyor PLC** | Programmable Logic Controller| Panasonic FP0H-C32T | 1 | 16 DI / 16 DO sinking transistor PLC (`X0`–`X4`, `Y000`–`Y004`) |
+| **Conveyor PLC** | Programmable Logic Controller| Panasonic `FP0H-C32T` | 1 | 16 DI / 16 DO sinking transistor PLC (`X0`–`X4`, `Y000`–`Y004`) for conveyor motor, Cylinders A/B, Vacuum & `PG11` panel relay |
 
 ---
 

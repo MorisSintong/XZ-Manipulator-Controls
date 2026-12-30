@@ -63,7 +63,8 @@ static uint32_t hw_usb_write(void *ctx, const uint8_t *data, uint32_t len) {
 
 static bool hw_b1_asserted(void *ctx) {
     (void)ctx;
-    return HAL_GPIO_ReadPin(B1_GPIO_Port, B1_Pin) == GPIO_PIN_RESET;
+    /* PG15 (B1 / STOP7) hardware E-Stop is not wired on this rig. */
+    return false;
 }
 
 static void hw_disable_all_drivers(void *ctx) {
@@ -500,19 +501,23 @@ static bool hw_tmc_configure(void *ctx, uint8_t axis, mc_axis_policy_t *policy) 
 
 static bool hw_tmc_poll_status(void *ctx, uint8_t axis, mc_driver_snap_t *out) {
     (void)ctx;
-    if (!g_spi_ready || axis >= MC_MAX_AXES || out == NULL) {
+    if (out == NULL) {
+        return false;
+    }
+    out->ok = false;
+    if (!g_spi_ready || axis >= MC_MAX_AXES) {
         return false;
     }
     uint32_t drv = 0U, tstep = 0U, sg4 = 0U, mscnt = 0U;
     uint8_t spi = 0U;
     /* Check explicit transfer results directly; do not swallow SPI errors. */
-    if (tmc2240_driver_status(axis, &drv) != TMC2240_OK) {
+    if (tmc2240_driver_status(axis, &drv) != TMC2240_OK ||
+        tmc2240_hal_getSPIStatus(axis, &spi) != TMC2240_OK ||
+        tmc2240_readRegister(axis, TMC2240_TSTEP, &tstep) != TMC2240_OK ||
+        tmc2240_readRegister(axis, TMC2240_SG4_RESULT, &sg4) != TMC2240_OK ||
+        tmc2240_readRegister(axis, TMC2240_MSCNT, &mscnt) != TMC2240_OK) {
         return false;
     }
-    (void)tmc2240_hal_getSPIStatus(axis, &spi);
-    (void)tmc2240_readRegister(axis, TMC2240_TSTEP, &tstep);
-    (void)tmc2240_readRegister(axis, TMC2240_SG4_RESULT, &sg4);
-    (void)tmc2240_readRegister(axis, TMC2240_MSCNT, &mscnt);
 
     out->drv_status  = drv;
     out->tstep       = tstep & 0xFFFFFU;
@@ -697,7 +702,5 @@ void fw_app_error_handler(void) {
 }
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
-    if (GPIO_Pin == B1_Pin) {
-        mc_core_b1_irq(&g_mc);
-    }
+    (void)GPIO_Pin;
 }

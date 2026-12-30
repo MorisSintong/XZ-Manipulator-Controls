@@ -15,7 +15,11 @@ from motion_diagnostics.frames import (
     StatusPayload,
     encode_record,
 )
-from utils.angle_calculator import DEFAULT_SUDUT_REF, evaluasi_qc_dan_servo
+from utils.angle_calculator import (
+    DEFAULT_SUDUT_REF,
+    evaluasi_qc_dan_servo,
+    hitung_koreksi_terpendek,
+)
 from utils.diag_receiver import DiagnosticReceiver
 from utils.uart_handler import KoneksiUART
 from utils.uart_protocol import encode_detection_packet
@@ -220,6 +224,19 @@ def test_full_runtime_angle_sweep_signed_correction(class_id):
     ref_units = round(DEFAULT_SUDUT_REF * 10) % 3600
     assert DEFAULT_SUDUT_REF == 0.0
     for units in range(3600):
+        # 1) Geometric full-circle sweep across all 3600 tenths of a degree
+        ang_g, _, kor_g, _ = hitung_koreksi_terpendek(units / 10, DEFAULT_SUDUT_REF)
+        geo_decoded = decode_command(
+            encode_runtime_detection_packet(units, class_id, 1, 2, ang_g, kor_g)
+        )
+        assert geo_decoded.angle_01deg == units
+        expected = (ref_units - units) % 3600
+        if expected > 1800:
+            expected -= 3600
+        assert geo_decoded.corr_01deg == expected
+        assert -1800 <= geo_decoded.corr_01deg <= 1800
+
+        # 2) QC policy sweep: |dev| < 15.0 deg (PASS) zeroes correction to 0
         angle, sudut_ref, _, correction, *_ = evaluasi_qc_dan_servo(
             class_id, "Kapasitor_Elco_Orientas_Benar", sudut_manual=units / 10
         )
@@ -229,10 +246,8 @@ def test_full_runtime_angle_sweep_signed_correction(class_id):
         )
         decoded = decode_command(frame)
         assert decoded.angle_01deg == units
-        expected = (ref_units - units) % 3600
-        if expected > 1800:
-            expected -= 3600
-        assert decoded.corr_01deg == expected
+        expected_qc = 0 if abs(expected) < 150 else expected
+        assert decoded.corr_01deg == expected_qc
         assert -1800 <= decoded.corr_01deg <= 1800
     assert (
         decode_command(
@@ -488,3 +503,57 @@ def test_home_abort_controls_and_inflight_pick_tracking(tmp_path):
     finally:
         pick_gate.set()
         receiver.close()
+
+
+def test_command_result_r_neutral_required_clears_ready(tmp_path):
+    ser = FakeSerial()
+    receiver = DiagnosticReceiver(ser, tmp_path / "r_neutral_cmd.csv").start()
+    try:
+        await_condition(lambda: receiver.ready)
+        cmd_res = CommandResult(
+            Header(
+                record_type=0x81,
+                payload_len=312,
+                record_seq=2,
+                timestamp_ms=2,
+                status_bits=1 << 18,  # R_NEUTRAL_REQUIRED
+                obj_id=42,
+                command_type=1,
+            )
+        )
+        with ser.lock:
+            ser.rx.extend(encode_record(cmd_res))
+        await_condition(lambda: not receiver.ready)
+        assert receiver.health["status_bits"] & (1 << 18)
+    finally:
+        receiver.close()
+
+
+def test_close_respects_deadline_and_rejects_post_close_submit(tmp_path):
+    """close() honors its timeout even if serial.write blocks and rejects post-close submits."""
+    write_entered = threading.Event()
+    release_write = threading.Event()
+    ser = FakeSerial()
+    orig_write = ser.write
+
+    def blocking_write(frame):
+        if frame[0:2] == b"\xaa\x55" and frame[2] == 1:
+            write_entered.set()
+            release_write.wait(timeout=1.0)
+        return orig_write(frame)
+
+    receiver = DiagnosticReceiver(ser, tmp_path / "shutdown_deadline.csv")
+    ser.write = blocking_write
+    receiver.start()
+    try:
+        await_condition(lambda: receiver.ready)
+        assert receiver.submit(encode_detection_packet(77, 1, 100.0, 50.0, 0.0, 0.0))
+        assert write_entered.wait(timeout=1.0)
+        t0 = time.monotonic()
+        receiver.close(timeout=0.08)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 0.5
+        assert not receiver.submit(encode_detection_packet(78, 1, 100.0, 50.0, 0.0, 0.0))
+    finally:
+        release_write.set()
+        receiver.close(timeout=0.5)

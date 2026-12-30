@@ -350,7 +350,8 @@ void axis_hw_move_to(uint8_t ax, int32_t target, float vmax, float accel)
     sim_t *s = &g_sim[ax];
     float v = 0.0f;
 
-    maybe_start(s, step_core_cmd_move(&s->core, target, vmax, accel, &v), v);
+    const bool start = step_core_cmd_move(&s->core, target, vmax, accel, &v);
+    maybe_start(s, start, v);
 }
 
 void axis_hw_run(uint8_t ax, int8_t dir, float vmax, float accel)
@@ -358,7 +359,8 @@ void axis_hw_run(uint8_t ax, int8_t dir, float vmax, float accel)
     sim_t *s = &g_sim[ax];
     float v = 0.0f;
 
-    maybe_start(s, step_core_cmd_run(&s->core, dir, vmax, accel, &v), v);
+    const bool start = step_core_cmd_run(&s->core, dir, vmax, accel, &v);
+    maybe_start(s, start, v);
 }
 
 void axis_hw_stop(uint8_t ax)
@@ -428,4 +430,14 @@ bool axis_hw_encoder(uint8_t ax, axis_enc_sample_t *sample)
     }
     *sample = s->enc;
     return true;
+}
+
+void axis_hw_init_probes(void) {}
+
+bool axis_hw_min_probe_triggered(uint8_t ax)
+{
+    const sim_t *s = &g_sim[ax];
+
+    return s->configured && s->cfg.min_probe_enable &&
+           (s->rotor <= s->cfg.min_probe_pos);
 }
