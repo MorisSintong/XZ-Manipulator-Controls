@@ -1551,7 +1551,9 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         add_lines=["Catatan implementasi: pada tahap perencanaan awal diusulkan FreeRTOS, namun implementasi final menggunakan arsitektur *bare-metal* C11 *superloop* deterministik dengan interupsi *hardware timer* dan *watchdog* `IWDG1` empat subsistem untuk kesederhanaan verifikasi waktu-nyata."],
         comment="Teori RTOS dipertahankan sebagai pembanding; implementasi aktual beralih ke bare-metal superloop + hardware timer + IWDG1.",
     )
-    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=True, rename_to="2.8 Programmable Logic Controller Panasonic FP0H-C32T", comment="Foto PLC arsip (Gambar 2.8) ditandai untuk diganti foto fisik FP0H-C32T; ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PB0/PB11/PG11/PC5), M_VacSeen, dan pengungkapan PG15 belum terpasang.")
+    fill_b2("2.8 ", ["2.7.1", "2.7.2"], keep_figs=False, skip_images=False, img_tier=1, rename_to="2.8 Programmable Logic Controller Panasonic FP0H-C32T", comment="Foto PLC diperbarui ke unit Panasonic FP0H-C32T (AFP0HC32T) (Gambar 2.8); ditambahkan rincian interlock diskret 24 V terisolasi (PA0/PA3/PB0/PB11/PG11/PC5), M_VacSeen, dan pengungkapan PG15 belum terpasang.")
+    b.stats["figures_swapped"] += 1
+    b.stats["figures_added"] -= 1
     sl_29 = fill_b2("2.9 ", ["2.8", "2.8.1", "2.8.2"], keep_figs=True, comment="Foto AS5600 asli (Gambar 2.9) dipertahankan (typo caption A5600 → AS5600 diperbaiki); bus Z diperbarui I2C3 → I2C4, ditambah LUT Flash 256-bin & follow-check.")
     for e in sl_29["el"].getparent():
         if p_style(e) == "Caption" and "A5600" in p_text(e):

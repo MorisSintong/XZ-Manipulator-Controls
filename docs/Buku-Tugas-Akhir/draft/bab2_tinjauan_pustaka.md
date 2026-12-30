@@ -209,7 +209,7 @@ Untuk mencegah kegagalan senyap (*hang*), firmware menerapkan pengawasan keaktif
 
 *Programmable Logic Controller* (PLC) adalah perangkat komputasi industri untuk mengendalikan proses otomasi secara *real-time* [10], [62]. Sistem ini menggunakan PLC Panasonic seri **FP0H-C32T** (Gambar 2.8) sebagai pengendali subsistem konveyor; program *ladder* IEC 61131-3 disusun untuk lingkungan **Control FPWIN Pro7** [10]. FP0H-C32T merupakan *compact* PLC 24 V DC dengan 16 masukan digital (`X0`–`XF`) dan 16 keluaran transistor tipe *sinking* (`Y000`–`Y00F`) yang menjalankan logika berulang melalui siklus *scan* (penyegaran masukan, eksekusi program, penyegaran keluaran) dan diprogram dengan *Ladder Diagram* (LD) [10].
 
-`[Placeholder Gambar 2.8: Foto unit fisik PLC Panasonic FP0H-C32T — disisipkan setelah dokumentasi panel selesai.]`
+![Gambar 2.8 Unit PLC Panasonic FP0H-C32T (`AFP0HC32T`).](figures/g2_8_panasonic_fp0h_c32t.jpg){width=7.5cm}
 
 ### 2.7.2 *Interlock* Diskret antara STM32 dan PLC
 
