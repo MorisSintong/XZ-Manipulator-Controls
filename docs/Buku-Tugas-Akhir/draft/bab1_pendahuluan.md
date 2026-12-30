@@ -130,7 +130,7 @@ Tabel 1.1 Target kuantitatif perancangan pengujian.
 | 4 | Driver TMC2240 | StallGuard4, *homing* *sensorless*, arus termal | *Homing* konsisten tanpa benturan mekanis keras |
 | 5 | Encoder AS5600 | Pembacaan 12-bit dan *jitter* pada posisi diam | *Jitter* ≤ 2 LSB |
 | 6 | Kinematika *gantry* | Repeatabilitas dan akurasi translasi sumbu X dan Z | *Error* posisi ≤ ±0,2 mm |
-| 7 | *End effector* vakum | Waktu pembentukan vakum, gaya tahan, waktu pelepasan | Waktu respons hisap < 150 ms |
+| 7 | *End effector* vakum | Keandalan fungsional siklus hisap–tahan–lepas pada *dwell* firmware 150 ms / 100 ms | Keberhasilan pegang–lepas ≥ 95 % tanpa jatuh di udara |
 | 8 | Sortasi *end-to-end* | Siklus ambil–inspeksi–putar–tempatkan pada 100 sampel acak | Akurasi sortasi ≥ 95 % dan waktu siklus ≤ 2,5 detik |
 
 ## 1.4 Manfaat Penelitian

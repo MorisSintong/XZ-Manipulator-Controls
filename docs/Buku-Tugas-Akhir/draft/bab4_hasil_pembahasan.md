@@ -597,7 +597,7 @@ Tabel 4.28 `[TBD]` Matriks rencana kualifikasi fisik Tahap 4 (rakitan redesain d
 | `PWR-2KG` | Uji daya hilang (`CS = 15 → 0`) dengan beban uji 2 kg selama 30 detik (3 ulangan) | Pergeseran sumbu Z ≤ `0,5 mm` (*baseline* tanpa beban 5 s: `−11,72 µm`) | `[TBD]` |
 | `INT-01` | Komunikasi langsung PC–STM32 (`COM11`, 18 *byte* CRC16: `PICK`, `STATUS`, `ABORT`) dan *handshake* 24 V STM32–PLC (`J64 HE0–HE3` → `X0/X2/X3/X4`, `Y004` → `PG11`) | 10/10 ulangan valid per kanal; `ABORT` memotong gerak & vakum (`PG15` tidak terpasang pada *rig*) | `[TBD]` |
 | `INT-02` | Alur sortasi terintegrasi (visi → konveyor berhenti → *pick-and-place* → konveyor jalan; `Elco_Benar`, `Elco_Salah` 8 pose, `Bukan_Kapasitor`, `Null`) | Akurasi sortasi ≥ `95 %` pada 100 sampel acak (Tabel 1.1) | `[TBD]` |
-| `VAC-01` | Respons *end effector* vakum: waktu hisap hingga vakum mantap, gaya tahan, dan waktu pelepasan (10 ulangan) | Waktu respons hisap `< 150 ms` | `[TBD]` |
+| `VAC-01` | Uji fungsional *end effector* vakum: siklus ambil–angkat–putar–lepas pada kapasitor nyata dengan *dwell* firmware 150 ms / 100 ms (10–20 ulangan; tanpa sensor tekanan vakum/gaya) | Keberhasilan pegang–lepas ≥ `95 %` tanpa jatuh di udara; pengukuran waktu bentuk vakum (ms) dan gaya tahan (N) berada di luar instrumentasi *rig* | `[TBD]` |
 | `INT-03` | Waktu siklus terintegrasi (10 ulangan per skenario: tanpa koreksi, koreksi orientasi, objek asing) | Target awal ≤ `2,5 detik` (gerak tersimulasi 3 sumbu saja `14,98 detik`, Subbab 4.3.6) | `[TBD]` |
 
 ### 4.6.1 Log Kegagalan, Remediasi, dan Uji Ulang
@@ -631,7 +631,7 @@ Tabel 4.30 Rekapitulasi status pencapaian target perancangan.
 | 4 | Driver TMC2240 | *Homing* konsisten | Z: 1σ 14,1 µm (lulus); X: 1σ 217 µm, rentang 530 µm (di atas kriteria 0,1 mm) | Sebagian: X belum memenuhi |
 | 5 | Encoder AS5600 | *Jitter* ≤ 2 LSB | Pada keadaan diam: P2P 1 hitungan (X) dan 0 hitungan (Z); 0 *error* I²C | Terpenuhi |
 | 6 | Kinematika *gantry* | *Error* posisi ≤ ±0,2 mm | *Tracking error* 1σ 10,56 µm (X) dan 1,86 µm (Z); histeresis 1 LSB; repeatabilitas satu arah 0,0 µm; akurasi mutlak terhadap metrologi eksternal belum diukur; rentang *homing* X 0,53 mm | Sebagian: terukur lewat encoder internal; metrologi eksternal `[TBD]` |
-| 7 | *End effector* vakum | Waktu respons hisap < 150 ms | Belum diuji | `[TBD]` |
+| 7 | *End effector* vakum | Keberhasilan pegang–lepas ≥ 95 % pada *dwell* 150 ms / 100 ms | Belum diuji (tanpa sensor tekanan vakum/gaya pada *rig*) | `[TBD]` |
 | 8 | Sortasi *end-to-end* | Akurasi ≥ 95 % dan waktu siklus ≤ 2,5 detik | Subsistem: penglihatan 499/500 (99,80 %; penempatan statis); waktu siklus gerak tersimulasi 14,98 detik | Akurasi terintegrasi `[TBD]`; waktu siklus belum memenuhi pada subsistem gerak |
 
 Tiga kesimpulan pembahasan yang menjadi pegangan Bab V: (1) subsistem penglihatan, protokol, encoder, dan telemetri berkinerja sesuai atau lebih baik daripada target pada tingkat subsistem; (2) tiga temuan jujur yang belum memenuhi target adalah repeatabilitas *homing* sumbu X, waktu siklus gerak 14,98 detik, dan tiga titik kritis struktural pada redesain; dan (3) seluruh klaim sistem terintegrasi (INT-01 sampai INT-03, vakum, dan beban 2 kg) tetap `[TBD]` dan tidak boleh dinyatakan tercapai sebelum diuji.
