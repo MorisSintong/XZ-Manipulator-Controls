@@ -55,8 +55,8 @@ OUT_HL_DOCX = _OUT_DIR / "TA-2026-revised-highlighted.docx"
 
 # Polibatam A5 printable width: 14.8 - (2.5 + 1.8) = 10.5 cm
 TEXT_WIDTH_CM = 10.4
-MAX_IMG_WIDTH_CM = 10.0
-MAX_IMG_HEIGHT_CM = 11.4
+MAX_IMG_WIDTH_CM = 9.4
+MAX_IMG_HEIGHT_CM = 8.2
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 OMML_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
@@ -622,23 +622,41 @@ def parse_md_table(lines: list[str], start: int) -> tuple[list[list[str]], int]:
     return rows, i
 
 
-def compute_col_widths_cm(rows: list[list[str]], total_cm: float = TEXT_WIDTH_CM) -> list[float]:
+def compute_col_widths_cm(rows: list[list[str]], total_cm: float = TEXT_WIDTH_CM, cell_pt: float = 7.5) -> list[float]:
     ncols = max(len(r) for r in rows)
+    # Approximate width per character in cm (Times New Roman bold header is ~0.0195 * pt cm/char)
+    char_cm = 0.0195 * cell_pt
+    pad_cm = 0.14 if ncols >= 7 else 0.18 if ncols >= 5 else 0.22
+    min_widths = []
     scores = []
     for c in range(ncols):
-        lens = [max(len(re.sub(r"[*`$]", "", (r[c] if c < len(r) else "")).strip()), 4 if r_i == 0 else 1) for r_i, r in enumerate(rows)]
-        lens.sort()
-        p75 = lens[int(0.75 * (len(lens) - 1))]
-        sc = max(p75, lens[0] * 0.9, 3.0)
-        if max(lens) <= 4:
-            sc = 2.5
-        scores.append(sc**0.72)
+        texts = [re.sub(r"[*`$]", "", (r[c] if c < len(r) else "")).strip() for r in rows]
+        hdr_txt = texts[0] if texts else ""
+        body_txts = texts[1:] if len(texts) > 1 else texts
+        # Longest unbreakable token in header (prevents vertical mid-word breaks)
+        hdr_tokens = [tok for tok in re.split(r"[\s/]+", hdr_txt) if tok]
+        max_hdr_word = min(max((len(t) for t in hdr_tokens), default=3), 13)
+        # Longest short token in numeric/code body cells
+        body_tokens = [tok for t in body_txts for tok in re.split(r"[\s/]+", t) if tok]
+        max_body_word = min(max((len(t) for t in body_tokens), default=2), 11)
+        min_word = max(max_hdr_word, min(max_body_word, 9))
+        min_w = max(min_word * char_cm + pad_cm, 0.58 if ncols >= 8 else 0.72 if ncols >= 6 else 0.85)
+        min_widths.append(min_w)
+
+        body_lens = sorted(max(len(t), 1) for t in body_txts)
+        p75_body = body_lens[int(0.75 * (len(body_lens) - 1))] if body_lens else 1
+        eff = max(p75_body, len(hdr_txt) * 0.85, 3.0)
+        if max([len(hdr_txt), *body_lens]) <= 4:
+            eff = 2.5
+        scores.append(eff**0.75)
+
+    # Guarantee every column gets at least its unbreakable-word minimum, then distribute surplus
+    if sum(min_widths) >= total_cm:
+        scale = total_cm / sum(min_widths)
+        return [w * scale for w in min_widths]
+    surplus = total_cm - sum(min_widths)
     s_sum = sum(scores) or 1.0
-    raw = [total_cm * (sc / s_sum) for sc in scores]
-    min_w = 0.65 if ncols >= 6 else 0.85
-    widths = [max(w, min_w) for w in raw]
-    scale = total_cm / sum(widths)
-    return [w * scale for w in widths]
+    return [min_widths[i] + surplus * (scores[i] / s_sum) for i in range(ncols)]
 
 
 # ---------------------------------------------------------------------------
@@ -742,8 +760,9 @@ class DocBuilder:
             return []
         ncols = max(len(r) for r in rows)
         norm_rows = [r + [""] * (ncols - len(r)) for r in rows]
-        col_widths = compute_col_widths_cm(norm_rows, TEXT_WIDTH_CM)
-        cell_pt = 7.0 if ncols >= 6 else 7.5 if ncols >= 4 else 8.0
+        cell_pt = 6.5 if ncols >= 8 else 7.0 if ncols >= 6 else 7.5 if ncols >= 4 else 8.0
+        h_pad = 28 if ncols >= 7 else 38 if ncols >= 5 else 50
+        col_widths = compute_col_widths_cm(norm_rows, TEXT_WIDTH_CM, cell_pt=cell_pt)
 
         tbl = self.doc.add_table(rows=len(norm_rows), cols=ncols)
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -765,6 +784,16 @@ class DocBuilder:
         tblPr = tbl._tbl.tblPr
         tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
         tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{int(TEXT_WIDTH_CM * 567)}" w:type="dxa"/>'))
+        # Sync <w:tblGrid> explicitly so Word honours exact column widths
+        old_grid = tbl._tbl.find(qn("w:tblGrid"))
+        if old_grid is not None:
+            tbl._tbl.remove(old_grid)
+        new_grid = OxmlElement("w:tblGrid")
+        for w_cm in col_widths:
+            gc = OxmlElement("w:gridCol")
+            gc.set(qn("w:w"), str(int(w_cm * 567)))
+            new_grid.append(gc)
+        tblPr.addnext(new_grid)
 
         for r_idx, row_data in enumerate(norm_rows):
             row = tbl.rows[r_idx]
@@ -774,11 +803,12 @@ class DocBuilder:
                 trPr.append(OxmlElement("w:tblHeader"))
             for c_idx, cell_text in enumerate(row_data):
                 cell = row.cells[c_idx]
-                cell.width = Cm(col_widths[c_idx])
                 cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
                 tcPr = cell._tc.get_or_add_tcPr()
+                for old_tcW in tcPr.findall(qn("w:tcW")):
+                    tcPr.remove(old_tcW)
                 tcPr.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{int(col_widths[c_idx] * 567)}" w:type="dxa"/>'))
-                set_cell_margins(cell, top=32, bottom=32, left=50, right=50)
+                set_cell_margins(cell, top=30, bottom=30, left=h_pad, right=h_pad)
                 if r_idx == 0:
                     set_cell_shading(cell, hdr_bg)
                 elif r_idx % 2 == 0:
@@ -1708,7 +1738,7 @@ def build_variant(out_path: Path, secs: dict[str, dict[str, list[str]]], highlig
         ["3.6.4"],
         swap_fig=(
             "figures/g3_16_plc_ladder_sequence.png",
-            "Gambar 3.16 Diagram blok logika sekuens ladder 17-rung PLC Panasonic FP0H-C32T: mode continuous feed, direct mirror vakum X4→Y000, tiga cabang pemilahan pada Sensor 2 (X1), false-ACK guard, interlock M_VacSeen, dan pewaktuan IEC TON Silinder A/B.",
+            "Gambar 3.16 Diagram blok sekuens ladder 17-rung PLC Panasonic FP0H-C32T (continuous feed, interlock M_VacSeen, dan sortasi Silinder A/B).",
             10.0,
         ),
         comment="Ditambahkan diagram blok logika sekuens ladder 17-rung PLC Panasonic FP0H-C32T (Gambar 3.16) menggantikan uraian tekstual panjang.",

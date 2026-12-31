@@ -11,7 +11,7 @@ Tabel 4.1 Ringkasan rangkaian pengujian dan statusnya.
 | No | Rangkaian pengujian | Tanggal | Platform dan cakupan data | Status |
 |:--:|:--|:--|:--|:--|
 | 1 | Kualifikasi sistem *machine vision* | 2026-12-19 | Hikrobot MV-CE050-30UC, MVS SDK, `yolo26n`, GPU GTX 1660 Ti; 7 fase, termasuk 500 *frame* langsung pada 10 skenario | Selesai |
-| 2 | Kalibrasi encoder AS5600, LUT Flash, dan konkurensi I²C | 2026-12-06 sampai 2026-12-08 | SKR Octopus Pro V1.1 (STM32H723ZET6, 400 MHz) di meja uji, motor tanpa beban | Selesai |
+| 2 | Kalibrasi encoder AS5600, LUT Flash, dan konkurensi I²C | 2026-12-06 sampai 2026-12-08 | SKR Octopus Pro V1.1 (STM32H723ZET6, 400 MHz) pada bangku uji, motor tanpa beban | Selesai |
 | 3 | Diagnostik gerak dan termal SEGGER RTT, tanpa beban | 2026-12-08 | 75.477 sampel (5 fase) dan 149.416 sampel (5 fase) | Selesai |
 | 4 | Diagnostik gerak dan termal SEGGER RTT, rakitan penuh sebelum redesain | 2026-12-10 | 218.007 sampel (6 fase) pada *gantry* terpasang | Selesai |
 | 5 | Perbandingan redesain CAD dan analisis elemen hingga | 2026-12-21 | 16 komponen cetak PLA+; 36 solusi CalculiX; analisis geometri (bukan pengukuran fisik) | Selesai (simulasi) |
@@ -39,11 +39,11 @@ Tabel 4.2 Hasil audit profil sensor kamera pada MVS SDK.
 | `M5_Bin2_720p` | 1280×720 | `BayerGR8` | 0,92 MB | 8 ms / 0 dB | 39,80 | 0 / 0 |
 | **`M6_Prod_Bin2x2` (desain final)** | **1296×972** | **`BayerGR8`** | **1,26 MB** | **8 ms / 0 dB** | **29,68** | **0 / 0** |
 
-![Gambar 4.1 Perbandingan *frame rate* (FPS) enam profil sensor kamera MV-CE050-30UC pada tautan USB 2.0 *High-Speed* (Tabel 4.2).](figures/g4_cam_profiles.png){width=13cm}
+![Gambar 4.1 Perbandingan FPS enam profil sensor kamera MV-CE050-30UC pada USB 2.0 (Tabel 4.2).](figures/g4_cam_profiles.png){width=13cm}
 
 *Sweep* waktu *exposure* dari 2 ms hingga 10 ms mempertahankan laju *frame* penuh (29,55 sampai 29,64 FPS). Pada 15 ms laju turun menjadi 26,69 FPS dan sabuk mulai silau (rata-rata kecerahan 146,2). *Exposure* 8 ms dipilih karena memberikan kecerahan rata-rata 82,0, ketajaman tinggi, saturasi 3,20 % (hanya pada rel baja tahan karat di tepi kanan), dan cukup singkat untuk mencegah *motion blur* saat sabuk bergerak (Gambar 4.2). Uji fidelitas warna `BayerGR8` terhadap `BGR8Packed` menghasilkan selisih kanal |ΔB| = 0,735, |ΔG| = 0,096, dan |ΔR| = 2,297 dari skala 255 sehingga tidak terjadi pertukaran kanal merah dan biru, dengan penghematan *bandwidth* USB sebesar 67 %. Lima siklus pembukaan, pembacaan, dan pelepasan MVS SDK lolos seluruhnya tanpa kebocoran *handle*.
 
-![Gambar 4.2 Hasil *sweep* waktu *exposure* 2–15 ms pada *binning* 2×2: kestabilan FPS terhadap kecerahan rata-rata dan pemilihan titik kerja 8 ms.](figures/g4_exposure_sweep.png){width=12.5cm}
+![Gambar 4.2 Hasil *sweep* *exposure* 2–15 ms (*binning* 2×2): kestabilan FPS dan titik kerja 8 ms.](figures/g4_exposure_sweep.png){width=12.5cm}
 
 Uji *soak* 300 *frame* langsung dijalankan pada seluruh *pipeline* desain final: pengambilan *frame* terbaru, deteksi *CUDA Graph*, perhitungan sudut, *conveyor tracker*, pengemasan 18 *byte* CRC16, dan jendela pratinjau OpenCV 960×720. Hasilnya disajikan pada Tabel 4.3.
 
@@ -58,7 +58,7 @@ Tabel 4.3 Statistik uji *soak* 300 *frame* langsung (durasi 10,396 detik).
 
 *Throughput* *end-to-end* terukur 28,86 FPS (97 % dari batas sensor 29,77 FPS) dengan nol paket USB hilang dan 300 dari 300 paket 18 *byte* CRC16 valid pada tingkat pengemasan. Dibandingkan dengan konfigurasi dasar pada 2026-12-12 (14,23 FPS pada CPU, ROI 1600×1400, *exposure* 25 ms, *gain* 8 dB), laju meningkat 2,03 kali. Distribusi waktu eksekusi dan selang antar-*frame* pada 300 *frame* langsung disajikan pada Gambar 4.3. Nilai ini memenuhi acuan operasi ≥ 25 FPS, tetapi perlu dicatat bahwa pengemasan 18 *byte* pada uji ini diperiksa tanpa tautan serial ke STM32 (opsi `--no-uart` pada perintah reproduksi yang dicatat); verifikasi tautan serial langsung dijadwalkan pada pengujian INT-01 (subbab 4.6).
 
-![Gambar 4.3 Distribusi *raincloud* waktu pemrosesan dan selang antar-*frame* pada uji *soak* 300 *frame* langsung terhadap batas 25 FPS / 40 ms (Tabel 4.3).](figures/g4_soak_latency.png){width=13.5cm}
+![Gambar 4.3 Distribusi waktu pemrosesan dan selang antar-*frame* pada uji *soak* 300 *frame* (Tabel 4.3).](figures/g4_soak_latency.png){width=13.5cm}
 
 Pada sabuk kosong dengan rel logam mengilap di sisi kanan, ambang bawaan `--conf 0,40` menghasilkan 9 dari 300 *frame* (3,0 %) berisi deteksi sesaat `Bukan_Kapasitor` dengan *confidence* rendah (0,406 sampai 0,500), tanpa deteksi palsu `Elco` dan tanpa pemicu *tracker* palsu. Seluruh deteksi kapasitor nyata berada pada *confidence* 76,4 % sampai 89,6 %, sehingga ambang desain final dinaikkan menjadi 0,55. Dampak kenaikan ambang ini pada uji langsung dibahas pada subbab 4.1.4.
 
@@ -68,7 +68,7 @@ Mesin inferensi dibandingkan pada 100 iterasi per mode menggunakan citra kamera 
 
 Tabel 4.4 Perbandingan mode eksekusi inferensi pada GPU GTX 1660 Ti.
 
-| Mode eksekusi | Rata-rata (ms) | Standar deviasi (ms) | P50 (ms) | P95 (ms) | P99 (ms) | *Throughput* | Percepatan | Selisih maks. kotak | Selisih maks. *conf* |
+| Mode eksekusi | *Mean* (ms) | SD (ms) | P50 (ms) | P95 (ms) | P99 (ms) | FPS | *Speedup* | Δ Kotak maks. | Δ *Conf* maks. |
 |:--|--:|--:|--:|--:|--:|--:|:--:|--:|--:|
 | `PyTorch_Eager_FP32` | 56,53 | 10,14 | 56,36 | 70,90 | 77,17 | 17,69 FPS | 1,00× | 0,000 px | 0,000000 |
 | `PyTorch_Eager_FP16` | 53,34 | 10,60 | 51,38 | 71,46 | 76,94 | 18,75 FPS | 1,06× | 0,417 px | 0,000174 |
@@ -88,9 +88,9 @@ Pada Windows dengan model driver WDDM, eksekusi mode *eager* didominasi oleh bia
 
 Model baru `yolo26n` diuji ulang pada delapan citra mentah kamera yang sama dengan uji 2026-12-12, yaitu pose 0° sampai 315° dengan kelipatan 45°. Pada uji 2026-12-12, model lama mengklasifikasikan seluruh pose diagonal (45°, 135°, 225°, 315°) sebagai `Bukan_Elco` pada 200 dari 200 *frame*, sehingga keputusan QC menolak kapasitor dan sudut keluaran 0,0°. Hasil perbandingan disajikan pada Tabel 4.5.
 
-Tabel 4.5 Hasil re-kualifikasi delapan pose kamera nyata (baseline 2026-12-12 dibanding model `yolo26n` 2026-12-19).
+Tabel 4.5 Re-kualifikasi delapan pose kamera nyata (*baseline* 2026-12-12 vs. `yolo26n` 2026-12-19).
 
-| Pose | Jenis | Target kompas | Baseline 2026-12-12 | Kelas model baru | *Conf* | Sudut *end-to-end* | Keputusan QC |
+| Pose | Jenis | Target | *Baseline* 12-12 | Model baru | *Conf* | Sudut | QC |
 |:--|:--:|--:|:--|:--|--:|--:|:--|
 | `P01_000deg` | Ortogonal | 180,0° | `Elco_Benar` (81,6 %) | `Kapasitor_Orientasi_Salah` | 86,1 % | 183,05° | SALAH (sesuai) |
 | `P02_045deg` | Diagonal | 135,0° | `Bukan_Elco` (91,1 %, gagal) | `Kapasitor_Orientasi_Salah` | 88,1 % | 141,30° | SALAH (sesuai) |
@@ -104,7 +104,7 @@ Tabel 4.5 Hasil re-kualifikasi delapan pose kamera nyata (baseline 2026-12-12 di
 
 Kegagalan diagonal pada baseline kini teratasi sepenuhnya (Gambar 4.5): empat pose diagonal terdeteksi dengan *confidence* 82,5 % sampai 89,2 %, delapan dari delapan pose lolos segmentasi `BG_DIFF` dengan `taper_mass` (rasio massa minimum 3,07 kali terhadap ambang 1,45 kali), dan seluruh keputusan QC serta koreksi putar searah jarum jam konsisten dengan `DEFAULT_SUDUT_REF = 0,0°`.
 
-![Gambar 4.5 Diagram kompas re-kualifikasi delapan pose kamera nyata: kegagalan pose diagonal pada baseline 2026-12-12 dibanding kelulusan 8/8 pada model `yolo26n` 2026-12-19 (Tabel 4.5).](figures/g4_8pose_compass.png){width=10.5cm}
+![Gambar 4.5 Diagram kompas re-kualifikasi delapan pose kamera nyata (*baseline* vs. model baru, Tabel 4.5).](figures/g4_8pose_compass.png){width=10.5cm}
 
 Pada enam citra sintetis dua dimensi sederhana (`tc01` sampai `tc06`), lima citra terklasifikasi sesuai, sedangkan `tc01` (gambar grafis polos) terklasifikasi `Bukan_Kapasitor`. Hal ini konsisten dengan data pelatihan yang seluruhnya berupa foto kamera industri nyata, dan bukan merupakan temuan negatif untuk kasus penggunaan sebenarnya.
 
@@ -114,7 +114,7 @@ Sepuluh skenario fisik diambil langsung di bawah kamera desain final sebanyak 50
 
 Tabel 4.6 Hasil uji langsung 10 skenario *real-case* (konfigurasi desain final, `--conf 0,55`).
 
-| Skenario | Kode | Kelas dan target kompas | Akurasi kelas | *Conf* rata-rata | Median sirkular | Selisih terhadap nominal | Repeatabilitas 1σ | *Flip* polaritas | Rasio massa min. |
+| Skenario | Kode | Kelas & target | Akurasi | *Conf* | Median | Δ Nom. | 1σ | *Flip* | *Mass ratio* |
 |:--|:--:|:--|:--:|--:|--:|--:|--:|:--:|--:|
 | `S01_Null_Belt` | RC-07 | `Null` (sabuk kosong) | 49/50 (98,0 %) | 55,1 % (1 *blip*) | — | — | — | 0 | — |
 | `S02_Benar_180deg` | RC-04 | `Elco_Benar` (0°) | 50/50 (100 %) | 77,6 % | 359,87° | −0,13° | 0,108° | 0 | 8,24× |
@@ -143,13 +143,13 @@ Ada empat hal yang perlu dicermati secara jujur pada hasil ini.
 
 Uji langsung mengungkap cacat halus pada modul estimasi orientasi yang tidak muncul pada pose miring atau horizontal. Pada enam pose lain (45° sampai 315°) repeatabilitas sangat baik (1σ 0,111° sampai 0,432°, tanpa *flip* pada 300 *frame*). Namun pada dua pose vertikal ketat (`S02` dan `S03`, *bounding box* YOLO sekitar 88×291 piksel) terjadi *flip* polaritas tepat 180° pada 4 dari 50 *frame* (`S02`) dan 24 dari 50 *frame* (`S03`).
 
-Akar penyebabnya ditelusuri pada 22 *bounding box* unik. Pada kotak vertikal ketat, bodi kapasitor yang gelap menyentuh tiga sisi tepi ROI sehingga fraksi sentuhan tepi pada topeng latar (`_border_touch_fraction(bg_mask)`) berada tepat di sekitar ambang 0,55 (0,525 sampai 0,603). Pergeseran kotak YOLO sebesar satu piksel sudah cukup untuk melampaui ambang sehingga topeng `BG_DIFF` yang benar dibuang dan program jatuh ke cadangan binarisasi Otsu. Otsu justru mensegmentasi sabuk abu-abu di sekitar kaki sebagai latar depan sehingga polaritas `taper_mass` terbalik tepat 180° (kontras 1,4 dibanding 105,4 pada segmentasi yang benar).
+Akar penyebabnya ditelusuri pada 22 *bounding box* unik. Pada kotak vertikal ketat, bodi kapasitor yang gelap menyentuh tiga sisi tepi ROI sehingga fraksi sentuhan tepi pada *mask* latar (`_border_touch_fraction(bg_mask)`) berada tepat di sekitar ambang 0,55 (0,525 sampai 0,603). Pergeseran kotak YOLO sebesar satu piksel sudah cukup untuk melampaui ambang tersebut sehingga *mask* `BG_DIFF` yang benar dibuang dan program beralih ke metode *fallback* binarisasi Otsu. Otsu justru mensegmentasi sabuk abu-abu di sekitar kaki sebagai latar depan sehingga polaritas `taper_mass` terbalik tepat 180° (kontras 1,4 dibanding 105,4 pada segmentasi yang benar).
 
 Remediasi yang diterapkan terdiri atas empat langkah: (1) fungsi `extract_padded_roi(frame, bbox, min_pad=8)` agar tepi ROI selalu memuat margin sabuk murni, (2) pelonggaran ambang menjadi `bg_border_frac < 0,72` untuk melindungi pemanggil tanpa *padding*, (3) penyelarasan koordinat ke konvensi kompas searah jarum jam melalui proyeksi `atan2(ux, -uy)`, dan (4) penambahan kasus uji regresi otomatis khusus untuk pose vertikal ketat berlatar gelap. Hasil verifikasi disajikan pada Tabel 4.7.
 
 Tabel 4.7 Jumlah *flip* polaritas sebelum dan sesudah perbaikan ROI berpadding.
 
-| Skenario | Orientasi | *Flip* sebelum perbaikan | *Flip* sesudah perbaikan | Median sirkular sesudah | Repeatabilitas 1σ |
+| Skenario | Orientasi | *Flip* awal | *Flip* akhir | Median akhir | 1σ |
 |:--|:--|:--:|:--:|--:|--:|
 | `S02` | Kaki ATAS (0°) | 4/50 | 0/50 | 359,87° (−0,13°) | 0,108° |
 | `S03` | Kaki BAWAH (180°) | 24/50 | 0/50 | 179,18° (−0,82°) | 0,207° |
@@ -157,7 +157,7 @@ Tabel 4.7 Jumlah *flip* polaritas sebelum dan sesudah perbaikan ROI berpadding.
 
 Temuan ini penting secara metodologis karena kegagalan hanya muncul pada kombinasi geometri *bounding box* dan kontras sabuk tertentu, dan tidak terdeteksi oleh uji sintetis. Penurunan tingkat *flip* polaritas 180° dari 28/100 menjadi 0/100 sesudah perbaikan *padded ROI* ditunjukkan pada Gambar 4.7. Rangkaian uji regresi otomatis subsistem visi komputer kini berstatus 55/55 lulus dan rangkaian `pytest` 19/19 lulus.
 
-![Gambar 4.7 Eliminasi *flip* polaritas 180° pada pose vertikal ketat (`S02` dan `S03`) sebelum dan sesudah penerapan `extract_padded_roi` (Tabel 4.7).](figures/g4_polarity_flip_fix.png){width=12cm}
+![Gambar 4.7 Eliminasi *flip* polaritas 180° pada `S02` dan `S03` setelah `extract_padded_roi` (Tabel 4.7).](figures/g4_polarity_flip_fix.png){width=12cm}
 
 ### 4.1.6 Akurasi Sudut Kontinu 360°
 
@@ -169,12 +169,12 @@ dengan $N$ jumlah sudut uji, $\hat{\theta}_i$ sudut hasil estimasi (derajat), $\
 
 Tabel 4.8 Hasil *angle sweep* kontinu 360° (144 sampel).
 
-| Kondisi uji | Jumlah sudut | MAE | RMSE | *Error* absolut maks. | Lulus ≤ ±2,5° | *Flip* polaritas | Rasio massa min. | Latensi rata-rata (P99) |
+| Kondisi uji | *n* | MAE | RMSE | *Error* maks. | ≤ ±2,5° | *Flip* | *Mass ratio* | Latensi (P99) |
 |:--|:--:|--:|--:|--:|:--:|:--:|--:|--:|
-| Kontras standar | 72 | 0,038° | 0,044° | 0,070° | 72/72 (100 %) | 0 | 1,02× (cadangan kecerahan) | 3,25 ms (5,35 ms) |
-| Sabuk gelap di atas gelap | 72 | 0,149° | 0,184° | 0,370° | 72/72 (100 %) | 0 | 1,94× | 2,3 ms |
+| Kontras standar | 72 | 0,038° | 0,044° | 0,070° | 72/72 (100 %) | 0 | 1,02× (*fallback* kecerahan) | 3,25 ms (5,35 ms) |
+| Objek gelap pada latar sabuk gelap | 72 | 0,149° | 0,184° | 0,370° | 72/72 (100 %) | 0 | 1,94× | 2,3 ms |
 
-Seluruh 144 sampel berada jauh di dalam target ±2,5° pada Tabel 1.1 (*error* maksimum 0,370°, yaitu sekitar 15 % dari batas). Pada kondisi kontras standar, rasio massa minimum 1,02 kali menunjukkan bahwa estimator beralih ke cadangan kecerahan, bukan polaritas berbasis massa; kasus ini tetap lulus tanpa *flip*, tetapi kualitas polaritasnya lebih bergantung pada kontras.
+Seluruh 144 sampel berada jauh di dalam target ±2,5° pada Tabel 1.1 (*error* maksimum 0,370°, yaitu sekitar 15 % dari batas). Pada kondisi kontras standar, rasio massa minimum 1,02 kali menunjukkan bahwa estimator beralih ke metode *fallback* kecerahan, bukan polaritas berbasis massa; kasus ini tetap lulus tanpa *flip*, tetapi penentuan polaritasnya lebih bergantung pada kontras.
 
 ![Gambar 4.8 Akurasi sudut 360° dan perbandingan delapan pose sebelum dan sesudah model baru.](../../testing/records/vision_system_full_qualification_20261219/fig_v4_360_accuracy_and_8pose_before_after.png)
 
@@ -200,9 +200,9 @@ Tabel 4.9 Hasil uji *conveyor tracker*, kalibrasi homografi 3×3, dan protokol U
 
 Evaluasi *offline* model `yolo26n` hasil pelatihan 2026-12-15 pada set validasi (*val*, 165 objek *ground truth*) dan set uji (*test*, 163 objek *ground truth*) pada ambang `conf = 0,50` dan `IoU = 0,50` disajikan pada Tabel 4.10.
 
-Tabel 4.10 Metrik evaluasi *offline* `yolo26n` pada set validasi (*val*) dan set uji (*test*) (`conf = 0,50`, `IoU = 0,50`).
+Tabel 4.10 Evaluasi *offline* `yolo26n` pada set *val* dan *test* (`conf = 0,50`, `IoU = 0,50`).
 
-| *Split* | Kelas | TP | FP | FN | Akurasi (%) | Presisi (%) | *Recall* (%) | `mAP@0.5` (%) | `mAP@0.5:0.95` (%) |
+| *Split* | Kelas | TP | FP | FN | Acc (%) | Prec (%) | Rec (%) | mAP50 (%) | mAP50–95 (%) |
 |:--|:--|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | *Val* | `Bukan_Kapasitor` | 39 | 0 | 0 | 100,00 | 100,00 | 99,97 | 99,50 | 92,71 |
 | *Val* | `Kapasitor_Elco_Orientas_Benar` | 36 | 5 | 9 | 72,00 | 87,27 | 80,00 | 91,00 | 77,29 |
@@ -225,7 +225,7 @@ Tabel 4.11 `[TBD]` Matriks status audit kualitas *dataset* (`AQ-01` sampai `AQ-0
 | `AQ-02` | Kelengkapan metadata | Kelengkapan delapan bidang wajib (nama *file*, ID objek, sudut, pencahayaan, sesi/*frame*, *split*, kelas, hasil QA) | `[TBD]` |
 | `AQ-03` | Pembagian *split* & kebocoran sesi | Rasio *train/val/test* 80/10/10 dan nol tumpang tindih sesi antar-*split* | `[TBD]` |
 
-Pengujian `AQ-03` bernilai khusus karena *dataset* kapasitor yang diambil per sesi rentan terhadap kebocoran: citra dari sesi yang sama dengan latar dan posisi hampir identik yang jatuh ke *train* dan *test* sekaligus akan menggelembungkan `mAP`. Hingga `AQ-03` dikerjakan, angka akurasi pada subbab 4.1.3 dan 4.1.4 hanya merupakan bukti kinerja pada pengambilan kamera langsung dan bukan pengganti `mAP` pada set uji yang telah divalidasi kebocorannya.
+Pengujian `AQ-03` bernilai khusus karena *dataset* kapasitor yang diambil per sesi rentan terhadap kebocoran data: citra dari sesi yang sama dengan latar dan posisi hampir identik yang masuk ke set *train* dan *test* sekaligus akan meningkatkan nilai `mAP` secara semu. Hingga `AQ-03` dikerjakan, angka akurasi pada subbab 4.1.3 dan 4.1.4 hanya merupakan bukti kinerja pada pengambilan kamera langsung dan bukan pengganti `mAP` pada set uji yang telah divalidasi bebas kebocoran.
 
 Sebagai catatan tambahan, orientasi polar merupakan kriteria penerimaan yang diakui pada perakitan elektronik [34], sehingga kesalahan klasifikasi `Elco_Benar` terhadap `Elco_Salah` lebih berat konsekuensinya dibandingkan kesalahan antar-kelas lain. Hasil pada Tabel 4.6 menunjukkan nol pertukaran kelas kritis tersebut, tetapi jumlah kejadian yang sangat kecil membuat batas kepercayaannya lebar.
 
@@ -250,9 +250,9 @@ Tabel 4.12 Perbandingan tiga tahap *air gap* pada sumbu X dan acuan sumbu Z.
 | *Error* kembali ke nol (17 siklus) | 0,000° | 0,000° | 0,000° | 0,176° |
 | *Qualification gate* `enc_noise` | Gagal (`ML=1`) | 4/4 lulus | 4/4 lulus | 4/4 lulus |
 
-Tahap 1 (`AGC` = 128) menunjukkan medan magnet jauh yang halus dengan distorsi harmonik rendah, tetapi AGC jenuh pada batas keras, magnitudo 21,5 % lebih rendah, dan firmware menolak kualifikasi (`bad_magnet_status`, `status=51`). Tahap 3 menghapus kondisi `ML=1` dan memberikan margin AGC 90 sampai 92 hitungan terhadap pelemahan fluks magnet NdFeB akibat kenaikan suhu motor (sekitar −0,12 %/°C), tetapi gradien fluks medan dekat yang lebih curam memperbesar distorsi eksentrisitas (`H1`), kemiringan (`H2`), dan susunan sensor Hall (`H4`), sehingga INL naik dari 0,58° menjadi 1,81° (±0,100 mm pada sumbu X). Dengan demikian, pertukaran antara margin AGC dan linearitas medan dekat terbukti nyata. Titik optimal berada pada `AGC` sekitar 60 sampai 75 (seperti sumbu Z pada `AGC` = 73), yang dapat dicapai pada sumbu X dengan *shim* sekitar 0,5 sampai 0,8 mm; solusi ini tidak diterapkan karena LUT Flash pada subbab 4.2.2 sudah menekan *error* linear ke tingkat yang memadai (Gambar 4.10).
+Tahap 1 (`AGC` = 128) menunjukkan medan magnet jauh yang halus dengan distorsi harmonik rendah, tetapi AGC jenuh pada batas keras, magnitudo 21,5 % lebih rendah, dan firmware menolak kualifikasi (`bad_magnet_status`, `status=51`). Tahap 3 menghapus kondisi `ML=1` dan memberikan margin AGC 90 sampai 92 hitungan terhadap pelemahan fluks magnet NdFeB akibat kenaikan suhu motor (sekitar −0,12 %/°C), tetapi gradien fluks medan dekat yang lebih curam memperbesar distorsi eksentrisitas (`H1`), kemiringan (`H2`), dan susunan sensor Hall (`H4`), sehingga INL naik dari 0,58° menjadi 1,81° (±0,100 mm pada sumbu X). Dengan demikian, kompromi (*trade-off*) antara margin AGC dan linearitas medan dekat terbukti nyata. Titik optimal berada pada `AGC` sekitar 60 sampai 75 (seperti sumbu Z pada `AGC` = 73), yang dapat dicapai pada sumbu X dengan *shim* sekitar 0,5 sampai 0,8 mm; solusi ini tidak diterapkan karena LUT Flash pada subbab 4.2.2 sudah menekan *error* linear ke tingkat yang memadai (Gambar 4.10).
 
-![Gambar 4.10 *Trade-off* tiga tahap *air gap* AS5600 antara margin termal AGC dan INL 360° puncak-ke-puncak serta perbaikan setelah LUT Flash (Tabel 4.12–4.13).](figures/g4_airgap_tradeoff.png){width=13cm}
+![Gambar 4.10 *Trade-off* *air gap* AS5600 sumbu X (3 tahap) dan acuan sumbu Z sebelum/sesudah LUT (Tabel 4.12–4.13).](figures/g4_airgap_tradeoff.png){width=13cm}
 
 ### 4.2.2 LUT Flash 256-Bin pada MCU
 
@@ -277,13 +277,13 @@ Tabel 4.13 Perbandingan INL sebelum dan sesudah LUT Flash langsung pada MCU.
 
 Seluruh harmonik `H1` sampai `H8` turun di bawah 0,02° (Gambar 4.11), dan *error* residual berada pada lantai kuantisasi 12-bit dan detent *stepper* sekitar 2 hitungan (0,17° sampai 0,21°). *Error* linear sumbu X turun dari ±0,100 mm menjadi ±0,0117 mm, hampir sepuluh kali lebih kecil, dengan margin AGC 90 sampai 92 hitungan tetap terjaga. *Error* sumbu Z turun dari ±0,011 mm menjadi ±0,0019 mm, bahkan lebih baik daripada prediksi simulasi *offline* (0,207°), sebagaimana diperlihatkan pada profil INL 360° Gambar 4.12.
 
-![Gambar 4.11 Spektrum amplitudo harmonik `H1`, `H2`, dan `H4` (skala logaritmik) sebelum dan sesudah kalibrasi LUT Flash 256-bin pada sumbu X dan Z (Tabel 4.12–4.13).](figures/g4_harmonic_spectrum.png){width=13cm}
+![Gambar 4.11 Spektrum harmonik `H1`, `H2`, dan `H4` sebelum dan sesudah LUT Flash 256-bin (Tabel 4.12–4.13).](figures/g4_harmonic_spectrum.png){width=13cm}
 
 ![Gambar 4.12 Perbandingan INL 360° sumbu X dan Z sebelum dan sesudah LUT Flash.](../../testing/records/as5600_post_lut_verified_20261208/fig_before_vs_after_lut_xz.png)
 
 Repeatabilitas multi-kecepatan diuji pada 17 siklus dua arah (lambat 0,25 putaran/detik 5 siklus, menengah 1,0 putaran/detik 5 siklus, cepat 2,5 putaran/detik 5 siklus, dan jauh ±5 putaran pada 1,5 putaran/detik 2 siklus). *Error* kembali ke nol identik 0,0000° (0 hitungan) pada seluruh 16 dari 16 siklus berenergi di kedua sumbu, dengan nol *error* I²C. Dua *error* non-nol (X −1 hitungan, Z −5 hitungan) hanya muncul pada siklus pertama profil lambat, yang mencerminkan tarikan awal rotor dari kondisi tidak teraliri arus. Pada keadaan diam, *noise* encoder pada PWM penahan 24 V justru lebih rendah daripada saat driver mati pada sumbu X (0,2898 hitungan RMS dibanding 0,4839 hitungan RMS) dan nol pada sumbu Z, dengan tingkat `ML=1` 0,0 %.
 
-Kekurangan yang perlu dicatat: LUT bersifat spesifik terhadap posisi magnet dan PCB. Pemasangan ulang header I²C sumbu X mengubah `AGC` dari 38 menjadi 40 dan memunculkan komponen 1×/putaran (*error* dinamis bahu-terhadap-*stepgen* 0,333° std), sehingga LUT perlu dibangkitkan ulang setelah encoder terpasang permanen pada rangka. Hal ini terbukti pada rakitan: LUT Z hasil pengukuran meja uji (`0x9ED869BB`) berubah fase setelah perakitan mekanik dan menimbulkan `STEP_LOSS` palsu (dibahas pada subbab 4.3.2 dan 4.6.3).
+Kekurangan yang perlu dicatat: LUT bersifat spesifik terhadap posisi magnet dan PCB. Pemasangan ulang header I²C sumbu X mengubah `AGC` dari 38 menjadi 40 dan memunculkan komponen 1×/putaran (*error* dinamis encoder terhadap *stepgen* 0,333° std), sehingga LUT perlu dibangkitkan ulang setelah encoder terpasang permanen pada rangka. Hal ini terbukti pada rakitan: LUT Z hasil pengukuran bangku uji (`0x9ED869BB`) berubah fase setelah perakitan mekanik dan menimbulkan `STEP_LOSS` palsu (dibahas pada subbab 4.3.2 dan 4.6.3).
 
 ### 4.2.3 Konkurensi I²C Ganda
 
@@ -295,12 +295,12 @@ Tabel 4.14 Latensi pembacaan encoder dua sumbu menurut mode akses I²C.
 |:--|--:|--:|:--:|--:|
 | A: `Mem_Read(0x0C)` blocking berurutan | 1006 µs | 1005–1007 µs | 1,00× | dasar |
 | B: `Master_Receive` blocking dengan *cache* | 604 µs | 603–604 µs | 1,67× | −40,0 % |
-| C: `Mem_Read_IT(0x0C)` konkuren, tidak dipersenjatai | 507 µs | 507–508 µs | 1,98× | −49,6 % |
-| **D: `Master_Receive_IT` konkuren, dipersenjatai** | **304 µs** | **304–305 µs** | **3,31×** | **−69,8 %** |
+| C: `Mem_Read_IT(0x0C)` konkuren, tanpa *pre-addressing* | 507 µs | 507–508 µs | 1,98× | −49,6 % |
+| **D: `Master_Receive_IT` konkuren, dengan *pre-addressing*** | **304 µs** | **304–305 µs** | **3,31×** | **−69,8 %** |
 
 Mode D memangkas latensi dari 1006 µs menjadi 304 µs (percepatan 3,31 kali) karena kedua transaksi I²C berjalan bersamaan melalui interupsi dan tidak saling menunggu. Pengurangan ini relevan bagi *superloop* tanpa sistem operasi karena waktu tunggu pembacaan encoder dua sumbu berkurang dari sekitar 1 ms menjadi sekitar 0,3 ms per siklus pembacaan (Gambar 4.13).
 
-![Gambar 4.13 Waktu baca I²C dua sumbu (`I2C1` + `I2C4`, 100 kHz, DWT `CYCCNT` 400 MHz) dan porsinya terhadap periode *superloop* 2 ms pada empat mode akses (Tabel 4.14).](figures/g4_i2c_latency.png){width=13.5cm}
+![Gambar 4.13 Latensi baca I²C dua sumbu (`I2C1` + `I2C4`) terhadap periode *superloop* 2 ms (Tabel 4.14).](figures/g4_i2c_latency.png){width=13.5cm}
 
 ### 4.2.4 Observer Kecepatan PLL 20 Hz
 
@@ -321,7 +321,7 @@ Pengambilan ulang *sweep* yang sama melalui SEGGER RTT kanal 1 (*buffer* 16 KB, 
 
 ## 4.3 Hasil Diagnostik Gerak dan Termal Berbasis SEGGER RTT (2026-12-08 dan 2026-12-10)
 
-Tiga sesi pengujian diagnostik dijalankan melalui SEGGER RTT kanal 1 (mode `NO_BLOCK_SKIP`, 32 KB, telemetri 500 Hz sampai 992 Hz) [40] sehingga telemetri tidak lagi dibatasi polling UART sekitar 20 Hz. Kampanye 2026-12-08 dilaksanakan pada motor tanpa beban di meja uji, sedangkan sesi pengujian 2026-12-10 dilaksanakan pada *gantry* terpasang penuh (konfigurasi sebelum redesain CAD 2026-12-21). Ketiganya menghasilkan total 442.900 sampel dengan nol *drop* firmware (Tabel 4.16).
+Tiga sesi pengujian diagnostik dijalankan melalui SEGGER RTT kanal 1 (mode `NO_BLOCK_SKIP`, 32 KB, telemetri 500 Hz sampai 992 Hz) [40] sehingga telemetri tidak lagi dibatasi polling UART sekitar 20 Hz. Kampanye 2026-12-08 dilaksanakan pada motor tanpa beban di bangku uji, sedangkan sesi pengujian 2026-12-10 dilaksanakan pada *gantry* terpasang penuh (konfigurasi sebelum redesain CAD 2026-12-21). Ketiganya menghasilkan total 442.900 sampel dengan nol *drop* firmware (Tabel 4.16).
 
 Tabel 4.16 Audit transport telemetri RTT pada tiga sesi pengujian.
 
@@ -340,7 +340,7 @@ Tiga siklus *homing* dua ujung dengan StallGuard4 dijalankan pada rakitan (Z: ma
 
 Tabel 4.17 Repeatabilitas rentang mekanik hasil tiga siklus *homing* dua ujung.
 
-| Sumbu | Rentang siklus 1 / 2 / 3 (encoder) | Rata-rata | Repeatabilitas 1σ (rentang) | *Soft limit* | `enc_ratio` terkalibrasi (nominal 1,2800) |
+| Sumbu | Rentang 1/2/3 (enc.) | Rata-rata | 1σ (rentang) | *Soft limit* | `enc_ratio` (nom. 1,28) |
 |:--|:--:|--:|--:|:--:|--:|
 | Z (T8×8) | 93,64 / 93,64 / 93,67 mm | 93,65 mm | **14,1 µm** (30,0 µm) | 5,00–88,67 mm | 1,2795 (99,96 %) |
 | X (GT2) | 223,76 / 224,29 / 223,99 mm | 224,01 mm | **217,0 µm** (530,0 µm) | 10,00–213,99 mm | 1,2789 (99,91 %) |
@@ -359,18 +359,18 @@ Pada gerakan rentang penuh (Z 10↔80 mm pada 20 mm/detik; X 30↔194 mm pada 15
 
 Tabel 4.18 *Tracking error*, histeresis, dan repeatabilitas satu arah pada rakitan.
 
-| Sumbu dan arah | `SG4` (rata-rata ± 1σ) | *Tracking error* mantap 1σ | *Tracking error* P2P | *Lag* transien puncak | Repeatabilitas satu arah di titik tengah | Histeresis dua arah |
+| Sumbu & arah | `SG4` (*mean* ± 1σ) | *Error* mantap 1σ | *Error* P2P | *Lag* puncak | Repeatabilitas (tengah) | Histeresis |
 |:--|:--:|--:|--:|--:|:--:|--:|
 | Z NAIK (melawan gravitasi) | 374,68 ± 2,49 | 1,86 µm (0,0837°) | 10,78 µm | 1,666° (0,037 mm) | 0,0 µm (3/3 pada 46,87) | **1,95 µm** (1 LSB) |
 | Z TURUN (searah gravitasi) | 383,95 ± 2,47 | 1,37 µm (0,0617°) | 8,75 µm | 1,773° (0,039 mm) | 0,0 µm (3/3) | |
 | X +POS (menjauhi tiang) | 404,80 ± 4,07 | 10,56 µm (0,0950°) | 58,98 µm | 1,857° (0,206 mm) | 0,0 µm (3/3 pada 111,86) | **9,77 µm** (1 LSB) |
 | X −NEG (menuju tiang) | 404,04 ± 3,74 | 9,95 µm (0,0895°) | 57,81 µm | 1,633° (0,181 mm) | 0,0 µm (3/3) | |
 
-Kedua sumbu memperoleh repeatabilitas satu arah 0,0 µm dan histeresis dua arah tepat sebesar satu LSB encoder (1,95 µm pada Z dan 9,77 µm pada X, sama dengan resolusi pada subbab 4.2). Artinya, *backlash* yang tampak pada pengukuran dibatasi oleh resolusi kuantisasi encoder dan belum dapat diuraikan lebih halus oleh instrumen ini. Selisih `SG4` Z antara arah turun dan naik (+9,27) merupakan tanda tangan gravitasi yang stabil, konsisten pada +8,6 sampai +9,0 untuk 12 sampai 30 mm/detik. Karena seluruh pengukuran dilakukan melalui encoder internal AS5600 dan bukan metrologi eksternal, hasil ini belum merupakan uji repeatabilitas dan akurasi menurut ISO 9283 [31], yang prosedurnya memuat 30 pengulangan pengukuran dengan alat ukur pembanding. Pada rakitan ini hanya tiga pengulangan yang tersedia, dan alat ukur eksternal (*dial indicator* atau sensor perpindahan laser) belum digunakan.
+Kedua sumbu memperoleh repeatabilitas satu arah 0,0 µm dan histeresis dua arah tepat sebesar satu LSB encoder (1,95 µm pada Z dan 9,77 µm pada X, sama dengan resolusi pada subbab 4.2). Artinya, *backlash* yang tampak pada pengukuran dibatasi oleh resolusi kuantisasi encoder dan belum dapat diuraikan lebih halus oleh instrumen ini. Selisih `SG4` Z antara arah turun dan naik (+9,27) merupakan karakteristik beban gravitasi yang stabil, konsisten pada +8,6 sampai +9,0 untuk 12 sampai 30 mm/detik. Karena seluruh pengukuran dilakukan melalui encoder internal AS5600 dan bukan metrologi eksternal, hasil ini belum merupakan uji repeatabilitas dan akurasi menurut ISO 9283 [31], yang prosedurnya memuat 30 pengulangan pengukuran dengan alat ukur pembanding. Pada rakitan ini hanya tiga pengulangan yang tersedia, dan alat ukur eksternal (*dial indicator* atau sensor perpindahan laser) belum digunakan.
 
 ![Gambar 4.16 Pelacakan rentang penuh, asimetri gravitasi, dan *backlash* pada rakitan.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a2_closed_loop_tracking.png)
 
-Pada pengujian awal rakitan, sumbu Z sempat memicu `STEP_LOSS` (32 µstep = 0,080 mm) berulang kali pada sekitar 73,15 sampai 73,19 mm saat bergerak turun, padahal tidak ada kehilangan langkah aktual (`SG4` tetap datar pada 375,5 naik dan 384,4 turun). Telemetri 500 Hz (`z_raw` terhadap `z_uncal`) menunjukkan LUT Z dari meja uji bergeser fase setelah perakitan, menguatkan harmonik kedua (0,423° menjadi 0,582°) dan menghasilkan INL 0,505° RMS (2,000° P2P). Kalibrasi ulang dalam rakitan (`cal_lut z 8`, `slot=3/120`, CRC `0x42CEDC00`) mengatasinya secara permanen, seperti ditunjukkan pada Tabel 4.19.
+Pada pengujian awal rakitan, sumbu Z sempat memicu `STEP_LOSS` (32 µstep = 0,080 mm) berulang kali pada sekitar 73,15 sampai 73,19 mm saat bergerak turun, padahal tidak ada kehilangan langkah aktual (`SG4` tetap datar pada 375,5 naik dan 384,4 turun). Telemetri 500 Hz (`z_raw` terhadap `z_uncal`) menunjukkan LUT Z dari bangku uji bergeser fase setelah perakitan, menguatkan harmonik kedua (0,423° menjadi 0,582°) dan menghasilkan INL 0,505° RMS (2,000° P2P). Kalibrasi ulang dalam rakitan (`cal_lut z 8`, `slot=3/120`, CRC `0x42CEDC00`) mengatasinya secara permanen, seperti ditunjukkan pada Tabel 4.19.
 
 Tabel 4.19 Metrik AS5600 sumbu Z sebelum dan sesudah kalibrasi LUT ulang pada rakitan.
 
@@ -381,7 +381,7 @@ Tabel 4.19 Metrik AS5600 sumbu Z sebelum dan sesudah kalibrasi LUT ulang pada ra
 | Histeresis CW/CCW | — | — | 0,104° (2,3 µm) | — |
 | Kesalahan pada seluruh enam fase | `STEP_LOSS` palsu pada 73,2 mm | — | **0 kesalahan** | terselesaikan |
 
-![Gambar 4.17 Penurunan INL 360° sumbu Z (skala logaritmik) setelah kalibrasi ulang `cal_lut z 8` dalam rakitan untuk mengatasi `STEP_LOSS` palsu (Tabel 4.19).](figures/g4_zlut_reassembly.png){width=11.5cm}
+![Gambar 4.17 Penurunan INL 360° sumbu Z setelah kalibrasi ulang `cal_lut z 8` pada rakitan (Tabel 4.19).](figures/g4_zlut_reassembly.png){width=11.5cm}
 
 ### 4.3.3 *Speed-Acceleration Envelope*
 
@@ -389,7 +389,7 @@ Tabel 4.19 Metrik AS5600 sumbu Z sebelum dan sesudah kalibrasi LUT ulang pada ra
 
 Tabel 4.20 *Speed-acceleration envelope* pada rakitan (*tracking error* 1σ dan *lag* puncak).
 
-| Sumbu | Kecepatan | RPM motor | Akselerasi | Arah 1: *error* 1σ / *lag* puncak | Arah 2: *error* 1σ / *lag* puncak | *Error* kecepatan |
+| Sumbu | Kecepatan | RPM | Akselerasi | Arah 1 (1σ / *lag*) | Arah 2 (1σ / *lag*) | *Error* kec. |
 |:--|--:|--:|--:|:--:|:--:|--:|
 | X | 30 mm/detik | 45 | 400 mm/detik² | 9,43 µm / 1,36° | 9,30 µm / 1,28° | −0,009 % |
 | X | 60 mm/detik | 90 | 800 mm/detik² | 9,91 µm / 1,77° | 11,82 µm / 1,81° | −0,009 % |
@@ -403,15 +403,15 @@ Tabel 4.20 *Speed-acceleration envelope* pada rakitan (*tracking error* 1σ dan 
 | Z | 24 mm/detik | 180 | 320 mm/detik² | 1,96 µm / 1,88° | 1,79 µm / 1,87° | −0,009 % |
 | **Z** | **30 mm/detik** | **225** | **450 mm/detik²** | **2,13 µm / 1,94°** | **1,87 µm / 1,84°** | −0,010 % |
 
-*Lag* transien puncak pada seluruh 22 gerakan adalah 2,05° (X pada 250 mm/detik dan 3.000 mm/detik²) dan 1,98° (Z pada 18 mm/detik), sehingga tersisa margin sekitar 43 % (1,55°) di bawah ambang `STEP_LOSS` firmware 3,6° (dua *fullstep*). Akselerasi sumbu X yang teruji (3.000 mm/detik²) enam kali lipat target perancangan 500 mm/detik² (dengan margin 20 %). Pada uji bangku tanpa beban, dilaporkan pula kecepatan hingga 1.800°/detik dan reversal hingga 21.600°/detik² tanpa kehilangan langkah, serta kantong resonansi tengah-pita di sekitar 540°/detik (90 RPM) yang pada sumbu Z menaikkan *error* dinamis hingga 0,199° std. Pada rakitan, kantong ini teredam: *error* dinamis Z pada 90 RPM turun menjadi 0,080° (naik) dan 0,066° (turun), karena beban mur *leadscrew* dan kereta menambah redaman. Resonansi pada 90 RPM masih layak dihindari dalam profil gerak, tetapi bukan penghambat pada selubung teruji.
+*Lag* transien puncak pada seluruh 22 gerakan adalah 2,05° (X pada 250 mm/detik dan 3.000 mm/detik²) dan 1,98° (Z pada 18 mm/detik), sehingga tersisa margin sekitar 43 % (1,55°) di bawah ambang `STEP_LOSS` firmware 3,6° (dua *fullstep*). Akselerasi sumbu X yang teruji (3.000 mm/detik²) enam kali lipat target perancangan 500 mm/detik² (dengan margin 20 %). Pada pengujian tanpa beban di bangku uji, dilaporkan pula kecepatan hingga 1.800°/detik dan pembalikan arah (*reversal*) hingga 21.600°/detik² tanpa kehilangan langkah, serta pita resonansi rentang menengah (*mid-band resonance*) di sekitar 540°/detik (90 RPM) yang pada sumbu Z menaikkan *error* dinamis hingga 0,199° std. Pada rakitan, resonansi ini teredam: *error* dinamis Z pada 90 RPM turun menjadi 0,080° (naik) dan 0,066° (turun), karena beban mur *leadscrew* dan *carriage* menambah redaman. Resonansi pada 90 RPM tetap perlu dihindari dalam profil gerak, tetapi bukan penghambat pada rentang kecepatan dan percepatan teruji.
 
-Batasan yang perlu ditulis eksplisit: kecepatan tertinggi Z teruji hanya 30 mm/detik. Selubung yang lebih tinggi belum diuji, padahal Z memiliki langkah 93,6 mm dan berpengaruh langsung terhadap waktu siklus (subbab 4.3.6).
+Batasan yang perlu dinyatakan secara eksplisit: kecepatan tertinggi Z yang telah diuji baru 30 mm/detik. Rentang (*envelope*) kecepatan yang lebih tinggi belum diuji, padahal Z memiliki langkah 93,6 mm dan berpengaruh langsung terhadap waktu siklus (subbab 4.3.6).
 
 ![Gambar 4.18 *Speed-acceleration envelope* pada rakitan.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a3_loaded_speed_envelope.png)
 
 ### 4.3.4 Perilaku saat Daya Hilang
 
-Pengujian daya hilang pada rakitan dilakukan pada pertengahan langkah: arus tahan (`CS_ACTUAL` = 15) selama 5 detik, kemudian seluruh koil dimatikan serentak (`CS_ACTUAL` = 0) selama 5 detik. Beban yang diuji adalah bobot bawaan rakitan (kereta sumbu X dan kepala dalam posisi menjulur), bukan beban uji 2 kg sebagaimana rancangan pengujian (Tabel 4.21).
+Pengujian daya hilang pada rakitan dilakukan pada pertengahan langkah: arus tahan (`CS_ACTUAL` = 15) selama 5 detik, kemudian seluruh koil dimatikan serentak (`CS_ACTUAL` = 0) selama 5 detik. Beban yang diuji adalah bobot bawaan rakitan (*carriage* sumbu X dan kepala dalam posisi kantilever), bukan beban uji 2 kg sebagaimana rancangan pengujian (Tabel 4.21).
 
 Tabel 4.21 Hasil uji perilaku saat daya hilang (`HOLD` ke `OFF`) pada rakitan sebelum redesain.
 
@@ -424,11 +424,11 @@ Pemadaman seluruh koil pada pertengahan langkah hanya menghasilkan pergeseran pe
 
 Hasil ini perlu dibaca dengan batasan yang sama jujurnya dengan hasilnya: pengamatan hanya 5 detik, tanpa beban uji 2 kg, dan pada rakitan sebelum redesain. Rencana pengujian pada Bab III, yang mengacu pada ISO 10218-1 [32], menetapkan uji daya hilang dengan beban 2 kg selama 30 detik (batas pergeseran Z ≤ 0,5 mm); pengujian tersebut belum dilakukan dan dirangkum pada Subbab 4.6 (Tabel 4.28). Pergeseran X sebesar −29,30 µm pada pemadaman juga perlu dicatat: sumbu X digerakkan sabuk GT2 tanpa mekanisme penguncian diri, sehingga pada rakitan redesain dengan massa kepala berbeda perilaku ini harus diukur ulang. Rekaman RTT 500 Hz pada transisi pemadaman daya `HOLD → OFF` disajikan pada Gambar 4.19.
 
-![Gambar 4.19 Rekaman RTT 500 Hz (`n = 5.091` sampel) pergeseran linear sumbu Z dan X pada transisi pemutusan arus koil `HOLD (CS = 15)` menuju `OFF (CS = 0)` (Tabel 4.21).](figures/g4_powerloss_hold.png){width=13.5cm}
+![Gambar 4.19 Rekaman RTT 500 Hz pergeseran linear Z dan X saat pemutusan arus `HOLD → OFF` (Tabel 4.21).](figures/g4_powerloss_hold.png){width=13.5cm}
 
 ### 4.3.5 *Thermal Soak*
 
-Dua uji *thermal soak* dijalankan: tiga menit tanpa beban di meja uji (208 putaran per sumbu) dan dua menit berbeban pada rakitan (124,6 detik, 19 siklus tiga sumbu penuh, total perjalanan berbeban X = 5,42 m dan Z = 2,23 m). Seluruh telemetri tanpa *drop*. Hasilnya disajikan pada Tabel 4.22.
+Dua uji *thermal soak* dijalankan: tiga menit tanpa beban di bangku uji (208 putaran per sumbu) dan dua menit berbeban pada rakitan (124,6 detik, 19 siklus tiga sumbu penuh, total jarak tempuh berbeban X = 5,42 m dan Z = 2,23 m). Seluruh telemetri tanpa *drop*. Hasilnya disajikan pada Tabel 4.22.
 
 Tabel 4.22 Hasil *soak* termal driver TMC2240.
 
@@ -446,7 +446,7 @@ Sumbu Z merupakan yang terpanas: *plateau* 78,2 °C pada kondisi berbeban dengan
 
 ### 4.3.6 Siklus *Pick-and-Place* Tiga Sumbu Tersimulasi
 
-Enam siklus *pick-and-place* tersimulasi melibatkan gerak terkoordinasi X, Z, dan orientasi kontinu R (45,0° → 135,0° → 213,3° → 317,5° → 180,0° → 0,0°). Waktu siklus terukur 14,91; 14,94; 15,01; 15,01; 15,00; dan 15,02 detik, dengan rata-rata **14,98 detik** (4,0 pengambilan per menit; jitter siklus < 0,11 detik). Seluruh enam gerak sumbu R berakhir dengan *error* `MSCNT` +0 (0,0000°) sehingga tidak ada langkah hilang pada generator `TIM23`; suhu die R naik dari 37,4 menjadi 48,5 °C. *Stationary encoder RMS* pada Z saat X bergerak hanya 0,0352° (0,78 µm) dan pada X saat Z bergerak hanya 0,0020° (0,22 µm), yang menunjukkan kopling silang antarsumbu sangat rendah.
+Enam siklus *pick-and-place* tersimulasi melibatkan gerak terkoordinasi X, Z, dan orientasi kontinu R (45,0° → 135,0° → 213,3° → 317,5° → 180,0° → 0,0°). Waktu siklus terukur 14,91; 14,94; 15,01; 15,01; 15,00; dan 15,02 detik, dengan rata-rata **14,98 detik** (4,0 siklus per menit; *jitter* siklus < 0,11 detik). Seluruh enam gerak sumbu R berakhir dengan *error* `MSCNT` +0 (0,0000°) sehingga tidak ada langkah hilang pada generator `TIM23`; suhu die R naik dari 37,4 menjadi 48,5 °C. *Stationary encoder RMS* pada Z saat X bergerak hanya 0,0352° (0,78 µm) dan pada X saat Z bergerak hanya 0,0020° (0,22 µm), yang menunjukkan kopling silang antarsumbu sangat rendah.
 
 Tabel 4.23 Waktu siklus tiga sumbu tersimulasi dibandingkan target perancangan.
 
@@ -461,13 +461,13 @@ Tabel 4.23 Waktu siklus tiga sumbu tersimulasi dibandingkan target perancangan.
 | **Rata-rata** | **14,98** |
 | **Target perancangan** | **≤ 2,5** |
 
-**Target waktu siklus tidak tercapai.** Waktu siklus terukur sekitar 6 kali target 2,5 detik pada Tabel 1.1. Perlu ditegaskan bahwa angka ini adalah waktu gerak murni suatu siklus tersimulasi yang dijalankan dalam rangkaian karakterisasi (profil gerak dan jarak tempuh dipilih untuk pengukuran, bukan untuk optimasi waktu), tanpa konveyor, penglihatan, maupun vakum. Dengan demikian, waktu siklus terintegrasi akan lebih lama, bukan lebih singkat, dari angka ini kecuali profil gerak dioptimalkan. Perhitungan sederhana menunjukkan target 2,5 detik tidak dapat dicapai hanya dengan memperbaiki profil gerak pada kecepatan Z yang diuji: pada Z = 30 mm/detik (kecepatan tertinggi teruji), seluruh langkah 93,6 mm memerlukan sekitar 3,1 detik (93,6 / 30), sehingga target hanya realistis bila langkah Z efektif per siklus jauh lebih pendek daripada langkah penuh dan/atau kecepatan Z dinaikkan melampaui selubung teruji. Opsi lain adalah meninjau ulang target 2,5 detik terhadap langkah *pick-and-place* sebenarnya. Hal ini menjadi agenda optimasi pada Bab V.
+**Target waktu siklus tidak tercapai.** Waktu siklus terukur sekitar 6 kali target 2,5 detik pada Tabel 1.1. Perlu ditegaskan bahwa angka ini adalah waktu gerak murni suatu siklus tersimulasi yang dijalankan dalam rangkaian karakterisasi (profil gerak dan jarak tempuh dipilih untuk pengukuran, bukan untuk optimasi waktu), tanpa konveyor, penglihatan, maupun vakum. Dengan demikian, waktu siklus terintegrasi akan lebih lama, bukan lebih singkat, dari angka ini kecuali profil gerak dioptimalkan. Perhitungan sederhana menunjukkan target 2,5 detik tidak dapat dicapai hanya dengan memperbaiki profil gerak pada kecepatan Z yang diuji: pada Z = 30 mm/detik (kecepatan tertinggi teruji), seluruh langkah 93,6 mm memerlukan sekitar 3,1 detik (93,6 / 30), sehingga target hanya realistis bila langkah Z efektif per siklus jauh lebih pendek daripada langkah penuh dan/atau kecepatan Z dinaikkan melampaui rentang (*envelope*) teruji. Opsi lain adalah meninjau ulang target 2,5 detik terhadap langkah *pick-and-place* sebenarnya. Hal ini menjadi agenda optimasi pada Bab V.
 
 ![Gambar 4.21 Siklus *pick-and-place* tiga sumbu tersimulasi pada rakitan.](../../testing/records/rtt_assembled_full_diagnostics_20261210/fig_a4_3axis_pick_place.png)
 
 ## 4.4 Hasil Redesain CAD dan Studi Performa *Prior* vs. *After* (2026-12-21)
 
-Redesain mekanik dievaluasi melalui perbandingan berpasangan antara konfigurasi *prior* (sembilan kemunculan komponen cetak pada rakitan arsip) dan *after* (16 komponen desain final: sembilan komponen rangka dan tujuh komponen kepala `X_Carriage_Optimal` dengan rasio 1:1 roda gigi 36T:36T). Evaluasi mencakup massa, kecocokan geometri (interferensi), dan analisis elemen hingga (FEA) CalculiX. Seluruh hasil pada subbab ini bersumber dari model CAD dan simulasi, bukan pengukuran pada komponen cetak yang telah dirakit; hasilnya merupakan *screening* desain, **bukan pengesahan struktural**. Statusnya dijaga pada tingkat itu sepanjang subbab ini.
+Redesain mekanik dievaluasi melalui perbandingan berpasangan antara konfigurasi *prior* (sembilan komponen cetak pada rakitan arsip) dan *after* (16 komponen desain final: sembilan komponen rangka dan tujuh komponen kepala `X_Carriage_Optimal` dengan rasio 1:1 roda gigi 36T:36T). Evaluasi mencakup massa, kecocokan geometri (interferensi), dan analisis elemen hingga (FEA) CalculiX. Seluruh hasil pada subbab ini bersumber dari model CAD dan simulasi, bukan pengukuran pada komponen cetak yang telah dirakit; hasilnya merupakan *screening* desain, **bukan validasi struktural**. Statusnya dijaga pada tingkat itu sepanjang subbab ini.
 
 ![Gambar 4.22 Perbandingan rakitan penuh konfigurasi *prior* dan *after*.](../../testing/records/cad_redesign_comparison_20261221/renders/compare_full_assembly.png)
 
@@ -478,7 +478,7 @@ Tabel 4.24 Kartu skor perbandingan *prior* dan *after*.
 | Ukuran | *Prior* | *After* |
 |:--|--:|--:|
 | Massa PLA+ padat, delapan fungsi berpasangan | 171,60 g | 210,69 g (+22,8 %) |
-| Inventaris cetak termasuk fungsi baru | 9 kemunculan | 16 komponen, 286,63 g |
+| Inventaris cetak termasuk fungsi baru | 9 komponen | 16 komponen, 286,63 g |
 | Solid valid; *mesh* kedap, *winding* konsisten, *manifold* | 9/9 solid; 8/8 *file* *mesh* | 16/16; 16/16 |
 | Interferensi cetak-cetak pada pose terpasang | 0 dari 36; 0 mm³ | 0 dari 120; 0 mm³ |
 | Enam pemeriksaan cetak-ke-COTS yang sama | 3 *interference*; 83,218 mm³ | 0 *interference*; 0 mm³ |
@@ -501,7 +501,7 @@ dengan $\sigma_{\mathrm{puncak}}$ tegangan von Mises puncak pada titik integrasi
 
 Tabel 4.25 Hasil FEA tingkat halus berpasangan (*prior* → *after*).
 
-| Fungsi | Massa (g) | Perpindahan maks. (µm) | Puncak (MPa) | P99 (MPa) | SF XY / Z *after* | Perubahan penghalusan *mesh* (%) (perpindahan / puncak / P99) |
+| Fungsi | Massa (g) | Perpindahan maks. (µm) | Puncak (MPa) | P99 (MPa) | SF XY / Z | Δ *Mesh* (%) (perp./puncak/P99) |
 |:--|--:|--:|--:|--:|:--:|:--:|
 | `ZGantry` | 33,74 → 27,74 | 376 → 226 | 11,99 → 27,85 | 5,95 → 6,87 | 1,80 / 0,90 | 2,7 / 6,6 / 4,7 |
 | `Z-StepperMount` | 25,08 → 54,58 | 1.664 → 1.364 | 57,85 → 74,09 | 40,90 → 25,27 | 0,67 / 0,34 | 1,5 / 27,5 / 2,1 |
@@ -509,30 +509,30 @@ Tabel 4.25 Hasil FEA tingkat halus berpasangan (*prior* → *after*).
 | `X-StepperMount` | 22,37 → 17,86 | 1.676 → 1.893 | 41,17 → 53,79 | 13,09 → 14,30 | 0,93 / 0,46 | 3,0 / 11,9 / 10,0 |
 | Rumah encoder X | 10,98 → 17,12 | 1,85 → 18,56 | 0,57 → 2,44 | 0,24 → 0,82 | 20,47 / 10,24 | 3,5 / 2,2 / 5,9 |
 | Rumah encoder Z | 11,15 → 17,17 | 1,83 → 26,42 | 0,49 → 3,58 | 0,23 → 1,22 | 13,95 / 6,98 | 2,9 / 6,0 / 0,3 |
-| `X-Carriage` → pelana (*Bridge + Yoke*) | 49,79 → 36,77 | 93,75 → 18,19 | 1,43 → 1,68 | 0,68 → 0,76 | 29,85 / 14,92 | 0,9 / 1,2 / 3,7 |
+| `X-Carriage` → *saddle* (*Bridge + Yoke*) | 49,79 → 36,77 | 93,75 → 18,19 | 1,43 → 1,68 | 0,68 → 0,76 | 29,85 / 14,92 | 0,9 / 1,2 / 3,7 |
 | Dua tab → `Rack` | 0,56 → 2,25 | 7,62 → 7,73 | 7,97 → 4,80 | 5,17 → 1,70 | 10,41 / 5,20 | 9,6 / 15,3 / 6,6 |
 
 Temuan utama yang terukur sebagai berikut.
 
 1. **`ZaxisTopMount`:** sekitar 17 kali lebih kaku (defleksi 2.695 µm menjadi 156 µm, rasio 17,3) dengan massa 2,07 kali lebih besar.
-2. **Pelana (*Bridge + Yoke*):** massa 26 % lebih ringan (49,79 g menjadi 36,77 g) dan kekakuan 5,15 kali lebih besar (93,75 µm menjadi 18,19 µm), dengan tegangan sedikit lebih tinggi. Pengikatan (*bonding*) pada model mengabaikan slip sambungan.
+2. ***Saddle* (*Bridge + Yoke*):** massa 26 % lebih ringan (49,79 g menjadi 36,77 g) dan kekakuan 5,15 kali lebih besar (93,75 µm menjadi 18,19 µm), dengan tegangan sedikit lebih tinggi. Pemodelan ikatan kaku (*bonded contact*) mengabaikan potensi slip pada sambungan.
 3. **`ZGantry`:** massa 18 % lebih ringan (33,74 g menjadi 27,74 g, tepatnya −17,8 %) dan defleksi 40 % lebih kecil (376 µm menjadi 226 µm), tetapi muncul puncak lokal 27,85 MPa pada daerah T8 yang ditinggikan.
 4. **`Rack`:** puncak turun 40 % (7,97 MPa menjadi 4,80 MPa); selisih perpindahan 1,5 % lebih kecil daripada sensitivitas penghalusan, dan hasil ini tidak membuktikan retensi *insert* maupun umur gigi.
 5. **Rumah encoder:** sekitar 56 % dan 54 % lebih berat dan lebih lentur pada dudukan *rim* motor bersama, meskipun pemusatan membaik. Nilai ini adalah maksimum rumah, bukan prediksi posisi IC.
 
 Perbandingan berpasangan perpindahan maksimum FEA (*prior* terhadap *after*) untuk seluruh delapan fungsi (Tabel 4.25) dirangkum pada Gambar 4.24, diikuti kontur FEA komponen utama pada Gambar 4.25 hingga Gambar 4.27.
 
-![Gambar 4.24 Perbandingan berpasangan perpindahan maksimum FEA (*prior* terhadap *after*, skala logaritmik) pada delapan fungsi komponen cetak PLA+ (Tabel 4.25).](figures/g4_fea_displacement.png){width=13.5cm}
+![Gambar 4.24 Perbandingan perpindahan maksimum FEA (*prior* vs. *after*) pada delapan fungsi PLA+ (Tabel 4.25).](figures/g4_fea_displacement.png){width=13.5cm}
 
 ![Gambar 4.25 Kontur tegangan dan perpindahan `ZGantry` (*prior* dan *after*).](../../testing/records/cad_redesign_comparison_20261221/fea_plates/fea_zgantry.png)
 
 ![Gambar 4.26 Kontur tegangan dan perpindahan `ZaxisTopMount` (*prior* dan *after*).](../../testing/records/cad_redesign_comparison_20261221/fea_plates/fea_zaxistopmount.png)
 
-![Gambar 4.27 Kontur tegangan dan perpindahan pelana `X-Carriage` (Bridge + Yoke terikat).](../../testing/records/cad_redesign_comparison_20261221/fea_plates/fea_x_carriage_saddle.png)
+![Gambar 4.27 Kontur tegangan dan perpindahan *saddle* `X-Carriage` (*Bridge + Yoke* terikat).](../../testing/records/cad_redesign_comparison_20261221/fea_plates/fea_x_carriage_saddle.png)
 
 ### 4.4.3 Titik Kritis Struktural
 
-Tiga komponen melampaui *screen* konservatif sehingga redesain **tidak dapat dinyatakan sah secara struktural**. Rinciannya disajikan pada Tabel 4.26.
+Tiga komponen melampaui *screen* konservatif sehingga redesain **belum dapat dinyatakan layak secara struktural**. Rinciannya disajikan pada Tabel 4.26.
 
 Tabel 4.26 Komponen yang melampaui *screen* tegangan konservatif pada konfigurasi *after*.
 
@@ -542,9 +542,9 @@ Tabel 4.26 Komponen yang melampaui *screen* tegangan konservatif pada konfiguras
 | `X-StepperMount` | 53,79 | 0,46 | Puncak tinggi pada akar garpu (*fork*); defleksi 13 % lebih besar (1.676 µm menjadi 1.893 µm) meski 20 % lebih ringan. |
 | `ZGantry` | 27,85 | 0,90 | Puncak lokal pada daerah T8 yang ditinggikan; perlu inspeksi akar jembatan. |
 
-Dudukan motor Z 118 % lebih berat; tegangan nominal turun, tetapi P99 masih di sekitar 25 MPa, dan kekakuan spesifik turun dari 0,73 menjadi 0,41 N/mm/g. Untuk dudukan motor X, kekakuan spesifik membaik dari 1,61 menjadi 1,79 N/mm/g, tetapi bukan kekakuan absolut. Dengan SF arah Z di bawah 1,0 pada tiga komponen tersebut, kegagalan antarlapisan cetak merupakan risiko nyata pada pembebanan lapisan-normal (beban lapisan-normal langsung tinggi pada kedua dudukan Z dan tutup encoder). Hasil ini adalah penapisan elastis linear dengan dua tingkat kerapatan *mesh*: 17 dari 18 perubahan perpindahan di bawah 5 %, tetapi `Rack` 9,62 %, dan puncak serta P99 kurang stabil sehingga dua tingkat *mesh* tidak membuktikan konvergensi. Posisi tegangan P99 dan puncak seluruh delapan komponen *after* terhadap *screen* 25 MPa dan 50 MPa disajikan pada Gambar 4.28, diikuti kontur kedua dudukan motor pada Gambar 4.29 dan Gambar 4.30.
+Dudukan motor Z 118 % lebih berat; tegangan nominal turun, tetapi P99 masih di sekitar 25 MPa, dan kekakuan spesifik turun dari 0,73 menjadi 0,41 N/mm/g. Untuk dudukan motor X, kekakuan spesifik membaik dari 1,61 menjadi 1,79 N/mm/g, tetapi bukan kekakuan absolut. Dengan SF arah Z di bawah 1,0 pada tiga komponen tersebut, kegagalan antarlapisan cetak merupakan risiko nyata pada pembebanan tegak lurus lapisan (komponen beban normal terhadap lapisan cetak cukup tinggi pada kedua dudukan Z dan tutup encoder). Hasil ini merupakan penapisan awal (*screening*) elastis linear dengan dua tingkat kerapatan *mesh*: 17 dari 18 perubahan perpindahan di bawah 5 %, tetapi `Rack` 9,62 %, dan puncak serta P99 kurang stabil sehingga dua tingkat *mesh* tidak membuktikan konvergensi. Posisi tegangan P99 dan puncak seluruh delapan komponen *after* terhadap *screen* 25 MPa dan 50 MPa disajikan pada Gambar 4.28, diikuti kontur kedua dudukan motor pada Gambar 4.29 dan Gambar 4.30.
 
-![Gambar 4.28 Rentang tegangan von Mises P99 hingga puncak konfigurasi *after* pada delapan fungsi cetak PLA+ terhadap *screen* 25 MPa (arah Z) dan 50 MPa (bidang XY) (Tabel 4.26).](figures/g4_fea_stress_screen.png){width=13.5cm}
+![Gambar 4.28 Rentang tegangan von Mises P99 hingga puncak konfigurasi *after* terhadap *screen* 25/50 MPa (Tabel 4.26).](figures/g4_fea_stress_screen.png){width=13.5cm}
 
 ![Gambar 4.29 Kontur tegangan dan perpindahan `Z-StepperMount` (*prior* dan *after*).](../../testing/records/cad_redesign_comparison_20261221/fea_plates/fea_z_steppermount.png)
 
@@ -554,12 +554,12 @@ Dudukan motor Z 118 % lebih berat; tegangan nominal turun, tetapi P99 masih di s
 
 Beberapa temuan geometri perlu dicatat karena memengaruhi pengujian ulang pada subbab 4.6.
 
-1. **Sudut tangen sabuk.** Studi *routing* kepala menempatkan titik tengah punggung sabuk 9,22 mm di atas tangen, dengan sudut acuan hingga 8,89° (motor) dan 11,27° (*idler*), serta 12,59° pada penyetelan. Tangen berada di bawah puncak lengan (*boom*). Rute sabuk di bawah tegangan perlu diperiksa dan dialihkan sepanjang langkah. Angka 7,57 mm pada catatan lama berasal dari *Yoke* versi sebelumnya, bukan kereta arsip.
+1. **Sudut tangen sabuk.** Studi *routing* kepala menempatkan titik tengah sisi punggung sabuk 9,22 mm di atas tangen, dengan sudut acuan hingga 8,89° (motor) dan 11,27° (*idler*), serta 12,59° pada penyetelan. Tangen berada di bawah puncak lengan (*boom*). Rute sabuk di bawah tegangan perlu diperiksa sepanjang langkah. Angka 7,57 mm pada catatan lama berasal dari *Yoke* versi sebelumnya, bukan *carriage* arsip.
 2. **Celah encoder X.** Celah aksial encoder sumbu X tetap **0 mm** (nominal), sedangkan sumbu Z memiliki celah 0,70 mm. Celah positif sumbu X harus diverifikasi; kepala sekrup Z setebal 0,8 mm berada pada ruang tersedia 0,6 mm sehingga perlu diselesaikan. Offset radial magnet terhadap paket membaik dari 0,071 mm menjadi 0,001 mm (X) dan dari 0,056 mm menjadi hampir nol (Z).
 3. **Pencetakan.** Fraksi luas *overhang* dudukan X membaik dari 8,01 % menjadi 0,08 %, sedangkan dudukan atas naik dari 0 menjadi 0,35 %. Angka ini bukan sertifikasi cetak tanpa *support*. Arah lapisan tetap kritis: beban sabuk X berada dalam bidang tetapi bobot motor melintasi lapisan.
-4. **Keterbatasan model geometri.** Pemeriksaan `check(True)` FreeCAD menandai persilangan diri pada tiga *file* *prior* yang mengandung kurva konstruksi dan `InvalidCurveOnSurface` pada enam pertukaran rangka *after*. Hasil ini bukan lulus diagnostik Boolean yang bersih dan perlu ditinjau sebelum operasi CAD lanjutan; tidak ada geometri sumber yang diperbaiki.
+4. **Keterbatasan model geometri.** Pemeriksaan `check(True)` FreeCAD menandai perpotongan diri (*self-intersection*) pada tiga *file* *prior* yang mengandung kurva konstruksi dan `InvalidCurveOnSurface` pada enam pertukaran rangka *after*. Hasil ini bukan lulus diagnostik Boolean yang bersih dan perlu ditinjau sebelum operasi CAD lanjutan; tidak ada geometri sumber yang diperbaiki.
 
-Pada tingkat sistem, redesain berhasil menghilangkan tiga *interference* geometri dan memperbaiki kekakuan dua fungsi utama (dudukan atas dan pelana), tetapi menggeser risiko ke dudukan motor X dan Z serta `ZGantry`. Tahap berikutnya adalah verifikasi fisik (pembebanan statis dan pengulangan pengukuran RTT pada rakitan redesain) sebelum rancangan dinyatakan siap.
+Pada tingkat sistem, redesain berhasil menghilangkan tiga *interference* geometri dan memperbaiki kekakuan dua fungsi utama (dudukan atas dan *saddle*), tetapi menggeser risiko ke dudukan motor X dan Z serta `ZGantry`. Tahap berikutnya adalah verifikasi fisik (pembebanan statis dan pengulangan pengukuran RTT pada rakitan redesain) sebelum rancangan dinyatakan siap.
 
 ## 4.5 Simulasi *Software-in-the-Loop* (SIL)
 
@@ -577,11 +577,11 @@ Pada pengujian SIL *end-to-end*, perangkat lunak *vision* sisi *host* berkomunik
 
 Untuk visualisasi 3D pada level sistem, simulasi SIL diintegrasikan dengan Rerun.io yang menggabungkan rekaman pose kamera nyata dari sesi kualifikasi 2026-12-19, simulator firmware C11, simulator *ladder* FP0H-C32T, profil dinamika RTT 2026-12-10, dan delapan komponen gerak dari model CAD rakitan penuh (rangka statis, *boom* Z, ulir Z, *carriage* X, roda gigi R, nosel R, serta piston Silinder A dan Silinder B). Tampilan utama simulasi SIL pada Rerun.io disajikan pada Gambar 4.31, memperlihatkan *digital twin* 3D CAD sistem lengkap secara sinkron bersama *replay* citra kamera nyata kualifikasi 2026-12-19 (`conf = 0,93`, garis inspeksi), gelombang I/O PLC FP0H-C32T (`I_Sens2`, `O_Conv`, `O_PG11`, `O_SilA`, `O_SilB`), lintasan posisi sumbu X/Z/R dari simulator firmware C11, transisi *state* FSM `xz_sequencer`, serta pulsa relai `J64` dan `PG11`.
 
-![Gambar 4.31 Tampilan simulasi *Software-in-the-Loop* (SIL) berbasis Rerun.io: *digital twin* 3D CAD sistem lengkap, *replay* citra kamera nyata kualifikasi 2026-12-19, sinyal I/O PLC FP0H-C32T, lintasan posisi sumbu X/Z/R firmware C11, transisi *state* FSM, dan pulsa relai `J64`/`PG11`.](figures/g4_31_rerun_sil_overview.png){width=13.5cm}
+![Gambar 4.31 Tampilan simulasi SIL berbasis Rerun.io (*digital twin* 3D CAD, *replay* kamera, I/O PLC, dan lintasan X/Z/R).](figures/g4_31_rerun_sil_overview.png){width=13.5cm}
 
 Detail simulasi sortasi pneumatik dan *event timeline* UART–PLC–FSM ditunjukkan pada Gambar 4.32. Grafik *stroke* silinder pneumatik mengonfirmasi aktuasi penuh 180 mm pada Silinder B (`Y002`, kapasitor menuju `Bin B`) diikuti Silinder A (`Y001`, non-kapasitor menuju `Bin A`), sedangkan *event timeline* dan panel relai `J64` membuktikan bahwa objek non-kapasitor (`obj=909`) diproses sebagai *pass-through* melalui pulsa `HE2` (`X2`) ke Silinder A tanpa pergerakan sumbu manipulator dan tanpa *handshake* `PG11`.
 
-![Gambar 4.32 Simulasi aktuasi silinder pneumatik sortasi (Silinder A `Y001` dan Silinder B `Y002`, *stroke* 180 mm), profil kecepatan referensi RTT 2026-12-10, pulsa *pass-through* `HE2` non-kapasitor, dan *event timeline* UART–PLC–FSM pada Rerun.io.](figures/g4_32_rerun_sil_pneumatic_timeline.png){width=13.5cm}
+![Gambar 4.32 Simulasi aktuasi silinder pneumatik sortasi (`Y001`/`Y002`), *pass-through* `HE2`, dan *event timeline* UART–PLC–FSM.](figures/g4_32_rerun_sil_pneumatic_timeline.png){width=13.5cm}
 
 Dua catatan keterbatasan tetap dipertahankan untuk fase fisik: (a) *timeout* `WAIT_PLC` pada firmware belum mengirimkan sinyal batal ke *ladder* FP0H sehingga pelepasan `M_HoldBoom` memerlukan reset PLC; dan (b) hasil kalibrasi homografi fisik pada grid baru $160 \times 100$ mm belum direkam (`[TBD]`).
 
@@ -589,9 +589,9 @@ Dua catatan keterbatasan tetap dipertahankan untuk fase fisik: (a) *timeout* `WA
 
 Pengujian fisik pada rakitan redesain 16 komponen dan integrasi *end-to-end* pada sel perakitan lengkap belum dilaksanakan sampai penulisan draf ini; tidak ada klaim kinerja terukur pada tingkat sistem sebelum pengukuran fisik dilakukan. Untuk memberikan acuan kuantitatif yang dapat ditelusuri sebelum uji fisik dijalankan, Tabel 4.28 menyandingkan setiap item kualifikasi Tahap 4 dengan **Estimasi Analitis Berbasis Spesifikasi & Data Subsistem** (diturunkan dari data terukur Bab IV dan spesifikasi komponen Bab II–III), sementara status verifikasi fisiknya tetap dipertahankan sebagai `[TBD]` (belum diuji fisik).
 
-Tabel 4.28 `[TBD]` Matriks rencana kualifikasi fisik Tahap 4 dan estimasi analitis berbasis spesifikasi serta data subsistem.
+Tabel 4.28 `[TBD]` Matriks kualifikasi fisik Tahap 4 dan estimasi analitis berbasis spesifikasi.
 
-| ID / Item | Cakupan Pengujian Fisik | Estimasi Analitis Berbasis Spesifikasi & Data Subsistem *(Bukan Hasil Uji Fisik)* | Kriteria Penerimaan | Status Uji Fisik |
+| ID / Item | Cakupan Pengujian Fisik | Estimasi Analitis *(Bukan Uji Fisik)* | Kriteria Penerimaan | Status |
 |:--|:--|:--|:--|:--:|
 | `RTT-Redesign` | Pengulangan 6 fase diagnostik RTT (`A1`–`A6`) + metrologi eksternal ≥ 30 ulangan (ISO 9283 [31]) pada rakitan redesain | Kekakuan statis FEA membaik pada `ZaxisTopMount` (`17,3×`), *carriage* `X` (`5,15×`), dan `ZGantry` (`−40 %` defleksi); *tracking* dan *homing* diperkirakan setara *baseline* 2026-12-10 (`Z 1σ 14,1 µm`, `X 1σ 217 µm`) setelah penguatan 3 komponen kritis (Tabel 4.26) dan `cal_lut` ulang | Lulus 6 fase RTT tanpa `STEP_LOSS`; *homing* X membaik menuju `≤ 0,1 mm` | `[TBD]` |
 | `PWR-2KG` | Uji daya hilang (`CS = 15 → 0`) dengan beban uji 2 kg selama 30 detik (3 ulangan) | Ulir T8×8 ($\ell = 8$ mm, $d_m = 7{,}0$ mm) memiliki sudut *lead* $\lambda = 20{,}0^\circ > \phi \approx 8{,}5^\circ\text{–}11{,}3^\circ$ (asumsi gesekan baja–kuningan $\mu = 0{,}15\text{–}0{,}20$ [58]), sehingga tidak memenuhi syarat penguncian diri geometris; beban 2 kg ($19{,}62$ N) menimbulkan torsi *back-driving* bersih $\approx 10{,}5\text{–}13{,}9$ mN·m (ideal $25{,}0$ mN·m) sehingga hasil tanpa beban (`−11,72 µm`) tidak dapat diekstrapolasi | Pergeseran sumbu Z ≤ `0,5 mm` selama 30 detik | `[TBD]` |
@@ -610,9 +610,9 @@ Tabel 4.29 Log kegagalan, remediasi, dan uji ulang yang telah terdokumentasi.
 |:--:|:--|:--|:--|:--|:--|
 | 1 | Encoder AS5600 sumbu X | `AGC` = 128 dan `ML` = 1; firmware menolak magnet (`bad_magnet_status`) | *Air gap* terlalu jauh, medan magnet lemah (magnitudo 1667,5) | Pengaturan celah manual, kemudian *enclosure* cetak 3D yang lebih dekat | Tahap 2 lulus (`AGC` 121–123); tahap 3 lulus 4/4 (`AGC` 36–38, margin 90–92) |
 | 2 | Linearitas encoder X (setelah tahap 3) | INL naik dari 0,58° menjadi 1,81° (±0,100 mm) | Distorsi medan dekat (`H1`, `H2`, `H4`) | LUT Flash 256-bin langsung pada MCU | INL 0,2109° (±0,0117 mm); reduksi 8,57× |
-| 3 | Rakitan, sumbu Z | `STEP_LOSS` palsu (0,080 mm) pada 73,15–73,19 mm saat bergerak turun | LUT Z dari meja uji bergeser fase setelah perakitan | `cal_lut z 8` langsung pada rakitan | 0 kesalahan pada seluruh enam fase; INL 2,000° menjadi 0,106° |
+| 3 | Rakitan, sumbu Z | `STEP_LOSS` palsu (0,080 mm) pada 73,15–73,19 mm saat bergerak turun | LUT Z dari bangku uji bergeser fase setelah perakitan | `cal_lut z 8` langsung pada rakitan | 0 kesalahan pada seluruh enam fase; INL 2,000° menjadi 0,106° |
 | 4 | Penglihatan, klasifikasi pose diagonal | Pose diagonal salah klasifikasi `Bukan_Elco`: 0/4 pose (0/200 *frame*) | Model lama tidak dilatih pada pose diagonal | Pelatihan ulang `yolo26n` (2026-12-15) | 4/4 pose diagonal; 8/8 pose total |
-| 5 | Penglihatan, estimasi sudut | *Flip* polaritas 180° pada ROI vertikal ketat: 4/50 (`S02`) dan 24/50 (`S03`) | ROI menyentuh tepi; ambang `bg_border_frac` terlampaui sehingga jatuh ke Otsu | `extract_padded_roi` dan `bg_border_frac < 0,72` | 0/100 *flip* |
+| 5 | Penglihatan, estimasi sudut | *Flip* polaritas 180° pada ROI vertikal ketat: 4/50 (`S02`) dan 24/50 (`S03`) | ROI menyentuh tepi; ambang `bg_border_frac` terlampaui sehingga beralih ke *fallback* Otsu | `extract_padded_roi` dan `bg_border_frac < 0,72` | 0/100 *flip* |
 | 6 | Penglihatan, sabuk kosong | *Blip* `Bukan_Kapasitor` 9/300 *frame* pada `--conf 0,40` | Rel logam mengilap dan *confidence* rendah | Ambang desain final 0,55 | 1/50 *frame* pada uji langsung `S01` (belum nol) |
 
 Kegagalan tambahan yang mungkin muncul pada kualifikasi fisik Tahap 4 (misalnya respons vakum atau *handshake* PLC pada Tabel 4.28) dicatat pada log yang sama beserta uji ulangnya menggunakan kasus uji identik agar perubahan kinerja dapat dibandingkan secara objektif.

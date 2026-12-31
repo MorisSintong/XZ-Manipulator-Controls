@@ -286,14 +286,19 @@ def chart_airgap_tradeoff() -> None:
                             "connectionstyle": "arc3,rad=-0.16"})
     ax.annotate("", xy=(91.0, 0.27), xytext=(91.0, 1.73),
                 arrowprops={"arrowstyle": "-|>", "color": TEAL, "lw": 1.4})
-    ax.text(87, 0.77, "On-MCU LUT\n8,57× INL drop", ha="right", va="center",
+    ax.text(88.0, 0.85, "On-MCU LUT\n8,57× INL drop", ha="right", va="center",
+            color=TEAL, fontweight="bold")
+    ax.annotate("", xy=(55.0, 0.23), xytext=(55.0, 0.94),
+                arrowprops={"arrowstyle": "-|>", "color": TEAL, "lw": 1.2})
+    ax.text(52.5, 0.58, "5,84×\nINL drop", ha="right", va="center",
             color=TEAL, fontweight="bold")
     pts = [
-        ("Stage 1: too far\nFAIL (ML = 1)", 0.0, 0.580, BRICK, "X", (3, 0.20)),
-        ("Stage 2:\nmarginal gap", 6.0, 0.580, OCHRE, "s", (-2, 1.55)),
-        ("Stage 3: 3D-printed housing", 91.0, 1.807, NAVY, "o", (34, 1.84)),
-        ("Z-axis reference", 55.0, 1.006, SLATE, "^", (22, 0.62)),
-        ("Stage 3 + LUT", 91.0, 0.211, TEAL, "D", (53, 0.20)),
+        ("X Stage 1: too far\nFAIL (ML = 1)", 0.0, 0.580, BRICK, "X", (3, 0.20)),
+        ("X Stage 2:\nmarginal gap", 6.0, 0.580, OCHRE, "s", (-2, 1.55)),
+        ("X Stage 3: 3D-printed housing", 91.0, 1.807, NAVY, "o", (31, 1.84)),
+        ("Z-axis reference", 55.0, 1.006, SLATE, "^", (28, 1.01)),
+        ("Z + LUT", 55.0, 0.172, TEAL, "D", (34, 0.17)),
+        ("X Stage 3 + LUT", 91.0, 0.211, TEAL, "D", (60, 0.21)),
     ]
     for label, mx, inl, col, marker, txy in pts:
         ax.scatter(mx, inl, s=36, color=col, marker=marker, edgecolor=WHITE, lw=0.5, zorder=6)
@@ -303,7 +308,7 @@ def chart_airgap_tradeoff() -> None:
     ax.set(xlim=(-6, 100), ylim=(0, 2.24), yticks=[0, 0.5, 1, 1.5, 2],
            xlabel="AGC Thermal Margin (128 − AGC, counts)", ylabel="360° Peak-to-Peak INL (°)")
     ax.yaxis.set_major_formatter(comma_fmt(1))
-    _save(fig, "g4_airgap_tradeoff", p_lut, {"x_inl_post": 0.2109})
+    _save(fig, "g4_airgap_tradeoff", p_lut, {"x_inl_post": 0.2109, "z_inl_post": 0.1723})
 
 
 def chart_harmonic_spectrum() -> None:
