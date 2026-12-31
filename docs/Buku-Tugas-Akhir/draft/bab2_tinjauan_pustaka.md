@@ -529,7 +529,7 @@ Tabel 2.11 Status bukti kelompok klaim pada Bab II.
 | *Codec* paket UART (1.000/1.000 valid, 500/500 ditolak) | Teruji pada tingkat perangkat lunak; bukan bukti pengiriman fisik ke MCU | Subbab 4.1.7 (`vision_system_full_qualification_20261219`) |
 | *Error* posisi pasca-LUT AS5600 ($\pm 0{,}0117$ mm pada $X$, $\pm 0{,}0019$ mm pada $Z$) | Terukur pada verifikasi 8 Desember 2026 | Subbab 4.2.2 (`as5600_post_lut_verified_20261208`) |
 | Arsitektur firmware, urutan FSM, konfigurasi ISR, *watchdog* | Terdokumentasi dan diuji pada host (CTest) | Subbab 3.6 dan 3.7.4 (`xz_firmware`) |
-| Kalibrasi StallGuard4 dan beban ISR pada 128 mikrolangkah; arah fisik $Z$ dan $R$ | Belum dikualifikasi sepenuhnya | Subbab 3.8.2 (`xz_firmware`) |
+| Re-verifikasi StallGuard4 dan beban ISR pada 128 mikrolangkah; arah fisik $Z$ dan $R$ | Dikarakterisasi pada 16 mikrolangkah (Subbab 4.3.1; konsistensi *homing* $X$ masih perlu perbaikan); re-verifikasi pada 128 mikrolangkah belum dikualifikasi | Subbab 3.8.2 (`xz_firmware`) dan Subbab 4.3.1 |
 | Jalur sinyal I/O diskret dan spesifikasi *interlock* desain final | Terdokumentasi sebagai spesifikasi; **berbeda** dari program *ladder* tersimpan | Subbab 3.4.5 |
 | Program *ladder* PLC tersimpan | Tersimpan sebagai proyek lama dengan pemetaan I/O dan *timer* yang berbeda dari spesifikasi desain final | Subbab 3.6.4 |
 | Kesesuaian terhadap ISO 9283, ISO 10218-1 | Tidak diklaim | Subbab 2.12 |
